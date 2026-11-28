@@ -11,6 +11,83 @@ from apps.projects.queries import visible_project
 from apps.tasks.models import Epic, Label, Task, TaskAssignment, TaskLabel, TaskRelation
 from common.errors import CoreAPIError
 
+_VIRTUAL_TASK_FIELDS = frozenset(
+    {
+        "code",
+        "assignee_ids",
+        "label_ids",
+        "subtasks_count",
+        "comments_count",
+        "attachments_count",
+    }
+)
+
+
+def _apply_task_projection(queryset, fields, expand):
+    columns = (fields - _VIRTUAL_TASK_FIELDS) | {"id", "created_at"}
+    if "code" in fields:
+        columns.update({"sequence_id", "project__identifier"})
+        queryset = queryset.select_related("project")
+    for relation in {"state", "epic"} & expand:
+        columns.add(relation)
+        queryset = queryset.select_related(relation)
+    if "assignee_ids" in fields or "assignees" in expand:
+        queryset = queryset.prefetch_related(
+            Prefetch("assignments", queryset=TaskAssignment.objects.only("task_id", "user_id"))
+        )
+    if "label_ids" in fields or "labels" in expand:
+        labels = TaskLabel.objects.select_related("label")
+        label_columns = (
+            ("task_id", "label")
+            if "labels" in expand
+            else ("task_id", "label_id", "label__deleted_at")
+        )
+        queryset = queryset.prefetch_related(
+            Prefetch("task_labels", queryset=labels.only(*label_columns))
+        )
+    return queryset.only(*columns)
+
+
+def _task_count_subjects():
+    subjects = [
+        (
+            "subtasks_count",
+            Task.objects.filter(parent_id=OuterRef("pk"), deleted_at__isnull=True),
+            "parent_id",
+        )
+    ]
+    if apps.is_installed("apps.collaboration"):
+        subjects.extend(
+            [
+                (
+                    "comments_count",
+                    apps.get_model("collaboration", "Comment").objects.filter(
+                        task_id=OuterRef("pk"), deleted_at__isnull=True
+                    ),
+                    "task_id",
+                ),
+                (
+                    "attachments_count",
+                    apps.get_model("collaboration", "Attachment").objects.filter(
+                        task_id=OuterRef("pk"), status="CONFIRMED", deleted_at__isnull=True
+                    ),
+                    "task_id",
+                ),
+            ]
+        )
+    return subjects
+
+
+def _annotate_task_counts(queryset, fields):
+    for name, rows, subject in _task_count_subjects():
+        if fields is not None and name not in fields:
+            continue
+        count = rows.order_by().values(subject).annotate(n=Count("pk")).values("n")
+        queryset = queryset.annotate(
+            **{name: Coalesce(Subquery(count, output_field=IntegerField()), Value(0))}
+        )
+    return queryset
+
 
 def task_queryset(*, fields=None, expand=frozenset()):
     queryset = Task.objects.all()
@@ -21,66 +98,8 @@ def task_queryset(*, fields=None, expand=frozenset()):
             Prefetch("task_labels", queryset=TaskLabel.objects.select_related("label")),
         )
     else:
-        virtual = {
-            "code",
-            "assignee_ids",
-            "label_ids",
-            "subtasks_count",
-            "comments_count",
-            "attachments_count",
-        }
-        columns = (fields - virtual) | {"id", "created_at"}
-        if "code" in fields:
-            columns.update({"sequence_id", "project__identifier"})
-            queryset = queryset.select_related("project")
-        for relation in {"state", "epic"} & expand:
-            columns.add(relation)
-            queryset = queryset.select_related(relation)
-        if "assignee_ids" in fields or "assignees" in expand:
-            queryset = queryset.prefetch_related(
-                Prefetch("assignments", queryset=TaskAssignment.objects.only("task_id", "user_id"))
-            )
-        if "label_ids" in fields or "labels" in expand:
-            labels = TaskLabel.objects.select_related("label")
-            labels = (
-                labels.only("task_id", "label")
-                if "labels" in expand
-                else labels.only("task_id", "label_id", "label__deleted_at")
-            )
-            queryset = queryset.prefetch_related(Prefetch("task_labels", queryset=labels))
-        queryset = queryset.only(*columns)
-    subjects = [
-        (
-            "subtasks_count",
-            Task.objects.filter(parent_id=OuterRef("pk"), deleted_at__isnull=True),
-            "parent_id",
-        )
-    ]
-    if apps.is_installed("apps.collaboration"):
-        subjects += [
-            (
-                "comments_count",
-                apps.get_model("collaboration", "Comment").objects.filter(
-                    task_id=OuterRef("pk"), deleted_at__isnull=True
-                ),
-                "task_id",
-            ),
-            (
-                "attachments_count",
-                apps.get_model("collaboration", "Attachment").objects.filter(
-                    task_id=OuterRef("pk"), status="CONFIRMED", deleted_at__isnull=True
-                ),
-                "task_id",
-            ),
-        ]
-    for name, rows, subject in subjects:
-        if fields is not None and name not in fields:
-            continue
-        count = rows.order_by().values(subject).annotate(n=Count("pk")).values("n")
-        queryset = queryset.annotate(
-            **{name: Coalesce(Subquery(count, output_field=IntegerField()), Value(0))}
-        )
-    return queryset
+        queryset = _apply_task_projection(queryset, fields, expand)
+    return _annotate_task_counts(queryset, fields)
 
 
 def visible_task(actor, task_id, *, for_write=False, deleted=False):

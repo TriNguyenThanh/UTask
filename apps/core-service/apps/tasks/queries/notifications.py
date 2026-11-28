@@ -185,6 +185,33 @@ def _format_notification_body(context: dict) -> str:
     return project["name"]
 
 
+def _task_context(project: Project, task: Task | None) -> dict | None:
+    if task is None:
+        return None
+    return {
+        "id": str(task.pk),
+        "issue_key": f"{project.identifier}-{task.sequence_id}",
+        "title": task.title[:300],
+        "type": task.type,
+        "priority": task.priority,
+        "priority_label": PRIORITY_LABELS.get(task.priority, task.priority),
+        "state_name": task.state.name[:100],
+        "state_group": task.state.group,
+        "due_date": task.due_date.isoformat() if task.due_date else None,
+    }
+
+
+def _comment_context(comment: Comment | None) -> dict | None:
+    if comment is None:
+        return None
+    return {
+        "id": str(comment.pk),
+        "excerpt": _clean_excerpt(comment),
+        "is_teacher_feedback": comment.is_teacher_feedback,
+        "scope": "task" if comment.task_id else "project",
+    }
+
+
 def _notification_context(
     *,
     event_type: str,
@@ -202,31 +229,8 @@ def _notification_context(
             "name": project.name[:200],
         },
         "actor": _resolve_actor_summary(actor_uid, actor_cache),
-        "task": (
-            {
-                "id": str(task.pk),
-                "issue_key": f"{project.identifier}-{task.sequence_id}",
-                "title": task.title[:300],
-                "type": task.type,
-                "priority": task.priority,
-                "priority_label": PRIORITY_LABELS.get(task.priority, task.priority),
-                "state_name": task.state.name[:100],
-                "state_group": task.state.group,
-                "due_date": task.due_date.isoformat() if task.due_date else None,
-            }
-            if task is not None
-            else None
-        ),
-        "comment": (
-            {
-                "id": str(comment.pk),
-                "excerpt": _clean_excerpt(comment),
-                "is_teacher_feedback": comment.is_teacher_feedback,
-                "scope": "task" if comment.task_id else "project",
-            }
-            if comment is not None
-            else None
-        ),
+        "task": _task_context(project, task),
+        "comment": _comment_context(comment),
     }
 
 
