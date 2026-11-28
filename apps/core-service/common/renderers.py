@@ -8,6 +8,7 @@ from common.responses import build_envelope
 from common.serializers import ResponseEnvelopeSerializer
 
 ENVELOPE_FIELDS = frozenset(ResponseEnvelopeSerializer().fields)
+DEFAULT_SUCCESS_MESSAGE = "Thao tác thành công."
 
 _LIBRARY_RESPONSE_PAIRS: tuple[tuple[str, str], ...] = (
     (
@@ -18,7 +19,7 @@ _LIBRARY_RESPONSE_PAIRS: tuple[tuple[str, str], ...] = (
     ("New password has been saved.", "Đổi mật khẩu thành công. Vui lòng đăng nhập lại."),
     ("Successfully logged out.", "Đăng xuất thành công."),
     ("Verification e-mail sent.", "Hướng dẫn xác minh email đã được đưa vào hàng đợi."),
-    ("ok", "Thao tác thành công."),
+    ("ok", DEFAULT_SUCCESS_MESSAGE),
     ("An error has occurred.", "Không thể hoàn tất yêu cầu."),
     ("Refresh token was not included in cookie data.", "Thiếu thông tin phiên đăng nhập."),
     ("Refresh token was not included in request data.", "Thiếu thông tin phiên đăng nhập."),
@@ -42,9 +43,9 @@ class EnvelopeJSONRenderer(JSONRenderer):
         if not is_envelope:
             ok = response is None or 200 <= response.status_code < 300
             message = (
-                str(data.get("detail", "Thao tác thành công."))
+                str(data.get("detail", DEFAULT_SUCCESS_MESSAGE))
                 if isinstance(data, Mapping)
-                else "Thao tác thành công."
+                else DEFAULT_SUCCESS_MESSAGE
             )
             payload = None if isinstance(data, Mapping) and set(data) == {"detail"} else data
             message = LIBRARY_RESPONSE_MESSAGES.get(message, message)
