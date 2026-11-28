@@ -497,7 +497,7 @@ Migration đã chạy vẫn còn, vì vậy phiên bản trước phải tương
 tại; kiểm tra lại health và nghiệp vụ sau phục hồi. Quy trình này không thay thế
 nghiệm thu từng API hoặc kiểm tra HTTPS bên ngoài. Health
 response không có mã định danh backend nên probe chưa chứng minh danh tính service
-ở đầu kia; route vẫn phải được đối chiếu với Nginx. `core-worker` chạy `celery -A config worker -B -Q core-worker` (an toàn cho staging 1 VPS đơn node; tách riêng `core-beat` nếu scale `core-worker > 1`) và dùng heartbeat file `/tmp/core-worker.heartbeat` (qua signal `worker_ready`/`worker_shutdown` trong `config/celery.py`) để healthcheck không gây spike CPU định kỳ;
+ở đầu kia; route vẫn phải được đối chiếu với Nginx. `core-worker` chạy `celery -A config worker -B -Q core-worker` (an toàn cho staging 1 VPS đơn node; tách riêng `core-beat` nếu scale `core-worker > 1`) và dùng heartbeat file `/home/django/core-worker.heartbeat` (qua signal `worker_ready`/`worker_shutdown` trong `config/celery.py`) để healthcheck không gây spike CPU định kỳ;
 `core-consumer` dùng cùng profile/image pin của `core-service` với command
 `python manage.py consume_integration` để tiêu thụ `utask.integration.events` (giữ
 group/offset/retry/DLQ riêng) khi chọn adapter thật. Các phép kiểm tra liveness/heartbeat

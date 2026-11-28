@@ -12,7 +12,8 @@ app = Celery("core")
 app.config_from_object("django.conf:settings", namespace="CELERY")
 app.autodiscover_tasks()
 
-HEARTBEAT_FILE = Path(os.environ.get("CORE_WORKER_HEARTBEAT_FILE", "/tmp/core-worker.heartbeat"))
+DEFAULT_HEARTBEAT_FILE = Path.home() / "core-worker.heartbeat"
+HEARTBEAT_FILE = Path(os.environ.get("CORE_WORKER_HEARTBEAT_FILE", str(DEFAULT_HEARTBEAT_FILE)))
 HEARTBEAT_INTERVAL_SECONDS = float(os.environ.get("CORE_WORKER_HEARTBEAT_INTERVAL_SECONDS", "5"))
 
 _heartbeat_stop = threading.Event()

@@ -124,12 +124,114 @@ paths:
                       type: boolean
                     title:
                       type: string
+                      description: Tiêu đề thông báo một dòng (đã kèm mã công việc/dự án, không chứa ký tự xuống dòng).
                     body:
                       type: string
+                      description: Tóm tắt nội dung tiếng Việt có ngữ cảnh (người thao tác, dự án, trạng thái/độ ưu tiên/hạn chót hoặc trích dẫn bình luận đã lọc HTML), phân tách bằng xuống dòng `\n`.
                     target:
                       type: object
                       nullable: true
                       additionalProperties: true
+                    context:
+                      type: object
+                      nullable: true
+                      description: Ngữ cảnh có cấu trúc (tùy chọn, tương thích ngược v1) phục vụ render email giàu thông tin phía Notification Service; luôn là null khi eligible=false.
+                      properties:
+                        event_type:
+                          type: string
+                          enum:
+                          - task.assigned
+                          - task.transitioned
+                          - task.deadline.reminder
+                          - comment.mentions.added
+                          - teacher.feedback.added
+                        project:
+                          type: object
+                          required:
+                          - id
+                          - identifier
+                          - name
+                          properties:
+                            id: *id001
+                            identifier:
+                              type: string
+                            name:
+                              type: string
+                        actor:
+                          type: object
+                          nullable: true
+                          description: Người thực hiện hành động (null với nhắc hạn hệ thống hoặc tài khoản đã xóa).
+                          required:
+                          - user_id
+                          - display_name
+                          properties:
+                            user_id: *id001
+                            display_name:
+                              type: string
+                        task:
+                          type: object
+                          nullable: true
+                          required:
+                          - id
+                          - issue_key
+                          - title
+                          - type
+                          - priority
+                          - priority_label
+                          - state_name
+                          - state_group
+                          - due_date
+                          properties:
+                            id: *id001
+                            issue_key:
+                              type: string
+                            title:
+                              type: string
+                            type:
+                              type: string
+                              enum:
+                              - TASK
+                              - BUG
+                              - STORY
+                              - SUBTASK
+                            priority:
+                              type: string
+                              enum:
+                              - LOW
+                              - MEDIUM
+                              - HIGH
+                              - URGENT
+                            priority_label:
+                              type: string
+                            state_name:
+                              type: string
+                            state_group:
+                              type: string
+                            due_date:
+                              type: string
+                              format: date
+                              nullable: true
+                        comment:
+                          type: object
+                          nullable: true
+                          required:
+                          - id
+                          - excerpt
+                          - is_teacher_feedback
+                          - scope
+                          properties:
+                            id: *id001
+                            excerpt:
+                              type: string
+                              maxLength: 280
+                              description: Văn bản thuần đã làm sạch HTML, cắt tối đa 280 ký tự.
+                            is_teacher_feedback:
+                              type: boolean
+                            scope:
+                              type: string
+                              enum:
+                              - task
+                              - project
                 - type: object
                   required:
                   - results

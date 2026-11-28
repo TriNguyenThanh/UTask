@@ -11,9 +11,9 @@ schema trong tài liệu service và không tạo hợp đồng giả.
   **Đã triển khai phía producer outbox/publisher, flag mặc định tắt**;
   consumer Work thật chưa nghiệm thu. Topic `utask.integration.events`, key Project ID; Work là consumer
   đầu tiên. Event không cấp quyền hoặc tự xác nhận Task link. Quy tắc outbox,
-  chống lặp, version và ACL tại [ADR-003](../../docs/adr/003-integration-auth-and-contracts.md);
+  chống lặp, version và ACL tại [ADR-003](../../docs/system/adr/003-integration-auth-and-contracts.md);
   ranh giới Work/AI và thứ tự rollout tại
-  [ADR-005](../../docs/adr/005-integration-work-ai-contracts.md).
+  [ADR-005](../../docs/system/adr/005-integration-work-ai-contracts.md).
 
 ## Hợp đồng thiết kế trước baseline mới
 
@@ -32,7 +32,8 @@ Schema v1 theo producer hiện hành, envelope `data`; Notification validate tr�
 
 - [Kích hoạt](identity.activation.requested.v1.json),
   [nhập sinh viên](identity.student.imported.v1.json),
-  [đặt lại mật khẩu](identity.password_reset.requested.v1.json).
+  [đặt lại mật khẩu](identity.password_reset.requested.v1.json),
+  [đổi email](identity.email_change.requested.v1.json) *(producer Core đã phát; chờ Team Notification bổ sung consumer/handler)*.
 - [Giao task](task.assigned.v1.json),
   [nhắc hạn](task.deadline.reminder.v1.json),
   [nhắc tên](comment.mentions.added.v1.json),

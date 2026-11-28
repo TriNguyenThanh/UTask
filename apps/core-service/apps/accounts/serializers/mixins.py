@@ -12,6 +12,6 @@ class StrictInputMixin:
         unknown = set(data) - set(self.fields)
         if unknown:
             raise serializers.ValidationError(
-                {name: "Trường này không được phép gửi." for name in sorted(unknown)}
+                dict.fromkeys(sorted(unknown), "Trường này không được phép gửi.")
             )
         return super().to_internal_value(data)

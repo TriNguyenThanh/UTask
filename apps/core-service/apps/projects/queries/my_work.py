@@ -8,7 +8,7 @@ from django.db.models.functions import Coalesce
 from apps.projects.metrics import FORMULA_VERSION, TERMINAL_GROUPS
 from apps.projects.models import ProjectMember
 from apps.tasks.models import Task
-from apps.tasks.my_work_queries import (
+from apps.tasks.queries.my_work import (
     TASK_CARD_COLUMNS,
     assigned_tasks_queryset,
     business_today,
