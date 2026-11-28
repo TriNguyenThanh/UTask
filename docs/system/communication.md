@@ -46,15 +46,18 @@ contract từng service; các URL ví dụ trong baseline không xác nhận end
 
 Job dài có thể trả ID/status để client GET hoặc dùng SSE/WebSocket khi đã
 thiết kế kênh đó. Kafka không tự trả thêm HTTP response cho client sau `202`.
-AI v1 hiện quy định ngưỡng chờ và polling riêng trong
-[API AI](../ai-service/api.md); baseline không chốt các ngưỡng này.
+AI v1 quy định ngưỡng chờ và polling trong
+[vòng đời request](../ai-service/request-lifecycle.md); baseline không chốt
+các ngưỡng này.
 
 AI API lưu request và ý định giao job trước khi xác nhận đã nhận job; dispatcher
-giao task qua Redis tới Celery worker của AI. Worker lưu kết quả qua application/
-repository vào PostgreSQL của AI, API đọc persistence để trả cho client.
+giao task qua Redis tới Celery worker của AI. Worker bàn giao kết quả qua
+completion inbox trong PostgreSQL AI; API tiếp nhận và đọc persistence để trả
+cho client.
 Không cần event Kafka về API process để cập nhật kết quả. Kênh SSE/WebSocket
 nếu được bổ sung vẫn phải cho phép client đọc lại trạng thái qua API.
-Xem [pipeline AI](../ai-service/architecture.md) và
+Xem [pipeline AI](../ai-service/architecture.md),
+[vòng đời request](../ai-service/request-lifecycle.md) và
 [ADR-002](adr/002-ai-request-pipeline.md).
 
 ## Tin cậy và xử lý lặp

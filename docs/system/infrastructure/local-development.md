@@ -92,13 +92,13 @@ migration lần nữa; Django bỏ qua migration đã áp dụng.
 Integration và Notification có profile riêng; việc khai báo profile không có
 nghĩa service tự khởi động. AI Service nằm trong profile `ai-service`; khi
 kết nối Work thật, cấu hình caller key và URL map cho cả hai service. Xem
-[hướng dẫn cấu hình và triển khai AI](../../ai-service/deployment-and-service-integration.md).
+[hướng dẫn kết nối AI với các service](../../ai-service/service-integration.md).
 Các profile AI/Integration không cần cho lệnh khởi động Identity–Classroom–Work.
 
 ## Chạy riêng pipeline AI từ root
 
 Điền `AI_DB_NAME`, `AI_DATABASE_URL`, `AI_BROKER_URL`, key AI→Identity/Work và cấu hình LLM trong
-`.env` theo [hướng dẫn cấu hình AI](../../ai-service/deployment-and-service-integration.md).
+`.env` theo [hướng dẫn kết nối AI với các service](../../ai-service/service-integration.md).
 Hai URL kết nối là bắt buộc; Compose không tự chọn theo stack. Mẫu root dùng
 database AI trên `postgres:5432` và broker `redis://redis:6379/1`.
 Tên database trong URL phải khớp `AI_DB_NAME`. Local đặt rõ
@@ -120,8 +120,8 @@ thành công thì API mới khởi động. Worker và dispatcher đợi API hea
 chạy migration. Không có container `ai-migrate`. Các process AI dùng chung image;
 worker local dùng concurrency 2. API vẫn mang tên `ai-service` để Nginx định tuyến.
 Lệnh chạy riêng trên chưa khởi động Nginx và không publish cổng API; kiểm tra
-bằng `exec` như trên. Nếu cần gọi API trực tiếp từ host, dùng
-[Compose riêng AI](../../ai-service/README.md#chạy-bằng-compose-riêng-của-ai).
+bằng `exec` như trên. Muốn truy cập API từ host, bật cấu hình Compose standalone
+của AI Service trong `apps/ai-service/compose.yaml`.
 
 AI dùng database riêng `AI_DB_NAME` (mặc định `ai_context_db`) trên container
 PostgreSQL 16 chung, dùng `POSTGRES_USER`/`POSTGRES_PASSWORD` hiện có. Script

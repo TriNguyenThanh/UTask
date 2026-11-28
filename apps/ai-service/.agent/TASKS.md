@@ -177,7 +177,7 @@ code trong `apps/ai-service/**`, agent phải cập nhật file này trong cùng
 - `tests/test_work_context_contract.py` kiểm cả Bearer và caller key trên ba
   operation nội bộ, trạng thái `implemented` và không còn ngoại lệ key-optional.
   Không đổi permission provider hoặc mặc định cấu hình gửi key của AI.
-- Đồng bộ `docs/ai-service/code-map.md`: nối Work phải bật gửi service key;
+- Đồng bộ tài liệu AI Service: nối Work phải bật gửi service key;
   source/test mock không thay bằng chứng phân quyền runtime.
 - Đã tái hiện assertion cũ thất bại; toàn module contract Work đạt sau sửa.
   Deterministic evaluation đạt **30 ca**, tạo được JSON/JUnit report; Ruff

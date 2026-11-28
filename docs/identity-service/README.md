@@ -206,7 +206,7 @@ Với AI, Identity cần entry caller `ai` trong `IDENTITY_SERVICE_KEYS`; giá t
 phải khớp `AI_IDENTITY_SERVICE_KEY`. AI dùng `IDENTITY_JWT_ISSUER` và
 `IDENTITY_JWT_AUDIENCE` để xác minh token, rồi gọi JWKS và session-status qua
 DNS nội bộ. Hướng dẫn ghép các biến và triển khai liên service nằm trong
-[cấu hình và triển khai AI Service](../ai-service/deployment-and-service-integration.md).
+[cấu hình và triển khai AI Service](../ai-service/service-integration.md).
 
 Web nhận refresh qua cookie HttpOnly/Secure/SameSite=Lax, path `/api/auth`.
 Mutation dùng cookie phải qua CSRF/Origin của Django; cookie và body khác nhau trả400.
@@ -317,7 +317,7 @@ và hooks thư viện; `messaging` ghi event/mã hóa mail; `common` xử lý re
 Kiểm thử bao phủ register→activate→login→me→refresh→logout, recovery/change password,
 quyền, lockout, replay/concurrency và rollback. Unit không cần DB; integration dùng
 PostgreSQL/Redis kiểm thử riêng. Lệnh và ma trận ở
-[đặc tả kiểm thử](testing-specification.md#5-chạy-test-bằng-pytest).
+[đặc tả kiểm thử](testing-specification.md#chạy-kiểm-tra).
 
 Tài liệu chi tiết: [API](api-specification.md),
 [ERD](diagram/erd.md),

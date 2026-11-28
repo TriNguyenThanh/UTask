@@ -43,18 +43,17 @@ snapshot/projection ở AI, dữ liệu đó phục vụ phân tích và audit, 
 thế dữ liệu nguồn hay bằng chứng phân quyền. Chỉ số tiến độ được Work tính
 bằng quy tắc; AI có thể giải thích nhưng không quyết định giá trị nguồn.
 
-Schema job, result, context và retention chi tiết nằm tại
-[ERD AI](../ai-service/erd.md); chưa có migration hoặc database client.
-Không coi toàn bộ các bảng projection cũ là bắt buộc nếu internal API đã đáp
-ứng use case.
+AI sở hữu request, delivery, kết quả, completion inbox và dead-letter trong
+database riêng của service. Các migration và vòng đời dữ liệu được mô tả trong
+[vòng đời request AI](../ai-service/request-lifecycle.md); AI không đọc database
+Work hoặc Integration.
 
 Trong [pipeline AI đã chốt](../ai-service/architecture.md), API và Celery
 worker thuộc cùng AI Service nên dùng chung PostgreSQL của AI qua repository.
 Persistence AI giữ request, idempotency, ý định giao job, trạng thái và kết
-quả; Redis là broker, không thay thế bản ghi bền vững. Worker lưu kết quả,
-API kiểm tra ownership và đọc lại cho client. Outbox event kết quả chỉ thêm
-khi có contract; projection context vẫn tùy use case. Schema giao job,
-phục hồi worker và dead-letter cần thiết kế trước migration.
+quả; Redis là broker, không thay thế bản ghi bền vững. Worker bàn giao kết quả
+qua completion inbox; API tiếp nhận để cập nhật trạng thái cuối và kiểm tra
+ownership khi client đọc. Outbox event kết quả chỉ thêm khi có contract.
 
 ## Hiện trạng hạ tầng
 

@@ -64,13 +64,13 @@ AI requests are processed through a bounded workflow with output validation and 
 
 > **User review:** AI produces proposals for users to review. Applying confirmed changes belongs to the service that owns the data, which must check permissions and business rules.
 
-See the [AI Service documentation](docs/ai-service/README.md) for setup and API scope, and the [code map](docs/ai-service/code-map.md) for implementation details and verification limits.
+See the [AI Service documentation](docs/ai-service/README.md) for architecture, service connections, and request processing.
 
 ---
 
 ## Technology Stack
 
-React and the AI Service dependencies are present in the repository. The remaining platform choices follow the [architecture baseline](docs/architecture/README.md).
+React and the AI Service dependencies are present in the repository. The remaining platform choices follow the [architecture baseline](docs/system/architecture-baseline.md).
 
 | Layer               | Technology                              | Scope                          |
 | ------------------- | --------------------------------------- | ------------------------------ |
@@ -146,15 +146,14 @@ Start with the [documentation overview](docs/system/README.md). Detailed develop
 
 | Resource                                             | Purpose                                        |
 | ---------------------------------------------------- | ---------------------------------------------- |
-| [Architecture Baseline](docs/architecture/README.md) | Technology choices and target service design   |
+| [Architecture Baseline](docs/system/architecture-baseline.md) | Technology choices and target service design |
 | [Development Guide](docs/system/development.md)      | Repository conventions and verification        |
 | [Web Application](apps/web/README.md)                | Frontend setup and local commands              |
-| [AI Service](docs/ai-service/README.md)              | Configuration, local stack, and quality checks |
-| [AI Implementation Map](docs/ai-service/code-map.md) | Source locations and integration limits        |
-| [Infrastructure](docs/infrastructure/README.md)      | Environment, storage, messaging, and CI/CD     |
-| [Architecture Decisions](docs/adr/README.md)         | Recorded decisions and changes to the baseline |
+| [AI Service](docs/ai-service/README.md)              | Architecture, integrations, and request lifecycle |
+| [Infrastructure](docs/system/infrastructure/README.md) | Environment, storage, messaging, and CI/CD |
+| [Architecture Decisions](docs/system/adr/README.md) | Recorded decisions and changes to the baseline |
 
-Use the [local development guide](docs/infrastructure/local-development.md) for the default Identity–Classroom–Work stack and its environment prerequisites. Those three API containers apply database migrations at startup; Docker builds only prepare images. The Web app has separate setup instructions, and AI/other optional services require their documented profiles and configuration.
+Use the [local development guide](docs/system/infrastructure/local-development.md) for the default Identity–Classroom–Work stack and its environment prerequisites. Those three API containers apply database migrations at startup; Docker builds only prepare images. The Web app has separate setup instructions, and AI/other optional services require their documented profiles and configuration.
 
 ---
 

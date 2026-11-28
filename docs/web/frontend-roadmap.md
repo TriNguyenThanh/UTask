@@ -715,7 +715,7 @@ cần kiểm tra lại trước khi lập kế hoạch chi tiết.
   ([ai-service.env](../../infra/env/ai-service.env)).
 - Lỗi dạng `{"error": {...}}` riêng; context URL để trống.
 - Hợp đồng [ai-service-v1.yaml](../../contracts/api/ai-service-v1.yaml)
-  (`partially-implemented`); tài liệu [docs/ai-service/api.md](../ai-service/api.md).
+  (`partially-implemented`); contract chuẩn là [AI Service v1](../../contracts/api/ai-service-v1.yaml).
 
 ### A.3 Classroom, Integration, Notification
 

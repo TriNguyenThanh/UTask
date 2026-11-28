@@ -554,8 +554,8 @@ AI lấy JWKS trực tiếp từ `AI_IDENTITY_BASE_URL` cộng `/.well-known/jwk
 như Work; không cấu hình PEM hay URL JWKS riêng.
 Khi kết nối Work thật, cấu hình `AI_WORK_SERVICE_AUTH_ENABLED=true` và key
 khớp `WORK_SERVICE_KEYS.ai`; Work provider yêu cầu cả Bearer actor và service
-key. Tài liệu chi tiết về các service, URL map và rollout nằm trong
-[hướng dẫn cấu hình AI](../../ai-service/deployment-and-service-integration.md).
+key. Ranh giới giao tiếp giữa AI và các service nằm trong
+[tài liệu kết nối AI](../../ai-service/service-integration.md).
 Healthcheck chỉ chứng minh process healthy, không xác minh quyền/context hoặc
 LLM end-to-end.
 
@@ -563,8 +563,7 @@ LLM end-to-end.
 dispatcher; kiểm tra liveness chưa chứng minh dispatcher đã phát job. Probe gateway
 cuối workflow kiểm tra các path health của service đang bật; AI nội bộ không có path
 gateway để probe. CI chạy deterministic evaluation bằng doubles/fake; live evaluation
-có thể chạy thủ công theo [hướng dẫn AI](../../ai-service/production-readiness.md#evaluation-và-gate-phát-hành),
-không phải bước phát hành và không cần `EVAL_AI_*` trên VPS. CI không xác nhận LLM
-thật hoặc domain production. Triển
+có thể chạy thủ công, không phải bước phát hành và không cần `EVAL_AI_*` trên
+VPS. CI không xác nhận LLM thật hoặc domain production. Triển
 khai trên GitHub/VPS **Chưa xác minh**; thay đổi này không bảo đảm zero downtime
 hoặc rollback database tự động.

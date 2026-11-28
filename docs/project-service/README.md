@@ -55,7 +55,8 @@ resolve Project từ target, tính tiến độ bằng quy tắc và kiểm quy�
 Đội Work triển khai theo
 [hướng dẫn cung cấp context cho AI](ai-service-integration-guide.md): thứ tự
 công việc, ba API, mapping dữ liệu, cấu hình key và tiêu chí nghiệm thu.
-Xem [điều kiện tích hợp AI](../ai-service/production-readiness.md).
+Xem [cách AI kết nối Work](../ai-service/service-integration.md) và
+[checkpoint AI](../ai-service/checkpoint.md) để biết tình trạng nghiệm thu.
 
 Thay đổi nghiệp vụ được lưu cùng outbox, publisher Celery gửi event Kafka
 sau commit. Job nội bộ như deadline scan dùng Celery + Redis thuộc Work.

@@ -13,7 +13,8 @@ Nguồn chuẩn cho path, schema và mã lỗi là
 [contract Work](../../contracts/api/work-service.yaml) tham chiếu. Khi có khác
 biệt, sửa đồng bộ contract, consumer, provider và test; không tự thêm trường
 vào response. Xem thêm [ADR-005](../system/adr/005-integration-work-ai-contracts.md)
-và [điều kiện phát hành AI](../ai-service/production-readiness.md).
+và [checkpoint AI](../ai-service/checkpoint.md) để biết phần runtime còn phải
+nghiệm thu.
 
 Checklist triển khai, vị trí sửa và cách kiểm thử nằm trong
 [kế hoạch context Work–AI](ai-context-implementation-plan.md). Kế hoạch này ghi
@@ -305,7 +306,7 @@ Provider phải lọc PII/secret, không dựa hoàn toàn vào bộ lọc promp
 
 Hướng dẫn cấu hình end-to-end, file Compose, Identity key, thứ tự rollout và
 giới hạn xác minh được tập trung tại
-[cấu hình và triển khai AI Service](../ai-service/deployment-and-service-integration.md).
+[cấu hình và triển khai AI Service](../ai-service/service-integration.md).
 Phần dưới đây giữ contract và map chi tiết riêng của Work.
 
 `WORK_SERVICE_KEYS` **đã được Work đọc trong settings**, map caller sang danh
@@ -407,8 +408,8 @@ Checklist nghiệm thu liên service:
    ba intent, partial, missing, stale và deny; không chỉ gọi health endpoint.
 3. Nếu bật GitHub: có connection/consent hợp lệ, kiểm tra connected/partial/
    missing/stale/deny; xác nhận Sprint risk không gọi Integration.
-4. Chạy evaluation/release gate trong
-   [production readiness](../ai-service/production-readiness.md), lưu báo cáo;
+4. Chạy evaluation/release gate theo quy trình phát hành đã chọn và lưu báo cáo;
+   đối chiếu tình trạng runtime trong [checkpoint AI](../ai-service/checkpoint.md);
    chỉ đổi trạng thái tài liệu sang **Đã triển khai** cho phần đã có bằng chứng.
 
 Provider Work đã có; khi môi trường chưa đủ key/URL/dependency thật thì giữ

@@ -72,13 +72,13 @@ User xác nhận proposal → Work: kiểm tra quyền + business rule → áp d
 Context nội bộ được lọc/tổng hợp trước khi đưa cho agent. Snapshot hoặc
 projection qua Kafka có thể bổ sung khi cần; AI không đọc database service khác.
 
-Pipeline này đã được chọn cho thiết kế AI, **chưa triển khai**. API và worker
-cùng thuộc AI Service, dùng chung persistence; worker không phải service mới
-và không cần phát event về API process để lưu kết quả. POST chờ tối đa 10 giây:
-thành công trả `200`, chưa xong trả `202`; workflow có hard timeout 30 giây.
-MVP dùng polling. Số worker/concurrency và SSE/WebSocket chưa chốt. Chi tiết
-nằm trong [pipeline AI](../ai-service/architecture.md),
-[API AI](../ai-service/api.md) và [ADR-002](adr/002-ai-request-pipeline.md).
+API và worker thuộc cùng AI Service, dùng chung persistence; worker bàn giao
+completion qua inbox PostgreSQL để API chốt trạng thái. POST chờ tối đa 10
+giây: hoàn tất thì trả `200`, còn xử lý thì trả `202`; client đọc kết quả qua
+polling. Workflow có deadline tối đa 300 giây. Chi tiết nằm trong
+[kiến trúc AI](../ai-service/architecture.md),
+[vòng đời request](../ai-service/request-lifecycle.md) và
+[ADR-002](adr/002-ai-request-pipeline.md).
 
 Kafka consumer của AI có thể nhận event Work/Integration để cập nhật context
 hoặc tạo job qua application và dispatcher khi có use case/contract; agent

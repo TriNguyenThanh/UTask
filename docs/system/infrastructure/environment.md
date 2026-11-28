@@ -161,8 +161,7 @@ URL, còn `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` cấp cho PostgreS
 standalone qua `infra/env/database.env`. Khi dùng volume cũ, giữ nguyên các giá
 trị PostgreSQL đã khởi tạo. CI/CD tiếp tục dùng
 `infra/env/*.env`, không upload `.env` root. Xem
-[cấu hình AI](../../ai-service/README.md#cấu-hình) và
-[mock data](../../ai-service/mock-data.md).
+[cách AI kết nối service](../../ai-service/service-integration.md).
 
 Không ghi bí mật thật vào các tệp được theo dõi trong Git. Tạo `.env` cục bộ
 theo mẫu repository rồi kiểm tra cấu hình Compose:
@@ -461,13 +460,15 @@ dispatcher và beat dùng chung environment. Compose vẫn render được khi
 không bật AI mà thiếu secret; khi bật AI phải điền đủ trước khi chạy
 migration/khởi động. Kiểm thử mock và render Compose không thay thế kiểm
 tra phiên Identity hoặc quyền domain thật. Bảng URL/key và thứ tự rollout nằm
-trong [hướng dẫn cấu hình, triển khai AI](../../ai-service/deployment-and-service-integration.md).
+trong [hướng dẫn kết nối AI với các service](../../ai-service/service-integration.md).
 
-LLM cần model/base URL/key và REST adapter cần URL quyền/context thật. Xem [cấu hình AI](../../ai-service/README.md#cấu-hình).
+LLM cần model/base URL/key và REST adapter cần URL quyền/context thật. Xem
+[cách AI kết nối service](../../ai-service/service-integration.md).
 Đừng dùng endpoint proxy development trong staging nếu chưa chủ động cấu hình.
 Các biến `EVAL_AI_*` và `EVAL_EXPECTED_MODEL` trong mẫu root chỉ dành cho
 evaluation live thủ công tùy chọn; deploy staging không đọc hoặc yêu cầu chúng.
-Xem [hướng dẫn evaluation AI](../../ai-service/production-readiness.md#evaluation-và-gate-phát-hành).
+Evaluation live là thao tác thủ công tùy chọn; deploy staging không yêu cầu
+biến `EVAL_AI_*`.
 
 Không truyền toàn bộ `.env` chung vào container. Đổi password `.env` không tự
 thay password role đã lưu trong volume PostgreSQL. Redis DB1 là broker AI;

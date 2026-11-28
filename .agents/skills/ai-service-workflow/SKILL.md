@@ -13,11 +13,9 @@ Apply progressive disclosure. First read:
 - `docs/ai-service/README.md` — task-to-document router;
 - `apps/ai-service/AGENTS.md` — repository rules and validation requirements.
 
-Then read only the documents and sections selected by
-`references/document-routing.md`. Do not load all AI Service documents by
-default. For example, an API-only task normally needs `docs/ai-service/api.md`
-and the relevant boundary/request section of `architecture.md`; it does not
-need the full `workflow.md` or `erd.md`.
+Then read only the documents selected by `references/document-routing.md`. The
+AI Service has four canonical documents: architecture, service integration,
+request lifecycle, and checkpoint. Do not load all documents by default.
 
 ## Phase-1 boundary
 
@@ -31,11 +29,11 @@ Other intents are phase 2 unless the user explicitly changes the scope.
 
 ## Required architecture
 
-When the task touches agent runtime, read the relevant sections of
-`docs/ai-service/workflow.md` before editing. When it touches persistence or
-context projection, read `docs/ai-service/erd.md`; when it touches transport or
-response schema, read `docs/ai-service/api.md`. Use `code-map.md` only to locate
-implementation or verify current entry points.
+When a task touches architecture, integration, or request processing, read the
+corresponding canonical document. API schemas are owned by the contracts under
+`contracts/api/`; persistence and completion behavior are described in
+`docs/ai-service/request-lifecycle.md`. Use source code to verify current
+implementation locations and behavior.
 
 Keep the dependency direction:
 

@@ -101,16 +101,17 @@ cùng bản ghi chờ giao job trong một transaction của PostgreSQL AI. Disp
 process dừng giữa chừng, bản ghi bền vững cho phép giao lại. Không xác nhận
 đã nhận job trước khi lưu thành công.
 
-Task có thể được giao nhiều lần. Application phải kiểm soát quyền xử lý một
-job, phục hồi khi worker chết, bỏ qua request đã kết thúc và ngăn worker cũ
-ghi đè kết quả. Kiểm tra idempotency ở API không thay thế kiểm tra ở worker.
-Worker lưu kết quả qua repository vào AI DB; API đọc cùng persistence.
+Task có thể được giao nhiều lần. Application kiểm soát quyền xử lý, phục hồi
+khi worker chết, bỏ qua request đã kết thúc và ngăn worker cũ ghi đè kết quả.
+Kiểm tra idempotency ở API không thay thế kiểm tra ở worker. Worker bàn giao
+kết quả vào completion inbox; API tiếp nhận và cập nhật trạng thái cuối trong
+cùng AI database.
 
 Khi Kafka consumer tạo job, cần lưu dấu chống trùng event cùng job/ý định giao
 job một cách nhất quán trước khi commit offset. Chỉ commit offset sau khi
 bàn giao bền vững; không coi gửi Redis thành công là bằng chứng đã có kết quả.
-Tên bảng, cơ chế nhận quyền xử lý, lịch dispatcher và phục hồi cần thiết kế
-trước runtime; xem [yêu cầu persistence AI](../../ai-service/erd.md).
+Tên bảng, cơ chế claim và phục hồi completion được mô tả trong
+[vòng đời request AI](../../ai-service/request-lifecycle.md).
 
 ### Phân loại retry và dead-letter
 
@@ -134,7 +135,7 @@ trước runtime; xem [yêu cầu persistence AI](../../ai-service/erd.md).
 Job dài có thể dùng `202` kèm ID và endpoint xem trạng thái. Nếu chọn polling,
 client gửi GET mới để lấy kết quả; nếu cần chủ động thông báo, phải thiết kế
 SSE/WebSocket riêng. Kafka không tự gửi response HTTP thứ hai cho request
-đã kết thúc. Hành vi cụ thể của AI v1 nằm trong [API AI](../../ai-service/api.md).
+đã kết thúc. Hành vi cụ thể của AI v1 nằm trong [API AI](../../ai-service/request-lifecycle.md).
 
 AI MVP dùng polling; POST vẫn chờ tối đa 10 giây và trả `200` khi thành công
 hoặc `202` nếu chưa hoàn tất. API chờ kết quả từ persistence, không chờ Kafka

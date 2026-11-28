@@ -6,8 +6,9 @@ E2E AI → Integration → Work/GitHub với credential staging **Chưa xác min
 provider authorize Work đã có source/config/test. Contract chuẩn là
 [Integration Service v1](../../contracts/api/integration-service-v1.yaml).
 
-Hướng dẫn end-to-end về cấu hình secret, URL map, Compose và rollout nằm trong
-[cấu hình và triển khai AI Service](../ai-service/deployment-and-service-integration.md).
+Boundary giao tiếp AI–Integration được tóm tắt tại
+[kết nối AI với các service](../ai-service/service-integration.md). Cấu hình
+Integration và rollout thuộc tài liệu Integration này.
 
 ## Phạm vi và luồng
 
@@ -102,21 +103,22 @@ Unit test adapter cần bao phủ tối thiểu:
 `INTEGRATION_AI_CONTEXT_ENABLED=true`, caller `ai` trong
 `INTEGRATION_SERVICE_KEYS` và key Integration→Work hợp lệ. GitHub App cần được
 cấu hình riêng; Work cần caller `integration` và luồng kết nối repository được
-bật nếu chưa có mapping. Xem bảng key end-to-end ở tài liệu cấu hình AI.
+bật nếu chưa có mapping. Xem [cấu hình biến môi trường AI](../system/infrastructure/environment.md#cấu-hình-ai-trong-compose-root)
+để kiểm tra các key của từng kết nối.
 
 Rollout theo thứ tự: đối chiếu schema response với contract hiện hành;
 cấu hình secret và URL cho các process AI ở staging; xác
 minh quyền allow/deny, partial, stale và missing với Integration thật; sau đó
 mới bật cho workflow cần `github_activity`. Source/test adapter đã có trong
 `test_context.py` và `test_context_contract.py`; test transport fake không
-chứng minh request production. Gate live và fixture staging xem
-[điều kiện phát hành AI](../ai-service/production-readiness.md).
+chứng minh request production. Tình trạng runtime gần nhất được ghi trong
+[checkpoint AI](../ai-service/checkpoint.md).
 Không coi fixture `MOCK_TEST` là
 bằng chứng Integration hoặc GitHub thật hoạt động.
 
 ## Tham chiếu
 
-- [API và context boundary của AI](../ai-service/api.md#8-context-và-tính-đúng-đắn)
-- [Context Tool Pool](../ai-service/workflow.md#4-context-tool-pool)
+- [Giao tiếp AI với các service](../ai-service/service-integration.md#dữ-liệu-và-lỗi-giao-tiếp)
+- [Context Layer và domain tools](../ai-service/architecture.md#workflow-và-context-layer)
 - [Adapter HTTP hiện tại](../../apps/ai-service/src/infrastructure/context_http.py)
 - [Mô hình ContextDocument](../../apps/ai-service/src/models/context.py)
