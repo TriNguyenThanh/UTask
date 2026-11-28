@@ -85,7 +85,6 @@ class IdentityPasswordSetSerializer(StrictInputMixin, serializers.Serializer):
 
     def validate(self, attrs):
         if attrs["new_password1"] != attrs["new_password2"]:
-            raise serializers.ValidationError(
-                {"new_password2": "Hai mật khẩu mới không trùng khớp."}
-            )
+            mismatch_error = ["Hai mật khẩu mới không trùng khớp."]
+            raise serializers.ValidationError({"new_password2": mismatch_error})
         return attrs

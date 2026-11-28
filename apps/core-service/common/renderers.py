@@ -9,19 +9,21 @@ from common.serializers import ResponseEnvelopeSerializer
 
 ENVELOPE_FIELDS = frozenset(ResponseEnvelopeSerializer().fields)
 
-LIBRARY_RESPONSE_MESSAGES = {
-    "Password reset e-mail has been sent.": (
-        "Nếu tài khoản đủ điều kiện, hướng dẫn đặt lại mật khẩu đã được đưa vào hàng đợi."
+_LIBRARY_RESPONSE_PAIRS: tuple[tuple[str, str], ...] = (
+    (
+        "Password reset e-mail has been sent.",
+        "Nếu tài khoản đủ điều kiện, hướng dẫn đặt lại mật khẩu đã được đưa vào hàng đợi.",
     ),
-    "Password has been reset with the new password.": "Đặt lại mật khẩu thành công.",
-    "New password has been saved.": "Đổi mật khẩu thành công. Vui lòng đăng nhập lại.",
-    "Successfully logged out.": "Đăng xuất thành công.",
-    "Verification e-mail sent.": "Hướng dẫn xác minh email đã được đưa vào hàng đợi.",
-    "ok": "Thao tác thành công.",
-    "An error has occurred.": "Không thể hoàn tất yêu cầu.",
-    "Refresh token was not included in cookie data.": "Thiếu thông tin phiên đăng nhập.",
-    "Refresh token was not included in request data.": "Thiếu thông tin phiên đăng nhập.",
-}
+    ("Password has been reset with the new password.", "Đặt lại mật khẩu thành công."),
+    ("New password has been saved.", "Đổi mật khẩu thành công. Vui lòng đăng nhập lại."),
+    ("Successfully logged out.", "Đăng xuất thành công."),
+    ("Verification e-mail sent.", "Hướng dẫn xác minh email đã được đưa vào hàng đợi."),
+    ("ok", "Thao tác thành công."),
+    ("An error has occurred.", "Không thể hoàn tất yêu cầu."),
+    ("Refresh token was not included in cookie data.", "Thiếu thông tin phiên đăng nhập."),
+    ("Refresh token was not included in request data.", "Thiếu thông tin phiên đăng nhập."),
+)
+LIBRARY_RESPONSE_MESSAGES = dict(_LIBRARY_RESPONSE_PAIRS)
 
 
 class EnvelopeJSONRenderer(JSONRenderer):

@@ -38,40 +38,48 @@ AUTHENTICATION_MESSAGES = {
     "TOKEN_REVOKED": "Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại.",
 }
 
-VALIDATION_ISSUE_TRANSLATIONS = {
-    "This field is required.": "Trường này là bắt buộc.",
-    "This field may not be blank.": "Trường này không được để trống.",
-    "This field may not be null.": "Trường này không được để trống.",
-    "A valid number is required.": "Giá trị phải là số hợp lệ.",
-    "A valid integer is required.": "Giá trị phải là số nguyên hợp lệ.",
-    "Enter a valid URL.": "Đường dẫn liên kết không hợp lệ.",
-    "Must be a valid UUID.": "Mã định danh không hợp lệ.",
-    "Must be a valid boolean.": "Giá trị phải là kiểu logic (đúng/sai) hợp lệ.",
-    "Not a valid string.": "Giá trị phải là chuỗi ký tự hợp lệ.",
-    "This dictionary may not be empty.": "Dữ liệu không được để trống.",
-    "This selection may not be empty.": "Lựa chọn không được để trống.",
-    "This value does not match the required pattern.": "Giá trị không đúng định dạng yêu cầu.",
-    "Null characters are not allowed.": "Giá trị chứa ký tự không hợp lệ.",
-    "Surrogate characters are not allowed: U+{code_point:X}.": "Giá trị chứa ký tự không hợp lệ.",
-    "User is already registered with this e-mail address.": (
-        "Email đã được sử dụng để đăng ký tài khoản."
+_VALIDATION_ISSUE_PAIRS: tuple[tuple[str, str], ...] = (
+    ("This field is required.", "Trường này là bắt buộc."),
+    ("This field may not be blank.", "Trường này không được để trống."),
+    ("This field may not be null.", "Trường này không được để trống."),
+    ("A valid number is required.", "Giá trị phải là số hợp lệ."),
+    ("A valid integer is required.", "Giá trị phải là số nguyên hợp lệ."),
+    ("Enter a valid URL.", "Đường dẫn liên kết không hợp lệ."),
+    ("Must be a valid UUID.", "Mã định danh không hợp lệ."),
+    ("Must be a valid boolean.", "Giá trị phải là kiểu logic (đúng/sai) hợp lệ."),
+    ("Not a valid string.", "Giá trị phải là chuỗi ký tự hợp lệ."),
+    ("This dictionary may not be empty.", "Dữ liệu không được để trống."),
+    ("This selection may not be empty.", "Lựa chọn không được để trống."),
+    ("This value does not match the required pattern.", "Giá trị không đúng định dạng yêu cầu."),
+    ("Null characters are not allowed.", "Giá trị chứa ký tự không hợp lệ."),
+    (
+        "Surrogate characters are not allowed: U+{code_point:X}.",
+        "Giá trị chứa ký tự không hợp lệ.",
     ),
-    "A user is already registered with this e-mail address.": (
-        "Email đã được sử dụng để đăng ký tài khoản."
+    (
+        "User is already registered with this e-mail address.",
+        "Email đã được sử dụng để đăng ký tài khoản.",
     ),
-    "Invalid value": "Giá trị không hợp lệ.",
-    "Your old password was entered incorrectly. Please enter it again.": (
-        "Mật khẩu hiện tại không đúng. Vui lòng nhập lại."
+    (
+        "A user is already registered with this e-mail address.",
+        "Email đã được sử dụng để đăng ký tài khoản.",
     ),
-    "E-mail is not verified.": "Email chưa được xác minh.",
-    "User account is disabled.": "Tài khoản không còn hoạt động.",
-    "Unable to log in with provided credentials.": "Thông tin đăng nhập không đúng.",
-    'Must include "email" and "password".': "Cần nhập email và mật khẩu.",
-    'Must include "username" and "password".': "Cần nhập tên đăng nhập và mật khẩu.",
-    'Must include either "username" or "email" and "password".': (
-        "Cần nhập email hoặc tên đăng nhập cùng mật khẩu."
+    ("Invalid value", "Giá trị không hợp lệ."),
+    (
+        "Your old password was entered incorrectly. Please enter it again.",
+        "Mật khẩu hiện tại không đúng. Vui lòng nhập lại.",
     ),
-}
+    ("E-mail is not verified.", "Email chưa được xác minh."),
+    ("User account is disabled.", "Tài khoản không còn hoạt động."),
+    ("Unable to log in with provided credentials.", "Thông tin đăng nhập không đúng."),
+    ('Must include "email" and "password".', "Cần nhập email và mật khẩu."),
+    ('Must include "username" and "password".', "Cần nhập tên đăng nhập và mật khẩu."),
+    (
+        'Must include either "username" or "email" and "password".',
+        "Cần nhập email hoặc tên đăng nhập cùng mật khẩu.",
+    ),
+)
+VALIDATION_ISSUE_TRANSLATIONS = dict(_VALIDATION_ISSUE_PAIRS)
 
 
 def format_validation_issue(value: Any) -> str:

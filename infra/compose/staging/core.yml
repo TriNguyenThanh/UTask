@@ -74,7 +74,7 @@ services:
     x-deploy: &core_worker
       role: worker
       application: core-service
-    command: ["celery", "-A", "config", "worker", "-B", "-Q", "core-worker", "--concurrency=1", "--schedule=/tmp/core-celerybeat"]
+    command: ["celery", "-A", "config", "worker", "-B", "-Q", "core-worker", "--concurrency=1", "--schedule=/home/django/core-celerybeat"]
     deploy:
       resources:
         limits:
@@ -87,7 +87,7 @@ services:
         condition: service_healthy
         required: false
     healthcheck:
-      test: ["CMD", "python", "-c", "import time; from pathlib import Path; assert (time.time() - float(Path('/tmp/core-worker.heartbeat').read_text())) < 30"]
+      test: ["CMD", "python", "-c", "import time; from pathlib import Path; assert (time.time() - float((Path.home() / 'core-worker.heartbeat').read_text())) < 30"]
       interval: 15s
       timeout: 5s
       retries: 4

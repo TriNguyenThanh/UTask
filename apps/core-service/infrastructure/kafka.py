@@ -94,6 +94,22 @@ def reset_shared_kafka_publisher() -> None:
         _singleton_publisher = None
 
 
+class _DeliveryAck:
+    """Capture a single Kafka producer delivery callback for synchronous confirmation."""
+
+    def __init__(self) -> None:
+        self.acknowledged = False
+        self.error: object = None
+
+    def __call__(self, error, _message) -> None:
+        self.acknowledged = True
+        self.error = error
+
+    def ensure_delivered(self, failure_message: str) -> None:
+        if not self.acknowledged or self.error is not None:
+            raise RuntimeError(failure_message)
+
+
 class DeadLetterPublisher:
     """Acknowledged dead-letter producer for poison external Kafka records."""
 
@@ -112,14 +128,13 @@ class DeadLetterPublisher:
         )
 
     def publish(self, record, *, reason: str) -> None:
-        ack: list[object] = []
+        ack = _DeliveryAck()
         self.producer.produce(
             self.topic,
             key=record.key(),
             value=record.value(),
             headers={"error-class": reason, "source-offset": str(record.offset())},
-            on_delivery=lambda error, _message: ack.append(error),
+            on_delivery=ack,
         )
         self.producer.flush(12)
-        if not ack or ack[0] is not None:
-            raise RuntimeError("DLQ delivery not acknowledged")
+        ack.ensure_delivered("DLQ delivery not acknowledged")
