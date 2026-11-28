@@ -791,3 +791,73 @@ def test_shared_infrastructure_adapter_fakes_match_runtime_contracts(settings):
     ref.validate()
     activity = integ.fetch_project_activity(project_id=project.pk, bearer="dummy-token")
     assert activity["project_id"] == str(project.pk)
+
+
+def test_team_notification_email_change_outbox_matches_v1_schema(settings):
+    import base64
+    from pathlib import Path
+
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from jsonschema import Draft202012Validator, FormatChecker
+
+    raw_key = b"k" * 32
+    settings.IDENTITY_MAIL_KEY = base64.b64encode(raw_key).decode()
+    settings.IDENTITY_MAIL_KEY_ID = "test-mail-key-v1"
+
+    user = _create_user()
+    access, _, _ = _login(user)
+    client = APIClient()
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+
+    new_email = f"changed_{uuid4().hex[:8]}@utask.edu.vn"
+    resp = client.post(
+        "/api/auth/users/me/email-change/request",
+        {"new_email": new_email, "current_password": PASSWORD},
+        format="json",
+        secure=True,
+    )
+    assert resp.status_code == 200, resp.content
+
+    event = (
+        OutboxEvent.objects.filter(
+            aggregate_id=str(user.pk),
+            event_type="identity.email_change.requested",
+        )
+        .order_by("-created_at")
+        .first()
+    )
+    assert event is not None
+    assert event.topic == "utask.identity.events"
+    assert event.producer == "identity-service"
+
+    schema_path = (
+        Path(__file__).resolve().parents[4]
+        / "contracts"
+        / "events"
+        / "identity.email_change.requested.v1.json"
+    )
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    Draft202012Validator(schema, format_checker=FormatChecker()).validate(event.data)
+
+    data = event.data["data"]
+    assert data["email"] == new_email
+    secret = data["secret"]
+    assert secret["key_id"] == "test-mail-key-v1"
+    aad = json.dumps(
+        [
+            event.data["event_id"],
+            "identity.email_change.requested",
+            str(user.pk),
+            data["expires_at"],
+        ],
+        separators=(",", ":"),
+    ).encode()
+    decrypted = json.loads(
+        AESGCM(raw_key).decrypt(
+            base64.b64decode(secret["nonce"]),
+            base64.b64decode(secret["ciphertext"]),
+            aad,
+        )
+    )
+    assert decrypted["new_email"] == new_email
+    assert isinstance(decrypted["token"], str) and len(decrypted["token"]) >= 20
