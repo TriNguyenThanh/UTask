@@ -2,7 +2,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.generics import GenericAPIView
 
 from apps.projects.views import ERRORS
-from apps.tasks.my_work_queries import read_my_tasks
+from apps.tasks.queries.my_work import read_my_tasks
 from apps.tasks.serializers.my_work import (
     DUE_BUCKET_CHOICES,
     ORDERING_CHOICES,

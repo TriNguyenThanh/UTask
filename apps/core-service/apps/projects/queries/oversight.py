@@ -13,7 +13,7 @@ from apps.projects.metrics import (
 )
 from apps.projects.models import Project
 from apps.tasks.models import Task, TaskAssignment
-from apps.tasks.my_work_queries import business_today
+from apps.tasks.queries.my_work import business_today
 
 
 def _rate(completed, total):

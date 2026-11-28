@@ -79,6 +79,14 @@ Consumer Notification nhận ba sự kiện mail Identity và năm loại sự k
 được chốt tại [Notification](../notification-service/README.md).
 `task.assigned` là sự kiện bổ sung người được giao; tên nhắc hạn đang chạy là
 `task.deadline.reminder`, không phải ví dụ `task.deadline.approaching`.
+Riêng `identity.email_change.requested` đã có producer ở `core-service` cùng
+schema chuẩn [identity.email_change.requested.v1.json](../../contracts/events/identity.email_change.requested.v1.json)
+(chờ Team Notification bổ sung consumer/handler).
 Schema chuẩn nằm trong [contracts/events](../../contracts/events/README.md).
-Kafka commit sau inbox durable, gửi mail qua Celery/Redis riêng. SMTP Gmail thật đã ACK thư thử; staging và thư tới Inbox người nhận chưa xác minh.
-Không suy từ producer ACK rằng thư đã tới người nhận.
+Kafka commit sau inbox durable, gửi mail qua Celery/Redis riêng. Toàn tuyến
+local (`core-service` thật → Outbox → Aiven Cloud Kafka `SASL_SSL` →
+`notification-service` → `smtp.gmail.com:587` STARTTLS) đã được xác minh
+`accepted_by_smtp` cho đủ 7/7 loại email v1 cùng biên tắt preference và
+`task.transitioned` chỉ in-app; staging/VPS và xác nhận trực quan thư tới
+Inbox người nhận chưa xác minh. Không suy từ `accepted_by_smtp` rằng thư chắc
+chắn vào Inbox thay vì Spam.

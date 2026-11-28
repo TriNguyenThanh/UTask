@@ -150,3 +150,14 @@ khẳng định toàn bộ runner đạt do assertion đếm thư nói trên.
 Chưa xác nhận Inbox/Spam; người nhận cần kiểm tra mailbox. Link trong thư trỏ
 frontend/tài khoản kiểm thử cô lập và không dùng được sau khi dọn cụm thử,
 không phải link của tài khoản thật hoặc bằng chứng deployment staging.
+
+## Nghiệm thu toàn tuyến Core Modular Monolith & Gmail SMTP (28/11/2026)
+
+Sau khi hợp nhất Identity, Classroom và Work thành `apps/core-service` ([ADR-006](../system/adr/006-consolidate-core-monolith.md)) và cập nhật Google App Password đang hoạt động (`235 2.7.0 Accepted` trên `smtp.gmail.com:587`), toàn tuyến thật `Nginx :8080 → core-service → core_db Outbox → Aiven Cloud Kafka (SASL_SSL) → notification-{identity,work}-consumer → notification-worker → smtp.gmail.com:587 STARTTLS` đã được xác minh trên stack local `utask` (dùng alias `+tag` của chính hộp thư `NOTIFICATION_FROM_EMAIL`, không ghi địa chỉ/secret vào log hay tài liệu):
+
+- **7 / 7 loại email v1 đạt `EmailDelivery.status = accepted_by_smtp` ngay ở lần thử đầu (`attempts = 1`, `last_error = ""`):**
+  - Identity (3/3): `identity.password_reset.requested`, `identity.activation.requested` (khi bật tạm `IDENTITY_REQUIRE_EMAIL_ACTIVATION=true`, đăng nhập chưa kích hoạt bị chặn `403 ACCOUNT_PENDING_ACTIVATION`), `identity.student.imported` (DG8: tài khoản `PENDING_ACTIVATION`, `has_usable_password = false`); cả 3 đều tự động xóa ciphertext (`secret_redacted = true`).
+  - Work (4/4): `task.assigned`, `comment.mentions.added`, `teacher.feedback.added`, `task.deadline.reminder` (`scan_deadlines` quét task đến hạn trong 24 giờ).
+- **Biên bảo vệ (2/2):** tắt `Preference(mention=False)` tạo thông báo in-app và **không** tạo `EmailDelivery`; `task.transitioned` tạo thông báo in-app và **không** tạo `EmailDelivery`.
+- **Hợp đồng đổi email mới:** đã bổ sung schema [identity.email_change.requested.v1.json](../../contracts/events/identity.email_change.requested.v1.json) + contract test producer phía `core-service` (`25/25` contract tests đạt); chờ Team Notification bổ sung consumer/handler.
+- **Phạm vi chưa xác minh:** xác nhận trực quan thư vào Inbox (thay vì Spam) và bấm link trên Gmail người nhận; triển khai thực tế trên VPS staging với `NOTIFICATION_EMAIL_ENABLED=true` và `IDENTITY_REQUIRE_EMAIL_ACTIVATION=true`.

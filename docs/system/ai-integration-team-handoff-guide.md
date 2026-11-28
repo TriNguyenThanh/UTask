@@ -315,6 +315,13 @@
     ```
   - **Giải mã `secret`:** AAD là `["<event_id>","identity.email_change.requested","<user_id>","<expires_at>"]` (UTF-8 không khoảng trắng); plaintext là `{"token":"<raw-token>","new_email":"<new_email>"}` (hạn 15 phút). Team Notification cần thêm handler & template gửi liên kết xác minh tới `data.email` (`new_email`), dẫn về trang xác nhận trên Web (gọi `POST /api/auth/users/me/email-change/confirm` với `{"token": "..."}`); nếu `secret == null` (đã hết hạn bị `cleanup_identity` redaction) thì bỏ qua an toàn.
   - Phía `work-service` đã bổ sung `identity.email_change.requested` vào `NON_PROFILE_EVENT_TYPES` nên không đẩy nhầm sang DLQ.
+- **Bổ sung ngữ cảnh chi tiết & có cấu trúc cho thông báo/email Work (`POST /api/v1/internal/notifications/resolve` — tương thích ngược v1):**
+  - `core-service` giữ nguyên 4 trường bắt buộc `{eligible, title, body, target}`, đồng thời làm giàu trực tiếp `title` (một dòng kèm mã `[<issue_key|identifier>]`) và `body` (tóm tắt tiếng Việt nhiều dòng gồm tác nhân, dự án, trạng thái/độ ưu tiên/hạn chót hoặc trích dẫn bình luận đã lọc HTML — hiển thị ngay trên template email v1 hiện hành qua `linebreaksbr`) và bổ sung trường tùy chọn `context` (đã cập nhật tại [notification-internal-v1.yaml](../../contracts/api/notification-internal-v1.yaml); luôn là `null` khi `eligible=false`):
+    - `project`: `{id, identifier, name}`
+    - `actor`: `{user_id, display_name}` (hoặc `null` với `task.deadline.reminder` hệ thống / user đã xóa; không trả PII như email/SĐT)
+    - `task`: `{id, issue_key, title, type, priority, priority_label, state_name, state_group, due_date}` (hoặc `null` với nhận xét giảng viên cấp Project)
+    - `comment`: `{id, excerpt, is_teacher_feedback, scope}` (văn bản thuần đã loại bỏ HTML, tối đa 280 ký tự; chỉ có với `comment.mentions.added` và `teacher.feedback.added`)
+  - Team Notification có thể tận dụng trực tiếp `result["context"]` (cùng `display_name` từ `notification-contacts` và `expires_at` trên sự kiện Identity) để xây bộ template email HTML/text giàu ngữ cảnh chuẩn Jira/Trello (`From: UTask <...>`, tiêu đề theo `[UTask · {issue_key}]`, card metadata, trích dẫn bình luận, nút CTA và chân trang cài đặt thông báo), vẫn fallback an toàn sang `{title, body}` nếu `context` trống.
 - **Hạ tầng Cloudflare R2 CORS (`B30`, dùng chung cho Avatar Identity & Attachment Work):**
   - Token S3 R2 ứng dụng không có quyền sửa bucket CORS (`AccessDenied`); người quản trị hạ tầng Cloudflare cần cập nhật CORS Policy trên bucket R2 tại Cloudflare Dashboard (giữ nguyên các origin production như `https://utask.u-code.dev`, bổ sung origin Web local/staging nếu cần):
     ```json
