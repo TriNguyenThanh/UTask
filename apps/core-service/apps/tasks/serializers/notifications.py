@@ -2,7 +2,7 @@
 
 from rest_framework import serializers
 
-from apps.tasks.queries import EVENT_TITLES
+from apps.tasks.queries.notifications import EVENT_TITLES
 from common.serializers import StrictInputSerializer
 
 

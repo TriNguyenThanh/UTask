@@ -4,7 +4,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 
 from apps.accounts.interface import get_user_profiles
-from apps.tasks.queries import resolve_notification, valid_id
+from apps.tasks.queries.notifications import resolve_notification, valid_id
 from apps.tasks.serializers.notifications import (
     NotificationResolutionBatchSerializer,
     NotificationResolutionSerializer,
