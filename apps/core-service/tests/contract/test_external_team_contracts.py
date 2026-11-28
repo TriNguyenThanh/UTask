@@ -214,7 +214,8 @@ def test_team_web_openapi_endpoints_return_200_valid_schema(path):
     assert response.status_code == 200
     schema = response.json()
     assert schema["openapi"] == "3.1.0"
-    assert isinstance(schema["paths"], dict) and len(schema["paths"]) > 0
+    assert isinstance(schema["paths"], dict)
+    assert len(schema["paths"]) > 0
 
 
 # ---------------------------------------------------------------------------
@@ -621,14 +622,43 @@ def test_team_notification_resolve_enforces_token_and_returns_raw_no_store_json(
     body = resp.json()
     assert "success" not in body
     assert body["eligible"] is True
-    assert body["title"] == "Bạn được giao công việc"
+    assert body["title"] == f"[{project.identifier}-{task.sequence_id}] Bạn được giao công việc"
+    assert "\n" not in body["title"]
+    assert "\r" not in body["title"]
+    assert "Nguyễn An đã giao công việc cho bạn:" in body["body"]
+    assert f"Dự án: {project.name} ({project.identifier})" in body["body"]
+    assert "Trạng thái: To Do | Độ ưu tiên: Trung bình" in body["body"]
     assert body["target"] == {
         "kind": "board-issue",
         "projectId": str(project.pk),
         "issueKey": f"{project.identifier}-{task.sequence_id}",
     }
+    assert body["context"] == {
+        "event_type": "task.assigned",
+        "project": {
+            "id": str(project.pk),
+            "identifier": project.identifier,
+            "name": project.name,
+        },
+        "actor": {
+            "user_id": str(leader.pk),
+            "display_name": "Nguyễn An",
+        },
+        "task": {
+            "id": str(task.pk),
+            "issue_key": f"{project.identifier}-{task.sequence_id}",
+            "title": task.title,
+            "type": task.type,
+            "priority": task.priority,
+            "priority_label": "Trung bình",
+            "state_name": task.state.name,
+            "state_group": task.state.group,
+            "due_date": None,
+        },
+        "comment": None,
+    }
 
-    # Batch resolution: outsider is denied (eligible=False).
+    # Batch resolution: outsider is denied (eligible=False, context=None).
     batch_resp = APIClient().post(
         route,
         {
@@ -650,6 +680,166 @@ def test_team_notification_resolve_enforces_token_and_returns_raw_no_store_json(
     batch_body = batch_resp.json()
     assert "success" not in batch_body
     assert [row["eligible"] for row in batch_body["results"]] == [True, False]
+    assert batch_body["results"][0]["context"]["project"]["identifier"] == project.identifier
+    assert batch_body["results"][1]["context"] is None
+
+
+def test_team_notification_resolve_context_covers_comments_deadlines_and_sanitizes_excerpt(
+    settings,
+):
+    from datetime import timedelta
+
+    from apps.collaboration.models import Comment, CommentMention
+
+    token = settings.NOTIFICATION_SERVICE_TOKEN
+    route = "/api/v1/internal/notifications/resolve"
+    leader = _create_user(first_name="Lan", last_name="Trần")
+    member = _create_user(first_name="Huy", last_name="Lê")
+    teacher = _create_user(role=GlobalRoleCode.TEACHER, first_name="Hùng", last_name="Phạm")
+    project, state, task = _create_project_with_member(leader, member)
+    due = timezone.localdate(timezone=timezone.get_fixed_timezone(420)) + timedelta(days=1)
+    task.priority = Task.Priority.URGENT
+    task.due_date = due
+    task.save(update_fields=["priority", "due_date"])
+    TaskAssignment.objects.create(task=task, user_id=member.pk)
+
+    # 1. comment.mentions.added strips HTML and truncates excerpt to <= 280 chars
+    long_text = "Kiểm tra tiến độ sprint " * 20
+    mention_comment = Comment.objects.create(
+        task=task,
+        user_id=leader.pk,
+        content_html=f"<p><strong>{long_text}</strong><script>alert(1)</script></p>",
+        content_stripped="",
+        is_teacher_feedback=False,
+    )
+    CommentMention.objects.create(comment=mention_comment, user_id=member.pk)
+    resp_mention = APIClient().post(
+        route,
+        {
+            "user_id": str(member.pk),
+            "event_type": "comment.mentions.added",
+            "project_id": str(project.pk),
+            "data": {"comment_id": str(mention_comment.pk)},
+        },
+        format="json",
+        HTTP_X_SERVICE_TOKEN=token,
+    )
+    assert resp_mention.status_code == 200
+    mention_payload = resp_mention.json()
+    assert (
+        mention_payload["title"]
+        == f"[{project.identifier}-{task.sequence_id}] Bạn được nhắc tên trong bình luận"
+    )
+    assert "Trần Lan đã nhắc tên bạn tại" in mention_payload["body"]
+    assert "Nội dung bình luận:" in mention_payload["body"]
+    assert "<script>" not in mention_payload["body"]
+    assert "alert(1)" not in mention_payload["body"]
+    mention_ctx = mention_payload["context"]
+    assert mention_ctx["event_type"] == "comment.mentions.added"
+    assert mention_ctx["actor"] == {"user_id": str(leader.pk), "display_name": "Trần Lan"}
+    assert mention_ctx["task"]["priority"] == "URGENT"
+    assert mention_ctx["task"]["priority_label"] == "Khẩn cấp"
+    assert mention_ctx["task"]["due_date"] == due.isoformat()
+    assert mention_ctx["comment"]["scope"] == "task"
+    assert mention_ctx["comment"]["is_teacher_feedback"] is False
+    assert "<" not in mention_ctx["comment"]["excerpt"]
+    assert "alert(1)" not in mention_ctx["comment"]["excerpt"]
+    assert len(mention_ctx["comment"]["excerpt"]) <= 280
+    assert mention_ctx["comment"]["excerpt"].endswith("…")
+
+    # 2. Project-level teacher.feedback.added sets task=None and scope="project"
+    feedback_comment = Comment.objects.create(
+        project=project,
+        user_id=teacher.pk,
+        content_html="<p>Nhóm cần bổ sung test cho phần đồng bộ.</p>",
+        content_stripped="Nhóm cần bổ sung test cho phần đồng bộ.",
+        is_teacher_feedback=True,
+    )
+    resp_feedback = APIClient().post(
+        route,
+        {
+            "user_id": str(member.pk),
+            "event_type": "teacher.feedback.added",
+            "project_id": str(project.pk),
+            "data": {"comment_id": str(feedback_comment.pk)},
+        },
+        format="json",
+        HTTP_X_SERVICE_TOKEN=token,
+    )
+    assert resp_feedback.status_code == 200
+    fb_payload = resp_feedback.json()
+    assert fb_payload["title"] == f"[{project.identifier}] Giảng viên đã gửi nhận xét"
+    assert "Giảng viên Phạm Hùng đã gửi nhận xét cho dự án" in fb_payload["body"]
+    assert 'Nội dung nhận xét: "Nhóm cần bổ sung test cho phần đồng bộ."' in fb_payload["body"]
+    fb_ctx = fb_payload["context"]
+    assert fb_ctx["actor"] == {"user_id": str(teacher.pk), "display_name": "Phạm Hùng"}
+    assert fb_ctx["task"] is None
+    assert fb_ctx["comment"] == {
+        "id": str(feedback_comment.pk),
+        "excerpt": "Nhóm cần bổ sung test cho phần đồng bộ.",
+        "is_teacher_feedback": True,
+        "scope": "project",
+    }
+
+    # 3. task.deadline.reminder sets actor=None (system reminder)
+    resp_deadline = APIClient().post(
+        route,
+        {
+            "user_id": str(member.pk),
+            "event_type": "task.deadline.reminder",
+            "project_id": str(project.pk),
+            "data": {
+                "task_id": str(task.pk),
+                "due_date": due.isoformat(),
+                "deadline_revision": "created",
+            },
+        },
+        format="json",
+        HTTP_X_SERVICE_TOKEN=token,
+    )
+    assert resp_deadline.status_code == 200
+    dl_payload = resp_deadline.json()
+    due_vn = due.strftime("%d/%m/%Y")
+    assert (
+        dl_payload["title"]
+        == f"[{project.identifier}-{task.sequence_id}] Nhắc hạn công việc ({due_vn})"
+    )
+    assert f"sắp đến hạn vào ngày {due_vn}" in dl_payload["body"]
+    assert "Độ ưu tiên: Khẩn cấp" in dl_payload["body"]
+    dl_ctx = dl_payload["context"]
+    assert dl_ctx["event_type"] == "task.deadline.reminder"
+    assert dl_ctx["actor"] is None
+    assert dl_ctx["task"]["due_date"] == due.isoformat()
+    assert dl_ctx["comment"] is None
+
+    # 4. task.transitioned includes state_name & state_group
+    resp_tr = APIClient().post(
+        route,
+        {
+            "user_id": str(member.pk),
+            "event_type": "task.transitioned",
+            "project_id": str(project.pk),
+            "data": {
+                "task_id": str(task.pk),
+                "state_id": str(state.pk),
+                "actor_user_id": str(leader.pk),
+            },
+        },
+        format="json",
+        HTTP_X_SERVICE_TOKEN=token,
+    )
+    assert resp_tr.status_code == 200
+    tr_payload = resp_tr.json()
+    assert (
+        tr_payload["title"]
+        == f"[{project.identifier}-{task.sequence_id}] Công việc đã chuyển sang {state.name}"
+    )
+    assert f"Trần Lan đã chuyển {project.identifier}-{task.sequence_id}" in tr_payload["body"]
+    assert f"sang trạng thái {state.name}" in tr_payload["body"]
+    tr_ctx = tr_payload["context"]
+    assert tr_ctx["actor"] == {"user_id": str(leader.pk), "display_name": "Trần Lan"}
+    assert tr_ctx["task"]["state_name"] == state.name
+    assert tr_ctx["task"]["state_group"] == state.group
 
 
 def test_team_notification_outbox_topics_and_producers_for_identity_and_work():
@@ -735,7 +925,8 @@ def test_shared_infrastructure_adapter_fakes_match_runtime_contracts(settings):
     assert put_url.startswith("https://storage.test/put/")
     assert headers["If-None-Match"] == "*"
     facts = st.inspect(fake_attachment)
-    assert facts.size == 12 and facts.valid_content is True
+    assert facts.size == 12
+    assert facts.valid_content is True
     assert st.download(fake_attachment).startswith("https://storage.test/get/")
     st.delete(fake_attachment.storage_key)
     assert fake_attachment.storage_key in InMemoryStorage.deletes
@@ -860,4 +1051,5 @@ def test_team_notification_email_change_outbox_matches_v1_schema(settings):
         )
     )
     assert decrypted["new_email"] == new_email
-    assert isinstance(decrypted["token"], str) and len(decrypted["token"]) >= 20
+    assert isinstance(decrypted["token"], str)
+    assert len(decrypted["token"]) >= 20
