@@ -84,7 +84,7 @@ src/
 - `models/context.py`: shape project/task/team/progress/GitHub, kiểu và giới
   hạn lồng nhau; lọc trường ngoài allowlist Work, strict GitHub theo contract.
   Work boundary có hợp đồng và provider đã triển khai; xem
-  [phạm vi kiểm chứng Work–AI](../project-service/ai-service-integration-guide.md).
+  [phạm vi kiểm chứng Work–AI](../core-service/work/ai-integration.md).
 - `workflow/instructions.py`: instruction riêng theo intent và JSON schema;
   input/context được đánh dấu untrusted. Provider adapter chỉ lắp ghép SDK.
 

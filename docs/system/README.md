@@ -21,11 +21,9 @@ và kiểm thử.
 
 ## Tài liệu theo service
 
-- **Core Modular Monolith (`apps/core-service`)** theo [ADR-006](adr/006-consolidate-core-monolith.md) — gồm 3 miền tài liệu: [Identity](../identity-service/README.md) · [Classroom](../classroom-service/README.md) · [Work](../project-service/README.md)
+- **[Core Service (`apps/core-service`)](../core-service/README.md)** ([Kiến trúc](../core-service/architecture.md) · [Vận hành](../core-service/operations.md)) — 3 miền phụ trách: [Identity](../core-service/identity/README.md) · [Classroom](../core-service/classroom/README.md) · [Work](../core-service/work/README.md)
 - [Integration](../integration-service/README.md) · [Notification](../notification-service/README.md)
 - [AI](../ai-service/README.md) · [Web](../web/README.md)
-
-Progress Service là tài liệu cũ đã chuyển về Work; xem [trang chuyển hướng](../progress-service/README.md).
 
 ## Quy ước trạng thái
 

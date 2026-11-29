@@ -36,7 +36,7 @@ provider bên ngoài.
 
 Nối repository Work với Integration là lựa chọn bật riêng; cấu hình mặc định
 giữ tắt (`WORK_INTEGRATION_ADAPTER=infrastructure.integration.UnavailableIntegration`).
-Xem [hướng dẫn Work GitHub](../../project-service/github-integration.md#cấu-hình-và-khởi-động).
+Xem [hướng dẫn Work GitHub](../../core-service/work/github-integration.md#cấu-hình-và-khởi-động).
 
 Các lệnh dưới đây dùng PowerShell. Tạo `.env` từ mẫu nếu máy chưa có tệp này;
 giữ lại `.env` hiện có để không ghi đè cấu hình local:
@@ -92,7 +92,7 @@ chạy `python manage.py consume_integration` (chỉ kết nối consumer Integr
 adapter thật được bật).
 
 Compose không nạp tài khoản mẫu. Đăng ký và kích hoạt tài khoản là luồng Identity;
-xem các điều kiện trong [tài liệu Identity](../../identity-service/README.md).
+xem các điều kiện trong [tài liệu Identity](../../core-service/identity/README.md).
 Thông tin cấu hình, secret và luồng áp dụng biến được mô tả tại
 [biến môi trường](environment.md); hiện trạng kết quả kiểm tra nếu có
 được ghi riêng trong nghiệm thu backend Classroom.

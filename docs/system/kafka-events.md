@@ -57,7 +57,7 @@ Kết nối repository của Project dùng contract
 Contract này **đã có producer outbox/publisher phía Integration**, mặc định tắt;
 Work đã có consumer và test hai backend qua HTTP/PostgreSQL/Kafka riêng với
 GitHub/Identity stub; staging và GitHub live chưa nghiệm thu. Xem
-[hướng dẫn Work](../project-service/github-integration.md). Thứ tự, receipt và ranh giới với
+[hướng dẫn Work](../core-service/work/github-integration.md). Thứ tự, receipt và ranh giới với
 REST được chốt tại [ADR-005](adr/005-integration-work-ai-contracts.md).
 
 ## Hợp đồng cũ cần đối chiếu

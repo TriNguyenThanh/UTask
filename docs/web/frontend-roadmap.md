@@ -1,5 +1,7 @@
 # Lộ trình frontend (Frontend Roadmap): tích hợp Identity trước
 
+> Cập nhật theo [ADR-006](../system/adr/006-consolidate-core-monolith.md): Ba dịch vụ lõi Identity, Classroom và Work đã được hợp nhất vào [`apps/core-service`](../../apps/core-service/README.md) dùng chung cơ sở dữ liệu `core_db` (các đường dẫn mã nguồn bên dưới đã cập nhật trỏ về `apps/core-service`; hợp đồng API công khai `/api/auth/`, `/api/classroom/`, `/api/work/` không thay đổi).
+>
 > Cập nhật 22/10/2026: phần khảo sát bên dưới là snapshot ngày 17/10, không
 > dùng để xác nhận trạng thái tích hợp hiện hành. Notification đã có backend,
 > producer Identity/Work và Web adapter trong source; xem
@@ -29,7 +31,7 @@ này chỉ trỏ tới.
 - **Nguồn ranh giới service**: [kiến trúc](../system/architecture.md),
   [quyền sở hữu dữ liệu](../system/data-ownership.md),
   [giao tiếp REST và Kafka](../system/communication.md). Nguồn nghiệp vụ tài khoản:
-  [đặc tả API Identity](../identity-service/api-specification.md) (đối
+  [đặc tả API Identity](../core-service/identity/api-specification.md) (đối
   chiếu với mã; khi lệch, mã nguồn là sự thật hiện tại).
 - **Nhãn trạng thái** theo [quy ước chung](../system/README.md): `Đã triển khai`,
   `Một phần`, `Chưa triển khai`, `Thiết kế mục tiêu`, `Chưa xác minh`; thêm
@@ -59,8 +61,8 @@ này chỉ trỏ tới.
 | HEAD `83af5e7`; Work, AI "chưa có mã" | HEAD `933f785`; Work và AI đã merge (Phụ lục A) | PR #17, #19 |
 | Identity là một trong nhiều mảng; Đợt 2 dựng P0 trên MSW | Identity là trọng tâm duy nhất của giai đoạn này; các service khác làm sau | Quyết định ưu tiên của đội |
 | "Chế độ lai" ghi là cần thử nghiệm | Có thiết kế cụ thể: cầu nối persona (§5, Đợt 0) | Handler MSW chỉ nhận token `mock-access:<id>:`; token Identity thật làm mọi trang mock trả 401 |
-| Đăng xuất phải chờ giải pháp CSRF | Đăng xuất thật bằng `DELETE /api/auth/sessions/{id}`, không cần CSRF | [views/devices.py](../../apps/identity-service/authentication/views/devices.py) |
-| Đăng ký → kích hoạt "chạy với Identity thật" | Chưa làm được end-to-end vì email chỉ ghi vào outbox mã hóa, không có bên gửi | [messaging/outbox.py](../../apps/identity-service/messaging/outbox.py) |
+| Đăng xuất phải chờ giải pháp CSRF | Đăng xuất thật bằng `DELETE /api/auth/sessions/{id}`, không cần CSRF | [views/devices.py](../../apps/core-service/apps/authentication/views/devices.py) |
+| Đăng ký → kích hoạt "chạy với Identity thật" | Chưa làm được end-to-end vì email chỉ ghi vào outbox mã hóa, không có bên gửi | [messaging/services/outbox.py](../../apps/core-service/apps/messaging/services/outbox.py) |
 
 Giữ lại: adapter riêng cho Identity, tách DTO khỏi UI model, MSW cho phần chưa
 nối, không thành công giả, backend quyết định quyền, test hồi quy theo từng bước.
@@ -74,16 +76,16 @@ nối, không thành công giả, backend quyết định quyền, test hồi qu
 
 | Service | Mức sẵn sàng | Mã nguồn | URL trình duyệt (ví dụ) | Test (đếm `def test_`) | Trong giai đoạn này |
 | --- | --- | --- | --- | --- | --- |
-| **Identity** | **Đã triển khai, có test** (chưa chạy lại) | [apps/identity-service](../../apps/identity-service) | `POST /api/auth/login` | 134 | **Nối thật** |
-| Work | Đã triển khai, xác minh một phần | [apps/work-service](../../apps/work-service) | `GET /api/work/projects/` | 276 | Làm sau, giữ Demo MSW |
+| **Identity** | **Đã triển khai, có test** (đã hợp nhất vào `apps/core-service`) | [apps/core-service](../../apps/core-service) | `POST /api/auth/login` | 134 (snapshot 17/10) | **Nối thật** |
+| Work | Đã triển khai, xác minh một phần (đã hợp nhất vào `apps/core-service`) | [apps/core-service](../../apps/core-service) | `GET /api/work/projects/` | 276 (snapshot 17/10) | Làm sau, giữ Demo MSW |
 | AI | Một phần | [apps/ai-service](../../apps/ai-service) | — (gateway lệch path) | 122 | Làm sau |
-| Classroom, Integration, Notification | Chưa triển khai (không có thư mục mã) | — | — | — | Làm sau, giữ Demo MSW |
+| Classroom, Integration, Notification | Snapshot 17/10 (nay Classroom thuộc `apps/core-service`; Integration & Notification đã có source) | — | — | — | Làm sau, giữ Demo MSW |
 
 ### 2.2 Identity — route và hợp đồng thực tế
 
-Service không thêm tiền tố;
-[authentication/urls.py](../../apps/identity-service/authentication/urls.py),
-[accounts/urls.py](../../apps/identity-service/accounts/urls.py). Bảng dưới ghi
+Các tuyến công khai hiện mount trực tiếp dưới `/api/auth/` trong `apps/core-service`;
+[authentication/urls.py](../../apps/core-service/apps/authentication/urls.py),
+[accounts/urls.py](../../apps/core-service/apps/accounts/urls.py). Bảng dưới ghi
 đường dẫn trình duyệt.
 
 | Nhóm | Endpoint | Body/tham số chính | Xác thực |
@@ -112,17 +114,17 @@ Quy tắc đã có trong mã:
 
 - **Envelope**: `{success, message, data, meta, error}`; lỗi có
   `error: {code, details: [{field, issue}]}`, `data` và `meta` bằng `null`
-  ([responses.py](../../apps/identity-service/common/responses.py),
-  [exception_handler.py](../../apps/identity-service/common/exception_handler.py)).
+  ([responses.py](../../apps/core-service/common/responses.py),
+  [exception_handler.py](../../apps/core-service/common/exception_handler.py)).
   Phân trang theo trang: `meta: {page, limit, total_count, total_pages, has_next}`,
   `limit` mặc định 20, tối đa 100
-  ([pagination.py](../../apps/identity-service/common/pagination.py)).
+  ([pagination.py](../../apps/core-service/common/pagination.py)).
 - **Mã lỗi frontend cần xử lý**:
   - Đăng nhập:
     - `INVALID_CREDENTIALS` (401).
     - `ACCOUNT_PENDING_ACTIVATION` (403), `ACCOUNT_SUSPENDED` (403).
     - `RATE_LIMIT_EXCEEDED` (429): khóa sau 5 lần sai, trong 15 phút (django-axes,
-      [settings.py](../../apps/identity-service/config/settings.py)).
+      [settings/base.py](../../apps/core-service/config/settings/base.py)).
   - Token và quyền: `TOKEN_EXPIRED`, `INVALID_TOKEN`, `TOKEN_REVOKED`,
     `AUTHENTICATION_REQUIRED`, `PERMISSION_DENIED`, `RESOURCE_NOT_FOUND`,
     `SESSION_NOT_FOUND`.
@@ -141,14 +143,14 @@ Quy tắc đã có trong mã:
     `session_id`, `token_family`.
 - **CSRF**:
   - `refresh` luôn đòi CSRF; `logout` và `logout-all` đòi CSRF khi request mang
-    cookie ([serializers/auth.py](../../apps/identity-service/authentication/serializers/auth.py),
-    [views/devices.py](../../apps/identity-service/authentication/views/devices.py)).
+    cookie ([serializers/auth.py](../../apps/core-service/apps/authentication/serializers/auth.py),
+    [views/devices.py](../../apps/core-service/apps/authentication/views/devices.py)).
   - Không endpoint nào cấp cookie `csrftoken`; `CSRF_TRUSTED_ORIGINS` chưa đặt.
   - Test của Identity tự gắn cookie CSRF, nên không phát hiện thiếu sót này.
 - **Email**:
   - `register`, `activation/resend`, `password-reset/request` gọi `mail_key()`; thiếu
     `IDENTITY_MAIL_KEY` thì trả 503 `IDENTITY_UNAVAILABLE`
-    ([mail_crypto.py](../../apps/identity-service/messaging/mail_crypto.py)).
+    ([mail_crypto.py](../../apps/core-service/apps/messaging/services/mail_crypto.py)).
   - Nếu có khóa, nội dung email (link kích hoạt/đặt lại) được **mã hóa và ghi vào
     outbox**. Repo không có relay hay service gửi mail, nên **không email nào được
     gửi thật**.
@@ -569,7 +571,7 @@ sửa file hạ tầng dùng chung.
 | G1 | Cao | Khôi phục phiên, refresh, `logout-all` | Cách SPA lấy CSRF token; `CSRF_TRUSTED_ORIGINS` | `enforce_csrf` ở `serializers/auth.py`, `views/devices.py`; không view nào cấp `csrftoken` | Token CSRF do Django phát | Một GET cấp cookie `csrftoken` (ví dụ `ensure_csrf_cookie`), cấu hình trusted origins, test với cookie thật | Đợt 1–2 chạy được; tải lại thì mất phiên |
 | G2 | Cao | Mọi thử nghiệm với Identity thật | Cách chạy Identity + nginx ở dev; tài khoản demo đã kích hoạt (gồm `leader@utask.test`, `member@utask.test`, `student@utask.test` và một Teacher) | Compose gốc không dựng được gateway; chỉ có `bootstrap_identity_admin` | Frontend không cấu hình được backend và DB | Profile compose hoặc override chạy Identity + nginx; lệnh seed tài khoản demo và role | Admin tạo bằng lệnh, role gán qua API Admin (**Chưa xác minh**) |
 | G3 | Cao cho Đợt 4 | Đăng ký, kích hoạt, đặt lại mật khẩu | Bên gửi email; cách lấy link khi dev | `messaging/outbox.py` chỉ ghi sự kiện mã hóa; không có relay/consumer | Frontend không nhận được `key`, `uid`, `token` | Relay gửi mail (hoặc Notification), hoặc lệnh dev in link | Form gửi được; end-to-end chờ |
-| G4 | Trung bình | Kiểm tra hợp đồng | File OpenAPI Identity trong `contracts/api/` | [contracts/api/README.md](../../contracts/api/README.md) | Không có nguồn shape ổn định để đối chiếu | Chạy `export_identity_api --output` và commit | Đối chiếu `/api/auth/openapi/` lúc chạy |
+| G4 | Trung bình | Kiểm tra hợp đồng | File OpenAPI Identity trong `contracts/api/` | [contracts/api/README.md](../../contracts/api/README.md) | Không có nguồn shape ổn định để đối chiếu | Chạy `export_api_contracts` trong `apps/core-service` (trước ADR-006 là `export_identity_api`) và commit | Đối chiếu `/api/auth/openapi/` lúc chạy |
 | G5 | Thấp | Ẩn/hiện OAuth, avatar | Endpoint công khai cho biết cờ nào bật | Cờ chỉ trong settings | Frontend không biết cấu hình server | Endpoint cấu hình công khai hoặc biến build chung | Ẩn mặc định |
 | G6 | Thấp | Chất lượng | CI không chạy trên `dev` | `ci.yml` chỉ `main` | — | Thêm `dev` vào trigger | Chạy kiểm tra cục bộ |
 
@@ -670,16 +672,16 @@ cần kiểm tra lại trước khi lập kế hoạch chi tiết.
   - Frontend hiện gọi `/api/work/api/v1/...`, và test
     `tests/contract/test_auth_contract.py:63` khẳng định đường này trả 404.
   - Danh mục chuẩn ở OpenAPI lúc chạy `/api/work/openapi/`, sinh từ
-    [config/urls.py](../../apps/work-service/config/urls.py) và:
-    - [projects/urls.py](../../apps/work-service/apps/projects/urls.py): project,
+    [config/urls.py](../../apps/core-service/config/urls.py) và:
+    - [projects/urls.py](../../apps/core-service/apps/projects/urls.py): project,
       thành viên, state, `kanban/`, `dashboard/`.
-    - [tasks/urls.py](../../apps/work-service/apps/tasks/urls.py): task,
+    - [tasks/urls.py](../../apps/core-service/apps/tasks/urls.py): task,
       `transition/`, `block/`, subtask, epic/label, AI apply.
-    - [sprints/urls.py](../../apps/work-service/apps/sprints/urls.py): Sprint, scope,
+    - [sprints/urls.py](../../apps/core-service/apps/sprints/urls.py): Sprint, scope,
       `close/`, `progress/`, `burndown/`.
-    - [collaboration/urls.py](../../apps/work-service/apps/collaboration/urls.py):
+    - [collaboration/urls.py](../../apps/core-service/apps/collaboration/urls.py):
       comment, activity, attachment.
-    - [integrations/urls.py](../../apps/work-service/apps/integrations/urls.py):
+    - [integrations/urls.py](../../apps/core-service/apps/integrations/urls.py):
       dữ kiện GitHub.
 - **Envelope** giống Identity; phân trang theo cursor
   (`meta.pagination.next_cursor`).
@@ -697,14 +699,11 @@ cần kiểm tra lại trước khi lập kế hoạch chi tiết.
   - Scope Sprint bằng `POST sprints/{id}/tasks/` ADD/REMOVE; bắt buộc
     `scope_change_reason` khi Sprint ACTIVE.
   - `Idempotency-Key` bắt buộc ở các lệnh tạo.
-- **Chặn**:
-  - Classroom adapter mặc định `UnavailableClassroom` nên không tạo được project.
-    Dev dùng `LocalClassroom` +
-    [dev_data/classroom.json](../../apps/work-service/dev_data/classroom.json).
-  - GitHub và AI adapter mặc định trả 503 (`infra/env/work-service.env`).
-- **Test**: 29 unit, 218 integration, 27 contract, 2 external (Postgres).
-- **Tài liệu lệch**: [apps/work-service/README.md](../../apps/work-service/README.md)
-  trỏ tới ba file không tồn tại.
+- **Chặn (snapshot 17/10, trước ADR-006)**:
+  - Trước ADR-006, Classroom adapter mặc định `UnavailableClassroom` (dev dùng `LocalClassroom` + `apps/work-service/dev_data/classroom.json`, đã gỡ bỏ sau khi Classroom và Work hợp nhất vào `apps/core-service`).
+  - GitHub và AI adapter mặc định trả 503 (`infra/env/core-service.env`, trước ADR-006 là `infra/env/work-service.env`).
+- **Test**: 29 unit, 218 integration, 27 contract, 2 external (snapshot 17/10).
+- **Tài liệu hiện hành**: xem [apps/core-service/README.md](../../apps/core-service/README.md) (thay cho `apps/work-service/README.md` trước ADR-006).
 
 ### A.2 AI
 

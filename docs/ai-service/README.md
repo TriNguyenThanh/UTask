@@ -46,9 +46,7 @@ inbox khi bỏ lỡ tín hiệu. API đọc cùng persistence để client polli
 Kafka phục vụ sự kiện giữa service. Nguồn chi tiết là
 [pipeline trong kiến trúc AI](architecture.md) và quyết định tại
 [ADR-002](../system/adr/002-ai-request-pipeline.md). Pipeline source đã được kiểm thử
-với PostgreSQL, Redis và ADK fake model. Work AI provider có source/config/test;
-runtime liên service đã được smoke một phần, xem
-[báo cáo Work–AI](../project-service/ai-context-staging-validation-20261022.md).
+với PostgreSQL, Redis và ADK fake model. Provider ngữ cảnh phía Work trong `core-service` có hợp đồng và hướng dẫn tích hợp tại [Tích hợp Work–AI](../core-service/work/ai-integration.md); trạng thái nghiệm thu runtime staging phụ thuộc môi trường triển khai.
 
 Baseline nêu roadmap AI rộng hơn contract v1. Không coi ba intent dưới đây là
 thứ tự Phase 1–4 của roadmap hệ thống, hoặc tự thêm intent ngoài contract.

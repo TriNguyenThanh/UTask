@@ -14,7 +14,7 @@ Phần miền Work trong `core-service` kết nối Integration có URL, key hai
 nhận lệnh và consumer riêng trong `infra/env/core-service.env`, cùng nguồn `.env`
 như các biến khác. Mặc định adapter unavailable và cờ tắt; cách ghép key, bật
 profile và recreate process Core nằm tại
-[hướng dẫn Work GitHub](../../project-service/github-integration.md#cấu-hình-và-khởi-động).
+[hướng dẫn Work GitHub](../../core-service/work/github-integration.md#cấu-hình-và-khởi-động).
 Không cần thêm giá trị cố định vào Compose hoặc sửa nghiệp vụ service khác.
 
 ## Web gọi API và CORS
@@ -39,11 +39,7 @@ và [Nginx gateway](../../../infra/nginx/nginx.conf).
 
 ## Chọn Kafka Docker hoặc Kafka bên ngoài
 
-**Đã triển khai ở cấu hình và client Work/Classroom.** Đã kiểm tra đăng nhập
-Aiven và metadata; ngày 21/10/2026 đã kiểm producer ACK và consumer nhận/commit
-trên topic chẩn đoán riêng từ container dùng `.env.staging`. Đã tái hiện lỗi
-topic thiếu khi bật đủ profile như deploy; xem
-[bằng chứng và giới hạn](staging-consumer-verification-20261021.md). Chưa xác minh VPS sau khắc phục.
+**Đã triển khai ở cấu hình và client Kafka.** Khi dùng broker bên ngoài, cần chuẩn bị trước đầy đủ các topic nghiệp vụ, DLQ và quyền consumer group tương ứng (chi tiết tại [Kafka và Outbox](kafka.md#kafka-bên-ngoài)).
 Dùng cùng một bộ biến trên local và staging:
 
 ```dotenv
@@ -212,9 +208,6 @@ riêng. Khi tái hiện deploy trên máy local, thư mục release tạm dùng 
 giá trị khác không đổi mật khẩu đã lưu trong volume. Nếu migration báo sai mật
 khẩu trên volume cũ, xác minh đúng project/volume và credential đăng nhập TCP
 trước; không dùng `down -v`, reset mật khẩu hoặc xóa dữ liệu để vượt lỗi.
-Lượt kiểm ngày 22/10 xác nhận volume local cũ đăng nhập được bằng `.env` local,
-còn volume staging riêng chạy với credential staging; xem
-[báo cáo kiểm lại](staging-http-validation-20261021.md#kiem-lai-20261022).
 
 **Một phần:** các service Django local/staging hiện dùng chung `POSTGRES_USER` và
 `POSTGRES_PASSWORD`, mỗi service nhận `DATABASE_NAME` riêng. Baseline mục 8
@@ -353,7 +346,7 @@ flags trực tiếp vào `infra/env/core-service.env`.
 `infra/env/core-service.env` đặt mặc định `CORE_REDIS_URL=redis://redis:6379/0`
 và `IDENTITY_INTEGRATION_URL=http://integration-service:8000`;
 giá trị không trống trong `.env` có thể thay các mặc định này. Chỉ bật OAuth/avatar sau
-khi có đủ credential và callback theo [tài liệu Identity](../../identity-service/README.md).
+khi có đủ credential và callback theo [tài liệu Identity](../../core-service/identity/README.md).
 
 Nếu đổi tên database, cập nhật giá trị trong `.env` và chuẩn bị database tương ứng có
 chủ đích. Local wrapper gọi script bảo đảm database ở mỗi lần khởi động; trên staging,

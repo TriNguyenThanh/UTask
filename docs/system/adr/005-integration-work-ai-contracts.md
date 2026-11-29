@@ -40,7 +40,7 @@ intent/target và quyền thành viên hoặc teacher trên từng yêu cầu.
 Giá trị mặc định `false` ở consumer không vô hiệu kiểm key của provider.
 Integration→Work cũng giữ key riêng; không dùng key AI thay Integration.
 Phạm vi kiểm chứng local và giới hạn production nằm ở
-[hướng dẫn Work–AI](../../project-service/ai-service-integration-guide.md).
+[hướng dẫn Work–AI](../../core-service/work/ai-integration.md).
 
 ### Kết nối Project
 

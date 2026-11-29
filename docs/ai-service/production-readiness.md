@@ -13,7 +13,7 @@ Smoke LLM local ngày 15/10/2026 dùng context/quyền fixture, xem
 [Work contract](../../contracts/api/work-service.yaml) tham chiếu. Work
 authorize/context provider đã có source/config/test; kiểm thử và smoke staging
 đã xác minh một phần. Mức runtime và giới hạn kiểm chứng nằm trong
-[hướng dẫn Work–AI](../project-service/ai-service-integration-guide.md).
+[hướng dẫn Work–AI](../core-service/work/ai-integration.md).
 Không đọc database Work hoặc tự tạo endpoint thay thế. Cấu hình đầy đủ các
 service nằm trong [hướng dẫn triển khai AI](deployment-and-service-integration.md).
 

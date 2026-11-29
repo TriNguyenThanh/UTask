@@ -23,18 +23,18 @@ Import sinh viên mới vẫn tạo `ACTIVE`, dùng email chuẩn hóa làm mậ
 đầu và không phát thư kích hoạt. Tích hợp Notification không thay các chính
 sách tạm này. `identity.activation.requested` tiếp tục phục vụ tài khoản
 pending cũ; yêu cầu quên mật khẩu vẫn phát `identity.password_reset.requested`.
-Nguồn hành vi tại [đăng ký](../../apps/identity-service/authentication/serializers/registration.py)
-và [cấp sinh viên](../../apps/identity-service/accounts/services/provisioning.py).
+Nguồn hành vi tại [đăng ký](../../apps/core-service/apps/authentication/serializers/registration.py)
+và [cấp sinh viên](../../apps/core-service/apps/accounts/services/provisioning.py) (trong `apps/core-service` theo [ADR-006](../system/adr/006-consolidate-core-monolith.md)).
 
 API Notification chia theo trách nhiệm: [views](../../apps/notification-service/notifications/views.py)
-nhận HTTP, [serializers](../../apps/notification-service/notifications/serializers.py)
-kiểm tra đầu vào, [queries](../../apps/notification-service/notifications/queries.py)
-đọc theo quyền hiện tại và [urls](../../apps/notification-service/notifications/urls.py)
-đăng ký route. Lỗi framework trả tiếng Việt qua
+ nhận HTTP, [serializers](../../apps/notification-service/notifications/serializers.py)
+ kiểm tra đầu vào, [queries](../../apps/notification-service/notifications/queries.py)
+ đọc theo quyền hiện tại và [urls](../../apps/notification-service/notifications/urls.py)
+ đăng ký route. Lỗi framework trả tiếng Việt qua
 [exception handler](../../apps/notification-service/notifications/exception_handler.py),
-giữ HTTP status, header và cấu trúc phản hồi. Resolver Work nằm tại
-[truy vấn Task](../../apps/work-service/apps/tasks/queries.py), view chỉ tiếp nhận
-yêu cầu và trả kết quả.
+ giữ HTTP status, header và cấu trúc phản hồi. Resolver Work nằm tại
+[truy vấn thông báo Task](../../apps/core-service/apps/tasks/queries/notifications.py), view chỉ tiếp nhận
+ yêu cầu và trả kết quả.
 
 Template text giữ nguyên URL và dấu `&` trong query string; không dùng HTML
 escaping cho thư `text/plain`. Template HTML vẫn escape nội dung và thuộc

@@ -1,8 +1,10 @@
 # UTask – Architecture & Technology Baseline
 
 **Phiên bản:** 1.0  
-**Trạng thái:** Architecture Baseline  
+**Trạng thái:** Architecture Baseline gốc (đã được cập nhật phần phân tách Core bởi [ADR-006](adr/006-consolidate-core-monolith.md))  
 **Phạm vi:** Kiến trúc hệ thống, công nghệ, tổ chức mã nguồn, dữ liệu, giao tiếp service, AI, GitHub Integration, CI/CD, testing và vận hành.
+
+> **Cập nhật kiến trúc hiện hành ([ADR-006](adr/006-consolidate-core-monolith.md)):** Tài liệu dưới đây lưu giữ **Baseline v1.0 ban đầu** (mô tả 3 dịch vụ lõi tách rời `identity-service` / `classroom-service` / `work-service` trên `identity_db` / `classroom_db` / `work_db`). Kể từ ADR-006, ba miền lõi này đã hợp nhất thành **Core Modular Monolith (`apps/core-service`)** trên một cơ sở dữ liệu PostgreSQL thống nhất (`core_db`), trong khi `integration-service`, `notification-service` và `ai-service` vẫn giữ độc lập. Luôn đối chiếu [Kiến trúc hệ thống hiện hành](architecture.md) và [Quyền sở hữu dữ liệu](data-ownership.md) cho topology đang chạy.
 
 ---
 

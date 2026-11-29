@@ -12,7 +12,7 @@
 | Hạng mục | Team Core Backend (`identity`, `classroom`, `work`) | Team AI (`ai-service`) | Team Integration (`integration-service`) | Team Notification (`notification-service`) |
 | --- | --- | --- | --- | --- |
 | **Đợt 5.1 — AI `bulk-apply-ai` (DG5)** | Triển khai `RemoteProposals` trong `work-service`, cập nhật cấu hình env Work, kiểm chứng wire + áp dụng nguyên tử `bulk-apply-ai` (`AI_BACKLOG`, `AI_DECOMPOSED`). | Gắn `local_id`, `ai_revision`, `context_version` ở hậu xử lý; mở `POST /api/ai/v1/internal/requests/{request_id}/verify-proposal`; thêm `AI_INBOUND_SERVICE_KEYS`; rà JWT staging (`B32`). | Không liên quan. | Không liên quan. |
-| **Đợt 5.2 — Đồng bộ tài khoản GitHub (DG1 / ADR-004)** | Mở rộng `integration_consumer.py` phía `work-service` nhận `integration.github.account.changed` v1 → gọi `apply_account_fact()`. | Không liên quan. | Phát outbox `integration.github.account.changed` v1 khi link/đổi login/unlink/revoke webhook; xuất schema JSON. | Không liên quan. |
+| **Đợt 5.2 — Đồng bộ tài khoản GitHub (DG1 / ADR-004)** | Mở rộng `apps/integrations/consumer.py` trong `core-service` nhận `integration.github.account.changed` v1 → gọi `apply_account_fact()`. | Không liên quan. | Phát outbox `integration.github.account.changed` v1 khi link/đổi login/unlink/revoke webhook; xuất schema JSON. | Không liên quan. |
 | **Đợt 5.3 — GitHub Activity 2 tầng (DG6 / ADR-005)** | Mở rộng `RemoteIntegration` + public `GET /projects/{id}/github/activity/` (cache Redis + gộp `linked_task_ids`); nhận `integration.github.reference.detected` v1 → giải mã `task_code` → `ingest_reference()`. | Không thay đổi (đã có `github_activity` context riêng). | Mở internal `GET /api/v1/internal/projects/{project_id}/github/activity` cho caller `work`; xử lý webhook `push`/`pull_request` → phát `integration.github.reference.detected` v1. | Không liên quan. |
 | **Đợt 6 — Kích hoạt email (DG8 / `B3`)** | Đưa bypass kích hoạt về cờ `IDENTITY_REQUIRE_EMAIL_ACTIVATION` phía `identity-service`. | Không liên quan. | Không liên quan. | Xác minh consumer nhận `identity.activation.requested` & `identity.student.imported` + gửi mail SMTP thật trước khi bật cờ trên staging/production. |
 | **Đợt 7.2 — Thông báo lớp P2** | Thiết kế & triển khai bảng `ClassAnnouncement` + outbox phía `classroom-service` (sau khi chốt spec P2). | Không liên quan. | Không liên quan. | Mở consumer nguồn Classroom theo [hướng dẫn Notification](../notification-service/implementation.md#thêm-service-hoặc-event-mới). |
@@ -43,7 +43,7 @@
    - Trả kèm `context_version` trên phản hồi `GET /api/ai/v1/requests/{request_id}` (ở khối `result` hoặc metadata cấp đề xuất) để Team Web truyền nguyên vẹn xuống `POST .../bulk-apply-ai/` (khớp `BacklogApplySerializer.context_version` & `SubtaskApplySerializer.context_version` đang yêu cầu `IntegerField(min_value=0)`).
 
 #### B. Mở Internal Endpoint `POST /api/ai/v1/internal/requests/{request_id}/verify-proposal`
-- **Mục đích:** Cho phép duy nhất `work-service` xác thực nguồn gốc và tính toàn vẹn của một AI proposal trước khi ghi nguyên tử vào `work_db`.
+- **Mục đích:** Cho phép duy nhất `core-service` (caller `"work"`) xác thực nguồn gốc và tính toàn vẹn của một AI proposal trước khi ghi nguyên tử vào `core_db`.
 - **Xác thực bắt buộc (fail-closed):**
   1. Header `X-Service-Key`: so khớp hằng thời gian (`hmac.compare_digest`) với khóa của caller `"work"` trong `AI_INBOUND_SERVICE_KEYS`. Thiếu/sai hoặc chưa cấu hình trả `403`. **Không** dùng chung khóa chiều AI → Work (`AI_WORK_SERVICE_KEY`).
   2. Header `Authorization: Bearer <actor JWT>`: xác minh chữ ký RS256 qua JWKS và trạng thái phiên qua Identity `/api/v1/internal/auth/session-status` như các route AI hiện có.
@@ -271,7 +271,7 @@
     - `is_verified` phải là `true` (đã xác thực chữ ký webhook GitHub thuộc đúng `repo_id` và `generation` hiện hành).
     - `status` chỉ có giá trị `"OPEN" | "MERGED" | "CLOSED"` khi `link_type == "PULL_REQUEST"`, còn lại bắt buộc `null`.
     - `url` chỉ chấp nhận `https://github.com/...` không chứa query/fragment/credentials.
-    - **Integration chỉ gửi `task_code`**, không truy vấn `work_db` tìm `task_id`. Work tự đối chiếu `project.identifier` + `sequence_id` để gọi `ingest_reference()` (nếu `task_code` không thuộc dự án hoặc không tồn tại, Work bỏ qua an toàn, không đẩy DLQ vòng lặp vô hạn).
+    - **Integration chỉ gửi `task_code`**, không truy vấn `core_db` tìm `task_id`. Work tự đối chiếu `project.identifier` + `sequence_id` để gọi `ingest_reference()` (nếu `task_code` không thuộc dự án hoặc không tồn tại, Work bỏ qua an toàn, không đẩy DLQ vòng lặp vô hạn).
 - **Đầu ra hợp đồng:** Tạo và kiểm thử schema tại `contracts/events/integration.github.reference.detected.v1.json`.
 
 ### 3.5. Điều kiện nghiệm thu phía Team Integration
@@ -313,8 +313,8 @@
       }
     }
     ```
-  - **Giải mã `secret`:** AAD là `["<event_id>","identity.email_change.requested","<user_id>","<expires_at>"]` (UTF-8 không khoảng trắng); plaintext là `{"token":"<raw-token>","new_email":"<new_email>"}` (hạn 15 phút). Team Notification cần thêm handler & template gửi liên kết xác minh tới `data.email` (`new_email`), dẫn về trang xác nhận trên Web (gọi `POST /api/auth/users/me/email-change/confirm` với `{"token": "..."}`); nếu `secret == null` (đã hết hạn bị `cleanup_identity` redaction) thì bỏ qua an toàn.
-  - Phía `work-service` đã bổ sung `identity.email_change.requested` vào `NON_PROFILE_EVENT_TYPES` nên không đẩy nhầm sang DLQ.
+  - **Giải mã `secret`:** AAD là `["<event_id>","identity.email_change.requested","<user_id>","<expires_at>"]` (UTF-8 không khoảng trắng); plaintext là `{"token":"<raw-token>","new_email":"<new_email>"}` (hạn 15 phút). Team Notification cần thêm handler & template gửi liên kết xác minh tới `data.email` (`new_email`), dẫn về trang xác nhận trên Web (gọi `POST /api/auth/users/me/email-change/confirm` với `{"token": "..."}`); nếu `secret == null` (đã hết hạn bị `cleanup_core` redaction) thì bỏ qua an toàn.
+  - Phía Work trong `apps/core-service` không chạy consumer hồ sơ Kafka tách biệt sau ADR-006 (đọc hồ sơ trực tiếp qua `apps/accounts/interface.py`), nên sự kiện `identity.email_change.requested` chỉ phục vụ `notification-service`.
 - **Bổ sung ngữ cảnh chi tiết & có cấu trúc cho thông báo/email Work (`POST /api/v1/internal/notifications/resolve` — tương thích ngược v1):**
   - `core-service` giữ nguyên 4 trường bắt buộc `{eligible, title, body, target}`, đồng thời làm giàu trực tiếp `title` (một dòng kèm mã `[<issue_key|identifier>]`) và `body` (tóm tắt tiếng Việt nhiều dòng gồm tác nhân, dự án, trạng thái/độ ưu tiên/hạn chót hoặc trích dẫn bình luận đã lọc HTML — hiển thị ngay trên template email v1 hiện hành qua `linebreaksbr`) và bổ sung trường tùy chọn `context` (đã cập nhật tại [notification-internal-v1.yaml](../../contracts/api/notification-internal-v1.yaml); luôn là `null` khi `eligible=false`):
     - `project`: `{id, identifier, name}`

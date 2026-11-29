@@ -118,7 +118,7 @@ bằng bật mock trên staging, bỏ authorize hoặc đọc DB Work từ AI.
 | P2 — Infra + AI | Nghiệm thu migration/retention/khôi phục và vận hành release. | Có backup/cửa sổ bảo trì nếu bảng lớn, active request được giữ, cascade/cleanup và backlog được theo dõi; credential rotation/dead-letter được kiểm tra. |
 
 Tài liệu giao trực tiếp cho đội Work:
-[hướng dẫn provider Work–AI](../project-service/ai-service-integration-guide.md).
+[hướng dẫn provider Work–AI](../core-service/work/ai-integration.md).
 Luồng repository có điều kiện riêng trong
 [hướng dẫn Work–Integration](../integration-service/work-service-integration-guide.md).
 Chi tiết manifest, runner và release gate ở

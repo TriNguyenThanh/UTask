@@ -124,7 +124,7 @@ URL nội bộ mặc định dùng DNS Compose, ví dụ
 Các context URL dùng cùng base/path rồi domain cố định ở cuối. Chỉ dùng
 placeholder `{target_type}` và `{target_id}`. Danh sách đầy đủ các 3 authorize
 map và 10 context map, cùng schema/ma trận intent-target, nằm trong
-[hướng dẫn provider Work–AI](../project-service/ai-service-integration-guide.md#6-cấu-hình-phối-hợp-với-ai-và-integration).
+[hướng dẫn provider Work–AI](../core-service/work/ai-integration.md#6-cấu-hình-phối-hợp-với-ai-và-integration).
 
 Work kiểm tra quyền actor và target mỗi lần authorize/context; kết quả
 authorize trước đó không thay thế lần kiểm tra khi đọc context. AI không gửi
@@ -230,9 +230,8 @@ Triển khai cấu hình xong cần kiểm tra theo thứ tự:
 AI, Identity, Work và Integration đều có source/config/test cho các phần được
 mô tả; đây là xác minh tĩnh/source/test. Tích hợp runtime thật của một môi
 trường chỉ được coi là **Đã xác minh** khi chạy các bước trên với service thật,
-key thật được inject an toàn và user/target có quyền phù hợp. Xem biên bản
-[Work–AI staging](../project-service/ai-context-staging-validation-20261022.md)
-để biết phạm vi smoke đã chạy và phần chưa nghiệm thu. Không suy ra E2E hoàn
+key thật được inject an toàn và user/target có quyền phù hợp (chi tiết hợp đồng provider tại
+[Tích hợp Work–AI](../core-service/work/ai-integration.md)). Không suy ra E2E hoàn
 chỉnh từ Compose render, healthcheck hoặc test dùng HTTP fake.
 
 ## 6. Khi chỉnh sửa contract hoặc cấu hình
