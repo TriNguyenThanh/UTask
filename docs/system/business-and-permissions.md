@@ -164,6 +164,6 @@ vụ trước khi áp dụng.
   tiến độ và kiểm quyền nêu trên. Tài liệu này chưa thay cho một lượt nghiệm
   thu runtime toàn bộ Work ở môi trường staging.
 
-Xem chi tiết kỹ thuật tại [Identity](../identity-service/README.md),
-[Classroom](../classroom-service/README.md), [Work](../project-service/README.md),
+Xem chi tiết kỹ thuật tại [Identity](../core-service/identity/README.md),
+[Classroom](../core-service/classroom/README.md), [Work](../core-service/work/README.md),
 [kiến trúc](architecture.md) và [quyền sở hữu dữ liệu](data-ownership.md).

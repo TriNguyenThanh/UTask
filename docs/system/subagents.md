@@ -13,7 +13,7 @@ cũng như mức tiết kiệm token/thời gian thực tế, **Chưa xác minh*
 
 ## Cấu hình
 
-- [Cấu hình project](../../.codex/config.toml) bật subagent và giới hạn tối đa
+- Cấu hình project `.codex/config.toml` (tệp cục bộ, không còn theo dõi trong checkout hiện tại) bật subagent và giới hạn tối đa
   ba thread subagent mở đồng thời, không tính agent chính.
 - Mỗi file TOML trong `.codex/agents/` định nghĩa một vai trò bằng `name`,
   `description` và `developer_instructions`, kèm `model` và
@@ -33,13 +33,13 @@ Nếu client cũ chưa hỗ trợ custom agent TOML, cập nhật client trướ
 
 | Vai trò | Khi dùng | Phạm vi mặc định |
 | --- | --- | --- |
-| [utask_explorer](../../.codex/agents/utask_explorer.toml) | Định vị code, truy vết luồng, thu thập bằng chứng | Chỉ đọc |
-| [utask_backend](../../.codex/agents/utask_backend.toml) | Django/DRF, nghiệp vụ và test backend | Service nghiệp vụ được giao; hiện có `apps/identity-service/` |
-| [utask_frontend](../../.codex/agents/utask_frontend.toml) | React/Vite, giao diện và test | `apps/web/` |
-| [utask_ai](../../.codex/agents/utask_ai.toml) | FastAPI/ADK, pipeline, context tools và test | `apps/ai-service/`; tài liệu AI khi được giao |
-| [utask_infra](../../.codex/agents/utask_infra.toml) | Compose, Nginx, CI, Dockerfile và script | File hạ tầng được giao |
-| [utask_docs](../../.codex/agents/utask_docs.toml) | Tài liệu tiếng Việt, hợp đồng đã chốt | File được giao trong `docs/` hoặc `contracts/` |
-| [utask_reviewer](../../.codex/agents/utask_reviewer.toml) | Review lỗi, quyền, hồi quy và thiếu test | Chỉ đọc |
+| `utask_explorer` (`.codex/agents/utask_explorer.toml`) | Định vị code, truy vết luồng, thu thập bằng chứng | Chỉ đọc |
+| `utask_backend` (`.codex/agents/utask_backend.toml`) | Django/DRF, nghiệp vụ và test backend | Service nghiệp vụ được giao; gồm `apps/core-service/` (Identity/Classroom/Work theo [ADR-006](adr/006-consolidate-core-monolith.md)), `apps/integration-service/`, `apps/notification-service/` |
+| `utask_frontend` (`.codex/agents/utask_frontend.toml`) | React/Vite, giao diện và test | `apps/web/` |
+| `utask_ai` (`.codex/agents/utask_ai.toml`) | FastAPI/ADK, pipeline, context tools và test | `apps/ai-service/`; tài liệu AI khi được giao |
+| `utask_infra` (`.codex/agents/utask_infra.toml`) | Compose, Nginx, CI, Dockerfile và script | File hạ tầng được giao |
+| `utask_docs` (`.codex/agents/utask_docs.toml`) | Tài liệu tiếng Việt, hợp đồng đã chốt | File được giao trong `docs/` hoặc `contracts/` |
+| `utask_reviewer` (`.codex/agents/utask_reviewer.toml`) | Review lỗi, quyền, hồi quy và thiếu test | Chỉ đọc |
 
 Phạm vi trong bảng là gợi ý phân công; danh sách file trong task cụ thể xác
 định quyền sửa. Không tạo backend chưa có chỉ vì đã xuất hiện trong baseline.

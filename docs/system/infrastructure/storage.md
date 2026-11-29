@@ -1,7 +1,7 @@
 # Lưu trữ file
 
 **Trạng thái: Thiết kế mục tiêu; chưa xác minh adapter upload/download.**
-[Baseline](<../architecture-baseline.md>)
+[Baseline](../architecture-baseline.md)
 mục 12 chọn Cloudflare R2 cho production, truy cập qua S3-compatible API.
 Django service dự kiến dùng `django-storages` + `boto3`; local dùng filesystem.
 MinIO chỉ thêm khi cần kiểm tra hành vi S3 ở local.

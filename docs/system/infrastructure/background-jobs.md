@@ -1,41 +1,25 @@
 # Job nền, Celery và Redis
 
-**Trạng thái: Một phần.** Theo baseline, mục 10–11, job nội bộ dùng
-Celery + Redis; sự kiện giữa service dùng Kafka. Xem
-[baseline](<../architecture-baseline.md>).
-Compose root local/staging đã khai báo Celery worker và dispatcher của AI,
-cùng migration Alembic trước startup. Work và Classroom cũng đã có publisher
-worker/Beat/consumer trong Compose với cùng image API theo service. Có broker
+**Trạng thái: Đã triển khai trong source (local); staging xem báo cáo phát hành riêng.** Theo baseline, mục 10–11 (cập nhật theo [ADR-006](../adr/006-consolidate-core-monolith.md)), job nội bộ dùng
+Celery + Redis; sự kiện giữa service độc lập dùng Kafka. Xem
+[baseline](../architecture-baseline.md).
+Compose root local/staging khai báo `core-worker` (Celery worker + Beat nhúng cho `apps/core-service`), cùng các worker độc lập của `integration-service`, `notification-service` và `ai-service` (kèm dispatcher và migration Alembic trước startup). Có broker
 trong hạ tầng không chứng minh job của mọi
-service đã được triển khai. Xem [cách chạy AI local](local-development.md#chạy-riêng-pipeline-ai-từ-root).
+service đã được nghiệm thu trên staging. Xem [cách chạy local](local-development.md#chạy-riêng-pipeline-ai-từ-root).
 
-Riêng Identity dùng command `publish_identity_outbox --watch` gửi outbox trực tiếp
-lên Kafka dùng chung, không dùng Celery/Beat cho bước chuyển sự kiện này theo yêu cầu
-đơn giản hóa hiện tại. Chi tiết tại [Identity](../../identity-service/README.md).
-Publisher local dùng cùng `image`, `build` và `env_file` với API. Healthcheck local
-và staging kiểm đúng process `publish_identity_outbox --watch` tại PID 1; đây chỉ là
-kiểm tra process đang sống, không chứng minh Kafka nhận event hoặc backlog đã được xử lý.
+## Quyền sở hữu job và lịch chạy Core Worker (`apps/core-service`)
 
-## Quyền sở hữu job
+Ba miền Identity, Classroom và Work trong `apps/core-service` dùng chung cơ sở dữ liệu `core_db` và một tiến trình worker hợp nhất **`core-worker`** (dùng chung image với `core-service`, chạy `celery -A config worker -B -Q core-worker --concurrency=1 --schedule=/home/django/core-celerybeat` với tệp heartbeat tại `/home/django/core-worker.heartbeat` qua [config/celery.py](../../../apps/core-service/config/celery.py)). Giao tiếp giữa ba miền lõi chạy trực tiếp trong tiến trình trên `core_db`, không cần worker hay consumer trung gian riêng cho từng miền.
 
-Classroom `drain_outbox` gửi sự kiện theo lớp; Work gửi theo dự án. Beat gọi
-publisher mỗi 5 giây. Sau tạo Project, Work giao `recover_project_membership`
-với ID dự án, đọc ảnh chụp bằng credential dịch vụ; không lưu Bearer. Task
-`recover_active_memberships` quét dự án hoạt động mỗi 300 giây để phục hồi khi
-giao task sau commit bị lỗi hoặc process chết. Không thêm bảng job/dispatcher
-cho đường phục hồi này. Xem [mã task](../../../apps/work-service/apps/projects/tasks.py),
-[cấu hình Work](../../../apps/work-service/config/settings/base.py),
-[cấu hình Classroom](../../../apps/classroom-service/config/settings/base.py).
+Lịch `CELERY_BEAT_SCHEDULE` hiện hành trong [config/settings/base.py](../../../apps/core-service/config/settings/base.py) gồm 5 tác vụ trên queue `core-worker`:
 
-Service sở hữu nghiệp vụ cũng sở hữu mã task, trạng thái và kết quả job.
-Ví dụ: Integration xử lý đồng bộ GitHub, Notification gửi email, service
-nghiệp vụ chạy deadline scan hoặc dọn dữ liệu. Không tạo service worker dùng
-chung để truy cập database của tất cả service.
+- `apps.messaging.tasks.drain_outbox` (mỗi 2 giây — [messaging/tasks.py](../../../apps/core-service/apps/messaging/tasks.py)): đọc bảng `core_outbox_events` và đẩy sự kiện Identity (`utask.identity.events`) cùng Work (`utask.work.events`) lên Kafka.
+- `apps.integrations.tasks.recover_connections` (mỗi 10 giây — [integrations/tasks.py](../../../apps/core-service/apps/integrations/tasks.py)): đối soát và phục hồi các `GitHubConnectionOperation` dở dang với `integration-service`; xem [giới hạn retry và vận hành](../../core-service/work/github-integration.md#ghi-dữ-liệu-và-phục-hồi).
+- `apps.tasks.tasks.scan_deadlines` (mỗi 300 giây — [tasks/tasks.py](../../../apps/core-service/apps/tasks/tasks.py)): quét công việc sắp đến hạn và phát sự kiện `task.deadline.reminder`.
+- `apps.collaboration.tasks.cleanup_attachments` (mỗi 300 giây — [collaboration/tasks.py](../../../apps/core-service/apps/collaboration/tasks.py)): dọn các bản ghi đính kèm hết hạn/chưa xác nhận.
+- `apps.messaging.tasks.cleanup_core_data` (mỗi 3600 giây — [messaging/tasks.py](../../../apps/core-service/apps/messaging/tasks.py)): dọn định kỳ bản ghi hết hạn/retention trong `core_db` (bao gồm redact ciphertext mật đã hết hạn).
 
-Phía Work có task `apps.integrations.tasks.recover_connections` trên queue
-`work-publisher` sẵn có; Beat quét mỗi 10 giây. Operation trong PostgreSQL
-là nguồn bền vững để confirm/abort sau lỗi giao task. Tắt nhận lệnh mới không
-dừng recovery; xem [giới hạn retry và vận hành](../../project-service/github-integration.md#ghi-dữ-liệu-và-phục-hồi).
+Service độc lập sở hữu nghiệp vụ cũng sở hữu mã task, trạng thái và kết quả job (Integration xử lý đồng bộ GitHub, Notification gửi email, AI chạy pipeline LLM). Không tạo service worker dùng chung để truy cập chéo database giữa các service độc lập.
 
 ### Integration GitHub jobs
 
@@ -151,13 +135,6 @@ job đang chờ, lỗi giữa commit database và gửi Redis, gửi trùng task
 chết trước/sau khi lưu kết quả, worker cũ ghi muộn, retry không vượt budget,
 dead-letter/replay và lỗi publisher không gây gọi LLM lại. Kiểm tra client
 vẫn lấy kết quả bằng GET sau khi POST đã trả `202`.
-
-Sau tạo Project, Work giao `recover_project_membership`
-với ID dự án, đọc ảnh chụp bằng credential dịch vụ; không lưu Bearer. Task
-`recover_active_memberships` quét dự án hoạt động mỗi 300 giây để phục hồi khi
-giao task sau commit bị lỗi hoặc process chết. Không thêm bảng job/dispatcher
-cho đường phục hồi này. Xem [mã task](../../../apps/work-service/apps/projects/tasks.py),
-[cấu hình Work](../../../apps/work-service/config/settings/base.py).
 
 Job thu hồi token của Integration tiếp tục chạy khi tắt feature GitHub App;
 giữ client secret và key ring cho tới khi xử lý xong. Smoke Docker local đã

@@ -50,7 +50,7 @@ hay GitHub App private key trong M4.
 | GitHub dev theo kế hoạch nghiệm thu | Đã triển khai, đã nghiệm thu local | Consent, đọc repo, refresh thật, đổi quyền repo, uninstall/reinstall, revoke, DELETE và reconnect; xem checkpoint |
 | Staging/production | Chưa xác minh | Không deploy trong phiên nghiệm thu local |
 | Provider connection/reference/context/outbox | Đã triển khai trong source | Kiểm thử PostgreSQL và HTTP stub; flags mặc định tắt |
-| Kết nối Project và Task reference phía Work | Đã triển khai trong source | Hai backend qua HTTP/PostgreSQL/Kafka test riêng; GitHub/Identity stub, xem [Work](../project-service/github-integration.md) |
+| Kết nối Project và Task reference phía Work | Đã triển khai trong source | Hai backend qua HTTP/PostgreSQL/Kafka test riêng; GitHub/Identity stub, xem [Work](../core-service/work/github-integration.md) |
 | AI authorize/context và GitHub live cho Project | Chưa xác minh | Không nằm trong lượt triển khai Work này |
 
 Provider M5/M6 hiện có connection theo Project, prepare/confirm/abort/status,

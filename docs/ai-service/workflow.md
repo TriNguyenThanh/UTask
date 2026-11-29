@@ -735,9 +735,7 @@ Chi phí lớn nhất có khả năng đến từ AI inference, không phải s�
 
 ```text
 PostgreSQL cluster/server
-├── identity_db
-├── classroom_db
-├── work_db
+├── core_db (Core Modular Monolith: Identity, Classroom, Work — theo ADR-006)
 ├── integration_db
 ├── notification_db
 └── ai_context_db (database riêng trong cả Compose root và Compose AI riêng)

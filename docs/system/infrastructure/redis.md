@@ -2,7 +2,7 @@
 
 **Trạng thái: Thiết kế mục tiêu; đã có cấu hình Redis trong Compose.**
 
-[Baseline](<../architecture-baseline.md>)
+[Baseline](../architecture-baseline.md)
 mục 11 chọn **Celery + Redis** cho job nền nội bộ: gửi email, retry, deadline
 scan, outbox publishing, periodic task, dọn dữ liệu và đồng bộ theo lịch.
 Redis cũng có thể phục vụ cache; không phải nơi lưu dữ liệu nghiệp vụ gốc.
