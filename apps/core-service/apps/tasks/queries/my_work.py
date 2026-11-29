@@ -102,34 +102,38 @@ def assigned_tasks_queryset(actor, *, include_completed=False):
     return qs
 
 
-def hydrate_my_tasks(tasks):
-    if not tasks:
-        return []
-    task_ids = [task.pk for task in tasks]
-    sprints_by_task = {}
-    if apps.is_installed("apps.sprints"):
-        sprint_task_model = apps.get_model("sprints", "SprintTask")
-        for row in (
-            sprint_task_model.objects.filter(
-                task_id__in=task_ids,
-                ended_at__isnull=True,
-                deleted_at__isnull=True,
-            )
-            .select_related("sprint")
-            .only("task_id", "sprint__id", "sprint__name", "sprint__end_date")
-        ):
-            sprints_by_task[row.task_id] = {
-                "id": str(row.sprint_id),
-                "name": row.sprint.name,
-                "end_date": row.sprint.end_date.isoformat() if row.sprint.end_date else None,
-            }
+def _active_sprints_by_task(task_ids):
+    if not apps.is_installed("apps.sprints"):
+        return {}
+    sprint_task_model = apps.get_model("sprints", "SprintTask")
+    rows = (
+        sprint_task_model.objects.filter(
+            task_id__in=task_ids,
+            ended_at__isnull=True,
+            deleted_at__isnull=True,
+        )
+        .select_related("sprint")
+        .only("task_id", "sprint__id", "sprint__name", "sprint__end_date")
+    )
+    return {
+        row.task_id: {
+            "id": str(row.sprint_id),
+            "name": row.sprint.name,
+            "end_date": row.sprint.end_date.isoformat() if row.sprint.end_date else None,
+        }
+        for row in rows
+    }
+
+
+def _labels_by_task(task_ids):
     labels_by_task = defaultdict(list)
-    for row in (
+    rows = (
         TaskLabel.objects.filter(task_id__in=task_ids, label__deleted_at__isnull=True)
         .select_related("label")
         .only("task_id", "label__id", "label__name", "label__color")
         .order_by("label__name", "label_id")
-    ):
+    )
+    for row in rows:
         labels_by_task[row.task_id].append(
             {
                 "id": str(row.label_id),
@@ -137,43 +141,54 @@ def hydrate_my_tasks(tasks):
                 "color": row.label.color,
             }
         )
-    items = []
-    for task in tasks:
-        items.append(
-            {
-                "id": str(task.pk),
-                "code": f"{task.project.identifier}-{task.sequence_id}",
-                "title": task.title,
-                "type": task.type,
-                "priority": task.priority,
-                "story_points": task.story_points,
-                "due_date": task.due_date.isoformat() if task.due_date else None,
-                "is_blocked": task.is_blocked,
-                "blocked_reason": task.blocked_reason,
-                "parent_id": str(task.parent_id) if task.parent_id else None,
-                "epic_id": str(task.epic_id) if task.epic_id else None,
-                "version": task.version,
-                "created_at": task.created_at.isoformat(),
-                "updated_at": task.updated_at.isoformat(),
-                "completed_at": task.completed_at.isoformat() if task.completed_at else None,
-                "project": {
-                    "id": str(task.project_id),
-                    "identifier": task.project.identifier,
-                    "name": task.project.name,
-                    "classroom_class_id": task.project.class_id,
-                    "classroom_group_id": task.project.classroom_group_id,
-                },
-                "state": {
-                    "id": str(task.state_id),
-                    "name": task.state.name,
-                    "color": task.state.color,
-                    "group": task.state.group,
-                },
-                "sprint": sprints_by_task.get(task.pk),
-                "labels": labels_by_task[task.pk],
-            }
-        )
-    return items
+    return labels_by_task
+
+
+def _serialize_my_task(task, sprint, labels):
+    return {
+        "id": str(task.pk),
+        "code": f"{task.project.identifier}-{task.sequence_id}",
+        "title": task.title,
+        "type": task.type,
+        "priority": task.priority,
+        "story_points": task.story_points,
+        "due_date": task.due_date.isoformat() if task.due_date else None,
+        "is_blocked": task.is_blocked,
+        "blocked_reason": task.blocked_reason,
+        "parent_id": str(task.parent_id) if task.parent_id else None,
+        "epic_id": str(task.epic_id) if task.epic_id else None,
+        "version": task.version,
+        "created_at": task.created_at.isoformat(),
+        "updated_at": task.updated_at.isoformat(),
+        "completed_at": task.completed_at.isoformat() if task.completed_at else None,
+        "project": {
+            "id": str(task.project_id),
+            "identifier": task.project.identifier,
+            "name": task.project.name,
+            "classroom_class_id": task.project.class_id,
+            "classroom_group_id": task.project.classroom_group_id,
+        },
+        "state": {
+            "id": str(task.state_id),
+            "name": task.state.name,
+            "color": task.state.color,
+            "group": task.state.group,
+        },
+        "sprint": sprint,
+        "labels": labels,
+    }
+
+
+def hydrate_my_tasks(tasks):
+    if not tasks:
+        return []
+    task_ids = [task.pk for task in tasks]
+    sprints_by_task = _active_sprints_by_task(task_ids)
+    labels_by_task = _labels_by_task(task_ids)
+    return [
+        _serialize_my_task(task, sprints_by_task.get(task.pk), labels_by_task[task.pk])
+        for task in tasks
+    ]
 
 
 def _apply_due_bucket(qs, due_bucket, today):
@@ -224,6 +239,49 @@ def _encode_cursor(fingerprint, ordering, task):
     return signing.dumps(payload, salt=CURSOR_SALT, compress=True)
 
 
+def _parse_due_cursor(cut):
+    null_flag = cut["null_flag"]
+    if null_flag not in (0, 1):
+        raise ValueError()
+    due_value = None if null_flag == 1 else parse_date(cut["due_date"])
+    if null_flag == 0 and due_value is None:
+        raise ValueError()
+    return null_flag, due_value
+
+
+def _apply_due_cursor(qs, cut, last_id, *, descending):
+    null_flag, due_value = _parse_due_cursor(cut)
+    return qs.filter(
+        _due_keyset_condition(
+            descending=descending,
+            null_flag=null_flag,
+            due_value=due_value,
+            last_id=last_id,
+        )
+    )
+
+
+def _apply_priority_cursor(qs, cut, last_id):
+    priority_rank = cut["priority_rank"]
+    if not isinstance(priority_rank, int):
+        raise ValueError()
+    null_flag, due_value = _parse_due_cursor(cut)
+    same_priority = Q(_priority_rank=priority_rank) & _due_keyset_condition(
+        descending=False,
+        null_flag=null_flag,
+        due_value=due_value,
+        last_id=last_id,
+    )
+    return qs.filter(Q(_priority_rank__gt=priority_rank) | same_priority)
+
+
+def _apply_updated_cursor(qs, cut, last_id):
+    updated_at = parse_datetime(cut["updated_at"])
+    if updated_at is None:
+        raise ValueError()
+    return qs.filter(Q(updated_at__lt=updated_at) | Q(updated_at=updated_at, id__lt=last_id))
+
+
 def _apply_cursor(qs, token, fingerprint, ordering):
     try:
         cut = signing.loads(token, salt=CURSOR_SALT, max_age=86400)
@@ -231,39 +289,10 @@ def _apply_cursor(qs, token, fingerprint, ordering):
             raise ValueError()
         last_id = UUID(cut["id"])
         if ordering in {"due_date", "-due_date"}:
-            null_flag = cut["null_flag"]
-            if null_flag not in (0, 1):
-                raise ValueError()
-            due_value = None if null_flag == 1 else parse_date(cut["due_date"])
-            if null_flag == 0 and due_value is None:
-                raise ValueError()
-            return qs.filter(
-                _due_keyset_condition(
-                    descending=(ordering == "-due_date"),
-                    null_flag=null_flag,
-                    due_value=due_value,
-                    last_id=last_id,
-                )
-            )
+            return _apply_due_cursor(qs, cut, last_id, descending=(ordering == "-due_date"))
         if ordering == "priority":
-            priority_rank = cut["priority_rank"]
-            null_flag = cut["null_flag"]
-            if not isinstance(priority_rank, int) or null_flag not in (0, 1):
-                raise ValueError()
-            due_value = None if null_flag == 1 else parse_date(cut["due_date"])
-            if null_flag == 0 and due_value is None:
-                raise ValueError()
-            same_priority = Q(_priority_rank=priority_rank) & _due_keyset_condition(
-                descending=False,
-                null_flag=null_flag,
-                due_value=due_value,
-                last_id=last_id,
-            )
-            return qs.filter(Q(_priority_rank__gt=priority_rank) | same_priority)
-        updated_at = parse_datetime(cut["updated_at"])
-        if updated_at is None:
-            raise ValueError()
-        return qs.filter(Q(updated_at__lt=updated_at) | Q(updated_at=updated_at, id__lt=last_id))
+            return _apply_priority_cursor(qs, cut, last_id)
+        return _apply_updated_cursor(qs, cut, last_id)
     except (signing.BadSignature, KeyError, TypeError, ValueError) as exc:
         raise CoreAPIError(
             "VALIDATION_ERROR",
