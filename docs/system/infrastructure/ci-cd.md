@@ -19,7 +19,7 @@ UTask dùng một workflow điều phối và hai workflow dùng lại trong Git
 Work dùng bước pytest chung của `python-service.yml`; workflow không dựng Kafka
 hoặc có bước e2e riêng theo tên Work. Wire test được giữ để chạy chủ động trên
 môi trường PostgreSQL/Kafka test riêng; xem
-[phạm vi kiểm chứng Work](../../project-service/github-integration.md).
+[phạm vi kiểm chứng Work](../../core-service/work/github-integration.md).
 
 ## Dùng lại kết quả CI của Pull Request sau merge
 
@@ -503,7 +503,7 @@ response không có mã định danh backend nên probe chưa chứng minh danh 
 group/offset/retry/DLQ riêng) khi chọn adapter thật. Các phép kiểm tra liveness/heartbeat
 này chưa chứng minh scheduler tiến triển, task được thực thi hay event tới Kafka.
 Chi tiết cấu hình GitHub Integration tại
-[Work GitHub](../../project-service/github-integration.md#cấu-hình-và-khởi-động).
+[Work GitHub](../../core-service/work/github-integration.md#cấu-hình-và-khởi-động).
 
 Không dùng `--remove-orphans` trong deploy; không tự xóa container hoặc volume của
 service nằm ngoài phạm vi. Nếu thu hẹp danh sách, các container đã chạy trước đó phải

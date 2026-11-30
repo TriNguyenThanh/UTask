@@ -46,7 +46,7 @@ bốn request LLM qua pipeline khi đó, một request phân rã Task thành cô
 request timeout quanh 30 giây. Deadline workflow sau đó được nâng lên tối đa
 300 giây theo task log ngày 21/11; chưa có biên bản chạy lại live evaluation
 sau thay đổi này. Không dùng kết quả timeout cũ để kết luận về deadline hiện tại.
-Xem [biên bản Work–AI](../project-service/ai-context-staging-validation-20261022.md).
+Xem [biên bản Work–AI tại commit 889346e](https://github.com/TriNguyenThanh/UTask/blob/889346ef19c7b9fb12b367decd7fb07592b2fe1c/docs/project-service/ai-context-staging-validation-20261022.md).
 
 ## Việc tiếp theo
 

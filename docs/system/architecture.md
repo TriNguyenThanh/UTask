@@ -32,9 +32,7 @@ Theo [ADR-004](adr/004-integration-github-account-ownership.md), mapping
 GitHub cá nhân nằm ở Integration. Identity xác thực tài khoản UTask/phiên qua
 API hiện có; luồng Integration mới không phụ thuộc OAuth mapping legacy của Identity.
 
-Work Service có tên triển khai `work-service`. Tên Project Service trong tài
-liệu cũ chỉ cùng service này, không phải một microservice riêng. Giữ đường
-dẫn [docs/project-service/](../project-service/README.md) để bảo toàn liên kết.
+Miền Work (tài liệu tại [docs/core-service/work/](../core-service/work/README.md), tổng quan tại [docs/core-service/](../core-service/README.md)) trước đây từng xuất hiện trong tài liệu gốc với tên Project Service; đây là cùng một phạm vi nghiệp vụ bên trong `apps/core-service`, không phải microservice riêng.
 
 Work sở hữu liên kết Task–GitHub đã xác nhận và quyền thay đổi repository
 của Project. Integration thực hiện kết nối kỹ thuật theo Work command, cung

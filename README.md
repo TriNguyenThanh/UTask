@@ -19,50 +19,40 @@
 
 ## Overview
 
-**UTask** is a project management platform being developed for students and instructors working on software projects. It brings Scrum and Agile workflows into a classroom setting, connecting courses and teams with project planning, task tracking, and progress reporting.
+**UTask** is an academic project management platform designed for university students and instructors working on team software projects. It brings Agile and Scrum workflows into the classroom, connecting courses, classes, and student groups directly with project planning, task execution, and progress tracking.
 
-The AI Service supports planning and analysis by producing suggestions for users to review. The target design keeps progress calculations in the Work Service, using defined rules independently of AI.
+UTask combines a **Core Modular Monolith** (`apps/core-service`, covering Identity, Classroom, and Work) with dedicated services for **GitHub Integration** (`apps/integration-service`), **Notifications** (`apps/notification-service`), and **AI Assistance** (`apps/ai-service`), paired with a **React** web application (`apps/web`).
 
-**Repository status: Partial.** The repository contains a React web application with mock API support and Identity, Classroom, and Work Django backends, plus an AI Service with a request API, PostgreSQL persistence, a dispatcher, and Celery workers. Local startup is documented separately; integration acceptance and production LLM behavior remain unverified unless recorded in service validation reports.
+Progress metrics are calculated deterministically inside the Work domain from project and task data, independent of AI. The AI Service assists with planning and risk analysis by generating structured proposals for team members to review before any change is applied.
 
 ---
 
-## Planned Capabilities
+## Key Capabilities
 
-The following areas describe the product scope and target architecture.
-
-| Area                | Scope                                                        |
-| ------------------- | ------------------------------------------------------------ |
-| Classroom and Teams | Organize courses, classes, groups, and student participation |
-| Project Management  | Manage projects, members, tasks, comments, and workflows     |
-| Backlog Planning    | Organize epics, user stories, priorities, and story points   |
-| Sprint and Kanban   | Plan sprints and track work through a configurable board     |
-| Progress Tracking   | Calculate task and project progress using defined rules      |
-| GitHub Integration  | Connect repositories and link development activity to tasks  |
-| AI Assistance       | Draft backlogs, break down tasks, and explain delivery risks |
-| Notifications       | Keep users informed about relevant changes and activity      |
+| Area                | Capabilities                                                                 |
+| ------------------- | ---------------------------------------------------------------------------- |
+| Classroom & Teams   | Manage courses, classes, enrollments, open team formation, and topic proposals |
+| Project Management  | Organize projects, team roles, custom Kanban workflows, comments, and files  |
+| Backlog Planning    | Structure epics, tasks, subtasks, priorities, dependencies, and story points |
+| Sprint & Kanban     | Plan sprints, track active board movement, and view burndown progress        |
+| Progress Oversight  | Compute deterministic workload, completion metrics, and instructor oversight |
+| GitHub Integration  | Connect repositories and link branches, commits, and pull requests to tasks  |
+| AI Assistance       | Draft backlogs, decompose complex tasks, and surface delivery risks          |
+| Notifications       | Deliver real-time in-app alerts and transactional email notifications        |
 
 ---
 
 ## AI Assistance
 
-The first version of the AI API supports three intents:
+The AI Service API supports three structured workflows:
 
-### Backlog Generation
+- **Backlog Generation:** Drafts an initial project backlog from project goals and scope for the team leader to review.
+- **Task Decomposition:** Breaks a complex task into actionable subtasks using bounded task and project context.
+- **Risk Analysis:** Identifies schedule, workload, and delivery risks across a project or sprint.
 
-Draft a backlog from a project or feature description for the team to review and refine.
+Requests run through a bounded workflow with strict schema validation, execution budgets, and authorized internal APIs.
 
-### Task Decomposition
-
-Break a complex task into smaller subtasks using the available task context.
-
-### Risk Analysis
-
-Identify and explain risks that may affect a sprint or deadline using relevant project context.
-
-AI requests are processed through a bounded workflow with output validation and execution limits. Context is obtained through domain tools backed by internal APIs.
-
-> **User review:** AI produces proposals for users to review. Applying confirmed changes belongs to the service that owns the data, which must check permissions and business rules.
+> **Human-in-the-loop:** AI only produces structured proposals. Applying confirmed changes is always performed by the owning domain service after validating permissions and business rules.
 
 See the [AI Service documentation](docs/ai-service/README.md) for architecture, service connections, and request processing.
 
@@ -70,50 +60,46 @@ See the [AI Service documentation](docs/ai-service/README.md) for architecture, 
 
 ## Technology Stack
 
-React and the AI Service dependencies are present in the repository. The remaining platform choices follow the [architecture baseline](docs/system/architecture-baseline.md).
-
-| Layer               | Technology                              | Scope                          |
-| ------------------- | --------------------------------------- | ------------------------------ |
-| **Frontend**        | React · Vite · TypeScript               | Web application                |
-| **Domain APIs**     | Python · Django · Django REST Framework | Identity, Classroom, and Work services |
-| **AI API**          | FastAPI · Pydantic                      | AI requests and validation     |
-| **AI Runtime**      | Google ADK · Gemini                     | Agent workflow and provider    |
-| **Database**        | PostgreSQL                              | Separate database per service  |
-| **Background Jobs** | Celery · Redis                          | Internal service jobs          |
-| **Events**          | Kafka                                   | Planned events across services |
-| **File Storage**    | Cloudflare R2                           | Planned production storage     |
-| **Testing**         | pytest · Vitest · React Testing Library | Backend and frontend tests     |
-| **Infrastructure**  | Docker Compose · Nginx                  | Local stacks and API routing   |
+| Layer               | Technology                              | Role                                                                                     |
+| ------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------- |
+| **Frontend**        | React · Vite · TypeScript               | Single-page web application (`apps/web`)                                                 |
+| **Core Service**    | Python · Django · Django REST Framework | Modular monolith for Identity, Classroom, and Work (`apps/core-service`)                 |
+| **Domain Services** | Python · Django · Django REST Framework | GitHub Integration (`apps/integration-service`), Notifications (`apps/notification-service`) |
+| **AI Service**      | FastAPI · Pydantic · Google ADK         | Bounded AI agent workflows and structured proposals (`apps/ai-service`)                  |
+| **Database**        | PostgreSQL                              | `core_db` (Core) and isolated databases (`integration_db`, `notification_db`, `ai_context_db`) |
+| **Background Jobs** | Celery · Redis                          | Scheduled tasks, outbox publishing, and asynchronous workers                             |
+| **Messaging**       | Apache Kafka                            | Asynchronous domain event streaming via transactional outbox                             |
+| **Object Storage**  | Cloudflare R2                           | Direct presigned uploads for avatars and task attachments                                |
+| **Gateway & Infra** | Nginx · Docker Compose                  | Unified API routing and modular local/staging orchestration                              |
+| **Testing**         | pytest · Vitest · React Testing Library | Unit, integration, contract, and architecture boundary tests                             |
 
 ---
 
 ## System Architecture
 
-**Target design.** UTask separates services by business responsibility. The diagram shows the intended platform structure.
+UTask separates concerns into a **Core Modular Monolith** for tightly coupled academic and work domains and independent services for external integrations, notifications, and AI workloads.
 
 ```text
-React Web Application
+React Web Application (apps/web)
         │ REST
         ▼
-Nginx / Reverse Proxy
-        ├── Identity Service       Authentication and user profiles
-        ├── Work Service           Projects, tasks, sprints, and progress
-        ├── Classroom Service      Courses, classes, and groups
-        ├── Integration Service    GitHub connection and activity
-        └── Notification Service   Notifications and delivery
+Nginx API Gateway
+        ├── Core Service (apps/core-service — core_db)
+        │     ├── Identity    (/api/auth/*)
+        │     ├── Classroom   (/api/classroom/*)
+        │     └── Work        (/api/work/*)
+        ├── Integration Service    GitHub App, webhooks & repository activity (integration_db)
+        ├── Notification Service   In-app alerts & SMTP email delivery (notification_db)
+        └── AI Service             Bounded LLM workflows & proposals (ai_context_db)
 
-Internal AI Service
-        ├── Domain APIs            Authorized project context via REST
-        └── LLM Provider           Google ADK
-
-Infrastructure: PostgreSQL · Redis · Kafka · Cloudflare R2
+Shared Infrastructure: PostgreSQL · Redis · Kafka · Cloudflare R2
 ```
 
-Each service owns its data and exposes it through agreed APIs or events. REST handles requests that need a direct response; Kafka carries asynchronous events between services. Celery and Redis handle jobs within a service.
+- **Data ownership:** Each independent service owns its database and communicates strictly through REST APIs or Kafka events. Within `apps/core-service`, Identity, Classroom, and Work maintain module boundaries and communicate through explicit in-process interfaces (`interface.py`).
+- **Communication patterns:** REST handles synchronous queries and commands; Kafka delivers asynchronous domain events via the transactional outbox pattern; Celery and Redis execute internal background jobs.
+- **Strict boundaries:** Only the Integration Service calls the GitHub API. The AI Service never reads other services' databases directly and never mutates business data.
 
-The AI Service provides analysis and proposals without direct access to other services' databases. The Integration Service is the only service that calls the GitHub API.
-
-See [system architecture](docs/system/architecture.md) and [data ownership](docs/system/data-ownership.md) for the service boundaries and current decisions.
+See [System Architecture](docs/system/architecture.md) and [Data Ownership](docs/system/data-ownership.md) for full details.
 
 ---
 
@@ -121,39 +107,55 @@ See [system architecture](docs/system/architecture.md) and [data ownership](docs
 
 ```text
 UTask/
-│
 ├── apps/
-│   ├── web/                 # React + Vite application
-│   └── ai-service/          # Internal AI Service
-│
+│   ├── core-service/          # Core Modular Monolith (Identity, Classroom, Work)
+│   ├── integration-service/   # GitHub App & repository integration
+│   ├── notification-service/  # In-app notifications & SMTP email delivery
+│   ├── ai-service/            # Internal AI Service (FastAPI + Google ADK)
+│   └── web/                   # React + Vite web application
 ├── contracts/
-│   ├── api/                 # Machine-readable API contracts
-│   └── events/              # Event contracts; check baseline compatibility
-│
-├── datasets/               # AI evaluation and example data
-├── docs/                   # System, service, and infrastructure documentation
-├── infra/                  # Nginx, PostgreSQL, and environment configuration
-├── scripts/                # Development and CI utilities
-├── docker-compose.yml      # Local infrastructure and default Identity–Classroom–Work stack
+│   ├── api/                   # OpenAPI specifications
+│   └── events/                # Kafka JSON event schemas
+├── datasets/                  # AI evaluation datasets
+├── docs/
+│   ├── core-service/          # Core Service architecture, domains, and operations
+│   ├── system/                # Platform architecture, data ownership, ADRs, and infra
+│   ├── integration-service/   # Integration Service documentation
+│   ├── notification-service/  # Notification Service documentation
+│   ├── ai-service/            # AI Service documentation
+│   └── web/                   # Frontend documentation
+├── infra/                     # Modular Docker Compose, Nginx, PostgreSQL, and env mappings
+├── scripts/                   # Development, service discovery, and CI utilities
+├── docker-compose.yml         # Local development stack
 └── README.md
 ```
 
 ---
 
-## Development and Documentation
+## Getting Started & Documentation
 
-Start with the [documentation overview](docs/system/README.md). Detailed developer documentation is maintained in Vietnamese under `docs/`.
+Start the default local backend stack (PostgreSQL, Redis, Nginx, `core-service`, `core-worker`):
 
-| Resource                                             | Purpose                                        |
-| ---------------------------------------------------- | ---------------------------------------------- |
-| [Architecture Baseline](docs/system/architecture-baseline.md) | Technology choices and target service design |
-| [Development Guide](docs/system/development.md)      | Repository conventions and verification        |
-| [Web Application](apps/web/README.md)                | Frontend setup and local commands              |
-| [AI Service](docs/ai-service/README.md)              | Architecture, integrations, and request lifecycle |
-| [Infrastructure](docs/system/infrastructure/README.md) | Environment, storage, messaging, and CI/CD |
-| [Architecture Decisions](docs/system/adr/README.md) | Recorded decisions and changes to the baseline |
+```bash
+docker compose up --build -d
+```
 
-Use the [local development guide](docs/system/infrastructure/local-development.md) for the default Identity–Classroom–Work stack and its environment prerequisites. Those three API containers apply database migrations at startup; Docker builds only prepare images. The Web app has separate setup instructions, and AI/other optional services require their documented profiles and configuration.
+Optional services are enabled via Docker Compose profiles (`kafka`, `integration-service`, `notification-service`, `ai-service`). See the [Local Development Guide](docs/system/infrastructure/local-development.md) for environment setup and prerequisites.
+
+Detailed engineering documentation is maintained in Vietnamese under [`docs/`](docs/system/README.md):
+
+| Resource                                                                      | Description                                                |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| [Documentation Index](docs/system/README.md)                                  | Entry point for all system and service documentation       |
+| [Core Service](docs/core-service/README.md)                                   | Identity, Classroom, and Work domain responsibilities      |
+| [System Architecture](docs/system/architecture.md)                            | Service boundaries, data ownership, and communication      |
+| [API & Event Contracts](contracts/api/README.md)                              | OpenAPI specifications and Kafka event schemas             |
+| [Web Application](apps/web/README.md)                                         | Frontend setup, scripts, and development commands          |
+| [Integration Service](docs/integration-service/README.md)                     | GitHub App integration, webhooks, and repository linking   |
+| [Notification Service](docs/notification-service/README.md)                   | Event consumers, in-app notifications, and email delivery  |
+| [AI Service](docs/ai-service/README.md)                                       | Architecture, integrations, and request lifecycle          |
+| [Local Development & Infra](docs/system/infrastructure/local-development.md)  | Environment pipeline, Docker Compose, Kafka, R2, and CI/CD |
+| [Architecture Decisions](docs/system/adr/README.md)                           | Architecture Decision Records (ADRs)                       |
 
 ---
 

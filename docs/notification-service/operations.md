@@ -115,6 +115,15 @@ Ghi kết quả Gmail/staging riêng; SMTP fixture không chứng minh khả nă
 
 ## Nghiệm thu với Identity và Work thật
 
+> [!WARNING]
+> **Lưu ý sau [ADR-006](../system/adr/006-consolidate-core-monolith.md):** Ba dịch vụ lõi cũ đã hợp nhất vào `apps/core-service` (`core-service` + `core-worker` trên `core_db`, với Docker DNS aliases `identity-service`, `classroom-service`, `work-service`). Tuy nhiên, script [`scripts/smoke_notification_domains.py`](../../scripts/smoke_notification_domains.py) hiện tại vẫn tham chiếu bộ dịch vụ cũ (`identity-service`, `identity-publisher`, `work-service`, `work-publisher`, `work-beat`) và **chưa được cập nhật** sang `apps/core-service`. Để chạy kiểm chứng thực tế trên kiến trúc hiện hành, khởi động `core-service`, `core-worker` cùng profile `kafka` và `notification-service`:
+>
+> ```bash
+> docker compose --profile kafka --profile notification-service up -d --build core-service core-worker
+> ```
+>
+> Các lệnh build 3 image cũ bên dưới chỉ áp dụng làm tham chiếu lịch sử cho tới khi `scripts/smoke_notification_domains.py` được chuyển đổi sang `core-service`.
+
 [Smoke domain](../../scripts/smoke_notification_domains.py) dùng cấu hình root
 Compose được render từ `.env.example` và credential ngẫu nhiên, qua đúng ánh
 xạ `infra/env/`. Script không đọc `.env`/`.env.staging`, không gửi thư ra ngoài.
@@ -122,6 +131,7 @@ Mỗi lần chạy tạo project Docker, database/volume và mạng riêng; cổ
 cấp trên loopback. Source worktree được mount chỉ đọc vào image kiểm thử.
 
 ```bash
+# Lịch sử trước ADR-006 (chờ cập nhật scripts/smoke_notification_domains.py sang apps/core-service):
 docker build -t utask/identity-service:notification-verification apps/identity-service
 docker build -t utask/work-service:notification-verification apps/work-service
 docker build -t utask/notification-service:notification-verification apps/notification-service

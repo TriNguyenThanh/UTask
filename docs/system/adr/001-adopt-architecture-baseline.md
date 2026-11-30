@@ -2,8 +2,8 @@
 
 - Ngày: 2026-10-07.
 - Trạng thái: Thiết kế mục tiêu được cập nhật theo yêu cầu dùng baseline;
-  chưa triển khai thay đổi runtime hoặc migration contract.
-- Nguồn: [UTask Architecture & Technology Baseline 1.0](<../architecture-baseline.md>).
+  chưa triển khai thay đổi runtime hoặc migration contract. Phần tách riêng `work_db` sau đó đã được hợp nhất vào `core_db` (`apps/core-service`) theo [ADR-006](006-consolidate-core-monolith.md).
+- Nguồn: [UTask Architecture & Technology Baseline 1.0](../architecture-baseline.md).
 
 ## Bối cảnh
 

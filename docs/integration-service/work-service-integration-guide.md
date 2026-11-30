@@ -3,7 +3,7 @@
 **Trạng thái: Hợp đồng giao tiếp đã chốt.** Work đã có adapter HTTP,
 operation/receipt, task phục hồi, disconnect và consumer kết nối trong source;
 hướng dẫn triển khai/cấu hình và phạm vi kiểm chứng hiện hành nằm tại
-[Work GitHub integration](../project-service/github-integration.md).
+[Work GitHub integration](../core-service/work/github-integration.md).
 `WORK_INTEGRATION_ADAPTER` vẫn mặc định unavailable và cờ nghiệp vụ mặc định tắt.
 GitHub live cho luồng Project và staging/production chưa được nghiệm thu. Xem
 [luồng liên kết repository](github-repository-linking.md),
@@ -12,7 +12,7 @@ GitHub live cho luồng Project và staging/production chưa được nghiệm t
 
 Phần Work cung cấp context cho AI và kiểm quyền `github.read` cho Integration
 được bàn giao riêng tại
-[hướng dẫn Work–AI](../project-service/ai-service-integration-guide.md).
+[hướng dẫn Work–AI](../core-service/work/ai-integration.md).
 Ba API đó không thay thế luồng kết nối repository trong tài liệu này.
 
 ## Ranh giới và xác thực
@@ -36,7 +36,7 @@ không dùng JWT người dùng cũ để giả danh actor.
 ### Cấu hình đích
 
 Tên dưới đây là cấu hình giao tiếp; cấu hình nhận key hiện tại/trước và consumer
-thực tế phía Work xem [hướng dẫn Work](../project-service/github-integration.md#cấu-hình-và-khởi-động).
+thực tế phía Work xem [hướng dẫn Work](../core-service/work/github-integration.md#cấu-hình-và-khởi-động).
 
 | Biến | Chủ sở hữu | Mục đích |
 | --- | --- | --- |
@@ -142,10 +142,8 @@ giữ adapter HTTP và recovery tới khi xử lý xong các operation đã comm
   phát lại thay đổi nghiệp vụ cho event trùng.
 
 Các thời hạn reservation 24 giờ, timeout HTTP và quy tắc generation nêu trên
-đã có trong provider và kiểm thử. Hai backend đã được kiểm qua HTTP/Kafka test;
-đã kiểm connect/disconnect, receipt/replay và branch/commit với GitHub thật
-trên staging local ngày 21–22/10/2026. Chưa nghiệm thu PR thành công hoặc mọi
-tình huống crash/race/thu hồi quyền. Xem [bằng chứng và giới hạn](../system/infrastructure/staging-http-validation-20261021.md#kiem-lai-20261022)
+đã có trong provider và kiểm thử. Các điều kiện vận hành và giới hạn tích hợp xem tại
+[Tích hợp GitHub của miền Work](../core-service/work/github-integration.md)
 và [cấu hình provider](runtime-connections.md).
 
 ### Quyết định wire cho runtime provider
@@ -261,7 +259,7 @@ cho tới khi nghiệm thu với credential và repository thử nghiệm đư�
   Work liên quan. Authorize `github.read` cho AI nằm ngoài lượt nối Work này.
 - **Chưa xác minh:** GitHub live cho luồng Project mới, staging/production và
   credential/ACL của môi trường triển khai. Xem phạm vi test service thật với
-  GitHub/Identity stub trong [hướng dẫn Work](../project-service/github-integration.md).
+  GitHub/Identity stub trong [hướng dẫn Work](../core-service/work/github-integration.md).
 
 Các nhãn trên chỉ mô tả file được đối chiếu; trước khi phát hành cần kiểm tra
 toàn bộ source, deployment và test liên quan theo contract mới.
