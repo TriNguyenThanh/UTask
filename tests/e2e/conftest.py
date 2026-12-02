@@ -152,7 +152,7 @@ def browser(request: pytest.FixtureRequest) -> Browser:
         launched.close()
 
 
-@pytest.fixture()
+@pytest.fixture
 def page(browser: Browser) -> Page:
     """Provide a fresh isolated browser context and page per test."""
     context: BrowserContext = browser.new_context(viewport={"width": 1440, "height": 900})

@@ -2,7 +2,15 @@ import http from "k6/http";
 import { check, sleep } from "k6";
 import exec from "k6/execution";
 
-const BASE_URL = (__ENV.BASE_URL || "http://localhost:8080").replace(/\/+$/, "");
+function stripTrailingSlashes(url) {
+  let end = url.length;
+  while (end > 0 && url.charAt(end - 1) === "/") {
+    end -= 1;
+  }
+  return url.slice(0, end);
+}
+
+const BASE_URL = stripTrailingSlashes(__ENV.BASE_URL || "http://localhost:8080");
 const AUTH_TOKEN = __ENV.AUTH_TOKEN || "";
 const PROJECT_ID = __ENV.PROJECT_ID || "";
 const GITHUB_TASK_ID = __ENV.GITHUB_TASK_ID || "";
@@ -31,7 +39,7 @@ export const options = {
   },
 };
 
-export default function () {
+export default function runSpikeScenario() {
   const authHeaders = {
     Authorization: `Bearer ${AUTH_TOKEN}`,
     Accept: "application/json",
