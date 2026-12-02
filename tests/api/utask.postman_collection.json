@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "f4c12a80-7b31-41e0-9f1a-882026btl001",
-    "name": "UTask BTL API Test Suite (US-01 to US-05)",
-    "description": "Bộ kiểm thử API tự động cho BTL Kiểm thử phần mềm trên UTask (Postman + Newman qua Nginx Gateway http://localhost:8080).",
+    "name": "UTask API Verification Suite (US-01 to US-05)",
+    "description": "Bộ kiểm thử API tự động cho dự án UTask (Postman + Newman qua Nginx Gateway http://localhost:8080).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
