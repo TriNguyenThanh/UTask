@@ -80,3 +80,10 @@ Chi tiết: [performance/README.md](performance/README.md) | Báo cáo HTML (loc
 ```powershell
 powershell -ExecutionPolicy Bypass -File tests/performance/run_performance_tests.ps1
 ```
+
+---
+
+## Tự động hóa trên GitHub Actions CI
+
+- Workflow [.github/workflows/system-verification.yml](../.github/workflows/system-verification.yml) (`System verification`) chạy độc lập với `ci.yml` trên Pull Request vào `dev`/`main` hoặc thủ công qua `workflow_dispatch` (`run_e2e`, `run_performance_smoke`).
+- Thực thi tự động `test-tooling-lint`, `core-coverage` (ép ngưỡng branch coverage `>= 90%` trên 15 module lõi và xuất artifact `core-coverage-report`), `ai-deterministic-suite`, cùng `gateway-api-and-e2e` (Postman/Newman + Playwright headless trên Compose 5 container) và xuất các artifact báo cáo HTML đã loại bỏ token/mật khẩu. *(Trạng thái trên GitHub Actions hiện **Chưa xác minh** cho tới khi push nhánh và chạy thử workflow.)*
