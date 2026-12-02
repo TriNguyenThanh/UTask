@@ -506,14 +506,15 @@ def test_us03_task_blocking_unblocking_and_workflow_ordering_guards(work_btl: Wo
     )
     assert non_adj.status_code == 409
 
-    # Insert task_d between task_b and task_c when their sort_orders collide -> triggers rebalance
+    # Insert task_d between colliding neighbors in deterministic (sort_order, id) order
+    first_neighbor_id, second_neighbor_id = sorted([task_b["id"], task_c["id"]], key=UUID)
     rebalanced = work_btl.leader_client.patch(
         f"/api/work/tasks/{task_d['id']}/transition/",
         {
             "expected_version": task_d["version"],
             "target_state_id": str(started_state.pk),
-            "previous_task_id": task_b["id"],
-            "next_task_id": task_c["id"],
+            "previous_task_id": first_neighbor_id,
+            "next_task_id": second_neighbor_id,
         },
         format="json",
     )
