@@ -116,6 +116,14 @@ class Settings(BaseSettings):
     work_service_auth_enabled: bool = False
     integration_service_key: SecretStr | None = None
     github_context_enabled: bool = False
+    chat_enabled: bool = False
+    chat_input_ttl_seconds: int = Field(default=300, ge=1, le=300)
+    chat_turn_retention_seconds: int = Field(default=900, ge=60, le=3600)
+    chat_plan_ttl_seconds: int = Field(default=1800, ge=60, le=86400)
+    chat_max_history_messages: int = Field(default=20, ge=0, le=40)
+    chat_max_history_characters: int = Field(default=24000, ge=0, le=64000)
+    chat_validation_max_context_calls: int = Field(default=30, ge=1, le=100)
+    chat_verify_service_key: SecretStr | None = None
 
     @model_validator(mode="after")
     def safe_configuration(self) -> "Settings":
@@ -125,6 +133,8 @@ class Settings(BaseSettings):
             raise ValueError("AI_IDENTITY_BASE_URL không hợp lệ")
         if self.mock_test and self.environment not in {"development", "test"}:
             raise ValueError("MOCK_TEST chỉ được bật trong development/test")
+        if self.chat_enabled and not self.mock_test:
+            raise ValueError("Chat hiện yêu cầu MOCK_TEST trong development/test")
         templates = [*self.authorization_urls.values(), *self.context_urls.values()]
         if any(not valid_internal_url(template) for template in templates):
             raise ValueError("URL nội bộ hoặc placeholder không hợp lệ")

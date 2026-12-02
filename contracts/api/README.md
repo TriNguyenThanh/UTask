@@ -32,6 +32,15 @@ hợp đồng mục tiêu chưa triển khai; không tạo schema giả để l�
   (hợp nhất theo [ADR-006](../../docs/system/adr/006-consolidate-core-monolith.md)) bằng `drf-spectacular`
   (`manage.py export_api_contracts`).
 
+## API chat với context mẫu
+
+Hợp đồng [AI Chat v1](ai-chat-v1.yaml) được xuất từ route/model thật trong
+AI Service bằng `uv run python scripts/export_chat_contract.py`. Đây là
+backend dùng context mock trong development/test, gồm chat tạm, kế hoạch và
+xác minh nội bộ. Chưa có hợp đồng apply được Work triển khai cho các action
+chat; không coi schema này là nghiệm thu hai service. Xem
+[kết nối AI](../../docs/ai-service/service-integration.md#context-cho-chat-mock).
+
 ## Đối chiếu baseline và ADR-006
 
 [Baseline](../../docs/system/architecture-baseline.md) không tự thay URL/payload hoặc

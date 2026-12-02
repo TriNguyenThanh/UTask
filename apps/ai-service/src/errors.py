@@ -18,21 +18,21 @@ class ServiceError(Exception):
 
 def failure(code: str, status: int = 503, *, retryable: bool = False) -> ServiceError:
     messages = {
-        "AUTHENTICATION_REQUIRED": "Token xác thực không hợp lệ hoặc đã hết hạn.",
-        "AUTH_UNAVAILABLE": "Chưa thể xác minh identity.",
+        "AUTHENTICATION_REQUIRED": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.",
+        "AUTH_UNAVAILABLE": "Chưa xác minh được phiên đăng nhập. Vui lòng thử lại sau.",
         "TARGET_ACCESS_DENIED": "Không có quyền trên tài nguyên yêu cầu.",
-        "CONTEXT_UNAVAILABLE": "Chưa lấy được context đã xác thực.",
-        "CONTEXT_INVALID": "Context không đúng hợp đồng adapter.",
-        "CONTEXT_STALE": "Context đã quá cũ để phân tích.",
+        "CONTEXT_UNAVAILABLE": "Chưa lấy được dữ liệu cần thiết để phân tích.",
+        "CONTEXT_INVALID": "Chưa xác minh được dữ liệu cần thiết để phân tích.",
+        "CONTEXT_STALE": "Dữ liệu đã quá cũ để phân tích. Vui lòng gửi lại yêu cầu.",
         "PROVIDER_UNAVAILABLE": "Nhà cung cấp mô hình không sẵn sàng.",
-        "OUTPUT_VALIDATION_FAILED": "Không tạo được proposal đúng schema.",
+        "OUTPUT_VALIDATION_FAILED": "Chưa tạo được đề xuất hợp lệ. Vui lòng diễn đạt lại yêu cầu.",
         "BUDGET_EXCEEDED": "Đã hết giới hạn thực thi.",
-        "WORKFLOW_TIMEOUT": "Workflow vượt thời gian xử lý cho phép.",
+        "WORKFLOW_TIMEOUT": "Yêu cầu vượt thời gian xử lý cho phép. Vui lòng gửi lại yêu cầu.",
         "QUEUE_TIMEOUT": "Yêu cầu hết thời hạn chờ xử lý.",
-        "DISPATCH_FAILED": "Không giao được job trong giới hạn cho phép.",
-        "IDEMPOTENCY_CONFLICT": "Idempotency-Key đã gắn với payload khác.",
-        "REQUEST_NOT_FOUND": "Không tìm thấy request thuộc user hiện tại.",
-        "INTERNAL_ERROR": "AI Service chưa thể xử lý yêu cầu.",
+        "DISPATCH_FAILED": "Chưa chuyển được yêu cầu sang bước xử lý.",
+        "IDEMPOTENCY_CONFLICT": "Mã gửi yêu cầu đã được dùng cho nội dung khác.",
+        "REQUEST_NOT_FOUND": "Không tìm thấy yêu cầu của bạn.",
+        "INTERNAL_ERROR": "Chưa xử lý được yêu cầu. Vui lòng thử lại sau.",
     }
     return ServiceError(code, messages[code], status, retryable)
 

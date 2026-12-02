@@ -1,0 +1,177 @@
+"""Project-bound domain tools; model input never selects endpoints or credentials."""
+
+import asyncio
+import hashlib
+import json
+from datetime import UTC, datetime
+from uuid import UUID
+
+from pydantic import ValidationError
+
+from errors import failure
+from models.chat_context import ChatContextDocument, ChatPagination, ChatTaskSearch
+from models.security import Principal
+
+
+class ChatContextToolPool:
+    def __init__(
+        self,
+        gateway,
+        principal: Principal,
+        project_id: UUID,
+        max_calls: int,
+        github_enabled: bool = False,
+    ):
+        if max_calls < 0:
+            raise ValueError("max_calls must be nonnegative")
+        self.gateway = gateway
+        self.principal = principal
+        self.project_id = UUID(str(project_id))
+        self.max_calls = max_calls
+        self.github_enabled = github_enabled
+        self.documents: dict[str, ChatContextDocument] = {}
+        self.calls = 0
+        self._bytes = 0
+
+    async def _fetch(self, domain: str, **parameters) -> dict:
+        if self.calls >= self.max_calls:
+            raise failure("BUDGET_EXCEEDED")
+        self.calls += 1
+        if domain == "github_activity" and not self.github_enabled:
+            raise failure("CONTEXT_INVALID")
+        settings = getattr(self.gateway, "settings", None)
+        try:
+            async with asyncio.timeout(getattr(settings, "http_timeout_seconds", 3)):
+                await self.gateway.authorize(self.principal, self.project_id)
+                document = await self.gateway.fetch(
+                    domain, self.principal, self.project_id, **parameters
+                )
+            document = ChatContextDocument.model_validate(document)
+        except TimeoutError as exc:
+            raise failure("CONTEXT_UNAVAILABLE", retryable=True) from exc
+        except (ValidationError, TypeError, ValueError) as exc:
+            raise failure("CONTEXT_INVALID") from exc
+        if document.domain != domain or document.data.get("project_id") != str(self.project_id):
+            raise failure("CONTEXT_INVALID")
+        expected_id = (
+            parameters.get("task_id")
+            if domain == "task"
+            else (parameters.get("sprint_id") if domain == "sprint" else None)
+        )
+        if expected_id is not None and document.data.get("id") != str(expected_id):
+            raise failure("CONTEXT_INVALID")
+        if domain == "permissions" and document.data.get("actor_id") != self.principal.user_id:
+            raise failure("CONTEXT_INVALID")
+        age = (datetime.now(UTC) - document.as_of).total_seconds()
+        if document.status == "stale" or age > getattr(settings, "context_max_age_seconds", 300):
+            raise failure("CONTEXT_STALE")
+        if age < -5:
+            raise failure("CONTEXT_INVALID")
+        if document.status == "unavailable":
+            raise failure("CONTEXT_UNAVAILABLE")
+        payload = document.model_dump(mode="json")
+        size = len(json.dumps(payload, ensure_ascii=False).encode())
+        if self._bytes + size > getattr(settings, "max_context_bytes", 65_536):
+            raise failure("BUDGET_EXCEEDED")
+        self._bytes += size
+        identifier = parameters.get("task_id") or parameters.get("sprint_id")
+        if domain in {"tasks", "sprints", "comments"}:
+            identifier = hashlib.sha256(json.dumps(parameters, sort_keys=True).encode()).hexdigest()
+        self.documents[f"{domain}:{identifier or self.project_id}"] = document.model_copy(deep=True)
+        return payload
+
+    async def get_project_context(self) -> dict:
+        """Đọc dự án và các trạng thái công việc hợp lệ."""
+        return await self._fetch("project")
+
+    async def search_tasks(
+        self,
+        search: str = "",
+        state_id: str | None = None,
+        assignee_id: str | None = None,
+        sprint_id: str | None = None,
+        priority: str | None = None,
+        is_blocked: bool | None = None,
+        due_date_from: str | None = None,
+        due_date_to: str | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> dict:
+        """Tìm công việc trong dự án; mỗi trang có chỉ báo còn dữ liệu."""
+        try:
+            parameters = ChatTaskSearch(
+                search=search,
+                state_id=state_id,
+                assignee_id=assignee_id,
+                sprint_id=sprint_id,
+                priority=priority,
+                is_blocked=is_blocked,
+                due_date_from=due_date_from,
+                due_date_to=due_date_to,
+                page=page,
+                page_size=page_size,
+            ).model_dump(exclude_none=True)
+        except (ValidationError, ValueError) as exc:
+            raise failure("CONTEXT_INVALID") from exc
+        return await self._fetch("tasks", **parameters)
+
+    async def get_task_context(self, task_id: str) -> dict:
+        """Đọc một công việc đã xác minh thuộc dự án hiện tại."""
+        return await self._fetch("task", task_id=task_id)
+
+    async def get_team_context(self) -> dict:
+        """Đọc thành viên, tên hiển thị và khối lượng có đơn vị rõ ràng."""
+        return await self._fetch("team")
+
+    async def get_progress_context(self, sprint_id: str | None = None) -> dict:
+        """Đọc số liệu tiến độ của dự án hoặc một chu kỳ làm việc."""
+        return await self._fetch(
+            "progress", **({"sprint_id": sprint_id} if sprint_id is not None else {})
+        )
+
+    async def get_development_context(self) -> dict:
+        """Đọc hoạt động GitHub khi được cấu hình cho phép."""
+        return await self._fetch("github_activity")
+
+    async def list_sprints(self, page: int = 1, page_size: int = 20) -> dict:
+        """Liệt kê chu kỳ làm việc có phân trang trong dự án."""
+        try:
+            pagination = ChatPagination(page=page, page_size=page_size).model_dump()
+        except ValidationError as exc:
+            raise failure("CONTEXT_INVALID") from exc
+        return await self._fetch("sprints", **pagination)
+
+    async def get_sprint_context(self, sprint_id: str) -> dict:
+        """Đọc phiên bản, mục tiêu và phạm vi một chu kỳ làm việc."""
+        return await self._fetch("sprint", sprint_id=sprint_id)
+
+    async def get_comments_context(self, task_id: str, page: int = 1, page_size: int = 20) -> dict:
+        """Đọc bình luận của công việc trong dự án, có phân trang."""
+        try:
+            pagination = ChatPagination(page=page, page_size=page_size).model_dump()
+        except ValidationError as exc:
+            raise failure("CONTEXT_INVALID") from exc
+        return await self._fetch("comments", task_id=task_id, **pagination)
+
+    async def get_action_permissions(self) -> dict:
+        """Đọc quyền hiện hành theo thao tác; không cấp quyền ghi cho AI."""
+        return await self._fetch("permissions")
+
+    def tools(self) -> list:
+        tools = [
+            self.get_project_context,
+            self.search_tasks,
+            self.get_task_context,
+            self.get_team_context,
+            self.get_progress_context,
+            self.list_sprints,
+            self.get_sprint_context,
+            self.get_comments_context,
+            self.get_action_permissions,
+        ]
+        if self.github_enabled:
+            tools.append(self.get_development_context)
+        return tools
+
+    def snapshot(self) -> dict[str, ChatContextDocument]:
+        return {key: value.model_copy(deep=True) for key, value in self.documents.items()}

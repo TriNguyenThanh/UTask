@@ -14,6 +14,56 @@ code trong `apps/ai-service/**`, agent phải cập nhật file này trong cùng
 
 ## Đã hoàn thành
 
+### 2026-12-02 — Backend chat tạm và context nghiệp vụ mẫu
+
+- Trạng thái: Đã triển khai backend AI với context mock; không nghiệm thu
+  toàn bộ plan chatbot hoặc thao tác ghi Work.
+- Source: `src/models/chat*.py`, `context/chat_tools.py`, `workflow/chat.py`,
+  `application/chat*.py`, `infrastructure/chat*.py`, `fixtures/chat.json`,
+  `api/chat_routes.py`, `main.py`, `config.py`, migration `0005_chat_plans` và
+  đăng ký metadata. Giữ ba intent/API v1; cập nhật message lỗi tiếng Việt.
+- Chat trả answer/clarification/plan; owner/session/Project, idempotency tạm,
+  admission, TTL, hủy, SSE và shutdown fencing. Đầu vào không đi vào
+  PostgreSQL/Celery. Dọn ADK session; telemetry không thu nội dung; filter
+  log SDK/provider chỉ tác động task chat và task con.
+- Đủ mười domain tools đã quy ước, phân trang/phiên bản/quyền, kiểm tra ID,
+  số lần gọi, tổng byte và freshness; toàn bộ context chat hiện là fixture.
+  Không đọc database service khác, gọi GitHub hoặc fallback từ REST thật.
+- Kế hoạch có bảy loại action, snapshot trước/sau và source versions; bản
+  sửa bất biến, digest, kiểm tra lại quyền/nghiệp vụ, giới hạn bước xác minh,
+  lưu PostgreSQL và cleanup hết hạn theo lô. Verify không phải duyệt/apply.
+- Contract `contracts/api/ai-chat-v1.yaml` xuất từ route/model bằng
+  `scripts/export_chat_contract.py`; kiểm tra đồng bộ schema/HTTP. Biến mới
+  cập nhật `.env.example` và `infra/env/ai-service.env`; không sửa secret/env
+  thật. Chat/mock tắt mặc định ở mapping staging, chỉ mở development/test.
+- Kiểm tra: locked uv sync trong `/tmp/utask-ai-chat-venv` vì `.venv` cũ có
+  symlink Python hỏng/quyền ghi thiếu; không sửa/xóa môi trường đó. Full suite
+  **742 passed, 0 skipped** với PostgreSQL 17/Redis 7 riêng, migration/schema
+  drift, Celery thật, HTTP/ADK Runner với model giả. Ruff check/format đạt;
+  một cảnh báo experimental schema tool của SDK. Test collection không đọc
+  dotenv developer, test conflict kiểm tra mã lỗi thay vì chuỗi message.
+  Sau dọn kho giả vào `tests/fixtures/` và bỏ vòng cleanup trùng, 152 test
+  chat/lifecycle/kiến trúc đạt; 10 test cấu hình AI Compose cũng đạt.
+- Docker image `utask/ai-service:chat-backend` build đạt; container test chạy
+  migration/API, health 200, chat không có xác thực trả 401. Ba Compose
+  local/staging/standalone `config --quiet` đạt. Không deploy/recreate stack
+  người dùng, không gọi LLM trả phí.
+- GitNexus: impact Settings/provider/tool dùng chung báo HIGH/CRITICAL đã
+  cảnh báo trước sửa; source mới tách v1. Rebuild index và detect_changes
+  tracked diff cuối báo MEDIUM, 36 symbol/2 flow (`Evaluate → Failure`,
+  `Fetch → Failure`), không partial/truncated. Diff không chứa file untracked;
+  inventory, context graph, full test/build bổ sung kiểm chứng file mới.
+  Analyzer cảnh báo giới hạn tìm flow/call graph; không coi graph là bằng
+  chứng đã bao phủ toàn bộ hành vi.
+- Tài liệu: cập nhật bốn tài liệu chuẩn, README điều hướng, hợp đồng và mô
+  tả pipeline môi trường. Checkpoint phân biệt backend mock và việc còn lại.
+  Kiểm tra 104 liên kết nội bộ trong 9 file đạt, không có file liên quan rỗng
+  ngoài package initializer hợp lệ; `git diff --check` đạt.
+- Chưa xác minh: LLM thật/chất lượng ngôn ngữ, quyền/context/apply liên
+  service, frontend/gateway SSE và staging. Work apply/receipt cùng adapter
+  verify chat và REST context mở rộng còn thuộc bước tiếp theo. Route verify
+  v1 cũ chưa được thay thế bằng verify chat. Không commit tự động.
+
 ### 2026-11-24 — Một file ánh xạ riêng cho AI trong infra
 
 - Chỉ giữ `infra/env/ai-service.env` cho process AI; xóa

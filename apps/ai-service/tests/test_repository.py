@@ -33,8 +33,10 @@ def test_conflict_rolls_back_without_new_job(repository, payload):
     changed = payload.model_copy(
         update={"input": payload.input.model_copy(update={"description": "changed"})}
     )
-    with pytest.raises(ServiceError, match="Idempotency"):
+    with pytest.raises(ServiceError) as conflict:
         enqueue(repository, changed)
+    assert conflict.value.code == "IDEMPOTENCY_CONFLICT"
+    assert conflict.value.status_code == 409
     assert len(repository.deliveries(datetime.now(UTC))) == 1
     assert fingerprint(changed) != fingerprint(payload)
 

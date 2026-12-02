@@ -100,3 +100,59 @@ domain/schema và freshness của context. Từ chối quyền, context thiếu/
 hoặc lỗi phụ thuộc được chuyển thành lỗi AI có mã máy ổn định. Message gửi
 client phải nêu vấn đề bằng tiếng Việt và bước tiếp theo hữu ích; không đưa
 exception hoặc chi tiết nội bộ vào response.
+
+## Context cho chat mock
+
+Luồng chat mới dùng `MockChatContextAdapter`, tách khỏi adapter context v1.
+Chỉ bật khi `AI_CHAT_ENABLED=true`, `MOCK_TEST=true` và
+`AI_ENVIRONMENT=development` hoặc `test`. Cấu hình chat với mock tắt bị từ
+chối; staging/production không được bật mock. Chưa có adapter REST cho bộ
+context chat mở rộng và không tự chuyển sang fixture khi REST lỗi.
+
+Các hàm trong
+[`ChatContextToolPool`](../../apps/ai-service/src/context/chat_tools.py)
+được gắn sẵn actor và một Project; model không truyền URL hoặc credential:
+
+| Hàm | Dữ liệu được đọc |
+| --- | --- |
+| `get_project_context()` | Project, phiên bản, workflow và trạng thái mặc định. |
+| `search_tasks(...)` | Task theo từ khóa, trạng thái, người phụ trách, Sprint, ưu tiên, chặn và khoảng hạn; phân trang. |
+| `get_task_context(task_id)` | Chi tiết, người phụ trách, phụ thuộc, Sprint và phiên bản Task. |
+| `get_team_context()` | Thành viên, tên hiển thị, vai trò, khối lượng và đơn vị. |
+| `get_progress_context(sprint_id?)` | Số liệu xác định cho toàn Project hoặc Sprint. |
+| `get_development_context()` | Hoạt động GitHub mẫu khi `AI_GITHUB_CONTEXT_ENABLED=true`. |
+| `list_sprints(page, page_size)` | Danh sách Sprint có phân trang. |
+| `get_sprint_context(sprint_id)` | Trạng thái, ngày, mục tiêu, danh sách Task và phiên bản Sprint. |
+| `get_comments_context(task_id, page, page_size)` | Bình luận của Task có phân trang. |
+| `get_action_permissions()` | Quyền hiện hành theo action của actor. |
+
+Mỗi lần đọc kiểm tra lại quyền, Project và ID đối tượng. Envelope có
+`as_of`, `status`, `source_version` và cảnh báo dữ liệu minh họa. Phân trang
+trả `total`, `has_more`, `complete`; trang đơn không được dùng làm số liệu
+toàn Project. Giới hạn trang tối đa 50 mục, số lần đọc, tổng byte, độ mới và
+timeout được kiểm tra ở backend. Đọc đối tượng ban đầu cũng tính ngân sách.
+Capacity có đơn vị `hours/week`, workload là `points`; không quy đổi hai đơn
+vị hoặc suy diễn năng lực cá nhân từ GitHub.
+
+Fixture nằm tại
+[`fixtures/chat.json`](../../apps/ai-service/src/infrastructure/fixtures/chat.json).
+Project mẫu `11111111-1111-4111-8111-111111111111`, Task
+`22222222-2222-4222-8222-222222222222`, Sprint
+`33333333-3333-4333-8333-333333333333`; actor trưởng nhóm mẫu
+`00000000-0000-4000-8000-000000000001`. Fixture có thành viên trùng tên để
+kiểm tra hỏi làm rõ. Chữ ký JWT và trạng thái phiên vẫn được xác minh qua
+Identity; bật mock context không bỏ qua xác thực.
+
+API chat và schema action nằm trong
+[`ai-chat-v1.yaml`](../../contracts/api/ai-chat-v1.yaml), xuất lại bằng
+`uv run python scripts/export_chat_contract.py` từ thư mục AI Service.
+Endpoint `/api/ai/v1/internal/chat/plans/{plan_id}/verify` yêu cầu Bearer
+actor cùng `X-Service-Key` khớp `AI_CHAT_VERIFY_SERVICE_KEY`. Đây là key
+Work→AI riêng, không dùng lại `AI_WORK_SERVICE_KEY` của chiều AI→Work.
+Gateway hiện chặn toàn bộ `/api/ai/v1/internal/`; caller phải dùng mạng nội bộ.
+
+Xác minh trả đúng kế hoạch, owner, phiên bản và digest sau khi kiểm tra dữ
+liệu hiện hành; không đánh dấu đã duyệt hoặc đã thực thi. Adapter Work cũ
+vẫn gọi `verify-proposal` cho BACKLOG/SUBTASK; route xác minh chat mới không
+thay thế contract đó. Áp dụng nguyên tử, receipt và xác nhận người dùng tại
+Work theo plan chatbot chưa thuộc backend mock này.

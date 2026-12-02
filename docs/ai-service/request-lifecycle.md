@@ -87,3 +87,73 @@ retention policy trong AI database.
 Các bảng request, delivery, dead-letter và completion thuộc persistence của AI.
 Schema chi tiết được định nghĩa trong Alembic migrations dưới
 [`apps/ai-service/migrations/versions`](../../apps/ai-service/migrations/versions/).
+
+## Lượt chat tạm thời
+
+Contract chat riêng là [AI Chat v1](../../contracts/api/ai-chat-v1.yaml).
+`POST /api/ai/v1/chat/turns` nhận `project_id`, `session_id`, `message`,
+`history` tùy chọn và `initial_target` Task/Sprint tùy chọn; yêu cầu Bearer
+và `Idempotency-Key`. History chỉ nhận role `user`/`assistant` dưới dạng dữ
+liệu không tin cậy, không cấp quyền hoặc xác nhận thao tác.
+
+1. API xác thực phiên; application kiểm tra quyền Project, giới hạn history,
+   một lượt đang chạy mỗi session, tần suất và số lượt đang chạy theo user.
+2. Application giữ đầu vào trong task tạm ở process API, trả `202` cùng
+   `Location`. Cùng user/key/nội dung trả lượt cũ; khác nội dung trả `409`.
+   Dấu vân tay dùng HMAC với khóa ngẫu nhiên trong process, không giữ raw
+   message trong metadata. Cơ chế chống trùng này chỉ tồn tại trong thời hạn
+   bộ nhớ của process, không phải biên nhận thực thi Work.
+3. Executor kiểm tra đối tượng ban đầu trong cùng Project, chạy ADK với các
+   domain tools. Model phải đọc Project và dữ kiện liên quan trước khi lập
+   kế hoạch; ID/quyền/phiên bản không lấy từ history. Thiếu thông tin nghiệp
+   vụ tối thiểu thì trả câu hỏi làm rõ; lỗi lấy dữ liệu không biến thành kết
+   luận không có dữ liệu.
+4. Kết quả là `answer`, `clarification` hoặc `plan`. Với plan, application
+   xác minh quyền/phiên bản, trạng thái mặc định, thành viên, phụ thuộc và quy
+   tắc Task/Sprint; dựng bản trước/sau rồi lưu kế hoạch bất biến. Không lưu
+   message, history hoặc câu trả lời hội thoại vào PostgreSQL/Celery.
+5. `GET /chat/turns/{id}` đọc trạng thái/kết quả tạm, kiểm tra owner và quyền
+   Project hiện hành. `/events` gửi SSE `status`/`error` và heartbeat; dùng
+   fetch với Bearer, không truyền JWT trong query. Stream kiểm tra lại phiên
+   và quyền ở mỗi nhịp; không có kho sự kiện transcript để replay.
+6. `POST /chat/turns/{id}/cancel` dừng lượt đang chạy, chặn tạo kế hoạch tiếp
+   theo và xóa kết quả tạm. Chủ lượt được dừng xử lý ngay cả khi vừa mất quyền
+   Project, nhưng không nhận context/kết quả được bảo vệ. Hủy lượt đã hoàn
+   tất không hoàn tác kế hoạch hoặc dữ liệu nghiệp vụ.
+7. Session ADK được xóa trong `finally`, kể cả lỗi/hủy/timeout. Transcript
+   không được ghi log/trace: runtime tắt ghi nội dung telemetry, từ chối cấu
+   hình quản trị ép ghi nội dung và lọc log SDK/provider trong task chat.
+   Trạng thái/kết quả phản hồi chỉ giữ RAM đến TTL; cleanup xóa lượt và kế
+   hoạch quá hạn theo lô tối đa 500.
+
+Trạng thái lượt: `queued → running → succeeded | failed | cancelled | expired`;
+hủy trước khi task bắt đầu cũng chuyển `queued → cancelled`. `succeeded`
+chỉ nghĩa là AI đã trả kết quả; không có nghĩa Work đã áp dụng.
+
+| Cấu hình | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `AI_CHAT_INPUT_TTL_SECONDS` | 300 giây | Thời gian thực thi tối đa giữ đầu vào tạm; bị giới hạn tiếp bởi deadline workflow. |
+| `AI_CHAT_TURN_RETENTION_SECONDS` | 900 giây | Thời hạn lượt/kết quả tạm trong RAM kể từ tiếp nhận. |
+| `AI_CHAT_PLAN_TTL_SECONDS` | 1800 giây | Hạn dùng kế hoạch có cấu trúc. |
+| `AI_CHAT_MAX_HISTORY_MESSAGES` | 20 | Số tin lịch sử nhận; schema giới hạn tuyệt đối 40. |
+| `AI_CHAT_MAX_HISTORY_CHARACTERS` | 24000 | Tổng ký tự history; message hiện tại giới hạn riêng 16000. |
+| `AI_CHAT_VALIDATION_MAX_CONTEXT_CALLS` | 30 | Ngân sách đọc lại khi kiểm tra một kế hoạch. |
+
+Workflow dùng chung giới hạn model/tool/token/thời gian của AI. Bước kiểm tra
+kế hoạch có deadline `AI_HTTP_TIMEOUT_SECONDS`, tổng byte theo
+`AI_MAX_CONTEXT_BYTES` và tối đa 100 action. Các bước cùng sửa một đối tượng
+phải khai báo phụ thuộc; bản xem trước mô phỏng tuần tự thay đổi. Work vẫn
+phải kiểm tra lại và thực thi theo phiên bản trong transaction của mình.
+
+`GET /chat/plans/{id}` đọc kế hoạch thuộc user; `POST .../{id}/revisions`
+kiểm tra lại actions rồi tạo ID/version/digest mới. Không sửa bản đã lưu.
+API verify nội bộ kiểm tra đúng version/digest, hạn dùng, quyền và các phiên
+bản nguồn; thay đổi dữ liệu trả lỗi cần tạo lại kế hoạch. Verify không phải
+hành động duyệt hoặc apply; câu trả lời làm rõ cũng không kích hoạt ghi dữ liệu.
+
+Nhánh mock yêu cầu **một process API**: RAM không chia sẻ giữa các worker hay
+replica. Restart, đóng process hoặc TTL làm mất lượt; API trả
+`CHAT_TURN_NOT_FOUND` và yêu cầu gửi lại, không phục hồi transcript từ kế
+hoạch. Client mới có thể đọc kế hoạch có cấu trúc theo ID nếu còn quyền và
+chưa hết hạn. Web cần tự xóa hội thoại khi đóng/reload/đổi Project theo plan;
+frontend chưa được thay đổi ở phạm vi này.

@@ -161,6 +161,18 @@ trị PostgreSQL đã khởi tạo. CI/CD tiếp tục dùng
 `infra/env/*.env`, không upload `.env` root. Xem
 [cách AI kết nối service](../../ai-service/service-integration.md).
 
+Chat backend AI dùng thêm `AI_CHAT_ENABLED` (mapping mặc định `false`, mẫu
+local `true`), chỉ chấp nhận khi `MOCK_TEST=true` trong development/test.
+Các biến `AI_CHAT_INPUT_TTL_SECONDS`, `AI_CHAT_TURN_RETENTION_SECONDS`,
+`AI_CHAT_PLAN_TTL_SECONDS`, `AI_CHAT_MAX_HISTORY_MESSAGES`,
+`AI_CHAT_MAX_HISTORY_CHARACTERS`, `AI_CHAT_VALIDATION_MAX_CONTEXT_CALLS` và
+key `AI_CHAT_VERIFY_SERVICE_KEY` đi qua cùng mapping AI; key này dành riêng
+cho Work gọi AI xác minh kế hoạch. Thời hạn và hành vi mất bộ nhớ nằm trong
+[vòng đời chat](../../ai-service/request-lifecycle.md#lượt-chat-tạm-thời).
+Giới hạn dùng chung `AI_HTTP_TIMEOUT_SECONDS=3`, `AI_MAX_CONTEXT_BYTES=65536`
+và `AI_CONTEXT_MAX_AGE_SECONDS=300` cũng đi qua mapping này. Chat mở rộng
+hiện chưa có adapter context thật; không bật trên staging.
+
 Không ghi bí mật thật vào các tệp được theo dõi trong Git. Tạo `.env` cục bộ
 theo mẫu repository rồi kiểm tra cấu hình Compose:
 

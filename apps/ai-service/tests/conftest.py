@@ -21,6 +21,15 @@ from models.context import ContextDocument
 from models.security import Principal
 
 
+def pytest_configure(config):
+    from config import Settings, get_settings
+
+    # Module main được import trong collection, trước autouse fixtures.
+    # Không đọc cấu hình/secret máy phát triển ngay cả ở thời điểm đó.
+    Settings.model_config["env_file"] = ()
+    get_settings.cache_clear()
+
+
 @pytest.fixture(autouse=True)
 def isolate_local_configuration(monkeypatch):
     from config import Settings, get_settings

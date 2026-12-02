@@ -44,7 +44,9 @@ async def handle_validation_error(request: Request, error: RequestValidationErro
     fields = [".".join(str(part) for part in item["loc"]) for item in error.errors()]
     return error_response(
         request,
-        ServiceError("INVALID_INPUT", "Request không hợp lệ.", 422, details={"fields": fields}),
+        ServiceError(
+            "INVALID_INPUT", "Dữ liệu yêu cầu không hợp lệ.", 422, details={"fields": fields}
+        ),
     )
 
 

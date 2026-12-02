@@ -104,3 +104,33 @@ và không làm thay đổi ranh giới quyền hay quyền ghi dữ liệu.
 Các quy tắc này tuân theo [architecture baseline](../system/architecture-baseline.md),
 [ADR-002](../system/adr/002-ai-request-pipeline.md) và
 [quyền sở hữu dữ liệu](../system/data-ownership.md).
+
+## Nhánh chatbot với context mẫu
+
+Backend chat sử dụng cùng các layer, nhưng có đường thực thi tạm riêng để
+không đưa tin nhắn vào persistence v1. API tiếp nhận lượt rồi application tạo
+task bất đồng bộ trong chính process API. Executor lắp ADK agent với
+`ChatContextToolPool`; toàn bộ dữ liệu đọc đến từ adapter mock được bật rõ
+trong development/test. Nhánh này không giao transcript qua Celery/Redis,
+không có queue chat bền vững và không mở thêm service.
+
+Mỗi lượt có session ADK trong bộ nhớ riêng, giới hạn model/tool/token/thời
+gian, kết quả có kiểu và lần sửa output có giới hạn. Context đã đọc là bằng
+chứng để kiểm tra ID, phiên bản và lựa chọn đối tượng của model. Application
+kiểm tra lại quyền và nghiệp vụ khi tạo kế hoạch. AI chỉ đề xuất; không có
+tool ghi dữ liệu Work hoặc gọi GitHub.
+
+Chỉ kế hoạch có cấu trúc được lưu trong `ai_chat_plan`: owner, Project,
+actions, bản xem trước trước/sau, phiên bản nguồn, digest (mã kiểm tra nội
+dung), thời điểm tạo và hết hạn. Không có trường tin nhắn, history, prompt,
+raw context hoặc credential. Sửa kế hoạch tạo bản ghi bất biến khác. Luồng
+chat mới không sử dụng bảng `ai_request` để lưu đầu vào hay kết quả chat.
+
+Nguồn triển khai nằm tại
+[`application/chat.py`](../../apps/ai-service/src/application/chat.py),
+[`chat_bootstrap.py`](../../apps/ai-service/src/infrastructure/chat_bootstrap.py)
+và [`chat_runtime.py`](../../apps/ai-service/src/infrastructure/chat_runtime.py).
+Giới hạn một process API và cách xử lý mất bộ nhớ được quy định trong
+[vòng đời request](request-lifecycle.md#lượt-chat-tạm-thời). Đây là nhánh
+backend mock; kết nối context mở rộng và áp dụng kế hoạch tại Work vẫn là
+thiết kế mục tiêu cần triển khai ở service sở hữu.
