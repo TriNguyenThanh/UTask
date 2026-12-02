@@ -10,11 +10,12 @@ JSON. Kiểm thử triển khai đối chiếu output discovery và tham số l�
 branch protection trên GitHub chưa được xác minh. Thiết kế vận hành theo
 [baseline](../architecture-baseline.md), mục 20–26.
 
-UTask dùng một workflow điều phối và hai workflow dùng lại trong GitHub Actions:
+UTask dùng một workflow điều phối chính, hai workflow dùng lại và một workflow kiểm chứng hệ thống độc lập trong GitHub Actions:
 
 1. `ci.yml` chạy khi có pull request vào `main` hoặc khi đẩy mã lên `main`. Workflow lọc theo đường dẫn, kiểm tra đúng service bị ảnh hưởng và kiểm tra Compose. Với AI, ngoài pytest CI chạy deterministic evaluation và lưu báo cáo; live evaluation không phải điều kiện deploy. Pull Request dựng image để kiểm tra Dockerfile; lần đẩy lên `main` chỉ gọi phát hành sau khi mọi kiểm tra liên quan thành công.
 2. `python-service.yml` không tự khởi động. Đây là workflow dùng lại được `ci.yml` gọi cho từng service Python để tránh lặp các bước cài dependency, lint, format, test và kiểm tra image.
 3. `release-staging.yml` build các service đang bật từ commit đã qua CI, chuyển digest (mã xác định nội dung image) giữa các job bằng artifact của GitHub Actions. VPS dùng `docker-compose.staging.yml` cùng file ghi đè `staging-images.json` để chạy đúng image, migration rồi cập nhật container qua SSH.
+4. `system-verification.yml` (**Chưa xác minh** trên GitHub Actions) chạy độc lập khi có Pull Request vào `dev`/`main` (chạm `apps/core-service/**`, `apps/ai-service/**`, `apps/web/**`, `infra/**` hoặc `tests/**`) hoặc qua `workflow_dispatch`. Workflow gồm 4 job tự động (`test-tooling-lint` kiểm tra AST/Ruff/link của `tests/`, `core-coverage` đo `--branch` và ép ngưỡng `--fail-under=90` trên 15 module lõi, `ai-deterministic-suite`, `gateway-api-and-e2e` dựng stack Compose 5 container với `MOCK_TEST=false` để chạy Newman + Playwright headless) và `performance-smoke` chạy k6 thủ công khi chọn `run_performance_smoke=true`; workflow này không chặn và không kích hoạt `release-staging.yml`.
 
 Work dùng bước pytest chung của `python-service.yml`; workflow không dựng Kafka
 hoặc có bước e2e riêng theo tên Work. Wire test được giữ để chạy chủ động trên
