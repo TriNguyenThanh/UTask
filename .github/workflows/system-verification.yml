@@ -1,0 +1,525 @@
+name: System verification
+
+on:
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - "apps/core-service/**"
+      - "apps/ai-service/**"
+      - "apps/web/**"
+      - "infra/nginx/**"
+      - "infra/compose/**"
+      - "infra/env/**"
+      - "docker-compose.yml"
+      - "tests/**"
+      - ".github/workflows/system-verification.yml"
+  workflow_dispatch:
+    inputs:
+      run_e2e:
+        description: "Run Playwright UI E2E suite against Docker + Vite"
+        required: false
+        type: boolean
+        default: true
+      run_performance_smoke:
+        description: "Run manual k6 Load smoke test against localhost gateway"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: system-verification-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test-tooling-lint:
+    name: Test tooling & doc links
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install locked Ruff dev tools
+        working-directory: apps/core-service
+        run: uv sync --only-group dev --locked --no-build
+      - name: Check Python 3.11 AST compatibility in tests/
+        run: |
+          python - <<'PY'
+          import ast, pathlib
+          files = sorted(pathlib.Path("tests").rglob("*.py"))
+          for p in files:
+              ast.parse(p.read_text(encoding="utf-8"), filename=str(p), feature_version=(3, 11))
+          print(f"Python 3.11 AST OK ({len(files)} files)")
+          PY
+      - name: Lint & format check on tests/
+        run: |
+          apps/core-service/.venv/bin/ruff check --config apps/core-service/pyproject.toml --ignore E501 tests
+          apps/core-service/.venv/bin/ruff check --config apps/core-service/pyproject.toml --select ARG,SIM,BLE,DTZ tests
+          apps/core-service/.venv/bin/ruff format --config apps/core-service/pyproject.toml --check tests
+      - name: Check Markdown links and gitignored report references
+        run: |
+          python - <<'PY'
+          import pathlib, re
+          broken_all, report_links = [], []
+          for md in sorted(pathlib.Path("tests").rglob("*.md")):
+              txt = md.read_text(encoding="utf-8")
+              for link in re.findall(r"\]\(([^)#\s]+)", txt):
+                  if "reports/" in link:
+                      report_links.append((str(md), link))
+                  elif not link.startswith("http") and not (md.parent / link).resolve().exists():
+                      broken_all.append((str(md), link))
+          if broken_all or report_links:
+              raise SystemExit(f"Markdown link errors: broken={broken_all}, report_links={report_links}")
+          print("Markdown links clean (0 broken, 0 gitignored report links)")
+          PY
+
+  core-coverage:
+    name: Core service coverage gate (>= 90%)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: utask_ci
+          POSTGRES_PASSWORD: ci-only-postgres-password
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U utask_ci -d ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DJANGO_SECRET_KEY: ci-only-not-a-production-secret
+      DJANGO_DEBUG: "false"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+      - name: Install locked dependencies
+        working-directory: apps/core-service
+        run: uv sync --all-groups --locked --no-build --no-binary-package dj-rest-auth
+      - name: Load core-service test environment
+        run: apps/core-service/.venv/bin/python scripts/discover_services.py --write-test-env core-service
+      - name: Create isolated test database when requested
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${TEST_DATABASE_NAME:-}" ]]; then
+            [[ "$TEST_DATABASE_NAME" =~ ^[a-z][a-z0-9_]*_test$ ]] || { echo "Invalid isolated test database name" >&2; exit 1; }
+            docker exec "$POSTGRES_CONTAINER" createdb -U utask_ci -- "$TEST_DATABASE_NAME"
+          fi
+      - name: Run full pytest with branch coverage & enforce >= 90%
+        working-directory: apps/core-service
+        run: |
+          set -euo pipefail
+          INCLUDE_MODULES="apps/integrations/services/links.py,apps/integrations/serializers/links.py,apps/integrations/views/links.py,apps/tasks/services/ai_apply.py,apps/tasks/serializers/ai.py,apps/tasks/views/ai.py,apps/tasks/services/workflow.py,apps/tasks/permissions.py,apps/tasks/serializers/tasks.py,apps/tasks/views/actions.py,apps/tasks/services/creation.py,apps/tasks/views/tasks.py,apps/groups/services/members.py,apps/groups/views/members.py,apps/courses/serializers/enrollments.py"
+          .venv/bin/coverage run --branch -m pytest -q
+          .venv/bin/coverage report --fail-under=90 --include="$INCLUDE_MODULES"
+          .venv/bin/coverage html -d ../../tests/reports/htmlcov --include="$INCLUDE_MODULES"
+      - name: Upload Core coverage HTML artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-coverage-report
+          path: tests/reports/htmlcov/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  ai-deterministic-suite:
+    name: AI service deterministic tests & eval
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: utask_ci
+          POSTGRES_PASSWORD: ci-only-postgres-password
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U utask_ci -d ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+      - name: Install locked dependencies
+        working-directory: apps/ai-service
+        run: uv sync --all-groups --locked --no-build
+      - name: Load ai-service test environment
+        run: apps/ai-service/.venv/bin/python scripts/discover_services.py --write-test-env ai-service
+      - name: Create isolated test database when requested
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${TEST_DATABASE_NAME:-}" ]]; then
+            [[ "$TEST_DATABASE_NAME" =~ ^[a-z][a-z0-9_]*_test$ ]] || { echo "Invalid isolated test database name" >&2; exit 1; }
+            docker exec "$POSTGRES_CONTAINER" createdb -U utask_ci -- "$TEST_DATABASE_NAME"
+          fi
+      - name: Run ai-service pytest suite
+        working-directory: apps/ai-service
+        run: .venv/bin/pytest
+      - name: Run deterministic AI release evaluation
+        working-directory: apps/ai-service
+        env:
+          PYTHONPATH: src
+        run: .venv/bin/python -m evaluation --mode deterministic --report-dir evaluation-reports
+      - name: Upload deterministic AI evaluation artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-deterministic-evaluation
+          path: apps/ai-service/evaluation-reports/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  gateway-api-and-e2e:
+    name: API (Newman) & UI E2E (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.26.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Prepare ephemeral Compose environment & RSA key
+        run: |
+          set -euo pipefail
+          mkdir -p .local-secrets
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out .local-secrets/identity-jwt-private.pem
+          chmod 644 .local-secrets/identity-jwt-private.pem
+
+          pg_pw="$(openssl rand -hex 16)"
+          dj_secret="$(openssl rand -hex 32)"
+          hmac_key="$(openssl rand -hex 32)"
+          ai_id_key="$(openssl rand -hex 24)"
+          int_id_key="$(openssl rand -hex 24)"
+          notif_id_key="$(openssl rand -hex 24)"
+          ai_work_key="$(openssl rand -hex 24)"
+
+          cp .env.example .env
+          {
+            printf '\n# Ephemeral CI overrides (generated per job)\n'
+            printf 'COMPOSE_PROFILES=ai-service\n'
+            printf 'POSTGRES_PASSWORD=%s\n' "$pg_pw"
+            printf 'AI_DATABASE_URL=postgresql+psycopg://utask:%s@postgres:5432/ai_context_db\n' "$pg_pw"
+            printf 'CORE_DJANGO_SECRET_KEY=%s\n' "$dj_secret"
+            printf 'CLASSROOM_ACCESS_CODE_HMAC_KEY=%s\n' "$hmac_key"
+            printf 'AI_ENVIRONMENT=development\n'
+            printf 'MOCK_TEST=false\n'
+            printf 'AI_IDENTITY_SERVICE_KEY=%s\n' "$ai_id_key"
+            printf 'AI_WORK_SERVICE_KEY=%s\n' "$ai_work_key"
+            printf 'IDENTITY_SERVICE_KEYS={"ai":"%s","integration":"%s","notification":"%s"}\n' "$ai_id_key" "$int_id_key" "$notif_id_key"
+            printf 'WORK_SERVICE_KEYS={"ai":["%s"]}\n' "$ai_work_key"
+          } >> .env
+      - name: Start minimal verification Compose stack & probe Nginx gateway
+        id: compose_up
+        run: |
+          set -euo pipefail
+          docker compose --profile ai-service up --build -d --wait postgres redis core-service nginx ai-service
+          for path in /api/auth/healthz /api/classroom/healthz /api/work/healthz; do
+            ok=0
+            for _ in $(seq 1 30); do
+              if curl -fsS "http://localhost:8080${path}" | grep -q '"status"[[:space:]]*:[[:space:]]*"ok"'; then
+                ok=1
+                break
+              fi
+              sleep 2
+            done
+            if [[ "$ok" -ne 1 ]]; then
+              echo "Gateway health endpoint failed: ${path}" >&2
+              exit 1
+            fi
+          done
+      - name: Seed API fixtures & run Postman/Newman verification
+        run: |
+          set -euo pipefail
+          mkdir -p tests/reports/api
+          python - <<'PY' | docker exec -i utask-core-service-1 /app/.venv/bin/python manage.py shell > tests/reports/api/seed.out
+          import base64, pathlib
+          payload = base64.b64encode(pathlib.Path("tests/api/seed_api_fixtures.py").read_bytes()).decode("ascii")
+          print(f"import base64; exec(base64.b64decode('{payload}').decode('utf-8'))")
+          PY
+          python - <<'PY'
+          import pathlib
+          raw = pathlib.Path("tests/reports/api/seed.out").read_text(encoding="utf-8")
+          start = raw.index("__UTASK_POSTMAN_ENV_START__") + len("__UTASK_POSTMAN_ENV_START__")
+          end = raw.index("__UTASK_POSTMAN_ENV_END__")
+          pathlib.Path("tests/reports/api/runtime.postman_environment.json").write_text(raw[start:end].strip() + "\n", encoding="utf-8")
+          pathlib.Path("tests/reports/api/seed.out").unlink()
+          PY
+          npm install --prefix "$RUNNER_TEMP/newman" --no-save --ignore-scripts newman@6.2.1
+          "$RUNNER_TEMP/newman/node_modules/.bin/newman" run tests/api/utask.postman_collection.json \
+            -e tests/reports/api/runtime.postman_environment.json \
+            -r cli,json,junit \
+            --reporter-json-export tests/reports/api/newman-report.json \
+            --reporter-junit-export tests/reports/api/newman-junit.xml
+      - name: Render & redact API HTML report
+        if: always() && steps.compose_up.outcome == 'success'
+        run: |
+          set -euo pipefail
+          if [[ -f tests/reports/api/newman-report.json ]]; then
+            python tests/api/render_api_report.py \
+              --report tests/reports/api/newman-report.json \
+              --html tests/reports/api/newman-summary.html \
+              --junit tests/reports/api/newman-junit.xml \
+              --scrub-env tests/reports/api/runtime.postman_environment.json
+          elif [[ -f tests/reports/api/runtime.postman_environment.json ]]; then
+            python - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("tests/reports/api/runtime.postman_environment.json")
+          d = json.loads(p.read_text(encoding="utf-8"))
+          for entry in d.get("values", []):
+              if entry.get("key") == "password" or str(entry.get("key", "")).endswith("_token"):
+                  entry["value"] = ""
+          p.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          fi
+      - name: Upload redacted API report artifacts
+        if: always() && steps.compose_up.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-verification-report
+          path: |
+            tests/reports/api/newman-summary.html
+            tests/reports/api/newman-junit.xml
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Install web & Playwright E2E dependencies
+        if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
+        run: |
+          set -euo pipefail
+          pnpm --dir apps/web install --frozen-lockfile
+          python -m pip install --only-binary :all: --require-hashes -r tests/e2e/requirements.lock
+          python -m playwright install --with-deps chromium
+      - name: Seed E2E fixtures & run Playwright UI suite
+        if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
+        run: |
+          set -euo pipefail
+          mkdir -p tests/reports/e2e
+          python - <<'PY' | docker exec -i utask-core-service-1 /app/.venv/bin/python manage.py shell > tests/reports/e2e/seed.out
+          import base64, pathlib
+          payload = base64.b64encode(pathlib.Path("tests/e2e/seed_e2e_fixtures.py").read_bytes()).decode("ascii")
+          print(f"import base64; exec(base64.b64decode('{payload}').decode('utf-8'))")
+          PY
+          python - <<'PY'
+          import pathlib
+          raw = pathlib.Path("tests/reports/e2e/seed.out").read_text(encoding="utf-8")
+          start = raw.index("__UTASK_E2E_ENV_START__") + len("__UTASK_E2E_ENV_START__")
+          end = raw.index("__UTASK_E2E_ENV_END__")
+          pathlib.Path("tests/reports/e2e/e2e-fixtures.json").write_text(raw[start:end].strip() + "\n", encoding="utf-8")
+          pathlib.Path("tests/reports/e2e/seed.out").unlink()
+          PY
+          E2E_FIXTURES_FILE="$PWD/tests/reports/e2e/e2e-fixtures.json" \
+          E2E_HEADED=0 \
+          python -m pytest tests/e2e -c tests/e2e/pytest.ini --junitxml=tests/reports/e2e/e2e-junit.xml
+      - name: Render & redact E2E HTML report
+        if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
+        run: |
+          set -euo pipefail
+          if [[ -f tests/reports/e2e/e2e-junit.xml ]]; then
+            python tests/e2e/render_e2e_report.py \
+              --junit tests/reports/e2e/e2e-junit.xml \
+              --html tests/reports/e2e/e2e-summary.html \
+              --screenshots tests/reports/e2e/screenshots \
+              --scrub-fixtures tests/reports/e2e/e2e-fixtures.json
+          elif [[ -f tests/reports/e2e/e2e-fixtures.json ]]; then
+            python - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("tests/reports/e2e/e2e-fixtures.json")
+          d = json.loads(p.read_text(encoding="utf-8"))
+          if isinstance(d, dict) and "password" in d:
+              d["password"] = ""
+          p.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          fi
+      - name: Upload E2E report & screenshot artifacts
+        if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-verification-report
+          path: |
+            tests/reports/e2e/e2e-summary.html
+            tests/reports/e2e/e2e-junit.xml
+            tests/reports/e2e/screenshots/*.png
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Collect container diagnostics on failure
+        if: failure()
+        run: |
+          docker compose --profile ai-service ps || true
+          docker compose --profile ai-service logs --tail=80 core-service ai-service nginx || true
+      - name: Tear down Compose stack
+        if: always()
+        run: docker compose --profile ai-service down -v || true
+
+  performance-smoke:
+    name: Performance smoke (k6 manual dispatch)
+    if: github.event_name == 'workflow_dispatch' && inputs.run_performance_smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1
+      - name: Prepare ephemeral Compose environment & RSA key
+        run: |
+          set -euo pipefail
+          mkdir -p .local-secrets
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out .local-secrets/identity-jwt-private.pem
+          chmod 644 .local-secrets/identity-jwt-private.pem
+
+          pg_pw="$(openssl rand -hex 16)"
+          dj_secret="$(openssl rand -hex 32)"
+          hmac_key="$(openssl rand -hex 32)"
+
+          cp .env.example .env
+          {
+            printf '\n# Ephemeral CI overrides (performance smoke)\n'
+            printf 'COMPOSE_PROFILES=\n'
+            printf 'POSTGRES_PASSWORD=%s\n' "$pg_pw"
+            printf 'CORE_DJANGO_SECRET_KEY=%s\n' "$dj_secret"
+            printf 'CLASSROOM_ACCESS_CODE_HMAC_KEY=%s\n' "$hmac_key"
+          } >> .env
+      - name: Start core Compose stack & probe Nginx gateway
+        id: perf_compose_up
+        run: |
+          set -euo pipefail
+          docker compose up --build -d --wait postgres redis core-service nginx
+          for _ in $(seq 1 30); do
+            if curl -fsS "http://localhost:8080/api/work/healthz" | grep -q '"status"[[:space:]]*:[[:space:]]*"ok"'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Gateway /api/work/healthz did not become ready" >&2
+          exit 1
+      - name: Seed fixtures & run k6 load smoke test
+        run: |
+          set -euo pipefail
+          mkdir -p tests/reports/performance
+          python - <<'PY' | docker exec -i utask-core-service-1 /app/.venv/bin/python manage.py shell > tests/reports/performance/seed.out
+          import base64, pathlib
+          payload = base64.b64encode(pathlib.Path("tests/api/seed_api_fixtures.py").read_bytes()).decode("ascii")
+          print(f"import base64; exec(base64.b64decode('{payload}').decode('utf-8'))")
+          PY
+          python - <<'PY'
+          import json, os, pathlib, platform, urllib.request
+          raw = pathlib.Path("tests/reports/performance/seed.out").read_text(encoding="utf-8")
+          start = raw.index("__UTASK_POSTMAN_ENV_START__") + len("__UTASK_POSTMAN_ENV_START__")
+          end = raw.index("__UTASK_POSTMAN_ENV_END__")
+          env_obj = json.loads(raw[start:end].strip())
+          pathlib.Path("tests/reports/performance/seed.out").unlink()
+          vals = {e["key"]: e["value"] for e in env_obj.get("values", [])}
+          body = json.dumps({"email": vals["leader_email"], "password": vals["password"]}).encode("utf-8")
+          req = urllib.request.Request(
+              "http://localhost:8080/api/auth/login",
+              data=body,
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=15) as resp:
+              token = json.loads(resp.read().decode("utf-8"))["data"]["access"]
+          print(f"::add-mask::{token}", flush=True)
+          mem_gb = round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / (1024 ** 3), 1)
+          machine = {
+              "cpu": platform.processor() or platform.machine(),
+              "cores": os.cpu_count() or 1,
+              "ram_gb": mem_gb,
+              "os": platform.platform(),
+              "k6_version": "setup-k6-action@v1",
+          }
+          pathlib.Path("tests/reports/performance/machine-info.json").write_text(
+              json.dumps(machine, indent=2) + "\n", encoding="utf-8"
+          )
+          with pathlib.Path(os.environ["GITHUB_ENV"]).open("a", encoding="utf-8") as env_file:
+              env_file.write(f"PROJECT_ID={vals['project_id']}\n")
+              env_file.write(f"GITHUB_TASK_ID={vals['github_task_id']}\n")
+              env_file.write(f"AUTH_TOKEN={token}\n")
+          PY
+          BASE_URL="http://localhost:8080" k6 run tests/performance/load_test.js \
+            --summary-export tests/reports/performance/load-run-1.json
+          python tests/performance/render_perf_report.py --report-dir tests/reports/performance
+      - name: Upload k6 smoke artifact
+        if: always() && steps.perf_compose_up.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: performance-smoke-report
+          path: |
+            tests/reports/performance/k6-summary.html
+            tests/reports/performance/load-run-1.json
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Tear down Compose stack
+        if: always()
+        run: docker compose down -v || true
+
+  verification-summary:
+    name: System verification summary
+    needs: [test-tooling-lint, core-coverage, ai-deterministic-suite, gateway-api-and-e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write step summary & verify required jobs
+        env:
+          LINT_RESULT: ${{ needs.test-tooling-lint.result }}
+          COV_RESULT: ${{ needs.core-coverage.result }}
+          AI_RESULT: ${{ needs.ai-deterministic-suite.result }}
+          E2E_RESULT: ${{ needs.gateway-api-and-e2e.result }}
+        run: |
+          {
+            echo "## System Verification Summary"
+            echo ""
+            echo "| Check | Result |"
+            echo "| --- | --- |"
+            echo "| \`test-tooling-lint\` | ${LINT_RESULT} |"
+            echo "| \`core-coverage\` (>= 90% branch) | ${COV_RESULT} |"
+            echo "| \`ai-deterministic-suite\` | ${AI_RESULT} |"
+            echo "| \`gateway-api-and-e2e\` (Newman + Playwright) | ${E2E_RESULT} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for res in "$LINT_RESULT" "$COV_RESULT" "$AI_RESULT" "$E2E_RESULT"; do
+            if [[ "$res" != "success" ]]; then
+              exit 1
+            fi
+          done
