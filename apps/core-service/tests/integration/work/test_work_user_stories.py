@@ -409,7 +409,8 @@ def test_us03_task_blocking_unblocking_and_workflow_ordering_guards(work_btl: Wo
     # Transition workflow checks + rank_for_position edge branches
     completed_state = State.objects.filter(project=work_btl.project, group="COMPLETED").first()
     started_state = State.objects.filter(project=work_btl.project, group="STARTED").first()
-    assert completed_state is not None and started_state is not None
+    assert completed_state is not None
+    assert started_state is not None
 
     # Nonexistent target state -> 422
     bad_state = work_btl.leader_client.patch(
