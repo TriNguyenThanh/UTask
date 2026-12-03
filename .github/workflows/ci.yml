@@ -81,7 +81,7 @@ jobs:
               - 'infra/env/*.env'
               - 'infra/nginx/nginx.conf'
               - 'infra/postgres/init-databases.sh'
-              - 'datasets/**'
+              - 'mock-data/**'
       - name: Discover implemented services
         id: services
         env:

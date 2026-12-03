@@ -15,7 +15,6 @@ x-ai: &ai
   env_file:
     - ./infra/env/ai-service.env
   volumes:
-    - ./datasets:/app/datasets:ro
     - ./mock-data:/app/mock-data:ro
   extra_hosts:
     - host.docker.internal:host-gateway

@@ -1,6 +1,6 @@
 # Dữ liệu mẫu Core và AI (`mock-data/`)
 
-Thư mục này chứa bộ dữ liệu mẫu mở rộng tại root của repository để kiểm thử đầy đủ AI Agent (cả luồng phân tích `v1` và `chatbot`) mà không làm thay đổi các fixture tối thiểu mặc định của unit test trong `apps/ai-service/src/infrastructure/fixtures/`.
+Thư mục này chứa dữ liệu nạp mẫu cho Core, dữ liệu giả lập cho AI khi ứng dụng chạy và các JSON ví dụ về dự án, công việc, GitHub cùng khối lượng công việc. `domain.json` và `chat.json` là dữ liệu giả lập được adapter AI đọc khi cấu hình tương ứng được bật; các JSON ví dụ chỉ để tham khảo, chưa được ứng dụng hoặc chương trình đánh giá đọc tự động. Fixture tối thiểu mặc định của unit test vẫn nằm trong `apps/ai-service/src/infrastructure/fixtures/`.
 
 `core.json` và `seed_core.py` bổ sung dữ liệu Identity, Classroom và Work để nạp
 thủ công vào database Core dành cho development/test. Cách chạy, tài khoản và
@@ -23,6 +23,13 @@ dữ liệu. Các lệnh kích hoạt AI dưới đây chỉ đọc `domain.json
   - **22 bình luận**: 21 bình luận trên `UTASK-1` (test phân trang comment với `page_size=20`) và 1 bình luận trên `UTASK-2`.
   - **GitHub (`development`)**: `mapping_status: "CONNECTED"` với 3 commit, 3 PR (`pr-42`, `pr-41`, `pr-39`), 2 issue (`issue-18`, `issue-21`) và `task_mappings` để test khi bật `AI_GITHUB_CONTEXT_ENABLED=true`.
 - `requests/`: các JSON payload mẫu cho cả `/api/ai/v1/requests` và `/api/ai/v1/chat/turns`.
+- Các JSON ví dụ:
+  - `projects/ai-first-project.json`: dự án mẫu cho các kịch bản AI.
+  - `tasks/overloaded-member.json`: công việc mẫu cho kịch bản thành viên quá tải.
+  - `github/github-activity-gap.json`: hoạt động GitHub mẫu để minh họa khoảng trống dữ liệu.
+  - `evaluations/workload-overload.json`: ví dụ cấu trúc đầu vào/kết quả kỳ vọng cho kịch bản quá tải khối lượng công việc; tham chiếu `projects/ai-first-project.json` và `tasks/overloaded-member.json`.
+
+Các file này chưa phải bộ ca đánh giá chuẩn đang được dùng. Mã nguồn của chương trình đánh giá hiện đọc `apps/ai-service/src/evaluation/cases.json`; việc đặt JSON trong `mock-data/evaluations/` không tự đưa chúng vào lượt đánh giá.
 
 ## 2. Cách kích hoạt khi chạy local
 

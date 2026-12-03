@@ -200,7 +200,7 @@ Hai file giữ project name `utask` và tên volume để server staging đang d
 file mà không tạo một bộ dữ liệu khác. Không chạy cả hai stack trong cùng Docker host/project.
 
 Thay riêng Compose local chạy CI nhưng không kích hoạt deploy.
-Thay Compose staging (`docker-compose.staging.yml` hoặc `infra/compose/staging/**`), mapping `infra/env/*.env`, Nginx, init script hoặc datasets
+Thay Compose staging (`docker-compose.staging.yml` hoặc `infra/compose/staging/**`), mapping `infra/env/*.env`, Nginx, init script hoặc `mock-data/`
 có thể kích hoạt release trên push `main`. Đổi `ci.yml` hoặc `release-staging.yml` cũng
 kích hoạt release để áp dụng phạm vi/cách deploy mới và dựng image đang bật cho lần đầu.
 
@@ -357,8 +357,10 @@ giá trị local của service đang bật bằng cấu hình staging, gồm sec
 PEM. Workflow không upload/ghi đè `.env` hoặc file PEM.
 
 Workflow upload `docker-compose.staging.yml`, các tệp mô-đun `infra/compose/staging/*.yml`, `.env.example`, bộ ánh xạ dùng chung `infra/env/*.env`,
-Nginx, init PostgreSQL và script deploy; datasets upload nếu thư mục có trong source,
-không rẽ nhánh theo tên AI. Các biến Google/GitHub/R2/caller keys nếu dùng
+Nginx, init PostgreSQL, script deploy và `mock-data/` nếu thư mục có trong source,
+không rẽ nhánh theo tên AI. Compose staging gắn `mock-data` read-only vào container AI;
+việc mount chỉ cung cấp file, không bật mock hoặc tự seed dữ liệu Core. Staging vẫn đặt
+`MOCK_TEST=false`. Các biến Google/GitHub/R2/caller keys nếu dùng
 được cung cấp trong `.env` server, không đặt giá trị bí mật vào file ánh xạ tracked.
 
 Các biến runtime trong `.env` staging tối thiểu cho Core Service:

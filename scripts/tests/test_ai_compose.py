@@ -181,7 +181,7 @@ class AIComposeTests(unittest.TestCase):
             "AI_CHAT_MAX_HISTORY_MESSAGES": "10",
             "AI_CHAT_MAX_HISTORY_CHARACTERS": "12000",
             "AI_CHAT_VALIDATION_MAX_CONTEXT_CALLS": "20",
-            "DATASETS_DIR": "/fixture/datasets",
+            "DATASETS_DIR": "/fixture/ignored-data",
             "WORK_SERVICE_URL": "https://work.example.invalid",
             "INTEGRATION_SERVICE_URL": "https://integration.example.invalid",
         }

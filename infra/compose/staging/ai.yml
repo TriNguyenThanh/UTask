@@ -18,7 +18,7 @@ x-ai-runtime: &ai_runtime
   env_file:
     - ./infra/env/ai-service.env
   volumes:
-    - ./datasets:/app/datasets:ro
+    - ./mock-data:/app/mock-data:ro
   depends_on: &ai_dependencies
     postgres:
       condition: service_healthy

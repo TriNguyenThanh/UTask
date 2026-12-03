@@ -116,7 +116,13 @@ UTask/
 ├── contracts/
 │   ├── api/                   # OpenAPI specifications
 │   └── events/                # Kafka JSON event schemas
-├── datasets/                  # AI evaluation datasets
+├── mock-data/                 # Core seed data, AI mock fixtures, and JSON examples
+│   ├── domain.json            # Runtime AI context mock data
+│   ├── chat.json              # Runtime AI chat mock data
+│   ├── projects/              # Project examples
+│   ├── tasks/                 # Task examples
+│   ├── github/                # GitHub activity examples
+│   └── evaluations/           # Evaluation input and expected-output examples
 ├── docs/
 │   ├── core-service/          # Core Service architecture, domains, and operations
 │   ├── system/                # Platform architecture, data ownership, ADRs, and infra
