@@ -566,8 +566,11 @@ trong `.env` server theo
 định `AI_ENVIRONMENT=staging`, `MOCK_TEST=false`; không dùng mock development
 hoặc endpoint proxy local làm cấu hình staging mặc định.
 
-AI lấy JWKS trực tiếp từ `AI_IDENTITY_BASE_URL` cộng `/.well-known/jwks.json`
-như Work; không cấu hình PEM hay URL JWKS riêng.
+AI lấy JWKS từ `Settings.identity_base_url` trong
+[`apps/ai-service/src/config.py`](../../../apps/ai-service/src/config.py), ghép
+`/.well-known/jwks.json` như Work; `AI_IDENTITY_BASE_URL` không còn được đọc.
+Không cấu hình PEM hay URL JWKS riêng. Giá trị cấu hình staging thực tế
+**Chưa xác minh**.
 Khi kết nối Work thật, cấu hình `AI_WORK_SERVICE_AUTH_ENABLED=true` và key
 khớp `WORK_SERVICE_KEYS.ai`; Work provider yêu cầu cả Bearer actor và service
 key. Ranh giới giao tiếp giữa AI và các service nằm trong

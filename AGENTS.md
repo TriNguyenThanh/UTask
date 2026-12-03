@@ -51,12 +51,18 @@ Missing sources **MUST** be reported, not replaced by invented components/contra
 
 - **MUST** read [environment configuration](docs/system/infrastructure/environment.md) and
   trace `.env` -> `infra/env/<service>.env` -> Compose `env_file` -> app settings.
-  **MUST NOT** hardcode new flags/values in Compose when existing mappings handle them.
-- New variables **MUST** update `.env.example` and mappings; defaults belong in
-  that mechanism. **MUST** keep staging mocks off by default and preserve other
-  variables/credentials. **MUST NOT** commit secrets or print tokens, passwords,
-  keys, or entire secret-bearing env files. Recreate affected containers to apply
-  env changes; restarting alone does not reload Compose environment values.
+  **MUST** classify every new value using its `.env` vs. source-config rules:
+  secrets and deployment-specific inputs belong in `.env`; stable behavior and
+  internal service URLs belong in service config.
+  **MUST NOT** hardcode new flags/values in Compose when existing mappings handle
+  them.
+- New environment variables **MUST** update `.env.example` and mappings; defaults
+  for deployment inputs belong in that mechanism. Stable config-only values stay
+  in service settings without env entries. **MUST** keep staging mocks off by
+  default and preserve other variables/credentials. **MUST NOT** commit secrets or
+  print tokens, passwords, keys, or entire secret-bearing env files. Recreate
+  affected containers to apply env changes; restarting alone does not reload
+  Compose environment values.
 
 ## [MANDATORY][ARCHITECTURE] Preserve ownership
 

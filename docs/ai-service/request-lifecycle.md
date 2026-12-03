@@ -130,18 +130,22 @@ Trạng thái lượt: `queued → running → succeeded | failed | cancelled | 
 hủy trước khi task bắt đầu cũng chuyển `queued → cancelled`. `succeeded`
 chỉ nghĩa là AI đã trả kết quả; không có nghĩa Work đã áp dụng.
 
+Các giá trị ổn định dưới đây nằm trong
+[`Settings` tại `src/config.py`](../../apps/ai-service/src/config.py), không
+cần khai báo lại trong `.env` hoặc mapping Compose.
+
 | Cấu hình | Mặc định | Ý nghĩa |
 | --- | --- | --- |
-| `AI_CHAT_INPUT_TTL_SECONDS` | 300 giây | Thời gian thực thi tối đa giữ đầu vào tạm; bị giới hạn tiếp bởi deadline workflow. |
-| `AI_CHAT_TURN_RETENTION_SECONDS` | 900 giây | Thời hạn lượt/kết quả tạm trong RAM kể từ tiếp nhận. |
-| `AI_CHAT_PLAN_TTL_SECONDS` | 1800 giây | Hạn dùng kế hoạch có cấu trúc. |
-| `AI_CHAT_MAX_HISTORY_MESSAGES` | 20 | Số tin lịch sử nhận; schema giới hạn tuyệt đối 40. |
-| `AI_CHAT_MAX_HISTORY_CHARACTERS` | 24000 | Tổng ký tự history; message hiện tại giới hạn riêng 16000. |
-| `AI_CHAT_VALIDATION_MAX_CONTEXT_CALLS` | 30 | Ngân sách đọc lại khi kiểm tra một kế hoạch. |
+| `chat_input_ttl_seconds` | 300 giây | Thời gian thực thi tối đa giữ đầu vào tạm; bị giới hạn tiếp bởi deadline workflow. |
+| `chat_turn_retention_seconds` | 900 giây | Thời hạn lượt/kết quả tạm trong RAM kể từ tiếp nhận. |
+| `chat_plan_ttl_seconds` | 1800 giây | Hạn dùng kế hoạch có cấu trúc. |
+| `chat_max_history_messages` | 20 | Số tin lịch sử nhận; schema giới hạn tuyệt đối 40. |
+| `chat_max_history_characters` | 24000 | Tổng ký tự history; message hiện tại giới hạn riêng 16000. |
+| `chat_validation_max_context_calls` | 30 | Ngân sách đọc lại khi kiểm tra một kế hoạch. |
 
 Workflow dùng chung giới hạn model/tool/token/thời gian của AI. Bước kiểm tra
-kế hoạch có deadline `AI_HTTP_TIMEOUT_SECONDS`, tổng byte theo
-`AI_MAX_CONTEXT_BYTES` và tối đa 100 action. Các bước cùng sửa một đối tượng
+kế hoạch có deadline `http_timeout_seconds`, tổng byte theo
+`max_context_bytes` và tối đa 100 action. Các bước cùng sửa một đối tượng
 phải khai báo phụ thuộc; bản xem trước mô phỏng tuần tự thay đổi. Work vẫn
 phải kiểm tra lại và thực thi theo phiên bản trong transaction của mình.
 

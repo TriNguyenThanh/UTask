@@ -318,41 +318,23 @@ không tái sử dụng key trên. `INTEGRATION_WORK_URL=http://work-service:800
 Các URL bên dưới dùng DNS nội bộ, không dùng prefix gateway `/api/work`.
 Gateway phải tiếp tục chặn route internal.
 
-`config.py` của AI đã khai báo map mặc định dưới đây, không cần sao chép vào
-`.env` khi dùng DNS Compose. Nếu host/port khác, đội AI/infra có thể ghi đè
-toàn bộ map bằng `AI_AUTHORIZATION_URLS`; biến rỗng giữ mặc định:
-
-```json
-{
-  "project": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/authorize",
-  "task": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/authorize",
-  "sprint": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/authorize"
-}
-```
-
-Map context mặc định trong `config.py` có đủ 10 cặp dưới đây. Override qua
-`AI_CONTEXT_URLS` phải giữ đủ các cặp này; `{}` không phải cách dùng mặc định:
-
-```json
-{
-  "project:project": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/project",
-  "project:team": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/team",
-  "project:progress": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/progress",
-  "task:task": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/task",
-  "task:project": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/project",
-  "task:team": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/team",
-  "task:progress": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/progress",
-  "sprint:project": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/project",
-  "sprint:team": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/team",
-  "sprint:progress": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/progress"
-}
-```
+`Settings.authorization_urls` và `Settings.context_urls` giữ nguyên tên thuộc tính
+Python để adapter sử dụng; URL mặc định được quản lý trong
+[`apps/ai-service/src/config.py`](../../../apps/ai-service/src/config.py), không đặt
+trong `.env` hoặc `infra/env/ai-service.env`. Nếu topology thay đổi, cập nhật map
+trong `config.py`. `authorization_urls` cần đủ ba đích `project`, `task`, `sprint`;
+`context_urls` cần đủ mười cặp Work theo contract. Khởi tạo `Settings` trực tiếp
+trong test vẫn có thể truyền các thuộc tính này. Nếu các biến môi trường URL cũ
+`AI_IDENTITY_BASE_URL`, `AI_AUTHORIZATION_URLS` hoặc `AI_CONTEXT_URLS` còn sót lại,
+AI Service sẽ bỏ qua chúng.
 
 Chỉ hai placeholder `{target_type}` và `{target_id}` được hỗ trợ; không dùng
 `{domain}` hoặc `{project_id}`. Khi đủ điều kiện bật GitHub, thêm key
-`project:github_activity` trỏ tới
+`Settings.context_urls["project:github_activity"]` trong `config.py` trỏ tới
 `http://integration-service:8000/api/v1/internal/projects/{target_id}/github/context`.
-Xác nhận port theo Compose của môi trường trước khi dùng.
+URL này là cấu hình source; xác nhận port theo Compose của môi trường trước khi
+dùng. Giữ `AI_GITHUB_CONTEXT_ENABLED` và `AI_INTEGRATION_SERVICE_KEY` trong cấu
+hình môi trường theo pipeline hiện hành.
 
 Chạy thật phải tắt mock (`MOCK_TEST=false`), dùng JWT Identity còn hiệu lực
 và target có quyền thật. API, worker, dispatcher và beat AI phải nhận cùng

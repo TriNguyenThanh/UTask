@@ -5,7 +5,6 @@ import pytest
 from conftest import identity_transport
 from dotenv import dotenv_values
 from pydantic import ValidationError
-from pydantic_settings import SettingsError
 
 from config import WORK_CONTEXT_PAIRS, Settings
 from infrastructure.context_fixtures import FixtureContextAdapter
@@ -37,33 +36,44 @@ def test_default_work_routes_are_ready_without_url_environment(environment):
     assert set(Settings().context_urls) == WORK_CONTEXT_PAIRS
 
 
-@pytest.mark.parametrize("value", [None, "", "{}", '{"project":"https://work.example/path"}'])
-def test_url_environment_overrides_and_empty_values(monkeypatch, value):
-    for key in ("AI_AUTHORIZATION_URLS", "AI_CONTEXT_URLS"):
-        if value is None:
-            monkeypatch.delenv(key, raising=False)
-        else:
-            monkeypatch.setenv(key, value)
-    settings = Settings()
-    if value:
-        assert settings.authorization_urls == settings.context_urls == json.loads(value)
-    else:
-        assert set(settings.authorization_urls) == {"project", "task", "sprint"}
-        assert set(settings.context_urls) == WORK_CONTEXT_PAIRS
-
-
-@pytest.mark.parametrize("key", ["AI_AUTHORIZATION_URLS", "AI_CONTEXT_URLS"])
+@pytest.mark.parametrize("source", ["dotenv", "process"])
 @pytest.mark.parametrize(
-    "value,error",
+    "value", ["", "{}", "invalid-json", '{"project":"https://work.example/path"}']
+)
+def test_internal_urls_keep_config_values_despite_legacy_environment(
+    tmp_path, monkeypatch, source, value
+):
+    env_file = tmp_path / ".env"
+    values = {
+        "AI_IDENTITY_BASE_URL": "http://other-identity:8000",
+        "AI_AUTHORIZATION_URLS": value,
+        "AI_CONTEXT_URLS": value,
+    }
+    if source == "dotenv":
+        env_file.write_text("\n".join(f"{key}={value}" for key, value in values.items()))
+    else:
+        for key, value in values.items():
+            monkeypatch.setenv(key, value)
+    settings = Settings(_env_file=env_file)
+    assert settings.identity_base_url == "http://identity-service:8000"
+    assert settings.authorization_urls["project"] == (
+        "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/authorize"
+    )
+    assert set(settings.authorization_urls) == {"project", "task", "sprint"}
+    assert set(settings.context_urls) == WORK_CONTEXT_PAIRS
+
+
+@pytest.mark.parametrize("key", ["authorization_urls", "context_urls"])
+@pytest.mark.parametrize(
+    "value",
     [
-        ("invalid-json", SettingsError),
-        ('{"project":"http://user:password@work/context"}', ValidationError),
+        "invalid-json",
+        {"project": "http://user:password@work/context"},
     ],
 )
-def test_url_environment_rejects_invalid_json_or_unsafe_url(monkeypatch, key, value, error):
-    monkeypatch.setenv(key, value)
-    with pytest.raises(error):
-        Settings()
+def test_internal_url_configuration_rejects_invalid_map_or_unsafe_url(key, value):
+    with pytest.raises(ValidationError):
+        Settings(**{key: value})
 
 
 @pytest.mark.parametrize("environment", ["staging", "production", "invalid"])

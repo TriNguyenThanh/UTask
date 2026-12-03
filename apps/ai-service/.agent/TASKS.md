@@ -14,6 +14,76 @@ code trong `apps/ai-service/**`, agent phải cập nhật file này trong cùng
 
 ## Đã hoàn thành
 
+### 2026-12-03 — Quản lý URL nội bộ AI tại config
+
+- Trạng thái: Đã triển khai trong source/config/test và tài liệu; runtime thật
+  chưa xác minh. Tiếp nối việc tách env theo quyết định của người dùng.
+- `src/config.py` quản lý `identity_base_url`, `authorization_urls`,
+  `context_urls`; nguồn settings bỏ qua ba biến env URL cũ trước bước giải
+  mã JSON, cả khi đọc `.env` trên host. Constructor trực tiếp vẫn được
+  validation cho fixture adapter; URL mặc định và contract REST giữ nguyên.
+- Bỏ `AI_IDENTITY_BASE_URL`, `AI_AUTHORIZATION_URLS`, `AI_CONTEXT_URLS` khỏi
+  `.env.example`, `infra/env/ai-service.env` và `.env` local. Đối chiếu xác
+  nhận không thay giá trị nào khác hoặc credential/quyền file. Hai map local
+  vốn là `{}`; sau khi bỏ chúng, AI dùng các map Work có sẵn trong config.
+  Tổ hợp staging/mock không hợp lệ đã ghi ở mục trước vẫn được giữ nguyên.
+- Thay test env override bằng test bỏ qua URL env cũ, gồm map JSON lỗi, và
+  test URL/map Python không hợp lệ. Cập nhật hai bộ test Compose/deploy, tài
+  liệu AI, Work, Integration, environment, CI/CD và bàn giao liên quan.
+- Kiểm tra: full AI suite **678 passed, 68 skipped**, một cảnh báo ADK thử
+  nghiệm; PostgreSQL/Redis integration chưa chạy. **67 test** AI Compose và
+  staging deployment đạt, gồm render ba topology. Ruff toàn AI (126 file)
+  và hai file test script đạt. Format toàn AI, test AI Compose và vùng sửa
+  trong test staging đạt; ba vùng format có sẵn ngoài phạm vi trong test
+  staging chưa thay đổi. **152 link tương đối** trong tám tài liệu đạt,
+  không có file/đích liên quan rỗng; rà soát tham chiếu URL env cũ chỉ còn
+  ghi chú chuyển đổi/lịch sử. `git diff --check` đạt.
+- Dùng lại venv uv kiểm tra tại `/tmp/utask-ai-config-check` như mục trước;
+  không đổi dependency. GitNexus impact Settings **CRITICAL**, 18 phụ thuộc
+  trực tiếp; test impact UNKNOWN đã đối chiếu source/discovery. Query graph
+  trả một số flow không khớp source; detect changes toàn worktree báo
+  **CRITICAL** gồm cả docs có sẵn, không coi graph là bằng chứng runtime.
+- Chưa build/deploy/recreate container hoặc gọi Identity/Work/Integration/LLM
+  thật. Khi áp dụng URL config mới trong Docker cần build lại image.
+
+### 2026-12-03 — Tách cấu hình ổn định khỏi env triển khai
+
+- Trạng thái: Đã triển khai trong source, mẫu env, mapping và `.env` local;
+  chưa xác minh runtime thật.
+- Gom nhóm `src/config.py`: biến triển khai/credential/URL và cấu hình ổn
+  định (timeout, ngân sách, giới hạn, lịch job/retention, TTL chat, provider,
+  RS256). Đối chiếu AST xác nhận đủ 49 field giữ nguyên định nghĩa/mặc định.
+- Rút gọn `.env.example`, `infra/env/ai-service.env`; bỏ ba mapping không có
+  consumer AI: `DATASETS_DIR`, `WORK_SERVICE_URL`, `INTEGRATION_SERVICE_URL`.
+  Model, kết nối, key, issuer/audience, map URL và các cờ vẫn qua env. Script
+  `scripts/setup_mock.py` không thêm lại thuật toán JWT vào env.
+- Dọn tám biến thừa trong `.env` local: năm giá trị trùng mặc định và ba
+  biến không được dùng. Giữ nguyên credential, các giá trị còn lại và quyền
+  file. `.env` vẫn là file không theo dõi trong Git. File vốn có tổ hợp
+  `AI_ENVIRONMENT=staging`, `MOCK_TEST=true` bị validator từ chối; không đổi
+  chế độ chạy trong task dọn cấu hình. So sánh Settings trước/sau dưới cùng
+  chế độ development hợp lệ cho kết quả giống nhau.
+- Cập nhật test env/Compose, `docs/ai-service/service-integration.md`, bảng
+  cấu hình chat trong `request-lifecycle.md` và tài liệu môi trường chung;
+  giữ các chỉnh sửa tài liệu có sẵn trong worktree.
+- Kiểm tra: full AI suite **674 passed, 68 skipped**, một cảnh báo tính năng
+  thử nghiệm ADK; các test tích hợp cần PostgreSQL/Redis chưa chạy.
+  **187 tests** của `scripts/tests` đạt, gồm 10 test AI Compose với ba
+  topology local/staging/standalone. Ruff check/format toàn AI (126 file) và
+  file test Compose đạt; 41 link nội bộ đạt, không có docs AI rỗng hoặc
+  tham chiếu cấu hình env cũ ngoài ghi chú chuyển đổi/lịch sử; diff check đạt.
+- Môi trường kiểm tra: `.venv` repo trỏ interpreter không tồn tại; tạo venv
+  bằng uv tại `/tmp/utask-ai-config-check`, xuất requirements từ lockfile.
+  PyPI timeout và cache thiếu package, nên dùng thư viện đã cài trong `.venv`
+  repo qua đường dẫn chỉ đọc; không sửa dependency hoặc `.venv` repo.
+- GitNexus: re-index trước sửa; impact Settings **CRITICAL**, 18 phụ thuộc
+  trực tiếp. Impact một số function/test trả UNKNOWN; đối chiếu source và
+  discovery bằng tìm tên. Detect changes toàn worktree báo **CRITICAL**,
+  gồm cả thay đổi tài liệu có sẵn; một số liên kết/flow graph không khớp
+  phạm vi source, không xem kết quả này là chứng minh không có regression.
+- Chưa build/deploy/recreate container hoặc gọi LLM thật. Trước chạy staging,
+  cần đặt mock tắt và kiểm tra key/kết nối của môi trường đích.
+
 ### 2026-12-02 — Backend chat tạm và context nghiệp vụ mẫu
 
 - Trạng thái: Đã triển khai backend AI với context mock; không nghiệm thu

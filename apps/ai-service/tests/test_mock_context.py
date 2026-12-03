@@ -216,3 +216,42 @@ async def test_api_and_worker_composition_use_same_fixture_adapter(monkeypatch):
     monkeypatch.setattr(tasks, "RequestWorker", Worker)
     assert await tasks.execute_request(uuid4())
     assert isinstance(captured[0][0], FixtureContextAdapter) and captured[0][0] is captured[0][1]
+
+
+def test_mock_data_dir_rejects_non_mock_or_deployed_environments(tmp_path):
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, environment="staging", mock_test=False, mock_data_dir=tmp_path)
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, environment="development", mock_test=False, mock_data_dir=tmp_path)
+
+
+async def test_root_mock_data_domain_and_requests_are_valid():
+    root_mock = Path(__file__).resolve().parents[3] / "mock-data"
+    if not root_mock.is_dir():
+        pytest.skip("Thư mục mock-data ở root không có mặt trong ngữ cảnh đóng gói.")
+    settings = Settings(
+        _env_file=None,
+        environment="test",
+        mock_test=True,
+        github_context_enabled=True,
+        mock_data_dir=root_mock,
+    )
+    adapter = FixtureContextAdapter(settings)
+    principal = Principal("00000000-0000-4000-8000-000000000001", "verified")
+    for filename in ("backlog-generation.json", "task-decomposition.json", "risk-analysis.json"):
+        payload = TypeAdapter(CreateAiRequest).validate_json(
+            (root_mock / "requests" / filename).read_text(encoding="utf-8")
+        )
+        await adapter.authorize(principal, payload)
+        pool = ContextToolPool(
+            adapter,
+            principal,
+            payload,
+            AsyncMock(return_value=4),
+            5,
+            github_enabled=True,
+        )
+        for tool in pool.tools():
+            doc = await tool()
+            assert doc["data"] and doc["source_version"] == "mock.v1"
+        pool.validate_context()

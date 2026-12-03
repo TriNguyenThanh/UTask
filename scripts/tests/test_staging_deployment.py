@@ -713,11 +713,9 @@ class StagingDeploymentTests(unittest.TestCase):
                     for name in ("ai-service", "ai-worker", "ai-dispatcher"):
                         runtime = compose["services"][name]["environment"]
                         for key in ("AI_CONTEXT_URLS", "AI_AUTHORIZATION_URLS"):
-                            if isinstance(maps, dict):
-                                self.assertEqual(json.loads(runtime[key]), maps)
-                            else:
-                                # Settings ignores empty values and builds defaults.
-                                self.assertEqual(runtime[key], "")
+                            # URL maps belong to config.py, including when old
+                            # deployment environments still define these names.
+                            self.assertNotIn(key, runtime)
                         self.assertEqual(
                             runtime["AI_ENVIRONMENT"], environment or "staging"
                         )

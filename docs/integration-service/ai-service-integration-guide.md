@@ -44,8 +44,9 @@ từ mảng rỗng. Mỗi item hiện theo schema `GitHubActivityItem` trong con
 
 Đặt secret `AI_INTEGRATION_SERVICE_KEY` trong `.env` root/server; Compose inject
 environment cho API/worker/dispatcher/beat, cùng image và cấu hình. Không ghi key vào
-`infra/env/ai-service.env`, log, lỗi trả client hoặc nội dung gửi model. Thêm
-`project:github_activity` vào `AI_CONTEXT_URLS` với URL nội bộ dạng
+`infra/env/ai-service.env`, log, lỗi trả client hoặc nội dung gửi model. Khai báo
+URL `project:github_activity` trong `Settings.context_urls` tại
+[`apps/ai-service/src/config.py`](../../apps/ai-service/src/config.py), với dạng
 `http://integration-service:8000/api/v1/internal/projects/{target_id}/github/context`;
 adapter hiện thay `{target_id}` từ project đã validate. Dùng host/port nội bộ
 đúng network môi trường; ví dụ trên là Compose root. Không dùng placeholder
@@ -53,7 +54,11 @@ adapter hiện thay `{target_id}` từ project đã validate. Dùng host/port n�
 agent. URL domain nội bộ chấp nhận HTTP/HTTPS với host tĩnh; lựa chọn TLS theo
 network triển khai, không nhầm quy tắc HTTPS của LLM provider với HTTP nội bộ.
 Bật `AI_GITHUB_CONTEXT_ENABLED=true` chỉ sau khi nghiệm thu quyền/context;
-mặc định false. Tool chỉ cấp cho risk Project khi focus rỗng hoặc có
+đây vẫn là cờ triển khai qua môi trường và mặc định false. Các thuộc tính
+`Settings.identity_base_url`, `Settings.authorization_urls` và
+`Settings.context_urls` vẫn được adapter sử dụng, nhưng URL được cấu hình trong
+`config.py`; các biến môi trường URL cũ không còn là cách cấu hình. Tool chỉ cấp
+cho risk Project khi focus rỗng hoặc có
 `github_activity`; risk Sprint không gọi Integration và runtime thêm limitation
 xác định, không dựa vào prompt model. Flag tắt cũng thêm limitation tương ứng.
 
@@ -107,7 +112,7 @@ bật nếu chưa có mapping. Xem [cấu hình biến môi trường AI](../sys
 để kiểm tra các key của từng kết nối.
 
 Rollout theo thứ tự: đối chiếu schema response với contract hiện hành;
-cấu hình secret và URL cho các process AI ở staging; xác
+cấu hình secret và xác nhận URL trong `config.py` phù hợp topology staging; xác
 minh quyền allow/deny, partial, stale và missing với Integration thật; sau đó
 mới bật cho workflow cần `github_activity`. Source/test adapter đã có trong
 `test_context.py` và `test_context_contract.py`; test transport fake không

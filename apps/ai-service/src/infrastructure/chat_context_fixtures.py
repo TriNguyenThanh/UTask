@@ -17,11 +17,14 @@ CHAT_FIXTURE_PATH = Path(__file__).parent / "fixtures" / "chat.json"
 
 
 class MockChatContextAdapter:
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, fixture_path: Path | None = None):
         if not settings.mock_test or settings.environment not in {"development", "test"}:
             raise ValueError("Chat fixtures require MOCK_TEST in development/test")
         self.settings = settings
-        self.dataset = json.loads(CHAT_FIXTURE_PATH.read_text(encoding="utf-8"))
+        resolved = fixture_path or (
+            settings.mock_data_dir / "chat.json" if settings.mock_data_dir else CHAT_FIXTURE_PATH
+        )
+        self.dataset = json.loads(resolved.read_text(encoding="utf-8"))
         # Each read materializes a current synthetic snapshot. Historical event
         # dates stay in the fixture; a long-lived demo adapter must not expire.
         self._now = lambda: datetime.now(UTC)

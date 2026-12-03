@@ -61,7 +61,6 @@ def prepare_mock_environment(
         "MOCK_TEST": "true",
         "AI_JWT_ISSUER": "utask-local-mock",
         "AI_JWT_AUDIENCE": "utask-ai",
-        "AI_JWT_ALGORITHM": "RS256",
     }.items():
         set_key(secret_path, key, value)
     secret_path.chmod(0o600)

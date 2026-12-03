@@ -136,7 +136,9 @@ Guide phải yêu cầu đội Work:
 Guide phải yêu cầu đội AI:
 
 - Adapter context gửi `X-Service-Key` riêng AI cùng Bearer actor; không gửi key xuống agent.
-- `AI_CONTEXT_URLS["project:github_activity"]` trỏ endpoint Integration.
+- `Settings.context_urls["project:github_activity"]` trong
+  [`apps/ai-service/src/config.py`](../../../apps/ai-service/src/config.py) trỏ tới
+  endpoint Integration; không cấu hình URL này qua biến môi trường.
 - Quyền Project vẫn được Work kiểm; Integration gọi Work authorize trước khi trả context.
 - Giữ filtering/budget hiện có; không thêm tool hạ tầng hoặc cho agent gọi Integration trực tiếp.
 - Map `available/partial/stale/missing/unavailable` sang behavior hiện hành; stale/missing không được silently fallback fixture ngoài development/test.

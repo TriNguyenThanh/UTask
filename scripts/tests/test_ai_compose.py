@@ -49,7 +49,6 @@ class AIComposeTests(unittest.TestCase):
                 {},
                 "https://identity.utask.internal",
                 "utask-platform",
-                "http://identity-service:8000",
             ),
             (
                 {
@@ -58,7 +57,6 @@ class AIComposeTests(unittest.TestCase):
                 },
                 "https://identity.example.invalid",
                 "identity-audience",
-                "http://identity-service:8000",
             ),
             (
                 {
@@ -72,11 +70,10 @@ class AIComposeTests(unittest.TestCase):
                 },
                 "https://override.example.invalid",
                 "override-audience",
-                "https://identity-api.example.invalid",
             ),
         )
         for filename in ("docker-compose.yml", "docker-compose.staging.yml"):
-            for overrides, issuer, audience, identity_base in cases:
+            for overrides, issuer, audience in cases:
                 with self.subTest(compose=filename, overrides=overrides):
                     result = subprocess.run(
                         [
@@ -116,9 +113,7 @@ class AIComposeTests(unittest.TestCase):
                                     runtime["AI_WORK_SERVICE_KEY"],
                                     overrides["AI_WORK_SERVICE_KEY"],
                                 )
-                            self.assertEqual(
-                                runtime["AI_IDENTITY_BASE_URL"], identity_base
-                            )
+                            self.assertNotIn("AI_IDENTITY_BASE_URL", runtime)
                             self.assertEqual(
                                 runtime["AI_IDENTITY_SERVICE_KEY"],
                                 "fixture-identity-service-key",
@@ -147,17 +142,26 @@ class AIComposeTests(unittest.TestCase):
         overrides = {
             "AI_ENVIRONMENT": "development",
             "MOCK_TEST": "true",
+            "AI_CHAT_ENABLED": "true",
+            "AI_CHAT_VERIFY_SERVICE_KEY": "fixture-chat-verify-key",
             "AI_MODEL": "fixture-model",
-            "AI_LLM_PROVIDER": "litellm",
             "AI_LLM_API_BASE": "https://llm.example.invalid/v1",
             "AI_LLM_API_KEY": "fixture-llm-key",
-            "AI_IDENTITY_BASE_URL": "https://identity.example.invalid",
             "AI_IDENTITY_SERVICE_KEY": "fixture-identity-key",
             "AI_WORK_SERVICE_AUTH_ENABLED": "true",
             "AI_WORK_SERVICE_KEY": "fixture-work-key",
             "AI_INTEGRATION_SERVICE_KEY": "fixture-integration-key",
+            "AI_GITHUB_CONTEXT_ENABLED": "true",
+            "AI_DATABASE_URL": "postgresql+psycopg://fixture:fixture@database.invalid/ai",
+            "AI_BROKER_URL": "redis://broker.invalid:6379/4",
+        }
+        # Old tuning variables must no longer override versioned config in containers.
+        config_overrides = {
+            "AI_IDENTITY_BASE_URL": "https://identity.example.invalid",
             "AI_AUTHORIZATION_URLS": '{"task":"https://work.example.invalid/auth"}',
             "AI_CONTEXT_URLS": '{"task:details":"https://work.example.invalid/context"}',
+            "AI_LLM_PROVIDER": "litellm",
+            "AI_JWT_ALGORITHM": "RS256",
             "AI_MAX_MODEL_CALLS": "12",
             "AI_MAX_CONTEXT_TOOL_CALLS": "20",
             "AI_MAX_OUTPUT_TOKENS": "8000",
@@ -165,16 +169,24 @@ class AIComposeTests(unittest.TestCase):
             "AI_REQUESTS_PER_MINUTE": "9",
             "AI_MAX_ACTIVE_REQUESTS_PER_USER": "3",
             "AI_COMPLETION_RECONCILE_SECONDS": "7",
-            "AI_GITHUB_CONTEXT_ENABLED": "true",
             "AI_TERMINAL_RETENTION_DAYS": "45",
             "AI_RETENTION_BATCH_SIZE": "250",
             "AI_RETENTION_INTERVAL_SECONDS": "1800",
-            "AI_DATABASE_URL": "postgresql+psycopg://fixture:fixture@database.invalid/ai",
-            "AI_BROKER_URL": "redis://broker.invalid:6379/4",
+            "AI_HTTP_TIMEOUT_SECONDS": "8",
+            "AI_MAX_CONTEXT_BYTES": "32768",
+            "AI_CONTEXT_MAX_AGE_SECONDS": "120",
+            "AI_CHAT_INPUT_TTL_SECONDS": "120",
+            "AI_CHAT_TURN_RETENTION_SECONDS": "600",
+            "AI_CHAT_PLAN_TTL_SECONDS": "1200",
+            "AI_CHAT_MAX_HISTORY_MESSAGES": "10",
+            "AI_CHAT_MAX_HISTORY_CHARACTERS": "12000",
+            "AI_CHAT_VALIDATION_MAX_CONTEXT_CALLS": "20",
             "DATASETS_DIR": "/fixture/datasets",
             "WORK_SERVICE_URL": "https://work.example.invalid",
             "INTEGRATION_SERVICE_URL": "https://integration.example.invalid",
         }
+        for key in config_overrides:
+            self.assertNotIn(f"\n{key}=", example)
         fallback_keys = {"AI_ENVIRONMENT", "MOCK_TEST", "AI_MODEL", "AI_LLM_API_BASE"}
         fallback_example = "\n".join(
             line
@@ -218,6 +230,7 @@ class AIComposeTests(unittest.TestCase):
                         }
                         if mode == "overrides":
                             runtime_env.update(overrides)
+                            runtime_env.update(config_overrides)
                         result = subprocess.run(
                             [
                                 "docker",
@@ -275,6 +288,7 @@ class AIComposeTests(unittest.TestCase):
                             self.assertNotIn("AI_DB_PASSWORD", runtime)
                             self.assertNotIn("AI_HTTP_PORT", runtime)
                             self.assertNotIn("POSTGRES_PASSWORD", runtime)
+                            self.assertTrue(config_overrides.keys().isdisjoint(runtime))
                             if mode != "overrides":
                                 self.assertEqual(
                                     runtime["AI_BROKER_URL"],
@@ -399,13 +413,10 @@ class AIComposeTests(unittest.TestCase):
 
     def test_secrets_use_environment_and_retention_defaults_are_shared(self):
         configuration = (ROOT / "infra/env/ai-service.env").read_text()
-        for variable, default in (
-            ("AI_GITHUB_CONTEXT_ENABLED", "false"),
-            ("AI_TERMINAL_RETENTION_DAYS", "30"),
-            ("AI_RETENTION_BATCH_SIZE", "500"),
-            ("AI_RETENTION_INTERVAL_SECONDS", "3600"),
-        ):
-            self.assertIn(f"{variable}=${{{variable}:-{default}}}", configuration)
+        self.assertIn(
+            "AI_GITHUB_CONTEXT_ENABLED=${AI_GITHUB_CONTEXT_ENABLED:-false}",
+            configuration,
+        )
         for filename, names, has_separate_beat in (
             ("docker-compose.yml", AI_LOCAL_PROCESSES, False),
             ("docker-compose.staging.yml", AI_STAGING_PROCESSES, False),
@@ -423,6 +434,7 @@ class AIComposeTests(unittest.TestCase):
                     "AI_LLM_API_KEY",
                     "AI_WORK_SERVICE_KEY",
                     "AI_INTEGRATION_SERVICE_KEY",
+                    "AI_CHAT_VERIFY_SERVICE_KEY",
                 ):
                     with self.subTest(compose=filename, process=name, secret=secret):
                         self.assertIn(f"{secret}=${{{secret}:-}}", configuration)
@@ -629,13 +641,16 @@ class AIComposeTests(unittest.TestCase):
                         "fixture-integration-key",
                     )
                     self.assertEqual(settings["AI_GITHUB_CONTEXT_ENABLED"], "false")
-                    self.assertEqual(settings["AI_MAX_MODEL_CALLS"], "12")
-                    self.assertEqual(settings["AI_MAX_CONTEXT_TOOL_CALLS"], "20")
-                    self.assertEqual(settings["AI_MAX_OUTPUT_TOKENS"], "200000")
-                    self.assertEqual(settings["AI_WORKFLOW_TIMEOUT_SECONDS"], "240")
-                    self.assertEqual(settings["AI_TERMINAL_RETENTION_DAYS"], "30")
-                    self.assertEqual(settings["AI_RETENTION_BATCH_SIZE"], "500")
-                    self.assertEqual(settings["AI_RETENTION_INTERVAL_SECONDS"], "3600")
+                    for key in (
+                        "AI_MAX_MODEL_CALLS",
+                        "AI_MAX_CONTEXT_TOOL_CALLS",
+                        "AI_MAX_OUTPUT_TOKENS",
+                        "AI_WORKFLOW_TIMEOUT_SECONDS",
+                        "AI_TERMINAL_RETENTION_DAYS",
+                        "AI_RETENTION_BATCH_SIZE",
+                        "AI_RETENTION_INTERVAL_SECONDS",
+                    ):
+                        self.assertNotIn(key, settings)
                     self.assertEqual(
                         services[name]["image"], "utask/ai-service:sha-compose-test"
                     )

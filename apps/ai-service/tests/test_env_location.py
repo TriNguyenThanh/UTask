@@ -21,19 +21,24 @@ def test_settings_reads_central_env_and_preserves_environment_precedence(tmp_pat
         "AI_JWT_ISSUER=${AI_JWT_ISSUER:-${IDENTITY_JWT_ISSUER:-invalid-mapping}}\n"
     )
     secret_file = tmp_path / "checkout" / ".env"
-    secret_file.write_text(
-        "AI_LLM_API_KEY=local-test-key\nAI_MODEL=root-model\nAI_MAX_MODEL_CALLS=2\n"
-    )
+    secret_file.write_text("AI_LLM_API_KEY=local-test-key\nAI_MODEL=root-model\n")
     monkeypatch.chdir(tmp_path)
     relocated_settings = runpy.run_path(str(source))["Settings"]
     settings = relocated_settings()
-    assert settings.model == "root-model" and settings.max_model_calls == 2
+    assert settings.model == "root-model"
+    # Tuning comes from config.py without repeating its defaults in root .env.
+    assert settings.max_model_calls == 4
+    assert settings.chat_plan_ttl_seconds == 1800
+    assert settings.terminal_retention_days == 30
+    assert settings.llm_provider == "litellm"
+    assert settings.jwt_algorithm == "RS256"
     assert settings.llm_api_key.get_secret_value() == "local-test-key"
     assert settings.jwt_issuer == "https://identity.utask.internal"
     assert "local-test-key" not in repr(settings)
     monkeypatch.setenv("AI_MODEL", "environment-model")
     assert relocated_settings().model == "environment-model"
-    secret_file.write_text("AI_MAX_MODEL_CALLS=0\n")
+    monkeypatch.delenv("AI_MODEL")
+    secret_file.write_text("AI_MODEL='invalid model'\n")
     with pytest.raises(ValidationError):
         relocated_settings()
     secret_file.unlink()

@@ -299,3 +299,57 @@ async def test_progress_units_and_team_workload_remain_consistent(chat_pool):
     metric = next(row for row in progress["metrics"] if row["name"] == "remaining_points")
     assert metric["value"] == remaining and metric["unit"] == "points"
     assert team["capacity"] == sum(row["capacity"] for row in team["members"]) == 45
+
+
+async def test_root_mock_data_chat_covers_pagination_subtasks_sprints_and_github():
+    from pathlib import Path
+
+    from models.chat import ChatTurnInput
+
+    root_mock = Path(__file__).resolve().parents[3] / "mock-data"
+    if not root_mock.is_dir():
+        pytest.skip("Thư mục mock-data ở root không có mặt trong ngữ cảnh đóng gói.")
+    settings = Settings(
+        _env_file=None,
+        environment="test",
+        mock_test=True,
+        chat_enabled=True,
+        github_context_enabled=True,
+        mock_data_dir=root_mock,
+    )
+    adapter = MockChatContextAdapter(settings)
+    principal = Principal("00000000-0000-4000-8000-000000000001", "verified")
+    pool = ChatContextToolPool(adapter, principal, PROJECT, max_calls=30, github_enabled=True)
+
+    page1 = (await pool.search_tasks())["data"]
+    page2 = (await pool.search_tasks(page=2))["data"]
+    assert page1["total"] == 25 and page1["has_more"] is True and not page1["complete"]
+    assert len(page1["items"]) == 20 and len(page2["items"]) == 5 and page2["has_more"] is False
+
+    comments1 = (await pool.get_comments_context(TASK))["data"]
+    comments2 = (await pool.get_comments_context(TASK, page=2))["data"]
+    assert comments1["total"] == 21 and comments1["has_more"] is True
+    assert len(comments2["items"]) == 1
+
+    sprints = (await pool.list_sprints())["data"]["items"]
+    assert {row["status"] for row in sprints} == {"COMPLETED", "ACTIVE", "DRAFT"}
+
+    all_tasks = page1["items"] + page2["items"]
+    assert any(row["parent_id"] == TASK and row["type"] == "SUBTASK" for row in all_tasks)
+    assert any(row["is_blocked"] for row in all_tasks)
+
+    team = (await pool.get_team_context())["data"]
+    assert len([m for m in team["members"] if m["display_name"] == "Nam"]) == 2
+    assert any(m["status"] == "LEFT" for m in team["members"])
+
+    dev = (await pool.get_development_context())["data"]
+    assert dev["mapping_status"] == "CONNECTED" and dev["pull_requests"] and dev["commits"]
+
+    for filename in (
+        "chat-turn-github-risk.json",
+        "chat-turn-disambiguation.json",
+        "chat-turn-sprint-rollover.json",
+    ):
+        assert ChatTurnInput.model_validate_json(
+            (root_mock / "requests" / filename).read_text(encoding="utf-8")
+        )

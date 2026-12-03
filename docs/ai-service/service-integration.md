@@ -16,6 +16,42 @@ chuyển job nội bộ giữa các process AI, không phải giao tiếp liên 
 Kafka dành cho sự kiện bất đồng bộ; không dùng Kafka request-response để hỏi
 quyền hoặc lấy context.
 
+## Phân chia env và config
+
+**Đã triển khai trong source và mapping Compose:** `.env` root giữ bí mật và
+giá trị thay đổi theo môi trường/đợt triển khai. Cấu hình ổn định được quản lý
+cùng mã nguồn tại [`src/config.py`](../../apps/ai-service/src/config.py).
+
+| Nơi đặt | Giá trị |
+| --- | --- |
+| `.env` root | Key LLM và key giữa các service; URL PostgreSQL/Redis, endpoint LLM; model; issuer/audience JWT. |
+| `.env` root | Môi trường, cờ mock/chat/GitHub/xác thực Work; số process worker, cổng HTTP standalone và tên database bootstrap của Compose. |
+| `src/config.py` | URL Identity và map URL authorize/context; tên ứng dụng, provider LiteLLM, thuật toán RS256; timeout, ngân sách gọi model/tool/token, giới hạn tiếp nhận và context; lịch giao job/tiếp nhận kết quả, thời hạn lưu dữ liệu, TTL (thời gian tồn tại) và giới hạn lịch sử/xác minh chat. |
+
+[`infra/env/ai-service.env`](../../infra/env/ai-service.env) chỉ ánh xạ nhóm
+env cho API, worker, dispatcher và Beat; không lặp lại các mặc định cấu hình.
+`DATASETS_DIR`, `WORK_SERVICE_URL`, `INTEGRATION_SERVICE_URL` đã bỏ khỏi mẫu và
+mapping vì runtime AI không đọc chúng. Đường dẫn fixture và các URL nội bộ
+được xác định trong source.
+
+URL nội bộ dùng `Settings.identity_base_url`, `Settings.authorization_urls`
+và `Settings.context_urls` tại `src/config.py`. Ba biến env cũ
+`AI_IDENTITY_BASE_URL`, `AI_AUTHORIZATION_URLS`, `AI_CONTEXT_URLS` được bỏ qua
+kể cả khi còn trong file `.env` hoặc process environment. Muốn đổi URL, sửa
+cấu hình trong source rồi build lại image. Tham số Python trực tiếp vẫn được
+validation để phục vụ các fixture kiểm thử adapter.
+
+Khi chỉnh timeout, ngân sách hoặc thời hạn dữ liệu, sửa mặc định trong config
+và kiểm tra các giới hạn validation tại cùng file; build lại image để áp dụng
+trong Docker. Khi đổi env, tạo lại các container AI liên quan. `Settings` vẫn
+chấp nhận tham số trực tiếp và biến môi trường khi chạy Python trên host để
+tương thích cách dùng hiện có, ngoại trừ ba biến URL nêu trên. Các biến điều
+chỉnh giới hạn cũ không còn được Compose truyền vào container. Trước khi dọn
+`.env` triển khai cũ, đối chiếu giá trị
+giới hạn tùy chỉnh với config để tránh làm mất cấu hình đang dùng. Quy trình
+nạp env và URL theo từng stack nằm trong
+[cấu hình môi trường](../system/infrastructure/environment.md#cấu-hình-ai-trong-compose-root).
+
 ## Client và AI API
 
 Client gửi access token và request tới `POST /api/ai/v1/requests`, kèm
@@ -39,8 +75,9 @@ AI thực hiện xác thực này khi nhận request và xác minh lại token t
 Token hết hạn, phiên bị thu hồi hoặc lỗi phụ thuộc không được bỏ qua để tiếp
 tục xử lý.
 
-Trong Compose, base URL mặc định là `http://identity-service:8000`; cấu hình
-dùng `AI_IDENTITY_BASE_URL` và `AI_IDENTITY_SERVICE_KEY`. Issuer/audience phải
+Trong Compose, base URL là `http://identity-service:8000`, cấu hình bằng
+`Settings.identity_base_url` trong `src/config.py`; key dùng env
+`AI_IDENTITY_SERVICE_KEY`. Issuer/audience phải
 khớp Identity qua `AI_JWT_ISSUER` và `AI_JWT_AUDIENCE`.
 
 ## Work
@@ -60,8 +97,9 @@ AI kiểm tra quyền trước khi nhận job. Worker kiểm tra lại quyền t
 thi; Work cũng tự kiểm quyền trên từng lần đọc context. AI không gửi `actor_id`
 để Work tin cậy và không kết nối trực tiếp tới database Work.
 
-URL mặc định dùng DNS nội bộ `work-service:8000`. Có thể ghi đè các map bằng
-`AI_AUTHORIZATION_URLS` và `AI_CONTEXT_URLS`. Cấu hình caller dùng
+URL mặc định dùng DNS nội bộ `work-service:8000`. Các map nằm tại
+`Settings.authorization_urls` và `Settings.context_urls` trong `src/config.py`.
+Cấu hình caller dùng
 `AI_WORK_SERVICE_AUTH_ENABLED=true` và `AI_WORK_SERVICE_KEY`; key này phải
 khớp caller `ai` phía Work.
 
@@ -83,9 +121,9 @@ không thay dữ liệu thật bằng fixture trong luồng tích hợp.
 
 Để dùng kết nối này, bật `AI_GITHUB_CONTEXT_ENABLED`, cấu hình
 `AI_INTEGRATION_SERVICE_KEY` và thêm URL
-`project:github_activity` vào `AI_CONTEXT_URLS`. Khi ghi đè map này, cần giữ
-các mapping Work mặc định nếu request vẫn dùng authorize hoặc context từ Work;
-giá trị ghi đè thay toàn bộ map, không gộp với mặc định. URL mặc định của
+`project:github_activity` vào `Settings.context_urls` tại `src/config.py`.
+Giữ các mapping Work hiện có nếu request vẫn dùng authorize hoặc context từ Work.
+URL mặc định của
 Integration không được tạo tự động trong Settings; nó phải trỏ tới đúng endpoint
 nội bộ trong contract.
 
@@ -134,8 +172,11 @@ timeout được kiểm tra ở backend. Đọc đối tượng ban đầu cũng
 Capacity có đơn vị `hours/week`, workload là `points`; không quy đổi hai đơn
 vị hoặc suy diễn năng lực cá nhân từ GitHub.
 
-Fixture nằm tại
+Fixture mặc định nằm tại
 [`fixtures/chat.json`](../../apps/ai-service/src/infrastructure/fixtures/chat.json).
+Khi cần test bộ dữ liệu mở rộng ngoài root ([`mock-data/`](../../mock-data/README.md)),
+đặt `AI_MOCK_DATA_DIR=/app/mock-data` (trong Compose local) hoặc trỏ tới thư mục tương ứng
+khi `MOCK_TEST=true`.
 Project mẫu `11111111-1111-4111-8111-111111111111`, Task
 `22222222-2222-4222-8222-222222222222`, Sprint
 `33333333-3333-4333-8333-333333333333`; actor trưởng nhóm mẫu

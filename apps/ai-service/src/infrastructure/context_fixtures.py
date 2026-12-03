@@ -53,11 +53,14 @@ def load_mock_dataset(path: Path = FIXTURE_PATH) -> DatasetFixture:
 
 
 class FixtureContextAdapter:
-    def __init__(self, settings: Settings, fixture_path: Path = FIXTURE_PATH):
+    def __init__(self, settings: Settings, fixture_path: Path | None = None):
         if not settings.mock_test or settings.environment not in {"development", "test"}:
             raise ValueError("Fixture adapter chỉ dùng khi bật MOCK_TEST trong development/test")
         self.settings = settings
-        self.dataset = load_mock_dataset(fixture_path)
+        resolved = fixture_path or (
+            settings.mock_data_dir / "domain.json" if settings.mock_data_dir else FIXTURE_PATH
+        )
+        self.dataset = load_mock_dataset(resolved)
 
     async def authorize(self, principal: Principal, request: CreateAiRequest) -> None:
         if request.target is None:
