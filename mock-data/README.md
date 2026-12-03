@@ -5,7 +5,8 @@ Thư mục này chứa dữ liệu nạp mẫu cho Core, dữ liệu giả lập
 `core.json` và `seed_core.py` bổ sung dữ liệu Identity, Classroom và Work để nạp
 thủ công vào database Core dành cho development/test. Cách chạy, tài khoản và
 phạm vi dữ liệu nằm tại [hướng dẫn seed Core](../docs/core-service/development-data.md).
-Script yêu cầu nhập mật khẩu, nạp trong một giao dịch và từ chối ghi đè khi trùng
+Script tự gán mật khẩu mặc định thỏa mãn chính sách (`DevelopmentSeed123!`)
+cho các tài khoản mẫu, nạp trong một giao dịch và từ chối ghi đè khi trùng
 dữ liệu. Các lệnh kích hoạt AI dưới đây chỉ đọc `domain.json` và `chat.json`.
 
 ## 1. Thành phần trong thư mục

@@ -40,9 +40,11 @@ thái `CONNECTED` trong mock AI không tạo kết nối GitHub thật cho Core.
 | `huy@mock.utask.test` | `STUDENT`, vẫn ghi danh lớp nhưng đã rời nhóm/dự án |
 | `mai@mock.utask.test` | `STUDENT`, đang chờ duyệt yêu cầu tham gia nhóm |
 
-Tám tài khoản dùng mật khẩu do người chạy nhập; mật khẩu không nằm trong JSON,
-biến môi trường mới, đầu ra hay tham số dòng lệnh. Username là `mock.` cộng phần
-trước `@` của email. Mỗi sinh viên có mã sinh viên bắt đầu bằng `MOCK`.
+Tám tài khoản dùng mật khẩu mặc định `DevelopmentSeed123!` do
+[`seed_core.py`](../../mock-data/seed_core.py) tự cấp (đáp ứng
+`AUTH_PASSWORD_VALIDATORS` của ứng dụng; chỉ dùng cho `development`/`test` và vẫn
+hỗ trợ truyền `password` khác khi gọi hàm trong kiểm thử). Username là `mock.`
+cộng phần trước `@` của email. Mỗi sinh viên có mã sinh viên bắt đầu bằng `MOCK`.
 
 Dự án có mã `UTASK`, UUID `11111111-1111-4111-8111-111111111111`; Minh có UUID
 `00000000-0000-4000-8000-000000000001`. UUID dự án, 5 thành viên, trạng thái,
@@ -72,11 +74,12 @@ docker compose cp mock-data/seed_core.py core-service:/tmp/seed_core.py
 docker compose exec core-service python manage.py shell --settings=config.settings.development -c "import runpy; runpy.run_path('/tmp/seed_core.py', run_name='__main__')"
 ```
 
-Nhập mật khẩu đáp ứng chính sách của ứng dụng tại lời nhắc. Kết quả thành công:
-`Đã tạo 8 tài khoản và 165 đối tượng nghiệp vụ.` Không chạy bằng cấu hình
-development trỏ tới database staging/production. Sau khi nạp, đăng nhập qua API
-Identity bằng email mẫu và mật khẩu vừa nhập; JWT mock của AI không thay phiên
-đăng nhập thật của Core.
+Script tự gán mật khẩu mặc định `DevelopmentSeed123!` cho cả 8 tài khoản mà không
+yêu cầu nhập tay. Kết quả thành công:
+`Đã tạo 8 tài khoản và 165 đối tượng nghiệp vụ. Mật khẩu mặc định: DevelopmentSeed123!`
+Không chạy bằng cấu hình development trỏ tới database staging/production. Sau khi
+nạp, đăng nhập qua Web hoặc API Identity bằng email mẫu và mật khẩu
+`DevelopmentSeed123!`; JWT mock của AI không thay phiên đăng nhập thật của Core.
 
 ## Nạp từ host
 

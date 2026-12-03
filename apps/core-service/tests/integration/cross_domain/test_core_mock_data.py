@@ -10,6 +10,7 @@ from uuid import uuid4
 import pytest
 from allauth.account.models import EmailAddress
 from django.apps import apps
+from django.contrib.auth.password_validation import validate_password
 from django.contrib.sites.models import Site
 from django.core.management.base import CommandError
 from django.db import connection
@@ -35,18 +36,19 @@ from apps.tasks.models import Task
 pytestmark = [pytest.mark.integration, pytest.mark.django_db]
 
 MOCK_DATA = Path(__file__).resolve().parents[5] / "mock-data"
-PASSWORD = "DevelopmentSeed123!"
+SEED_SCRIPT = MOCK_DATA / "seed_core.py"
+PASSWORD = runpy.run_path(str(SEED_SCRIPT))["DEFAULT_PASSWORD"]
 
 
 @pytest.fixture
 def seed_loader():
-    return runpy.run_path(str(MOCK_DATA / "seed_core.py"))["seed_core"]
+    return runpy.run_path(str(SEED_SCRIPT))["seed_core"]
 
 
 def test_seed_creates_complete_identity_classroom_work_dataset(seed_loader):
     site = Site.objects.get(pk=1)
     site_values = (site.domain, site.name)
-    result = seed_loader(PASSWORD)
+    result = seed_loader()
     data = json.loads((MOCK_DATA / "core.json").read_text())
     assert result == {"users": 8, "objects": len(data["objects"])}
     assert GlobalRole.objects.count() == 3
@@ -54,7 +56,9 @@ def test_seed_creates_complete_identity_classroom_work_dataset(seed_loader):
         User.objects.count() == UserProfile.objects.count() == UserGlobalRole.objects.count() == 8
     )
     assert EmailAddress.objects.filter(primary=True, verified=True).count() == 8
-    assert all(user.check_password(PASSWORD) for user in User.objects.all())
+    for user in User.objects.all():
+        assert user.check_password(PASSWORD)
+        validate_password(PASSWORD, user=user)
     site.refresh_from_db()
     assert (site.domain, site.name) == site_values
     for model, count in Counter(row["model"] for row in data["objects"]).items():
@@ -120,7 +124,7 @@ def test_seed_creates_complete_identity_classroom_work_dataset(seed_loader):
 
 
 def test_seed_users_login_scope_and_next_task_sequence(seed_loader):
-    seed_loader(PASSWORD)
+    seed_loader()
     project = Project.objects.get()
     clients = {}
     for username in ("minh", "teacher", "huy", "mai", "admin"):
@@ -186,5 +190,20 @@ def test_seed_deferred_class_scope_failure_rolls_back_all_rows(seed_loader, tmp_
 def test_seed_rejects_non_development_settings(seed_loader, settings, module):
     settings.SETTINGS_MODULE = module
     with pytest.raises(CommandError, match="development hoặc test"):
-        seed_loader(PASSWORD)
+        seed_loader()
+    assert User.objects.count() == 0
+
+
+def test_seed_entrypoint_assigns_default_password_without_prompt(capsys):
+    runpy.run_path(str(SEED_SCRIPT), run_name="__main__")
+    captured = capsys.readouterr()
+    assert f"Mật khẩu mặc định: {PASSWORD}" in captured.out
+    assert User.objects.count() == 8
+    assert all(user.check_password(PASSWORD) for user in User.objects.all())
+
+
+@pytest.mark.parametrize("bad_password", [None, "", "weak"])
+def test_seed_rejects_invalid_password(seed_loader, bad_password):
+    with pytest.raises(CommandError, match="chính sách"):
+        seed_loader(bad_password)
     assert User.objects.count() == 0

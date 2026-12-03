@@ -1,7 +1,6 @@
 """Load the local Core demo dataset through Django's configured connection."""
 
 import json
-from getpass import getpass
 from pathlib import Path
 
 from allauth.account.models import EmailAddress
@@ -18,6 +17,7 @@ from apps.accounts.roles import ROLE_SEEDS
 from apps.sprints.models import Sprint
 
 DATA_PATH = Path(__file__).with_name("core.json")
+DEFAULT_PASSWORD = "DevelopmentSeed123!"
 DOMAIN_MODELS = {
     "courses.course",
     "courses.classsection",
@@ -44,10 +44,12 @@ DOMAIN_MODELS = {
 }
 
 
-def seed_core(password, data_path=DATA_PATH):
+def seed_core(password=DEFAULT_PASSWORD, data_path=DATA_PATH):
     """Insert one complete dataset atomically; reject collisions without updating rows."""
     if settings.SETTINGS_MODULE not in {"config.settings.development", "config.settings.test"}:
         raise CommandError("Chỉ nạp dữ liệu mẫu bằng cấu hình development hoặc test.")
+    if not isinstance(password, str) or not password:
+        raise CommandError("Mật khẩu chưa đáp ứng chính sách của ứng dụng.")
     try:
         validate_password(password)
     except ValidationError as error:
@@ -97,5 +99,8 @@ def seed_core(password, data_path=DATA_PATH):
 
 
 if __name__ == "__main__":
-    result = seed_core(getpass("Mật khẩu cho các tài khoản mẫu (không hiển thị): "))
-    print(f"Đã tạo {result['users']} tài khoản và {result['objects']} đối tượng nghiệp vụ.")
+    result = seed_core()
+    print(
+        f"Đã tạo {result['users']} tài khoản và {result['objects']} đối tượng nghiệp vụ. "
+        f"Mật khẩu mặc định: {DEFAULT_PASSWORD}"
+    )
