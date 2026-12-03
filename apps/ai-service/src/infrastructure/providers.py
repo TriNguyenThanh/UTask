@@ -1,7 +1,9 @@
 """ADK runtime/provider adapter; model cấu hình ngoài nghiệp vụ."""
 
 import asyncio
+import logging
 from datetime import UTC, datetime
+from time import monotonic
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -18,11 +20,14 @@ from config import Settings
 from context.tools import ContextToolPool
 from errors import ServiceError, failure
 from models import CreateAiRequest, SucceededAiResponse
+from models.logging_context import log_event
 from models.security import Principal
 from models.validation import validate_result
 from workflow.bounded import build_workflow
 from workflow.instructions import build_instruction
 from workflow.ports import Charge, ContextGateway
+
+logger = logging.getLogger(__name__)
 
 
 def build_litellm_model(settings: Settings) -> LiteLlm:
@@ -87,9 +92,19 @@ class AdkRuntime:
         deadline: datetime,
     ) -> SucceededAiResponse:
         settings = self.settings
+        started = monotonic()
         remaining = (deadline - datetime.now(UTC)).total_seconds()
         if remaining <= 0:
             raise failure("WORKFLOW_TIMEOUT", 504)
+        log_event(
+            logger,
+            logging.INFO,
+            "workflow_started",
+            request_id=request_id,
+            intent=payload.intent.value,
+            target_type=payload.target.type if payload.target else None,
+            model=settings.model,
+        )
 
         output_allowance = settings.max_output_tokens
 
@@ -154,6 +169,14 @@ class AdkRuntime:
                     app_name="utask_ai", user_id=session.user_id, session_id=session.id
                 )
                 result = validate_result(payload.intent, saved.state.get("validated_proposal"))
+                log_event(
+                    logger,
+                    logging.INFO,
+                    "workflow_succeeded",
+                    request_id=request_id,
+                    intent=payload.intent.value,
+                    duration_ms=round((monotonic() - started) * 1000, 2),
+                )
                 return SucceededAiResponse(
                     request_id=request_id,
                     intent=payload.intent,
@@ -166,10 +189,41 @@ class AdkRuntime:
                     context=pool.metadata(),
                 )
         except TimeoutError as error:
+            log_event(
+                logger,
+                logging.WARNING,
+                "workflow_failed",
+                request_id=request_id,
+                intent=payload.intent.value,
+                error_code="WORKFLOW_TIMEOUT",
+                duration_ms=round((monotonic() - started) * 1000, 2),
+            )
             raise failure("WORKFLOW_TIMEOUT", 504) from error
-        except ServiceError:
+        except ServiceError as error:
+            log_event(
+                logger,
+                logging.ERROR if error.status_code >= 500 else logging.WARNING,
+                "workflow_failed",
+                request_id=request_id,
+                intent=payload.intent.value,
+                error_code=error.code,
+                status_code=error.status_code,
+                reason=error.details.get("reason") if isinstance(error.details, dict) else None,
+                retryable=error.retryable,
+                duration_ms=round((monotonic() - started) * 1000, 2),
+            )
             raise
         except Exception as error:
+            log_event(
+                logger,
+                logging.ERROR,
+                "workflow_failed",
+                request_id=request_id,
+                intent=payload.intent.value,
+                error_code="PROVIDER_UNAVAILABLE",
+                exc_type=type(error).__name__,
+                duration_ms=round((monotonic() - started) * 1000, 2),
+            )
             raise failure("PROVIDER_UNAVAILABLE", 502, retryable=True) from error
         finally:
             await runner.close()

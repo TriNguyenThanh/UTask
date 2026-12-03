@@ -14,6 +14,55 @@ code trong `apps/ai-service/**`, agent phải cập nhật file này trong cùng
 
 ## Đã hoàn thành
 
+### 2026-12-04 — Triển khai structured JSON logging và metadata chẩn đoán cho AI Service
+
+- Trạng thái: Đã triển khai trong source, cấu hình env/mapping Compose, kiểm
+  thử đơn vị/Compose, tài liệu liên quan và kiểm tra runtime container
+  (`ai-service`, `ai-worker`, `ai-dispatcher`); các test tích hợp cần
+  `TEST_DATABASE_URL` và luồng gọi LLM/Work/Integration thật end-to-end chưa
+  xác minh ở bước này.
+- Bổ sung `LOG_FIELD_ALLOWLIST`, `log_event(...)`, `traceback_frames(...)`,
+  `validation_locs(...)` trong `src/models/logging_context.py` để mọi layer
+  (`api`, `application`, `workflow`, `context`, `infrastructure`, `jobs`) phát
+  log metadata nhất quán (tự gắn `request_id` từ `ContextVar`) mà không lộ
+  secret, Bearer token, chuỗi ngoại lệ thô, prompt, history, context nguồn hay
+  raw provider output.
+- Mở rộng `src/infrastructure/observability.py` với `ServiceJsonFormatter` và
+  `configure_service_logging(level)` gắn handler JSON idempotent trên root
+  logger cho cả API (`src/main.py`), Celery/Beat worker (`src/jobs/celery_app.py`)
+  và dispatcher (`src/jobs/dispatcher.py`), giữ nguyên contract
+  `ContextJsonFormatter` / `ai_context_fetch` và bộ lọc `chat_log_privacy()`.
+- Thêm `Settings.log_level` (`DEBUG`/`INFO`/`WARNING`/`ERROR`, mặc định `INFO`)
+  tại `src/config.py`, ánh xạ `AI_LOG_LEVEL=${AI_LOG_LEVEL:-INFO}` trong
+  `infra/env/ai-service.env` và `AI_LOG_LEVEL=INFO` trong `.env.example`.
+- Gắn log sự kiện và mã chẩn đoán tại `src/api/middleware.py`,
+  `src/api/exception_handlers.py`, `src/api/chat_routes.py`,
+  `src/application/chat.py`, `src/application/chat_plans.py` (`_reject_plan`
+  ghi rõ `reason`, `action_id`, `action_type`, `fields` cho `PLAN_INVALID`),
+  `src/context/chat_tools.py`, `src/infrastructure/chat_runtime.py`,
+  `src/infrastructure/chat_bootstrap.py`, `src/application/service.py`,
+  `src/application/execution.py`, `src/application/dispatch.py`,
+  `src/workflow/bounded.py`, `src/infrastructure/providers.py` và
+  `src/infrastructure/security.py`.
+- File kiểm thử & tài liệu: `tests/test_observability.py`,
+  `scripts/tests/test_ai_compose.py`, `docs/system/infrastructure/environment.md`,
+  `docs/ai-service/service-integration.md`, `docs/ai-service/request-lifecycle.md`
+  và log này.
+- Kiểm tra:
+  - `tests/test_observability.py`: **9 passed**; toàn bộ unit suite AI Service:
+    **686 passed, 68 skipped** (68 integration test bỏ qua do không đặt
+    `TEST_DATABASE_URL`), 1 cảnh báo `JSON_SCHEMA_FOR_FUNC_DECL` từ ADK.
+  - `ruff check .` và `ruff format --check .` (127 file): đạt.
+  - `scripts/tests/test_ai_compose.py`: **10 passed** (xác nhận `AI_LOG_LEVEL`
+    mặc định và override đi tới đủ process AI trong Compose local/staging/standalone).
+  - Liên kết nội bộ trong 3 tài liệu đã sửa và `git diff --check`: đạt.
+  - Rebuild image & recreate container (`docker compose --profile ai-service up -d --build --force-recreate ai-service ai-worker ai-dispatcher`):
+    `ai-service` và `ai-worker` trạng thái `healthy`, `ai-dispatcher` `Up`;
+    gọi `POST /api/ai/v1/chat/turns` không token trả `401` và log JSON có
+    `request_id`, `http_service_error` (`AUTHENTICATION_REQUIRED`) và
+    `http_request_completed`; `ai-worker` (`celery.beat` / `celery.apps.worker`)
+    phát log JSON chuẩn.
+
 ### 2026-12-03 — Sắp xếp, tinh gọn cấu hình AI Service cho Docker
 
 - Trạng thái: Đã triển khai trong source, kiểm thử và tài liệu liên quan;

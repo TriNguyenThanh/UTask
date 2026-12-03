@@ -1,13 +1,17 @@
 """Nhận request; API chỉ chờ persistence, không thực thi workflow."""
 
 import asyncio
+import logging
 from datetime import UTC, datetime
 from uuid import UUID
 
 from errors import ServiceError, failure
 from models import AiResponse, CreateAiRequest, FailedAiResponse, QueuedAiResponse
+from models.logging_context import log_event
 
 from .ports import Authorizer, Principal, RequestRepository
+
+logger = logging.getLogger(__name__)
 
 
 class AiApplicationService:
@@ -35,11 +39,28 @@ class AiApplicationService:
             principal.bearer,
             datetime.now(UTC),
         )
+        log_event(
+            logger,
+            logging.INFO,
+            "request_enqueued",
+            request_id=stored.request_id,
+            intent=payload.intent.value,
+            target_type=payload.target.type if payload.target else None,
+            status=stored.response.status,
+        )
         end = asyncio.get_running_loop().time() + self.sync_timeout
         while stored.response.status not in {"succeeded", "failed"}:
             remaining = end - asyncio.get_running_loop().time()
             if remaining <= 0:
                 # V1 POST 202 dùng queued envelope; GET cung cấp trạng thái running thực tế.
+                log_event(
+                    logger,
+                    logging.INFO,
+                    "request_sync_timeout",
+                    request_id=stored.request_id,
+                    intent=payload.intent.value,
+                    status="queued",
+                )
                 return QueuedAiResponse(
                     request_id=stored.request_id,
                     intent=payload.intent,
@@ -61,6 +82,17 @@ class AiApplicationService:
                 "RATE_LIMITED": 429,
                 "INTERNAL_ERROR": 500,
             }.get(error.code, 502)
+            log_event(
+                logger,
+                logging.ERROR if http >= 500 else logging.WARNING,
+                "request_failed",
+                request_id=stored.request_id,
+                intent=payload.intent.value,
+                error_code=error.code,
+                status_code=http,
+                reason=error.details.get("reason") if isinstance(error.details, dict) else None,
+                retryable=error.retryable,
+            )
             raise ServiceError(
                 error.code,
                 error.message,

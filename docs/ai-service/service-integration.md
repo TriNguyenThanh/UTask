@@ -25,7 +25,7 @@ cùng mã nguồn tại [`src/config.py`](../../apps/ai-service/src/config.py).
 | Nơi đặt | Giá trị |
 | --- | --- |
 | `.env` root | Key LLM và key giữa các service; URL PostgreSQL/Redis, endpoint LLM; model; issuer/audience JWT. |
-| `.env` root | Môi trường, cờ mock/chat/GitHub/xác thực Work; số process worker, cổng HTTP standalone và tên database bootstrap của Compose. |
+| `.env` root | Môi trường, `AI_LOG_LEVEL` (`DEBUG`/`INFO`/`WARNING`/`ERROR`, mặc định `INFO`), cờ mock/chat/GitHub/xác thực Work; số process worker, cổng HTTP standalone và tên database bootstrap của Compose. |
 | `src/config.py` | URL Identity và map URL authorize/context; đường dẫn dữ liệu giả lập `Settings.mock_data_dir` (thư mục `mock-data/` ở root khi chạy trên máy, `/app/mock-data` trong Docker); tên ứng dụng, provider LiteLLM, thuật toán RS256; timeout, ngân sách gọi model/tool/token, giới hạn tiếp nhận và context; lịch giao job/tiếp nhận kết quả, thời hạn lưu dữ liệu, TTL (thời gian tồn tại) và giới hạn lịch sử/xác minh chat. |
 
 [`infra/env/ai-service.env`](../../infra/env/ai-service.env) chỉ ánh xạ nhóm

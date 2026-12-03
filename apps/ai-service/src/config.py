@@ -3,10 +3,10 @@
 from functools import lru_cache
 from pathlib import Path
 from string import Formatter
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from pydantic import AliasChoices, Field, SecretStr, model_validator
+from pydantic import AliasChoices, BeforeValidator, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 SERVICE_DIR = Path(__file__).resolve().parents[1]
@@ -41,6 +41,10 @@ WORK_CONTEXT_PAIRS = frozenset(DEFAULT_CONTEXT_URLS)
 def _has_text(value: str | SecretStr | None) -> bool:
     text = value.get_secret_value() if isinstance(value, SecretStr) else value
     return bool(text and text.strip())
+
+
+def _normalize_log_level(value: object) -> object:
+    return value.strip().upper() if isinstance(value, str) else value
 
 
 def valid_internal_url(template: str) -> bool:
@@ -85,6 +89,9 @@ class Settings(BaseSettings):
     work_service_auth_enabled: bool = False
     github_context_enabled: bool = False
     chat_enabled: bool = False
+    log_level: Annotated[
+        Literal["DEBUG", "INFO", "WARNING", "ERROR"], BeforeValidator(_normalize_log_level)
+    ] = "INFO"
 
     # Kết nối hạ tầng và nhà cung cấp LLM: chỉ cấp giá trị thực qua env.
     database_url: str = "postgresql+psycopg://localhost/ai_context_db"

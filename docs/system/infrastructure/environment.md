@@ -156,7 +156,7 @@ Các biến kết nối đi qua `.env` → `infra/env/core-service.env` → Comp
 `env_file` → settings → client gửi/nhận và gửi thông điệp lỗi. Profile chỉ chọn
 container cần chạy, không thay đổi nội dung sự kiện.
 
-AI Service dùng `.env` root cho secret, kết nối, model và các cờ triển khai;
+AI Service dùng `.env` root cho secret, kết nối, model, mức log và các cờ triển khai;
 tạo file này theo [mẫu root](../../../.env.example), không đưa giá trị thật vào Git.
 Timeout, ngân sách, giới hạn, TTL và lịch lưu/dọn dữ liệu dùng mặc định tại
 [`src/config.py`](../../../apps/ai-service/src/config.py), không lặp lại trong env.
@@ -165,7 +165,7 @@ Phân loại chi tiết và lưu ý chuyển cấu hình cũ tại
 `infra/env/ai-service.env` là mapping chung cho các process AI trong Compose:
 nó ánh xạ biến thường lẫn placeholder secret `${TEN_BIEN:-}` vào container,
 không phải nơi lưu giá trị runtime riêng. Mọi process AI dùng mapping này.
-Mapping mặc định `AI_ENVIRONMENT=staging`, `MOCK_TEST=false` và yêu cầu
+Mapping mặc định `AI_ENVIRONMENT=staging`, `MOCK_TEST=false`, `AI_LOG_LEVEL=INFO` và yêu cầu
 `AI_DATABASE_URL` cùng `AI_BROKER_URL` từ `.env` root hoặc process environment;
 nó không tự tạo URL theo topology. `.env.example` chủ động khai báo
 `AI_ENVIRONMENT=development`, `MOCK_TEST=true` và URL database/broker của stack

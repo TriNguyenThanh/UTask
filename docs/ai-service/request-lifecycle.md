@@ -123,6 +123,10 @@ liệu không tin cậy, không cấp quyền hoặc xác nhận thao tác.
 7. Session ADK được xóa trong `finally`, kể cả lỗi/hủy/timeout. Transcript
    không được ghi log/trace: runtime tắt ghi nội dung telemetry, từ chối cấu
    hình quản trị ép ghi nội dung và lọc log SDK/provider trong task chat.
+   Các process API/worker/dispatcher chỉ ghi log JSON metadata theo allowlist
+   (gắn `request_id`, mã lỗi, lý do nghiệp vụ/schema ở mức cấu trúc và vị trí
+   frame khi gặp lỗi nội bộ, không ghi nội dung tin nhắn, context, dữ liệu
+   trả về hay credential); độ chi tiết log điều chỉnh qua `AI_LOG_LEVEL`.
    Trạng thái/kết quả phản hồi chỉ giữ RAM đến TTL; cleanup xóa lượt và kế
    hoạch quá hạn theo lô tối đa 500.
 

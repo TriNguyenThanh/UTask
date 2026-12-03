@@ -152,6 +152,7 @@ class AIComposeTests(unittest.TestCase):
             "AI_WORK_SERVICE_KEY": "fixture-work-key",
             "AI_INTEGRATION_SERVICE_KEY": "fixture-integration-key",
             "AI_GITHUB_CONTEXT_ENABLED": "true",
+            "AI_LOG_LEVEL": "DEBUG",
             "AI_DATABASE_URL": "postgresql+psycopg://fixture:fixture@database.invalid/ai",
             "AI_BROKER_URL": "redis://broker.invalid:6379/4",
         }
@@ -308,6 +309,7 @@ class AIComposeTests(unittest.TestCase):
                                     self.assertEqual(runtime[key], expected, key)
                             elif mode == "absent":
                                 self.assertEqual(runtime["MOCK_TEST"], "false")
+                                self.assertEqual(runtime["AI_LOG_LEVEL"], "INFO")
                                 self.assertEqual(runtime["AI_MODEL"], "")
                                 self.assertEqual(runtime["AI_LLM_API_BASE"], "")
                                 self.assertEqual(
@@ -316,6 +318,7 @@ class AIComposeTests(unittest.TestCase):
                                 )
                             else:
                                 self.assertEqual(runtime["MOCK_TEST"], "true")
+                                self.assertEqual(runtime["AI_LOG_LEVEL"], "INFO")
                                 self.assertEqual(
                                     runtime["AI_ENVIRONMENT"], "development"
                                 )

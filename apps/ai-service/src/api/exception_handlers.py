@@ -1,10 +1,20 @@
 """HTTP error envelope; không phát tán token/raw validation input."""
 
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from errors import ServiceError, failure, public_error
+from models.logging_context import log_event, traceback_frames
+
+logger = logging.getLogger(__name__)
+
+
+def _request_path(request: Request) -> str | None:
+    route = request.scope.get("route")
+    return getattr(route, "path", request.scope.get("path"))
 
 
 def error_response(request: Request, error: ServiceError) -> JSONResponse:
@@ -37,11 +47,34 @@ def error_response(request: Request, error: ServiceError) -> JSONResponse:
 
 
 async def handle_service_error(request: Request, error: ServiceError) -> JSONResponse:
+    public = public_error(error)
+    level = logging.ERROR if public.status_code >= 500 else logging.WARNING
+    log_event(
+        logger,
+        level,
+        "http_service_error",
+        method=request.scope.get("method"),
+        path=_request_path(request),
+        status_code=public.status_code,
+        error_code=public.code,
+        reason=public.details.get("reason") if isinstance(public.details, dict) else None,
+        retryable=public.retryable,
+    )
     return error_response(request, error)
 
 
 async def handle_validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
     fields = [".".join(str(part) for part in item["loc"]) for item in error.errors()]
+    log_event(
+        logger,
+        logging.WARNING,
+        "http_validation_error",
+        method=request.scope.get("method"),
+        path=_request_path(request),
+        status_code=422,
+        error_code="INVALID_INPUT",
+        fields=fields,
+    )
     return error_response(
         request,
         ServiceError(
@@ -51,6 +84,17 @@ async def handle_validation_error(request: Request, error: RequestValidationErro
 
 
 async def handle_internal_error(request: Request, error: Exception) -> JSONResponse:
+    log_event(
+        logger,
+        logging.ERROR,
+        "http_internal_error",
+        method=request.scope.get("method"),
+        path=_request_path(request),
+        status_code=500,
+        error_code="INTERNAL_ERROR",
+        exc_type=type(error).__name__,
+        frames=traceback_frames(error),
+    )
     return error_response(request, failure("INTERNAL_ERROR", 500))
 
 

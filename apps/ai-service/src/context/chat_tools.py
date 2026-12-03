@@ -3,14 +3,19 @@
 import asyncio
 import hashlib
 import json
+import logging
 from datetime import UTC, datetime
+from time import monotonic
 from uuid import UUID
 
 from pydantic import ValidationError
 
-from errors import failure
+from errors import ServiceError, failure
 from models.chat_context import ChatContextDocument, ChatPagination, ChatTaskSearch
+from models.logging_context import log_event
 from models.security import Principal
+
+logger = logging.getLogger(__name__)
 
 
 class ChatContextToolPool:
@@ -35,50 +40,90 @@ class ChatContextToolPool:
 
     async def _fetch(self, domain: str, **parameters) -> dict:
         if self.calls >= self.max_calls:
+            log_event(
+                logger,
+                logging.WARNING,
+                "chat_context_budget_exceeded",
+                project_id=self.project_id,
+                domain=domain,
+                error_code="BUDGET_EXCEEDED",
+                tool_calls=self.calls,
+            )
             raise failure("BUDGET_EXCEEDED")
         self.calls += 1
-        if domain == "github_activity" and not self.github_enabled:
-            raise failure("CONTEXT_INVALID")
-        settings = getattr(self.gateway, "settings", None)
+        started = monotonic()
+        context_status = None
+        error_code = None
+        retryable = False
+        payload_bytes = None
         try:
-            async with asyncio.timeout(getattr(settings, "http_timeout_seconds", 3)):
-                await self.gateway.authorize(self.principal, self.project_id)
-                document = await self.gateway.fetch(
-                    domain, self.principal, self.project_id, **parameters
-                )
-            document = ChatContextDocument.model_validate(document)
-        except TimeoutError as exc:
-            raise failure("CONTEXT_UNAVAILABLE", retryable=True) from exc
-        except (ValidationError, TypeError, ValueError) as exc:
-            raise failure("CONTEXT_INVALID") from exc
-        if document.domain != domain or document.data.get("project_id") != str(self.project_id):
-            raise failure("CONTEXT_INVALID")
-        expected_id = (
-            parameters.get("task_id")
-            if domain == "task"
-            else (parameters.get("sprint_id") if domain == "sprint" else None)
-        )
-        if expected_id is not None and document.data.get("id") != str(expected_id):
-            raise failure("CONTEXT_INVALID")
-        if domain == "permissions" and document.data.get("actor_id") != self.principal.user_id:
-            raise failure("CONTEXT_INVALID")
-        age = (datetime.now(UTC) - document.as_of).total_seconds()
-        if document.status == "stale" or age > getattr(settings, "context_max_age_seconds", 300):
-            raise failure("CONTEXT_STALE")
-        if age < -5:
-            raise failure("CONTEXT_INVALID")
-        if document.status == "unavailable":
-            raise failure("CONTEXT_UNAVAILABLE")
-        payload = document.model_dump(mode="json")
-        size = len(json.dumps(payload, ensure_ascii=False).encode())
-        if self._bytes + size > getattr(settings, "max_context_bytes", 65_536):
-            raise failure("BUDGET_EXCEEDED")
-        self._bytes += size
-        identifier = parameters.get("task_id") or parameters.get("sprint_id")
-        if domain in {"tasks", "sprints", "comments"}:
-            identifier = hashlib.sha256(json.dumps(parameters, sort_keys=True).encode()).hexdigest()
-        self.documents[f"{domain}:{identifier or self.project_id}"] = document.model_copy(deep=True)
-        return payload
+            if domain == "github_activity" and not self.github_enabled:
+                raise failure("CONTEXT_INVALID")
+            settings = getattr(self.gateway, "settings", None)
+            try:
+                async with asyncio.timeout(getattr(settings, "http_timeout_seconds", 3)):
+                    await self.gateway.authorize(self.principal, self.project_id)
+                    document = await self.gateway.fetch(
+                        domain, self.principal, self.project_id, **parameters
+                    )
+                document = ChatContextDocument.model_validate(document)
+            except TimeoutError as exc:
+                raise failure("CONTEXT_UNAVAILABLE", retryable=True) from exc
+            except (ValidationError, TypeError, ValueError) as exc:
+                raise failure("CONTEXT_INVALID") from exc
+            if document.domain != domain or document.data.get("project_id") != str(self.project_id):
+                raise failure("CONTEXT_INVALID")
+            expected_id = (
+                parameters.get("task_id")
+                if domain == "task"
+                else (parameters.get("sprint_id") if domain == "sprint" else None)
+            )
+            if expected_id is not None and document.data.get("id") != str(expected_id):
+                raise failure("CONTEXT_INVALID")
+            if domain == "permissions" and document.data.get("actor_id") != self.principal.user_id:
+                raise failure("CONTEXT_INVALID")
+            age = (datetime.now(UTC) - document.as_of).total_seconds()
+            max_age = getattr(settings, "context_max_age_seconds", 300)
+            if document.status == "stale" or age > max_age:
+                raise failure("CONTEXT_STALE")
+            if age < -5:
+                raise failure("CONTEXT_INVALID")
+            if document.status == "unavailable":
+                raise failure("CONTEXT_UNAVAILABLE")
+            context_status = document.status
+            payload = document.model_dump(mode="json")
+            size = len(json.dumps(payload, ensure_ascii=False).encode())
+            payload_bytes = size
+            if self._bytes + size > getattr(settings, "max_context_bytes", 65_536):
+                raise failure("BUDGET_EXCEEDED")
+            self._bytes += size
+            identifier = parameters.get("task_id") or parameters.get("sprint_id")
+            if domain in {"tasks", "sprints", "comments"}:
+                identifier = hashlib.sha256(
+                    json.dumps(parameters, sort_keys=True).encode()
+                ).hexdigest()
+            self.documents[f"{domain}:{identifier or self.project_id}"] = document.model_copy(
+                deep=True
+            )
+            return payload
+        except ServiceError as error:
+            error_code = error.code
+            retryable = error.retryable
+            raise
+        finally:
+            log_event(
+                logger,
+                logging.WARNING if error_code else logging.INFO,
+                "chat_context_fetch",
+                project_id=self.project_id,
+                domain=domain,
+                context_status=context_status,
+                error_code=error_code,
+                retryable=retryable,
+                tool_calls=self.calls,
+                payload_bytes=payload_bytes,
+                duration_ms=round((monotonic() - started) * 1000, 2),
+            )
 
     async def get_project_context(self) -> dict:
         """Đọc dự án và các trạng thái công việc hợp lệ."""

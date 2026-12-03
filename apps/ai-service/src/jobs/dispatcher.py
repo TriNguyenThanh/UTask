@@ -7,8 +7,12 @@ from uuid import UUID
 from application.dispatch import RequestDispatcher
 from config import get_settings
 from infrastructure.bootstrap import build_repository
+from infrastructure.observability import configure_service_logging
+from models.logging_context import log_event, traceback_frames
 
 from .celery_app import celery_app
+
+logger = logging.getLogger(__name__)
 
 
 class CeleryPublisher:
@@ -20,14 +24,21 @@ class CeleryPublisher:
 
 def main():
     settings = get_settings()
+    configure_service_logging(settings.log_level)
     repository, engine = build_repository(settings)
     dispatcher = RequestDispatcher(repository, CeleryPublisher(), settings.max_dispatch_attempts)
     try:
         while True:
             try:
                 dispatcher.dispatch_once()
-            except Exception:
-                logging.getLogger(__name__).error("Dispatcher tạm thời chưa thể giao job")
+            except Exception as exc:
+                log_event(
+                    logger,
+                    logging.ERROR,
+                    "dispatch_loop_error",
+                    exc_type=type(exc).__name__,
+                    frames=traceback_frames(exc),
+                )
             time.sleep(settings.dispatch_interval_seconds)
     finally:
         engine.dispose()

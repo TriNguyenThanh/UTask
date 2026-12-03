@@ -3,18 +3,23 @@
 import asyncio
 import hashlib
 import hmac
+import logging
 import secrets
 from collections import deque
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from time import monotonic
 from uuid import UUID, uuid4
 
 from errors import ServiceError, public_error
 from models.chat import ChatTurnInput
 from models.chat_transport import ChatPlanResult, ChatReadSource, ChatTurnResponse
+from models.logging_context import log_event, traceback_frames
 from models.security import Principal
 
 from .chat_ports import ChatExecutor
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -128,17 +133,37 @@ class ChatApplicationService:
             task = asyncio.create_task(self._execute(response.turn_id, payload, principal))
             self.tasks[response.turn_id] = task
             task.add_done_callback(lambda _task: self.tasks.pop(response.turn_id, None))
+            log_event(
+                logger,
+                logging.INFO,
+                "chat_turn_queued",
+                turn_id=response.turn_id,
+                session_id=payload.session_id,
+                project_id=payload.project_id,
+                history_count=len(payload.history),
+                has_initial_target=payload.initial_target is not None,
+            )
             return response.model_copy(deep=True)
 
     async def _execute(self, turn_id: UUID, payload: ChatTurnInput, principal: Principal):
         turn = self.turns[turn_id]
         turn.response.status = "running"
         turn.response.updated_at = datetime.now(UTC)
+        started = monotonic()
+        log_event(
+            logger,
+            logging.DEBUG,
+            "chat_turn_started",
+            turn_id=turn_id,
+            session_id=payload.session_id,
+            project_id=payload.project_id,
+        )
         try:
             async with asyncio.timeout(self.input_ttl):
                 await self.gateway.authorize(principal, payload.project_id)
                 execution = await self.executor.execute(payload, principal)
                 output = execution.output
+                plan = None
                 if output.kind == "plan":
                     plan = await self.plans.create(output.actions, principal, payload.project_id)
                     result = ChatPlanResult(kind="plan", message=output.message, plan=plan.public())
@@ -149,9 +174,31 @@ class ChatApplicationService:
                 ]
                 turn.response.result = result
                 turn.response.status = "succeeded"
+                log_event(
+                    logger,
+                    logging.INFO,
+                    "chat_turn_succeeded",
+                    turn_id=turn_id,
+                    session_id=payload.session_id,
+                    project_id=payload.project_id,
+                    result_kind=result.kind,
+                    plan_id=plan.plan_id if plan else None,
+                    action_count=len(plan.actions) if plan else 0,
+                    source_count=len(turn.response.sources),
+                    duration_ms=round((monotonic() - started) * 1000, 2),
+                )
         except asyncio.CancelledError:
             turn.response.status = "cancelled"
             turn.response.result = None
+            log_event(
+                logger,
+                logging.INFO,
+                "chat_turn_cancelled",
+                turn_id=turn_id,
+                session_id=payload.session_id,
+                project_id=payload.project_id,
+                duration_ms=round((monotonic() - started) * 1000, 2),
+            )
         except TimeoutError:
             turn.response.status = "expired"
             turn.response.error = {
@@ -159,6 +206,16 @@ class ChatApplicationService:
                 "message": "Lượt xử lý đã hết thời gian. Vui lòng gửi lại yêu cầu.",
                 "retryable": False,
             }
+            log_event(
+                logger,
+                logging.WARNING,
+                "chat_turn_expired",
+                turn_id=turn_id,
+                session_id=payload.session_id,
+                project_id=payload.project_id,
+                error_code="CHAT_INPUT_EXPIRED",
+                duration_ms=round((monotonic() - started) * 1000, 2),
+            )
         except ServiceError as error:
             error = public_error(error)
             turn.response.status = "failed"
@@ -167,13 +224,39 @@ class ChatApplicationService:
                 "message": error.message,
                 "retryable": error.retryable,
             }
-        except Exception:
+            log_event(
+                logger,
+                logging.ERROR if error.status_code >= 500 else logging.WARNING,
+                "chat_turn_failed",
+                turn_id=turn_id,
+                session_id=payload.session_id,
+                project_id=payload.project_id,
+                status_code=error.status_code,
+                error_code=error.code,
+                reason=error.details.get("reason") if isinstance(error.details, dict) else None,
+                retryable=error.retryable,
+                duration_ms=round((monotonic() - started) * 1000, 2),
+            )
+        except Exception as exc:
             turn.response.status = "failed"
             turn.response.error = {
                 "code": "INTERNAL_ERROR",
                 "message": "Chưa hoàn thành được yêu cầu. Vui lòng gửi lại yêu cầu.",
                 "retryable": False,
             }
+            log_event(
+                logger,
+                logging.ERROR,
+                "chat_turn_internal_error",
+                turn_id=turn_id,
+                session_id=payload.session_id,
+                project_id=payload.project_id,
+                status_code=500,
+                error_code="INTERNAL_ERROR",
+                exc_type=type(exc).__name__,
+                frames=traceback_frames(exc),
+                duration_ms=round((monotonic() - started) * 1000, 2),
+            )
         finally:
             turn.response.updated_at = datetime.now(UTC)
 

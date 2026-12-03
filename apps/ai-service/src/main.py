@@ -16,6 +16,7 @@ from infrastructure.bootstrap import build_repository
 from infrastructure.chat_bootstrap import build_chat_application, maintain_chat
 from infrastructure.completions import CompletionListener
 from infrastructure.context_factory import build_context_adapter
+from infrastructure.observability import configure_service_logging
 from infrastructure.security import JwtAuthenticator
 
 
@@ -34,6 +35,7 @@ def create_app(
     chat_application=None,
 ) -> FastAPI:
     settings = settings or get_settings()
+    configure_service_logging(settings.log_level)
     client = httpx.AsyncClient()
     engine = None
     repository = None

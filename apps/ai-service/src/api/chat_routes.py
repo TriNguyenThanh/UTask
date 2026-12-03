@@ -3,6 +3,7 @@
 import asyncio
 import hmac
 import json
+import logging
 from typing import Annotated
 from uuid import UUID
 
@@ -18,9 +19,12 @@ from models.chat_transport import (
     ChatTurnResponse,
     VerifyChatPlan,
 )
+from models.logging_context import log_event
 from models.security import Principal
 
 from .dependencies import get_principal
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/api/ai/v1",
@@ -112,6 +116,15 @@ async def stream_chat_turn(
                     )
                 response = await service.get(turn_id, current_principal)
             except ServiceError as error:
+                log_event(
+                    logger,
+                    logging.WARNING,
+                    "chat_stream_error",
+                    turn_id=turn_id,
+                    status_code=error.status_code,
+                    error_code=error.code,
+                    reason=error.details.get("reason") if isinstance(error.details, dict) else None,
+                )
                 yield (
                     "event: error\ndata: "
                     + json.dumps({"code": error.code, "message": error.message}, ensure_ascii=False)
@@ -155,6 +168,14 @@ async def revise_chat_plan(
     principal: Annotated[Principal, Depends(get_principal)],
 ):
     parent = await service.plans.get(plan_id, principal)
+    log_event(
+        logger,
+        logging.DEBUG,
+        "chat_plan_revise_requested",
+        parent_plan_id=plan_id,
+        project_id=parent.project_id,
+        action_count=len(payload.actions),
+    )
     plan = await service.plans.create(payload.actions, principal, parent.project_id, plan_id)
     return JSONResponse(
         status_code=201,

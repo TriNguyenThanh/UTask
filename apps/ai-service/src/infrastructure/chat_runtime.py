@@ -1,9 +1,11 @@
 """Adapter ADK cho một lượt chat tạm, không lưu transcript qua các lượt."""
 
 import asyncio
+import logging
 from collections.abc import Callable, Mapping
 from contextlib import aclosing, suppress
 from datetime import UTC, datetime
+from time import monotonic
 from typing import Protocol
 from uuid import uuid4
 
@@ -22,6 +24,7 @@ from errors import ServiceError
 from infrastructure.chat_observability import chat_log_privacy, ensure_chat_log_filters
 from infrastructure.providers import build_litellm_model
 from models.chat import ChatAgentOutput, ChatTurnInput
+from models.logging_context import log_event, validation_locs
 from workflow.chat import (
     ChatDocument,
     ChatEvidenceRequired,
@@ -29,6 +32,22 @@ from workflow.chat import (
     missing_business_clarification,
     validate_chat_context,
     validate_chat_output,
+)
+
+logger = logging.getLogger(__name__)
+_ALLOWED_CHAT_TOOLS = frozenset(
+    {
+        "get_project_context",
+        "search_tasks",
+        "get_task_context",
+        "get_team_context",
+        "get_progress_context",
+        "list_sprints",
+        "get_sprint_context",
+        "get_comments_context",
+        "get_action_permissions",
+        "get_development_context",
+    }
 )
 
 
@@ -61,15 +80,40 @@ class _SanitizedChatModel(BaseLlm):
             ) as responses:
                 async for response in responses:
                     if response.error_code:
+                        log_event(
+                            logger,
+                            logging.WARNING,
+                            "chat_provider_error",
+                            reason="provider_response_error",
+                        )
                         raise ValueError("Provider returned an error response")
                     for part in response.content.parts or [] if response.content else []:
                         if (
                             part.function_call
                             and part.function_call.name not in llm_request.tools_dict
                         ):
+                            log_event(
+                                logger,
+                                logging.WARNING,
+                                "chat_provider_error",
+                                reason="disallowed_tool_call",
+                            )
                             raise ValueError("Provider called a tool outside the granted pool")
                     yield response
-        except Exception:
+        except ValueError:
+            safe = ServiceError("PROVIDER_UNAVAILABLE", "Chưa tạo được phản hồi cho yêu cầu.", 502)
+            self._remember(safe)
+            raise safe from None
+        except Exception as exc:
+            status_code = getattr(exc, "status_code", None)
+            log_event(
+                logger,
+                logging.WARNING,
+                "chat_provider_error",
+                reason="provider_exception",
+                exc_type=type(exc).__name__,
+                status_code=status_code if type(status_code) is int else None,
+            )
             safe = ServiceError("PROVIDER_UNAVAILABLE", "Chưa tạo được phản hồi cho yêu cầu.", 502)
             self._remember(safe)
             raise safe from None
@@ -86,6 +130,7 @@ class AdkChatRuntime:
 
     async def _run(self, payload: ChatTurnInput, pool: ChatToolPool) -> ChatAgentOutput:
         settings = self.settings
+        started = monotonic()
         model_calls = tool_calls = output_tokens = 0
         output_allowance = 0
         sessions = InMemorySessionService()
@@ -97,18 +142,28 @@ class AdkChatRuntime:
             nonlocal terminal_error
             terminal_error = error
 
-        def budget_exceeded():
+        def budget_exceeded(kind: str):
             error = _budget_error()
             remember(error)
+            log_event(
+                logger,
+                logging.WARNING,
+                "chat_budget_exceeded",
+                project_id=payload.project_id,
+                budget_kind=kind,
+                model_calls=model_calls,
+                tool_calls=tool_calls,
+                output_tokens=output_tokens,
+            )
             return error
 
         async def before_model(callback_context, llm_request):
             nonlocal model_calls, output_allowance
             if model_calls >= settings.max_model_calls:
-                raise budget_exceeded()
+                raise budget_exceeded("model")
             output_allowance = settings.max_output_tokens - output_tokens
             if output_allowance <= 0:
-                raise budget_exceeded()
+                raise budget_exceeded("output")
             model_calls += 1
             llm_request.config.max_output_tokens = output_allowance
 
@@ -117,15 +172,34 @@ class AdkChatRuntime:
             usage = llm_response.usage_metadata
             # Thiếu usage phải tính toàn bộ cap, kể cả model trả function call.
             used = usage.candidates_token_count if usage else None
-            output_tokens += used if used is not None and used >= 0 else output_allowance
+            step_tokens = used if used is not None and used >= 0 else output_allowance
+            output_tokens += step_tokens
+            log_event(
+                logger,
+                logging.DEBUG,
+                "chat_model_call_finished",
+                project_id=payload.project_id,
+                model_calls=model_calls,
+                step_tokens=step_tokens,
+                output_tokens=output_tokens,
+            )
             if output_tokens > settings.max_output_tokens:
-                raise budget_exceeded()
+                raise budget_exceeded("output")
 
         async def before_tool(tool, args, tool_context):
             nonlocal tool_calls
             if tool_calls >= settings.max_context_tool_calls:
-                raise budget_exceeded()
+                raise budget_exceeded("tool")
             tool_calls += 1
+            raw_name = getattr(tool, "__name__", None) or getattr(tool, "name", None)
+            log_event(
+                logger,
+                logging.DEBUG,
+                "chat_tool_call_started",
+                project_id=payload.project_id,
+                tool_name=raw_name if raw_name in _ALLOWED_CHAT_TOOLS else "unknown",
+                tool_calls=tool_calls,
+            )
 
         async def tool_error(tool, args, tool_context, error):
             safe = (
@@ -134,6 +208,14 @@ class AdkChatRuntime:
                 else ServiceError(
                     "CONTEXT_UNAVAILABLE", "Chưa lấy được dữ liệu cần thiết để xử lý yêu cầu.", 502
                 )
+            )
+            log_event(
+                logger,
+                logging.WARNING,
+                "chat_tool_error",
+                project_id=payload.project_id,
+                error_code=safe.code,
+                exc_type=type(error).__name__,
             )
             remember(safe)
             raise safe from None
@@ -179,6 +261,14 @@ class AdkChatRuntime:
                 runner = Runner(app_name="utask_chat", agent=agent, session_service=sessions)
                 # Lịch sử client là JSON dữ liệu, không được đưa thành role system/model.
                 prompt = payload.model_dump_json()
+                log_event(
+                    logger,
+                    logging.INFO,
+                    "chat_runtime_started",
+                    project_id=payload.project_id,
+                    model=settings.model,
+                    max_model_calls=settings.max_model_calls,
+                )
                 for attempt in range(settings.max_revisions + 1):
                     raw = ""
                     async with aclosing(
@@ -193,6 +283,14 @@ class AdkChatRuntime:
                     ) as events:
                         async for event in events:
                             if event.error_code and terminal_error is None:
+                                log_event(
+                                    logger,
+                                    logging.WARNING,
+                                    "chat_provider_error",
+                                    project_id=payload.project_id,
+                                    attempt=attempt,
+                                    reason="adk_event_error_code",
+                                )
                                 remember(
                                     ServiceError(
                                         "PROVIDER_UNAVAILABLE",
@@ -212,9 +310,33 @@ class AdkChatRuntime:
                         payload, pool.documents, settings.context_max_age_seconds, datetime.now(UTC)
                     )
                     try:
-                        return validate_chat_output(raw, pool.documents)
+                        output = validate_chat_output(raw, pool.documents)
+                        log_event(
+                            logger,
+                            logging.INFO,
+                            "chat_runtime_succeeded",
+                            project_id=payload.project_id,
+                            attempt=attempt,
+                            model_calls=model_calls,
+                            tool_calls=tool_calls,
+                            output_tokens=output_tokens,
+                            result_kind=output.kind,
+                            duration_ms=round((monotonic() - started) * 1000, 2),
+                        )
+                        return output
                     except ChatEvidenceRequired as error:
-                        if attempt == settings.max_revisions:
+                        retrying = attempt < settings.max_revisions
+                        log_event(
+                            logger,
+                            logging.WARNING,
+                            "chat_output_evidence_required",
+                            project_id=payload.project_id,
+                            attempt=attempt,
+                            retrying=retrying,
+                            docs_count=len(pool.documents),
+                            domains=sorted({doc.domain for doc in pool.documents.values()}),
+                        )
+                        if not retrying:
                             raise ServiceError(
                                 "CONTEXT_UNAVAILABLE",
                                 "Chưa xác minh đủ dữ liệu để đề xuất thay đổi. "
@@ -227,10 +349,36 @@ class AdkChatRuntime:
                             "nghiệp vụ từ người dùng, trả câu hỏi làm rõ, không bịa dữ liệu."
                         )
                     except (ValidationError, ValueError) as error:
-                        if attempt == settings.max_revisions:
+                        retrying = attempt < settings.max_revisions
+                        log_event(
+                            logger,
+                            logging.WARNING,
+                            "chat_output_validation_failed",
+                            project_id=payload.project_id,
+                            attempt=attempt,
+                            retrying=retrying,
+                            exc_type=type(error).__name__,
+                            fields=(
+                                validation_locs(error.errors())
+                                if isinstance(error, ValidationError)
+                                else None
+                            ),
+                        )
+                        if not retrying:
                             if isinstance(error, ValidationError):
                                 clarification = missing_business_clarification(error)
                                 if clarification is not None:
+                                    log_event(
+                                        logger,
+                                        logging.INFO,
+                                        "chat_runtime_clarification_fallback",
+                                        project_id=payload.project_id,
+                                        attempt=attempt,
+                                        model_calls=model_calls,
+                                        tool_calls=tool_calls,
+                                        output_tokens=output_tokens,
+                                        duration_ms=round((monotonic() - started) * 1000, 2),
+                                    )
                                     return clarification
                             raise ServiceError(
                                 "OUTPUT_VALIDATION_FAILED",
@@ -243,14 +391,61 @@ class AdkChatRuntime:
                         )
                 raise AssertionError("Unreachable bounded revision loop")
         except TimeoutError:
+            log_event(
+                logger,
+                logging.WARNING,
+                "chat_runtime_failed",
+                project_id=payload.project_id,
+                error_code="WORKFLOW_TIMEOUT",
+                model_calls=model_calls,
+                tool_calls=tool_calls,
+                output_tokens=output_tokens,
+                duration_ms=round((monotonic() - started) * 1000, 2),
+            )
             raise ServiceError(
                 "WORKFLOW_TIMEOUT", "Yêu cầu vượt thời gian xử lý. Vui lòng gửi lại yêu cầu.", 504
             ) from None
         except LlmCallsLimitExceededError:
-            raise _budget_error() from None
-        except ServiceError:
+            err = budget_exceeded("model")
+            log_event(
+                logger,
+                logging.WARNING,
+                "chat_runtime_failed",
+                project_id=payload.project_id,
+                error_code=err.code,
+                model_calls=model_calls,
+                tool_calls=tool_calls,
+                output_tokens=output_tokens,
+                duration_ms=round((monotonic() - started) * 1000, 2),
+            )
+            raise err from None
+        except ServiceError as error:
+            log_event(
+                logger,
+                logging.ERROR if error.status_code >= 500 else logging.WARNING,
+                "chat_runtime_failed",
+                project_id=payload.project_id,
+                error_code=error.code,
+                status_code=error.status_code,
+                model_calls=model_calls,
+                tool_calls=tool_calls,
+                output_tokens=output_tokens,
+                duration_ms=round((monotonic() - started) * 1000, 2),
+            )
             raise
-        except Exception:
+        except Exception as exc:
+            log_event(
+                logger,
+                logging.ERROR,
+                "chat_runtime_failed",
+                project_id=payload.project_id,
+                error_code="PROVIDER_UNAVAILABLE",
+                exc_type=type(exc).__name__,
+                model_calls=model_calls,
+                tool_calls=tool_calls,
+                output_tokens=output_tokens,
+                duration_ms=round((monotonic() - started) * 1000, 2),
+            )
             # Không trả raw exception/context/credential, không đoán khả năng thử lại.
             raise ServiceError(
                 "PROVIDER_UNAVAILABLE", "Chưa tạo được phản hồi cho yêu cầu.", 502

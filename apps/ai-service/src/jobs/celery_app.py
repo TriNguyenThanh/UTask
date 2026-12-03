@@ -1,12 +1,23 @@
 """Redis chỉ là broker; result/status do PostgreSQL của AI giữ."""
 
 from celery import Celery
+from celery.signals import after_setup_logger
 
 from config import get_settings
+from infrastructure.observability import configure_service_logging
 
 settings = get_settings()
+configure_service_logging(settings.log_level)
+
+
+@after_setup_logger.connect
+def _configure_worker_logging(**kwargs):
+    configure_service_logging(settings.log_level)
+
+
 celery_app = Celery("utask_ai", broker=settings.broker_url, include=["jobs.tasks"])
 celery_app.conf.update(
+    worker_hijack_root_logger=False,
     task_serializer="json",
     accept_content=["json"],
     result_serializer="json",

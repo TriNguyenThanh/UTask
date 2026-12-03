@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from application.chat import ChatApplicationService
 from application.chat_plans import ChatPlanService
 from config import Settings
+from models.logging_context import log_event
 
 from .chat_context_fixtures import MockChatContextAdapter
 from .chat_execution import ChatRequestExecutor
@@ -39,10 +40,18 @@ def build_chat_application(settings: Settings, sessions) -> ChatApplicationServi
 
 
 async def maintain_chat(application: ChatApplicationService):
+    logger = logging.getLogger(__name__)
     while True:
         application.prune()
         try:
-            application.plans.repository.cleanup_expired(datetime.now(UTC), limit=500)
-        except Exception:
-            logging.getLogger(__name__).warning("chat_plan_cleanup_failed")
+            deleted = application.plans.repository.cleanup_expired(datetime.now(UTC), limit=500)
+            if deleted:
+                log_event(logger, logging.DEBUG, "chat_plan_cleanup", deleted=deleted, limit=500)
+        except Exception as exc:
+            log_event(
+                logger,
+                logging.WARNING,
+                "chat_plan_cleanup_failed",
+                exc_type=type(exc).__name__,
+            )
         await asyncio.sleep(30)
