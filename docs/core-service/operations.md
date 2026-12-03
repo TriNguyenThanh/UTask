@@ -68,6 +68,10 @@ Chạy trong container `core-service` hoặc trong `apps/core-service` với mô
 | `python manage.py cleanup_core [--apply]` | Xem trước hoặc thực thi (`--apply`) dọn dữ liệu kỹ thuật hết hạn theo cấu hình retention. |
 | `python manage.py consume_integration` | Chạy vòng lặp tiêu thụ sự kiện `utask.integration.events` (được container `core-consumer` sử dụng). |
 
+Dữ liệu mẫu Identity, Classroom và Work nằm trong `mock-data/core.json`, nạp thủ
+công bằng script riêng cho development/test. Xem [tài khoản và cách nạp dữ liệu
+mẫu](development-data.md); quy trình khởi động container không tự chạy seed này.
+
 ## 5. Kiểm tra chất lượng & Kiểm thử cục bộ
 
 Từ thư mục `apps/core-service` (dùng dependency khóa trong `uv.lock` và PostgreSQL 16 test theo `config.settings.test`):

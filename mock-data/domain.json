@@ -1,0 +1,340 @@
+{
+  "targets": {
+    "project:11111111-1111-4111-8111-111111111111": {
+      "allowed_users": [
+        "00000000-0000-4000-8000-000000000001"
+      ],
+      "contexts": {
+        "project": "demo-project",
+        "team": "demo-team",
+        "progress": "demo-progress",
+        "github_activity": "demo-development"
+      }
+    },
+    "task:22222222-2222-4222-8222-222222222222": {
+      "allowed_users": [
+        "00000000-0000-4000-8000-000000000001"
+      ],
+      "contexts": {
+        "project": "demo-project",
+        "team": "demo-team",
+        "progress": "demo-progress",
+        "github_activity": "demo-development",
+        "task": "demo-task-api"
+      }
+    },
+    "task:44444444-4444-4444-8444-444444444444": {
+      "allowed_users": [
+        "00000000-0000-4000-8000-000000000001"
+      ],
+      "contexts": {
+        "project": "demo-project",
+        "team": "demo-team",
+        "progress": "demo-progress",
+        "github_activity": "demo-development",
+        "task": "demo-task-schema"
+      }
+    },
+    "sprint:33333333-3333-4333-8333-333333333333": {
+      "allowed_users": [
+        "00000000-0000-4000-8000-000000000001"
+      ],
+      "contexts": {
+        "project": "demo-project",
+        "team": "demo-team",
+        "progress": "demo-progress",
+        "github_activity": "demo-development"
+      }
+    },
+    "sprint:33333333-3333-4333-8333-333333333334": {
+      "allowed_users": [
+        "00000000-0000-4000-8000-000000000001"
+      ],
+      "contexts": {
+        "project": "demo-project",
+        "team": "demo-team",
+        "progress": "demo-progress",
+        "github_activity": "demo-development"
+      }
+    }
+  },
+  "documents": {
+    "demo-project": {
+      "domain": "project",
+      "data": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "name": "UTask - Nền tảng quản lý dự án nhóm",
+        "description": "Sinh viên lập nhóm, phân công công việc theo Sprint và theo dõi tiến độ tích hợp GitHub.",
+        "goals": "Hoàn thiện quản lý Task/Sprint/Comment; theo dõi rủi ro trễ hạn và tải thành viên bằng quy tắc.",
+        "deadline": "2026-12-31",
+        "tasks": [
+          {
+            "id": "22222222-2222-4222-8222-222222222222",
+            "title": "Xây dựng API quản lý task",
+            "status": "STARTED",
+            "priority": "HIGH",
+            "deadline": "2026-12-10",
+            "estimate_points": 8
+          },
+          {
+            "id": "44444444-4444-4444-8444-444444444444",
+            "title": "Chốt schema và migration Task",
+            "status": "UNSTARTED",
+            "priority": "URGENT",
+            "deadline": "2026-12-02",
+            "estimate_points": 3
+          },
+          {
+            "id": "55555555-5555-4555-8555-555555555555",
+            "title": "Thiết kế màn hình danh sách task",
+            "status": "COMPLETED",
+            "priority": "MEDIUM",
+            "deadline": "2026-12-01",
+            "estimate_points": 3
+          },
+          {
+            "id": "66666666-6666-4666-8666-666666666666",
+            "title": "Tích hợp xác thực phiên Identity JWKS",
+            "status": "STARTED",
+            "priority": "HIGH",
+            "deadline": "2026-12-06",
+            "estimate_points": 5
+          },
+          {
+            "id": "22222222-2222-4222-8222-222222222208",
+            "title": "Kiểm thử luồng chuyển trạng thái Kanban",
+            "status": "REVIEW",
+            "priority": "HIGH",
+            "deadline": "2026-12-04",
+            "estimate_points": 5
+          },
+          {
+            "id": "22222222-2222-4222-8222-222222222209",
+            "title": "Cấu hình gửi email thông báo gán việc",
+            "status": "UNSTARTED",
+            "priority": "MEDIUM",
+            "deadline": "2026-12-09",
+            "estimate_points": 3
+          },
+          {
+            "id": "22222222-2222-4222-8222-222222222212",
+            "title": "Bổ sung bộ lọc task theo hạn và người phụ trách",
+            "status": "UNSTARTED",
+            "priority": "HIGH",
+            "deadline": "2026-12-08",
+            "estimate_points": 3
+          },
+          {
+            "id": "22222222-2222-4222-8222-222222222215",
+            "title": "Xây dựng màn hình tổng quan rủi ro Sprint",
+            "status": "BACKLOG",
+            "priority": "MEDIUM",
+            "deadline": "2026-12-20",
+            "estimate_points": 5
+          }
+        ],
+        "sprints": [
+          {
+            "id": "33333333-3333-4333-8333-333333333331",
+            "name": "Sprint 0",
+            "status": "COMPLETED",
+            "deadline": "2026-11-28"
+          },
+          {
+            "id": "33333333-3333-4333-8333-333333333333",
+            "name": "Sprint 1",
+            "status": "ACTIVE",
+            "deadline": "2026-12-12"
+          },
+          {
+            "id": "33333333-3333-4333-8333-333333333334",
+            "name": "Sprint 2",
+            "status": "DRAFT",
+            "deadline": "2026-12-27"
+          }
+        ]
+      }
+    },
+    "demo-task-api": {
+      "domain": "task",
+      "data": {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "project_id": "11111111-1111-4111-8111-111111111111",
+        "title": "Xây dựng API quản lý task",
+        "description": "Tạo, sửa, phân trang và chuyển trạng thái task trong project; kiểm tra membership, version và validation tại Work.",
+        "status": "STARTED",
+        "priority": "HIGH",
+        "deadline": "2026-12-10",
+        "estimate_points": 8,
+        "dependencies": [
+          "44444444-4444-4444-8444-444444444444"
+        ],
+        "acceptance_criteria": "Chỉ thành viên hợp lệ được thao tác task; validate title, deadline, version và trạng thái chuyển tiếp; có unit/integration test cho ca thành công, từ chối quyền và xung đột phiên bản."
+      }
+    },
+    "demo-task-schema": {
+      "domain": "task",
+      "data": {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "project_id": "11111111-1111-4111-8111-111111111111",
+        "title": "Chốt schema và migration Task",
+        "description": "Thống nhất cột bắt buộc, chỉ mục tìm kiếm và ràng buộc liên kết GitHub cho bảng Task trong core_db.",
+        "status": "UNSTARTED",
+        "priority": "URGENT",
+        "deadline": "2026-12-02",
+        "estimate_points": 3,
+        "dependencies": [],
+        "acceptance_criteria": "Migration chạy sạch hai chiều; có kiểm tra tính toàn vẹn khóa ngoại và trường version."
+      }
+    },
+    "demo-team": {
+      "domain": "team",
+      "data": {
+        "members": [
+          {
+            "user_id": "00000000-0000-4000-8000-000000000001",
+            "capacity": 20,
+            "workload": 7
+          },
+          {
+            "user_id": "77777777-7777-4777-8777-777777777777",
+            "capacity": 12,
+            "workload": 16
+          },
+          {
+            "user_id": "88888888-8888-4888-8888-888888888888",
+            "capacity": 12,
+            "workload": 5
+          },
+          {
+            "user_id": "99999999-9999-4999-8999-999999999999",
+            "capacity": 10,
+            "workload": 5
+          }
+        ],
+        "capacity": 54,
+        "workload": 33
+      }
+    },
+    "demo-progress": {
+      "domain": "progress",
+      "data": {
+        "as_of": "2026-12-03T10:00:00Z",
+        "total_tasks": 25,
+        "completed_tasks": 6,
+        "blocked_tasks": [
+          {
+            "id": "44444444-4444-4444-8444-444444444444",
+            "title": "Chốt schema và migration Task",
+            "status": "UNSTARTED",
+            "priority": "URGENT",
+            "deadline": "2026-12-02",
+            "estimate_points": 3
+          },
+          {
+            "id": "22222222-2222-4222-8222-222222222209",
+            "title": "Cấu hình gửi email thông báo gán việc",
+            "status": "UNSTARTED",
+            "priority": "MEDIUM",
+            "deadline": "2026-12-09",
+            "estimate_points": 3
+          }
+        ],
+        "metrics": [
+          {
+            "name": "completion_percent",
+            "value": 24,
+            "unit": "percent",
+            "observed_at": "2026-12-03T10:00:00Z"
+          },
+          {
+            "name": "remaining_points",
+            "value": 64,
+            "unit": "points",
+            "observed_at": "2026-12-03T10:00:00Z"
+          },
+          {
+            "name": "blocked_tasks",
+            "value": 2,
+            "unit": "tasks",
+            "observed_at": "2026-12-03T10:00:00Z"
+          },
+          {
+            "name": "overdue_tasks",
+            "value": 1,
+            "unit": "tasks",
+            "observed_at": "2026-12-03T10:00:00Z"
+          }
+        ]
+      }
+    },
+    "demo-development": {
+      "domain": "github_activity",
+      "data": {
+        "mapping_status": "CONNECTED",
+        "commits": [
+          {
+            "id": "a1b2c3d4e5f60001",
+            "title": "feat(work): add task filtering and pagination serializer",
+            "status": null,
+            "url": "https://github.com/utask-demo/utask/commit/a1b2c3d4e5f60001",
+            "occurred_at": "2026-12-02T14:20:00Z"
+          },
+          {
+            "id": "a1b2c3d4e5f60002",
+            "title": "test(work): add optimistic version conflict tests",
+            "status": null,
+            "url": "https://github.com/utask-demo/utask/commit/a1b2c3d4e5f60002",
+            "occurred_at": "2026-12-03T03:10:00Z"
+          },
+          {
+            "id": "a1b2c3d4e5f60003",
+            "title": "fix(core): harden jwt jwks cache refresh",
+            "status": null,
+            "url": "https://github.com/utask-demo/utask/commit/a1b2c3d4e5f60003",
+            "occurred_at": "2026-12-03T07:45:00Z"
+          }
+        ],
+        "pull_requests": [
+          {
+            "id": "pr-42",
+            "title": "feat(work): implement task management API and transitions",
+            "status": "OPEN",
+            "url": "https://github.com/utask-demo/utask/pull/42",
+            "occurred_at": "2026-12-03T08:00:00Z"
+          },
+          {
+            "id": "pr-41",
+            "title": "feat(web): kanban board transition testing",
+            "status": "OPEN",
+            "url": "https://github.com/utask-demo/utask/pull/41",
+            "occurred_at": "2026-12-02T18:30:00Z"
+          },
+          {
+            "id": "pr-39",
+            "title": "feat(web): task list screen layout",
+            "status": "MERGED",
+            "url": "https://github.com/utask-demo/utask/pull/39",
+            "occurred_at": "2026-12-01T11:15:00Z"
+          }
+        ],
+        "issues": [
+          {
+            "id": "issue-18",
+            "title": "Chốt ràng buộc liên kết GitHub trước khi chạy migration Task",
+            "status": "OPEN",
+            "url": "https://github.com/utask-demo/utask/issues/18",
+            "occurred_at": "2026-12-01T09:00:00Z"
+          },
+          {
+            "id": "issue-21",
+            "title": "Thiếu tài khoản SMTP mẫu để kiểm thử gửi mail gán task",
+            "status": "OPEN",
+            "url": "https://github.com/utask-demo/utask/issues/21",
+            "occurred_at": "2026-12-02T10:30:00Z"
+          }
+        ]
+      }
+    }
+  }
+}

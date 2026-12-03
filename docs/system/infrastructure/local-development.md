@@ -93,6 +93,8 @@ adapter thật được bật).
 
 Compose không nạp tài khoản mẫu. Đăng ký và kích hoạt tài khoản là luồng Identity;
 xem các điều kiện trong [tài liệu Identity](../../core-service/identity/README.md).
+Có thể nạp thủ công bộ mẫu Identity, Classroom và Work vào database development
+theo [hướng dẫn dữ liệu mẫu Core](../../core-service/development-data.md).
 Thông tin cấu hình, secret và luồng áp dụng biến được mô tả tại
 [biến môi trường](environment.md); hiện trạng kết quả kiểm tra nếu có
 được ghi riêng trong nghiệm thu backend Classroom.

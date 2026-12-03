@@ -1,0 +1,2695 @@
+{
+  "users": [
+    {
+      "id": "74b56e24-4b14-5ee6-bac5-2c2d3d727d21",
+      "email": "admin@mock.utask.test",
+      "username": "mock.admin",
+      "student_id": null,
+      "account_status": "ACTIVE",
+      "first_name": "Quản trị",
+      "last_name": "",
+      "global_role_code": "SYSTEM_ADMIN",
+      "profile_fields": {
+        "faculty": "CNTT",
+        "academic_year": "2026-2027",
+        "timezone": "Asia/Ho_Chi_Minh"
+      }
+    },
+    {
+      "id": "37aac2c1-d971-538e-8129-d1621c5d1c9c",
+      "email": "teacher@mock.utask.test",
+      "username": "mock.teacher",
+      "student_id": null,
+      "account_status": "ACTIVE",
+      "first_name": "Hòa",
+      "last_name": "",
+      "global_role_code": "TEACHER",
+      "profile_fields": {
+        "faculty": "CNTT",
+        "academic_year": "2026-2027",
+        "timezone": "Asia/Ho_Chi_Minh"
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "email": "minh@mock.utask.test",
+      "username": "mock.minh",
+      "student_id": "MOCK0002",
+      "account_status": "ACTIVE",
+      "first_name": "Minh",
+      "last_name": "",
+      "global_role_code": "STUDENT",
+      "profile_fields": {
+        "faculty": "CNTT",
+        "academic_year": "2026-2027",
+        "timezone": "Asia/Ho_Chi_Minh"
+      }
+    },
+    {
+      "id": "77777777-7777-4777-8777-777777777777",
+      "email": "nam.backend@mock.utask.test",
+      "username": "mock.nam.backend",
+      "student_id": "MOCK0003",
+      "account_status": "ACTIVE",
+      "first_name": "Nam",
+      "last_name": "",
+      "global_role_code": "STUDENT",
+      "profile_fields": {
+        "faculty": "CNTT",
+        "academic_year": "2026-2027",
+        "timezone": "Asia/Ho_Chi_Minh"
+      }
+    },
+    {
+      "id": "88888888-8888-4888-8888-888888888888",
+      "email": "nam.frontend@mock.utask.test",
+      "username": "mock.nam.frontend",
+      "student_id": "MOCK0004",
+      "account_status": "ACTIVE",
+      "first_name": "Nam",
+      "last_name": "",
+      "global_role_code": "STUDENT",
+      "profile_fields": {
+        "faculty": "CNTT",
+        "academic_year": "2026-2027",
+        "timezone": "Asia/Ho_Chi_Minh"
+      }
+    },
+    {
+      "id": "99999999-9999-4999-8999-999999999999",
+      "email": "linh@mock.utask.test",
+      "username": "mock.linh",
+      "student_id": "MOCK0005",
+      "account_status": "ACTIVE",
+      "first_name": "Linh",
+      "last_name": "",
+      "global_role_code": "STUDENT",
+      "profile_fields": {
+        "faculty": "CNTT",
+        "academic_year": "2026-2027",
+        "timezone": "Asia/Ho_Chi_Minh"
+      }
+    },
+    {
+      "id": "cccccccc-0000-4000-8000-000000000005",
+      "email": "huy@mock.utask.test",
+      "username": "mock.huy",
+      "student_id": "MOCK0006",
+      "account_status": "ACTIVE",
+      "first_name": "Huy",
+      "last_name": "",
+      "global_role_code": "STUDENT",
+      "profile_fields": {
+        "faculty": "CNTT",
+        "academic_year": "2026-2027",
+        "timezone": "Asia/Ho_Chi_Minh"
+      }
+    },
+    {
+      "id": "e938f3a7-8d2b-54b2-897b-f8f62b5a43eb",
+      "email": "mai@mock.utask.test",
+      "username": "mock.mai",
+      "student_id": "MOCK0007",
+      "account_status": "ACTIVE",
+      "first_name": "Mai",
+      "last_name": "",
+      "global_role_code": "STUDENT",
+      "profile_fields": {
+        "faculty": "CNTT",
+        "academic_year": "2026-2027",
+        "timezone": "Asia/Ho_Chi_Minh"
+      }
+    }
+  ],
+  "objects": [
+    {
+      "model": "courses.course",
+      "pk": "9efd019d-d4f1-5b22-939a-85fa5103c913",
+      "fields": {
+        "code": "MOCKSE",
+        "name": "Công nghệ phần mềm — dữ liệu mẫu",
+        "created_by_id": "37aac2c1-d971-538e-8129-d1621c5d1c9c"
+      }
+    },
+    {
+      "model": "courses.classsection",
+      "pk": "3ad1f342-4a3d-5f99-9237-567845246d81",
+      "fields": {
+        "course": "9efd019d-d4f1-5b22-939a-85fa5103c913",
+        "code": "MOCKSE2026",
+        "name": "Lớp đồ án phần mềm mẫu",
+        "term": "2026-HK1",
+        "starts_on": "2026-11-01",
+        "ends_on": "2026-12-31",
+        "status": "OPEN",
+        "grouping_phase": "FORMING",
+        "group_min_size": 2,
+        "group_max_size": 6,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "courses.classteacher",
+      "pk": "f9e4e922-f0fd-5096-a542-fdfc95cab85e",
+      "fields": {
+        "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
+        "user_id": "37aac2c1-d971-538e-8129-d1621c5d1c9c",
+        "role": "PRIMARY",
+        "status": "ACTIVE",
+        "assigned_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "courses.enrollment",
+      "pk": "499159f4-fa6f-53cd-81f8-9f166e646b18",
+      "fields": {
+        "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "source": "TEACHER",
+        "status": "ACTIVE",
+        "enrolled_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "courses.enrollment",
+      "pk": "d4a2713c-e3d3-59a3-881b-91590c123c54",
+      "fields": {
+        "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
+        "user_id": "77777777-7777-4777-8777-777777777777",
+        "source": "TEACHER",
+        "status": "ACTIVE",
+        "enrolled_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "courses.enrollment",
+      "pk": "2be2c6d0-f356-57bb-87c0-dfdac99aa2a9",
+      "fields": {
+        "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
+        "user_id": "88888888-8888-4888-8888-888888888888",
+        "source": "TEACHER",
+        "status": "ACTIVE",
+        "enrolled_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "courses.enrollment",
+      "pk": "2c0ea1b7-4a65-5b62-b146-58062fa83429",
+      "fields": {
+        "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
+        "user_id": "99999999-9999-4999-8999-999999999999",
+        "source": "TEACHER",
+        "status": "ACTIVE",
+        "enrolled_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "courses.enrollment",
+      "pk": "c58ac7b9-9b13-561b-9519-7b198ec37a95",
+      "fields": {
+        "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
+        "user_id": "cccccccc-0000-4000-8000-000000000005",
+        "source": "TEACHER",
+        "status": "ACTIVE",
+        "enrolled_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "courses.enrollment",
+      "pk": "6ab60bff-83d7-5c68-abda-0fde66b38c76",
+      "fields": {
+        "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
+        "user_id": "e938f3a7-8d2b-54b2-897b-f8f62b5a43eb",
+        "source": "TEACHER",
+        "status": "ACTIVE",
+        "enrolled_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "groups.studygroup",
+      "pk": "625fad5e-4d93-569a-809e-2f54b7e6e5f0",
+      "fields": {
+        "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
+        "name": "Nhóm phát triển UTask",
+        "status": "ACTIVE",
+        "is_recruiting": true,
+        "recruitment_note": "Tuyển thêm thành viên kiểm thử tự động.",
+        "needed_skills": [
+          "Python",
+          "React",
+          "Kiểm thử"
+        ],
+        "source_version": 1,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "groups.groupmember",
+      "pk": "1317197e-dd7e-5417-9bfa-247aa3f571ce",
+      "fields": {
+        "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
+        "group": "625fad5e-4d93-569a-809e-2f54b7e6e5f0",
+        "enrollment": "499159f4-fa6f-53cd-81f8-9f166e646b18",
+        "role": "LEADER",
+        "status": "ACTIVE",
+        "skills": [
+          "Python"
+        ],
+        "responsibility": "Phát triển và kiểm thử",
+        "joined_at": "2026-11-15T01:00:00Z",
+        "left_at": null
+      }
+    },
+    {
+      "model": "groups.groupmember",
+      "pk": "ad7ba6e0-4193-5fd1-bbbf-88d35b27928f",
+      "fields": {
+        "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
+        "group": "625fad5e-4d93-569a-809e-2f54b7e6e5f0",
+        "enrollment": "d4a2713c-e3d3-59a3-881b-91590c123c54",
+        "role": "MEMBER",
+        "status": "ACTIVE",
+        "skills": [
+          "Kiểm thử"
+        ],
+        "responsibility": "Phát triển và kiểm thử",
+        "joined_at": "2026-11-15T01:00:00Z",
+        "left_at": null
+      }
+    },
+    {
+      "model": "groups.groupmember",
+      "pk": "77be15b4-47f0-5780-821c-e94d71c72a35",
+      "fields": {
+        "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
+        "group": "625fad5e-4d93-569a-809e-2f54b7e6e5f0",
+        "enrollment": "2be2c6d0-f356-57bb-87c0-dfdac99aa2a9",
+        "role": "MEMBER",
+        "status": "ACTIVE",
+        "skills": [
+          "Kiểm thử"
+        ],
+        "responsibility": "Phát triển và kiểm thử",
+        "joined_at": "2026-11-15T01:00:00Z",
+        "left_at": null
+      }
+    },
+    {
+      "model": "groups.groupmember",
+      "pk": "e96355af-7846-5a0b-9018-aaa3364b8b1e",
+      "fields": {
+        "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
+        "group": "625fad5e-4d93-569a-809e-2f54b7e6e5f0",
+        "enrollment": "2c0ea1b7-4a65-5b62-b146-58062fa83429",
+        "role": "MEMBER",
+        "status": "ACTIVE",
+        "skills": [
+          "Kiểm thử"
+        ],
+        "responsibility": "Phát triển và kiểm thử",
+        "joined_at": "2026-11-15T01:00:00Z",
+        "left_at": null
+      }
+    },
+    {
+      "model": "groups.groupmember",
+      "pk": "f31388b7-debb-58fa-8079-5641992ee6f6",
+      "fields": {
+        "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
+        "group": "625fad5e-4d93-569a-809e-2f54b7e6e5f0",
+        "enrollment": "c58ac7b9-9b13-561b-9519-7b198ec37a95",
+        "role": "MEMBER",
+        "status": "LEFT",
+        "skills": [
+          "Kiểm thử"
+        ],
+        "responsibility": "Phát triển và kiểm thử",
+        "joined_at": "2026-11-15T01:00:00Z",
+        "left_at": "2026-11-29T01:00:00Z"
+      }
+    },
+    {
+      "model": "groups.groupjoinrequest",
+      "pk": "d842bf3e-ff8f-57ab-beb5-06dc37628cb5",
+      "fields": {
+        "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
+        "group": "625fad5e-4d93-569a-809e-2f54b7e6e5f0",
+        "enrollment": "6ab60bff-83d7-5c68-abda-0fde66b38c76",
+        "user_id": "e938f3a7-8d2b-54b2-897b-f8f62b5a43eb",
+        "message": "Em muốn tham gia kiểm thử tự động cho dự án.",
+        "status": "PENDING",
+        "created_at": "2026-12-03T08:30:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "groups.grouptopicproposal",
+      "pk": "f5536db4-e9b7-5b83-be3b-67018ef572d7",
+      "fields": {
+        "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
+        "group": "625fad5e-4d93-569a-809e-2f54b7e6e5f0",
+        "title": "UTask - Nền tảng quản lý dự án nhóm",
+        "summary": "Sinh viên lập nhóm, chia công việc theo Sprint, theo dõi tiến độ và hoạt động GitHub.",
+        "objectives": "Hoàn thiện quản lý Task/Sprint/Comment; theo dõi rủi ro trễ hạn và tải thành viên bằng quy tắc.",
+        "status": "APPROVED",
+        "submitted_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "submitted_at": "2026-11-15T01:00:00Z",
+        "reviewed_by_user_id": "37aac2c1-d971-538e-8129-d1621c5d1c9c",
+        "reviewed_at": "2026-11-15T02:00:00Z",
+        "teacher_feedback": "Đề tài phù hợp, cần theo dõi tiến độ theo từng chu kỳ.",
+        "version": 2,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "projects.project",
+      "pk": "11111111-1111-4111-8111-111111111111",
+      "fields": {
+        "identifier": "UTASK",
+        "name": "UTask - Nền tảng quản lý dự án nhóm",
+        "description": "Sinh viên lập nhóm, chia công việc theo Sprint, theo dõi tiến độ và hoạt động GitHub.",
+        "target_goals": "Hoàn thiện quản lý Task/Sprint/Comment; theo dõi rủi ro trễ hạn và tải thành viên bằng quy tắc.",
+        "tech_stack": {
+          "backend": "Django",
+          "frontend": "React",
+          "database": "PostgreSQL"
+        },
+        "start_date": "2026-11-15",
+        "end_date": "2026-12-31",
+        "classroom_group_id": "625fad5e-4d93-569a-809e-2f54b7e6e5f0",
+        "class_id": "3ad1f342-4a3d-5f99-9237-567845246d81",
+        "group_source_version": 1,
+        "version": 12,
+        "current_task_sequence": 25,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "groups.groupprojectlink",
+      "pk": "f60f807b-ec2d-521e-be6c-edc3a4c8a25c",
+      "fields": {
+        "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
+        "group": "625fad5e-4d93-569a-809e-2f54b7e6e5f0",
+        "project_id": "11111111-1111-4111-8111-111111111111",
+        "linked_at": "2026-11-15T02:30:00Z"
+      }
+    },
+    {
+      "model": "projects.projectmember",
+      "pk": "310e0d95-4ee7-52fd-9a39-2b5215079f8c",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "role": "LEADER",
+        "status": "ACTIVE",
+        "weekly_capacity": 20,
+        "group_source_version": 1,
+        "joined_at": "2026-11-15T01:00:00Z",
+        "left_at": null,
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "projects.projectmember",
+      "pk": "d0aa8446-6168-5c5a-9b19-5c9d45c33e55",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "user_id": "77777777-7777-4777-8777-777777777777",
+        "role": "MEMBER",
+        "status": "ACTIVE",
+        "weekly_capacity": 12,
+        "group_source_version": 1,
+        "joined_at": "2026-11-15T01:00:00Z",
+        "left_at": null,
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "projects.projectmember",
+      "pk": "5cec3027-e29c-5e1b-a70c-791aa112980d",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "user_id": "88888888-8888-4888-8888-888888888888",
+        "role": "MEMBER",
+        "status": "ACTIVE",
+        "weekly_capacity": 12,
+        "group_source_version": 1,
+        "joined_at": "2026-11-15T01:00:00Z",
+        "left_at": null,
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "projects.projectmember",
+      "pk": "5a244fd3-f870-552d-9385-43b03683bafd",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "user_id": "99999999-9999-4999-8999-999999999999",
+        "role": "MEMBER",
+        "status": "ACTIVE",
+        "weekly_capacity": 10,
+        "group_source_version": 1,
+        "joined_at": "2026-11-15T01:00:00Z",
+        "left_at": null,
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "projects.projectmember",
+      "pk": "29289e87-7ce6-5f2e-99cf-4490956d5bde",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "user_id": "cccccccc-0000-4000-8000-000000000005",
+        "role": "MEMBER",
+        "status": "LEFT",
+        "weekly_capacity": 0,
+        "group_source_version": 1,
+        "joined_at": "2026-11-15T01:00:00Z",
+        "left_at": "2026-11-29T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "projects.state",
+      "pk": "aaaaaaaa-0000-4000-8000-000000000001",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "name": "Chờ xử lý",
+        "slug": "backlog",
+        "color": "#64748B",
+        "group": "BACKLOG",
+        "sequence": 0,
+        "is_default": true,
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "projects.state",
+      "pk": "aaaaaaaa-0000-4000-8000-000000000002",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "name": "Sẵn sàng",
+        "slug": "to-do",
+        "color": "#94A3B8",
+        "group": "UNSTARTED",
+        "sequence": 10000,
+        "is_default": false,
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "projects.state",
+      "pk": "aaaaaaaa-0000-4000-8000-000000000003",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "name": "Đang làm",
+        "slug": "in-progress",
+        "color": "#F59E0B",
+        "group": "STARTED",
+        "sequence": 20000,
+        "is_default": false,
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "projects.state",
+      "pk": "aaaaaaaa-0000-4000-8000-000000000004",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "name": "Đang kiểm tra",
+        "slug": "code-review",
+        "color": "#8B5CF6",
+        "group": "REVIEW",
+        "sequence": 30000,
+        "is_default": false,
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "projects.state",
+      "pk": "aaaaaaaa-0000-4000-8000-000000000005",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "name": "Hoàn thành",
+        "slug": "done",
+        "color": "#22C55E",
+        "group": "COMPLETED",
+        "sequence": 40000,
+        "is_default": false,
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "projects.state",
+      "pk": "aaaaaaaa-0000-4000-8000-000000000006",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "name": "Đã hủy",
+        "slug": "cancelled",
+        "color": "#EF4444",
+        "group": "CANCELLED",
+        "sequence": 50000,
+        "is_default": false,
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.epic",
+      "pk": "8564ebb0-ba14-5247-8261-47c7b60373b7",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "name": "Quản lý công việc",
+        "description": "Phạm vi mẫu phục vụ kiểm thử dự án.",
+        "lead_user_id": "00000000-0000-4000-8000-000000000001",
+        "status": "IN_PROGRESS",
+        "start_date": "2026-11-15",
+        "target_date": "2026-12-31",
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.epic",
+      "pk": "61e59369-1f41-5323-a4e2-0ad8d0fdbee6",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "name": "Tích hợp và giao diện",
+        "description": "Phạm vi mẫu phục vụ kiểm thử dự án.",
+        "lead_user_id": "00000000-0000-4000-8000-000000000001",
+        "status": "IN_PROGRESS",
+        "start_date": "2026-11-15",
+        "target_date": "2026-12-31",
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.label",
+      "pk": "59247f1a-0ea0-5db2-8e17-1e2ac901bb96",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "name": "Backend",
+        "color": "#2563EB",
+        "description": "Nhãn công việc mẫu.",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.label",
+      "pk": "6d192f3c-4342-56eb-a3b4-e3d13a4a5f42",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "name": "Frontend",
+        "color": "#16A34A",
+        "description": "Nhãn công việc mẫu.",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.label",
+      "pk": "3293b367-2372-599d-a7c5-88987c7fdb78",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "name": "Kiểm thử",
+        "color": "#9333EA",
+        "description": "Nhãn công việc mẫu.",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprint",
+      "pk": "33333333-3333-4333-8333-333333333331",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "name": "Sprint 0",
+        "goal": "Dựng hạ tầng lõi, xác thực JWT và khởi tạo project",
+        "status": "DRAFT",
+        "start_date": "2026-11-15",
+        "end_date": "2026-11-28",
+        "sort_order": 0,
+        "version": 1,
+        "started_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprint",
+      "pk": "33333333-3333-4333-8333-333333333333",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "name": "Sprint 1",
+        "goal": "Hoàn thiện luồng quản lý task, Kanban và thông báo",
+        "status": "ACTIVE",
+        "start_date": "2026-11-29",
+        "end_date": "2026-12-12",
+        "sort_order": 10000,
+        "version": 4,
+        "started_at": "2026-11-29T01:00:00Z",
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprint",
+      "pk": "33333333-3333-4333-8333-333333333334",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "name": "Sprint 2",
+        "goal": "Hoàn thiện tích hợp GitHub, giao diện xem trước AI và kiểm thử tải",
+        "status": "DRAFT",
+        "start_date": "2026-12-13",
+        "end_date": "2026-12-27",
+        "sort_order": 20000,
+        "version": 1,
+        "started_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222222",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 1,
+        "epic": "8564ebb0-ba14-5247-8261-47c7b60373b7",
+        "state": "aaaaaaaa-0000-4000-8000-000000000003",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Thành viên hợp lệ được thao tác; xung đột version trả 409.",
+        "version": 3,
+        "title": "Xây dựng API quản lý task",
+        "description_html": "<p>Kiểm tra thành viên, version và dữ liệu nhập tại Work.</p>",
+        "description_stripped": "Kiểm tra thành viên, version và dữ liệu nhập tại Work.",
+        "priority": "HIGH",
+        "story_points": 8,
+        "due_date": "2026-12-10",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 10000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "44444444-4444-4444-8444-444444444444",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 2,
+        "epic": "8564ebb0-ba14-5247-8261-47c7b60373b7",
+        "state": "aaaaaaaa-0000-4000-8000-000000000002",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Migration chạy sạch hai chiều và có chỉ mục tìm kiếm.",
+        "version": 2,
+        "title": "Chốt schema và migration Task",
+        "description_html": "<p>Chốt trường bắt buộc và khóa ngoại cho Task trong core_db.</p>",
+        "description_stripped": "Chốt trường bắt buộc và khóa ngoại cho Task trong core_db.",
+        "priority": "URGENT",
+        "story_points": 3,
+        "due_date": "2026-12-02",
+        "is_blocked": true,
+        "blocked_reason": "Chờ chốt ràng buộc quyền truy cập GitHub với Integration.",
+        "sort_order": 20000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "55555555-5555-4555-8555-555555555555",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 3,
+        "epic": "8564ebb0-ba14-5247-8261-47c7b60373b7",
+        "state": "aaaaaaaa-0000-4000-8000-000000000005",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Hiển thị mã, trạng thái, hạn và người phụ trách.",
+        "version": 4,
+        "title": "Thiết kế màn hình danh sách task",
+        "description_html": "<p>Hiển thị danh sách công việc theo bảng và bộ lọc nhanh.</p>",
+        "description_stripped": "Hiển thị danh sách công việc theo bảng và bộ lọc nhanh.",
+        "priority": "MEDIUM",
+        "story_points": 3,
+        "due_date": "2026-12-01",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 30000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": "2026-12-01T00:00:00Z",
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "66666666-6666-4666-8666-666666666666",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 4,
+        "epic": "8564ebb0-ba14-5247-8261-47c7b60373b7",
+        "state": "aaaaaaaa-0000-4000-8000-000000000003",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Token hết hạn hoặc phiên thu hồi bị từ chối 401.",
+        "version": 2,
+        "title": "Tích hợp xác thực phiên Identity JWKS",
+        "description_html": "<p>Kiểm tra RS256 JWKS và trạng thái phiên trước khi thực thi.</p>",
+        "description_stripped": "Kiểm tra RS256 JWKS và trạng thái phiên trước khi thực thi.",
+        "priority": "HIGH",
+        "story_points": 5,
+        "due_date": "2026-12-06",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 40000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222205",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 5,
+        "epic": "8564ebb0-ba14-5247-8261-47c7b60373b7",
+        "state": "aaaaaaaa-0000-4000-8000-000000000003",
+        "parent": "22222222-2222-4222-8222-222222222222",
+        "type": "SUBTASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Trả lỗi tiếng Việt rõ ràng khi thiếu trường bắt buộc.",
+        "version": 2,
+        "title": "Viết serializer kiểm tra đầu vào tạo task",
+        "description_html": "<p>Subtask kiểm tra title, deadline, priority và assignee hợp lệ.</p>",
+        "description_stripped": "Subtask kiểm tra title, deadline, priority và assignee hợp lệ.",
+        "priority": "HIGH",
+        "story_points": 3,
+        "due_date": "2026-12-07",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 50000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222206",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 6,
+        "epic": "8564ebb0-ba14-5247-8261-47c7b60373b7",
+        "state": "aaaaaaaa-0000-4000-8000-000000000004",
+        "parent": "22222222-2222-4222-8222-222222222222",
+        "type": "SUBTASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Member không được giao việc bị từ chối 403.",
+        "version": 2,
+        "title": "Viết test quyền thành viên khi sửa task",
+        "description_html": "<p>Subtask kiểm chứng leader và assignee theo quy tắc Work.</p>",
+        "description_stripped": "Subtask kiểm chứng leader và assignee theo quy tắc Work.",
+        "priority": "MEDIUM",
+        "story_points": 2,
+        "due_date": "2026-12-05",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 60000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222207",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 7,
+        "epic": "8564ebb0-ba14-5247-8261-47c7b60373b7",
+        "state": "aaaaaaaa-0000-4000-8000-000000000002",
+        "parent": "44444444-4444-4444-8444-444444444444",
+        "type": "SUBTASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Không quét tuần tự toàn bảng khi lọc theo sprint_id.",
+        "version": 1,
+        "title": "Kiểm tra chỉ mục truy vấn task theo sprint",
+        "description_html": "<p>Subtask đo EXPLAIN cho truy vấn danh sách task theo sprint.</p>",
+        "description_stripped": "Subtask đo EXPLAIN cho truy vấn danh sách task theo sprint.",
+        "priority": "HIGH",
+        "story_points": 2,
+        "due_date": "2026-12-04",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 70000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222208",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 8,
+        "epic": "8564ebb0-ba14-5247-8261-47c7b60373b7",
+        "state": "aaaaaaaa-0000-4000-8000-000000000004",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Chuyển trạng thái hợp lệ và báo lỗi rõ khi stale version.",
+        "version": 3,
+        "title": "Kiểm thử luồng chuyển trạng thái Kanban",
+        "description_html": "<p>Xác minh kéo thả cột Kanban giữ đúng optimistic version.</p>",
+        "description_stripped": "Xác minh kéo thả cột Kanban giữ đúng optimistic version.",
+        "priority": "HIGH",
+        "story_points": 5,
+        "due_date": "2026-12-04",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 80000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222209",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 9,
+        "epic": "8564ebb0-ba14-5247-8261-47c7b60373b7",
+        "state": "aaaaaaaa-0000-4000-8000-000000000002",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Gửi email thành công và không gửi trùng khi replay.",
+        "version": 2,
+        "title": "Cấu hình gửi email thông báo gán việc",
+        "description_html": "<p>Kết nối Notification outbox sang SMTP khi task đổi assignee.</p>",
+        "description_stripped": "Kết nối Notification outbox sang SMTP khi task đổi assignee.",
+        "priority": "MEDIUM",
+        "story_points": 3,
+        "due_date": "2026-12-09",
+        "is_blocked": true,
+        "blocked_reason": "Thiếu dữ liệu mẫu SMTP khi kiểm thử gửi email.",
+        "sort_order": 90000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222210",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 10,
+        "epic": "8564ebb0-ba14-5247-8261-47c7b60373b7",
+        "state": "aaaaaaaa-0000-4000-8000-000000000003",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Notification in-app ghi nhận đúng người được nhắc.",
+        "version": 1,
+        "title": "Đồng bộ sự kiện bình luận qua outbox",
+        "description_html": "<p>Phát sự kiện mention khi người dùng nhắc thành viên trong comment.</p>",
+        "description_stripped": "Phát sự kiện mention khi người dùng nhắc thành viên trong comment.",
+        "priority": "MEDIUM",
+        "story_points": 2,
+        "due_date": "2026-12-11",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 100000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222211",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 11,
+        "epic": "8564ebb0-ba14-5247-8261-47c7b60373b7",
+        "state": "aaaaaaaa-0000-4000-8000-000000000005",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Không lọt thông báo lỗi thô của framework ra client.",
+        "version": 3,
+        "title": "Chuẩn hóa thông báo lỗi validation tiếng Việt",
+        "description_html": "<p>Đồng bộ thông báo lỗi serializer giữa các app trong Core.</p>",
+        "description_stripped": "Đồng bộ thông báo lỗi serializer giữa các app trong Core.",
+        "priority": "LOW",
+        "story_points": 2,
+        "due_date": "2026-12-01",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 110000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": "2026-12-01T00:00:00Z",
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222212",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 12,
+        "epic": "8564ebb0-ba14-5247-8261-47c7b60373b7",
+        "state": "aaaaaaaa-0000-4000-8000-000000000002",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Trả đúng danh sách phân trang và cờ has_more.",
+        "version": 1,
+        "title": "Bổ sung bộ lọc task theo hạn và người phụ trách",
+        "description_html": "<p>Hỗ trợ lọc khoảng ngày due_date_from..due_date_to và is_blocked.</p>",
+        "description_stripped": "Hỗ trợ lọc khoảng ngày due_date_from..due_date_to và is_blocked.",
+        "priority": "HIGH",
+        "story_points": 3,
+        "due_date": "2026-12-08",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 120000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222213",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 13,
+        "epic": "8564ebb0-ba14-5247-8261-47c7b60373b7",
+        "state": "aaaaaaaa-0000-4000-8000-000000000006",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Đóng task và giữ lịch sử để tra cứu.",
+        "version": 2,
+        "title": "Thử nghiệm webhook cũ không còn dùng",
+        "description_html": "<p>Tạm hủy đầu việc xử lý endpoint webhook bản nháp cũ.</p>",
+        "description_stripped": "Tạm hủy đầu việc xử lý endpoint webhook bản nháp cũ.",
+        "priority": "LOW",
+        "story_points": 2,
+        "due_date": "2026-12-05",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 130000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222214",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 14,
+        "epic": "8564ebb0-ba14-5247-8261-47c7b60373b7",
+        "state": "aaaaaaaa-0000-4000-8000-000000000001",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Cùng Idempotency-Key và digest trả lại kết quả cũ.",
+        "version": 1,
+        "title": "Tạo biên nhận idempotency cho thao tác áp dụng kế hoạch AI",
+        "description_html": "<p>Bảo đảm bấm duyệt kế hoạch nhiều lần không tạo trùng task.</p>",
+        "description_stripped": "Bảo đảm bấm duyệt kế hoạch nhiều lần không tạo trùng task.",
+        "priority": "MEDIUM",
+        "story_points": 5,
+        "due_date": "2026-12-12",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 140000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222215",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 15,
+        "epic": "61e59369-1f41-5323-a4e2-0ad8d0fdbee6",
+        "state": "aaaaaaaa-0000-4000-8000-000000000001",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Trình bày rõ hạn, số điểm còn lại và liên kết task.",
+        "version": 1,
+        "title": "Xây dựng màn hình tổng quan rủi ro Sprint",
+        "description_html": "<p>Hiển thị cảnh báo tiến độ, task chặn và tải thành viên.</p>",
+        "description_stripped": "Hiển thị cảnh báo tiến độ, task chặn và tải thành viên.",
+        "priority": "MEDIUM",
+        "story_points": 5,
+        "due_date": "2026-12-20",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 150000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222216",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 16,
+        "epic": "61e59369-1f41-5323-a4e2-0ad8d0fdbee6",
+        "state": "aaaaaaaa-0000-4000-8000-000000000002",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Gỡ liên kết hoặc thêm liên kết kiểm tra đúng quyền.",
+        "version": 1,
+        "title": "Gắn liên kết Pull Request vào chi tiết Task",
+        "description_html": "<p>Hiển thị danh sách PR và issue GitHub đã xác minh trên Task.</p>",
+        "description_stripped": "Hiển thị danh sách PR và issue GitHub đã xác minh trên Task.",
+        "priority": "HIGH",
+        "story_points": 3,
+        "due_date": "2026-12-22",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 160000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222217",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 17,
+        "epic": "61e59369-1f41-5323-a4e2-0ad8d0fdbee6",
+        "state": "aaaaaaaa-0000-4000-8000-000000000001",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Hiển thị trước/sau từng trường và gọi verify trước khi ghi.",
+        "version": 1,
+        "title": "Thêm hộp thoại xem trước kế hoạch chatbot AI",
+        "description_html": "<p>Cho phép sửa/bỏ từng action trong kế hoạch trước khi áp dụng.</p>",
+        "description_stripped": "Cho phép sửa/bỏ từng action trong kế hoạch trước khi áp dụng.",
+        "priority": "HIGH",
+        "story_points": 3,
+        "due_date": "2026-12-24",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 170000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222218",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 18,
+        "epic": "61e59369-1f41-5323-a4e2-0ad8d0fdbee6",
+        "state": "aaaaaaaa-0000-4000-8000-000000000001",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Đạt ngưỡng p95 ổn định và không lỗi 5xx.",
+        "version": 1,
+        "title": "Kiểm thử hiệu năng k6 cho danh sách dự án",
+        "description_html": "<p>Đo p95 với lưu lượng đồng thời trên Nginx gateway.</p>",
+        "description_stripped": "Đo p95 với lưu lượng đồng thời trên Nginx gateway.",
+        "priority": "LOW",
+        "story_points": 2,
+        "due_date": "2026-12-26",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 180000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222219",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 19,
+        "epic": "61e59369-1f41-5323-a4e2-0ad8d0fdbee6",
+        "state": "aaaaaaaa-0000-4000-8000-000000000005",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Toàn bộ container lõi khởi động healthy.",
+        "version": 2,
+        "title": "Khởi tạo hạ tầng Docker Compose và Postgres",
+        "description_html": "<p>Thiết lập PostgreSQL 16, Redis 7 và Nginx gateway local.</p>",
+        "description_stripped": "Thiết lập PostgreSQL 16, Redis 7 và Nginx gateway local.",
+        "priority": "HIGH",
+        "story_points": 3,
+        "due_date": "2026-11-20",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 190000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": "2026-11-15T03:00:00Z",
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222220",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 20,
+        "epic": "61e59369-1f41-5323-a4e2-0ad8d0fdbee6",
+        "state": "aaaaaaaa-0000-4000-8000-000000000005",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "JWKS công bố public key đúng định dạng.",
+        "version": 3,
+        "title": "Xây dựng luồng đăng nhập và cấp JWT RS256",
+        "description_html": "<p>Phát hành access token RS256 và refresh cookie HttpOnly.</p>",
+        "description_stripped": "Phát hành access token RS256 và refresh cookie HttpOnly.",
+        "priority": "HIGH",
+        "story_points": 5,
+        "due_date": "2026-11-23",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 200000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": "2026-11-15T03:00:00Z",
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222221",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 21,
+        "epic": "61e59369-1f41-5323-a4e2-0ad8d0fdbee6",
+        "state": "aaaaaaaa-0000-4000-8000-000000000005",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Sinh viên gia nhập đúng lớp và nhóm được duyệt.",
+        "version": 2,
+        "title": "Quản lý lớp học và mã mời tham gia nhóm",
+        "description_html": "<p>Sinh mã mời HMAC và kiểm duyệt thành viên nhóm học phần.</p>",
+        "description_stripped": "Sinh mã mời HMAC và kiểm duyệt thành viên nhóm học phần.",
+        "priority": "MEDIUM",
+        "story_points": 5,
+        "due_date": "2026-11-26",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 210000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": "2026-11-15T03:00:00Z",
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222226",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 22,
+        "epic": "61e59369-1f41-5323-a4e2-0ad8d0fdbee6",
+        "state": "aaaaaaaa-0000-4000-8000-000000000005",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Mỗi project mới có đúng 1 state mặc định BACKLOG.",
+        "version": 2,
+        "title": "Khởi tạo cấu trúc project và workflow mặc định",
+        "description_html": "<p>Tạo tự động 6 trạng thái Kanban khi lập project mới.</p>",
+        "description_stripped": "Tạo tự động 6 trạng thái Kanban khi lập project mới.",
+        "priority": "MEDIUM",
+        "story_points": 3,
+        "due_date": "2026-11-28",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 220000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": "2026-11-15T03:00:00Z",
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222223",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 23,
+        "epic": "61e59369-1f41-5323-a4e2-0ad8d0fdbee6",
+        "state": "aaaaaaaa-0000-4000-8000-000000000001",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Xuất đúng số liệu theo múi giờ Asia/Ho_Chi_Minh.",
+        "version": 1,
+        "title": "Bổ sung xuất báo cáo tiến độ nhóm theo tuần",
+        "description_html": "<p>Tổng hợp số task xong và điểm tồn đọng theo tuần học.</p>",
+        "description_stripped": "Tổng hợp số task xong và điểm tồn đọng theo tuần học.",
+        "priority": "MEDIUM",
+        "story_points": 5,
+        "due_date": null,
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 230000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222224",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 24,
+        "epic": "61e59369-1f41-5323-a4e2-0ad8d0fdbee6",
+        "state": "aaaaaaaa-0000-4000-8000-000000000001",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Từ chối tệp vượt dung lượng cho phép.",
+        "version": 1,
+        "title": "Hỗ trợ đính kèm tệp đặc tả lên Cloudflare R2",
+        "description_html": "<p>Tải tệp đính kèm có kiểm tra kích thước và quyền tải xuống.</p>",
+        "description_stripped": "Tải tệp đính kèm có kiểm tra kích thước và quyền tải xuống.",
+        "priority": "LOW",
+        "story_points": 3,
+        "due_date": null,
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 240000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "22222222-2222-4222-8222-222222222225",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "sequence_id": 25,
+        "epic": "61e59369-1f41-5323-a4e2-0ad8d0fdbee6",
+        "state": "aaaaaaaa-0000-4000-8000-000000000001",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Truy vấn dưới 50ms khi có hơn 1000 bản ghi.",
+        "version": 1,
+        "title": "Tối ưu truy vấn lịch sử hoạt động của dự án",
+        "description_html": "<p>Thêm phân trang con trỏ cho danh sách activity log.</p>",
+        "description_stripped": "Thêm phân trang con trỏ cho danh sách activity log.",
+        "priority": "LOW",
+        "story_points": 2,
+        "due_date": null,
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 250000,
+        "created_by_user_id": "00000000-0000-4000-8000-000000000001",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "65efe1aa-8fa2-54c6-a58c-d54d02fe1446",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333333",
+        "task": "22222222-2222-4222-8222-222222222222",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "b1496c1d-0a91-5c1c-b494-5baa27fcd806",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "77777777-7777-4777-8777-777777777777",
+        "assigned_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "443320fc-6cec-5068-8734-ac9db7bf0421",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "label": "59247f1a-0ea0-5db2-8e17-1e2ac901bb96",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.taskrelation",
+      "pk": "066a87ba-d5da-57b2-bd47-cc5d2c83e348",
+      "fields": {
+        "task": "44444444-4444-4444-8444-444444444444",
+        "related_task": "22222222-2222-4222-8222-222222222222",
+        "relation_type": "BLOCKS",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "633c0371-173b-5359-a62c-0e50bb8a1fd4",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333333",
+        "task": "44444444-4444-4444-8444-444444444444",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "d854e971-109f-5ddc-84f1-369aa21db70f",
+      "fields": {
+        "task": "44444444-4444-4444-8444-444444444444",
+        "user_id": "88888888-8888-4888-8888-888888888888",
+        "assigned_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "6fd54da4-c68f-5b68-a65d-6c0dbb662efd",
+      "fields": {
+        "task": "44444444-4444-4444-8444-444444444444",
+        "label": "6d192f3c-4342-56eb-a3b4-e3d13a4a5f42",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "daaa7f58-caef-5deb-86da-2c918884ad7f",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333333",
+        "task": "55555555-5555-4555-8555-555555555555",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "80676819-0411-5a6b-93fa-06b18768ca3e",
+      "fields": {
+        "task": "55555555-5555-4555-8555-555555555555",
+        "user_id": "99999999-9999-4999-8999-999999999999",
+        "assigned_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "2c5ff599-d4c0-5be1-b12d-2dc19e9a4f1e",
+      "fields": {
+        "task": "55555555-5555-4555-8555-555555555555",
+        "label": "3293b367-2372-599d-a7c5-88987c7fdb78",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "15a0916d-3eed-58aa-8b00-ccfa4960b0c1",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333333",
+        "task": "66666666-6666-4666-8666-666666666666",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "d1bdaf28-c8ae-503b-bfeb-f463eb597c9a",
+      "fields": {
+        "task": "66666666-6666-4666-8666-666666666666",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "assigned_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "81e5cf83-5848-5eb1-a404-bb7cdab2e9ab",
+      "fields": {
+        "task": "66666666-6666-4666-8666-666666666666",
+        "label": "59247f1a-0ea0-5db2-8e17-1e2ac901bb96",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "8b6bb623-1513-514f-86b7-d1695d2d5086",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333333",
+        "task": "22222222-2222-4222-8222-222222222205",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "0ad074c1-b57c-529a-a8fa-84234aa5477c",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222205",
+        "user_id": "77777777-7777-4777-8777-777777777777",
+        "assigned_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "3e0149ed-23b7-5685-9408-8c8e74fba3f4",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222205",
+        "label": "6d192f3c-4342-56eb-a3b4-e3d13a4a5f42",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.taskrelation",
+      "pk": "dd763aae-7ca2-5a48-9296-8e72bf0e739d",
+      "fields": {
+        "task": "44444444-4444-4444-8444-444444444444",
+        "related_task": "22222222-2222-4222-8222-222222222205",
+        "relation_type": "BLOCKS",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "4496385c-ed7d-528a-bbe5-4e0ad4075c44",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333333",
+        "task": "22222222-2222-4222-8222-222222222206",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "fa4d565e-7162-57b7-82d4-7fbede12ad7c",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222206",
+        "user_id": "99999999-9999-4999-8999-999999999999",
+        "assigned_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "89254098-d1ea-532c-878b-f0fe2c4202e4",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222206",
+        "label": "3293b367-2372-599d-a7c5-88987c7fdb78",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.taskrelation",
+      "pk": "3248f30c-50bd-58dd-b629-a92ba0f92827",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222205",
+        "related_task": "22222222-2222-4222-8222-222222222206",
+        "relation_type": "BLOCKS",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "be140722-3604-549b-8c18-1f0e2eea34d0",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333333",
+        "task": "22222222-2222-4222-8222-222222222207",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "5896f12e-a5f7-574a-8907-9a91f17915b7",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222207",
+        "user_id": "88888888-8888-4888-8888-888888888888",
+        "assigned_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "c112d6f3-b233-5f7e-9756-5518400a6640",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222207",
+        "label": "59247f1a-0ea0-5db2-8e17-1e2ac901bb96",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "fb9eb5a8-8f57-5a5b-8540-19f59b5a4484",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333333",
+        "task": "22222222-2222-4222-8222-222222222208",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "d20b2b28-f981-5161-aca1-76b7a26114e3",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222208",
+        "user_id": "77777777-7777-4777-8777-777777777777",
+        "assigned_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "2358e070-f7ef-59bf-96af-02268f7a3284",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222208",
+        "label": "6d192f3c-4342-56eb-a3b4-e3d13a4a5f42",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "bca246c3-53e2-5b84-8208-4fce7f784c7d",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333333",
+        "task": "22222222-2222-4222-8222-222222222209",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "0a0f2054-ca59-5547-ba45-586a6cc9beef",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222209",
+        "user_id": "99999999-9999-4999-8999-999999999999",
+        "assigned_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "4f5f357c-0050-5551-bbfe-77cf0d07e34d",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222209",
+        "label": "3293b367-2372-599d-a7c5-88987c7fdb78",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "51016497-6d4e-5573-91b7-2d047cac4e87",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333333",
+        "task": "22222222-2222-4222-8222-222222222210",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "3c17d5a6-b32d-5d34-a6c8-1d9cce78041e",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222210",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "assigned_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "b5d52f55-2819-5db6-a53c-3da88945a52d",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222210",
+        "label": "59247f1a-0ea0-5db2-8e17-1e2ac901bb96",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "b6cef8d4-0e0d-5efa-a7f4-efb4dffdbe9e",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333333",
+        "task": "22222222-2222-4222-8222-222222222211",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "82e15490-157b-5f34-aef2-815263539d21",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222211",
+        "user_id": "88888888-8888-4888-8888-888888888888",
+        "assigned_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "d47b33d7-af3c-5250-8459-f382d5176cb4",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222211",
+        "label": "6d192f3c-4342-56eb-a3b4-e3d13a4a5f42",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "ddcc6f9f-eede-5928-97eb-b207a7dee222",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333333",
+        "task": "22222222-2222-4222-8222-222222222212",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "134360c6-cd31-5c3b-929a-069649164aca",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222212",
+        "label": "3293b367-2372-599d-a7c5-88987c7fdb78",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "3ceea63e-7854-595a-93b7-d18dcc43994b",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333333",
+        "task": "22222222-2222-4222-8222-222222222213",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "fa48d39b-8965-5a3e-8dba-bf1e1830fae9",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222213",
+        "label": "59247f1a-0ea0-5db2-8e17-1e2ac901bb96",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "bd06c215-15db-5251-9a95-5d482c4779be",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333333",
+        "task": "22222222-2222-4222-8222-222222222214",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "6e92ac9e-cccf-5ee8-9778-083d7b7448d6",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222214",
+        "label": "6d192f3c-4342-56eb-a3b4-e3d13a4a5f42",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.taskrelation",
+      "pk": "f1c8b57f-5762-5dd0-bc9b-372d28e25882",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "related_task": "22222222-2222-4222-8222-222222222214",
+        "relation_type": "BLOCKS",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "9e8ba8a1-df4c-5e66-86e6-a9e5021f759e",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333334",
+        "task": "22222222-2222-4222-8222-222222222215",
+        "added_at": "2026-12-13T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "f45fceee-2098-56ba-8236-4b770e68b665",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222215",
+        "label": "3293b367-2372-599d-a7c5-88987c7fdb78",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "45b83276-8be1-5db2-987c-93d86e6064ff",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333334",
+        "task": "22222222-2222-4222-8222-222222222216",
+        "added_at": "2026-12-13T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "20fc0644-e762-5a11-a7ad-fd0ea19d59b1",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222216",
+        "label": "59247f1a-0ea0-5db2-8e17-1e2ac901bb96",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "feaecbca-502e-50d7-8886-347e6298e180",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333334",
+        "task": "22222222-2222-4222-8222-222222222217",
+        "added_at": "2026-12-13T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "4e916867-6e96-50fb-a0ae-50387f7ad76f",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222217",
+        "label": "6d192f3c-4342-56eb-a3b4-e3d13a4a5f42",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.taskrelation",
+      "pk": "860615e5-203b-5394-941c-0682a6dd3e5c",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222214",
+        "related_task": "22222222-2222-4222-8222-222222222217",
+        "relation_type": "BLOCKS",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "29735586-cd4c-5078-904d-39f452718061",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333334",
+        "task": "22222222-2222-4222-8222-222222222218",
+        "added_at": "2026-12-13T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "628a6dae-0f72-5c64-aad3-fb620dbd3fb2",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222218",
+        "label": "3293b367-2372-599d-a7c5-88987c7fdb78",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "255f29e7-cda7-5d28-8633-5408a8b6b7b0",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333331",
+        "task": "22222222-2222-4222-8222-222222222219",
+        "added_at": "2026-11-15T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": "2026-11-28T10:00:00Z",
+        "end_reason": "CLOSED"
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "fd732d71-97d0-56fb-b331-7b51c5759d94",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222219",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "assigned_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "e7ca5227-2f0b-582a-95fe-4919030bd7f7",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222219",
+        "label": "59247f1a-0ea0-5db2-8e17-1e2ac901bb96",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "44bc8d87-7209-5b79-909a-1ac4eece2909",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333331",
+        "task": "22222222-2222-4222-8222-222222222220",
+        "added_at": "2026-11-15T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": "2026-11-28T10:00:00Z",
+        "end_reason": "CLOSED"
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "ee13d491-6510-572e-88f9-9a2777b3cb41",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222220",
+        "user_id": "77777777-7777-4777-8777-777777777777",
+        "assigned_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "06e318eb-d8b8-5e97-a8b9-fc019d03d757",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222220",
+        "label": "6d192f3c-4342-56eb-a3b4-e3d13a4a5f42",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.taskrelation",
+      "pk": "d3d99858-5cdb-5683-87c8-257b48b823a8",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222219",
+        "related_task": "22222222-2222-4222-8222-222222222220",
+        "relation_type": "BLOCKS",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "74286d5f-de14-5774-a189-2491a1bc01b3",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333331",
+        "task": "22222222-2222-4222-8222-222222222221",
+        "added_at": "2026-11-15T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": "2026-11-28T10:00:00Z",
+        "end_reason": "CLOSED"
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "89669421-3a22-5f4c-a0e6-59f055581b1b",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222221",
+        "user_id": "88888888-8888-4888-8888-888888888888",
+        "assigned_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "00a9265b-26e6-5a6d-9fd6-125d35156815",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222221",
+        "label": "3293b367-2372-599d-a7c5-88987c7fdb78",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.taskrelation",
+      "pk": "48282dd0-403c-5bc9-b5d9-728093a8721a",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222220",
+        "related_task": "22222222-2222-4222-8222-222222222221",
+        "relation_type": "BLOCKS",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "61869d11-5a68-5fee-b7a4-3c292290bf3b",
+      "fields": {
+        "sprint": "33333333-3333-4333-8333-333333333331",
+        "task": "22222222-2222-4222-8222-222222222226",
+        "added_at": "2026-11-15T02:00:00Z",
+        "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+        "ended_at": "2026-11-28T10:00:00Z",
+        "end_reason": "CLOSED"
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "065dc9d3-e805-58e8-86b4-82e977d711bb",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222226",
+        "user_id": "99999999-9999-4999-8999-999999999999",
+        "assigned_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "e6be3651-4d27-5da7-afcb-5c253fc49170",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222226",
+        "label": "59247f1a-0ea0-5db2-8e17-1e2ac901bb96",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "bafd6eb1-3554-58fd-b328-595a71bbe133",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222223",
+        "label": "6d192f3c-4342-56eb-a3b4-e3d13a4a5f42",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "b57d9661-135e-5a42-8f95-64e3f302e828",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222224",
+        "label": "3293b367-2372-599d-a7c5-88987c7fdb78",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "8454dc02-796c-51dd-8759-632357a9f70a",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222225",
+        "label": "59247f1a-0ea0-5db2-8e17-1e2ac901bb96",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.taskrelation",
+      "pk": "e1a8f411-2044-5fcc-91da-9e1733948857",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222208",
+        "related_task": "22222222-2222-4222-8222-222222222222",
+        "relation_type": "RELATES_TO",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000001",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "77777777-7777-4777-8777-777777777777",
+        "content_html": "<p>Cần chốt schema Task ở UTASK-2 trước khi khóa validation đầu vào.</p>",
+        "content_stripped": "Cần chốt schema Task ở UTASK-2 trước khi khóa validation đầu vào.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-01T01:00:00Z",
+        "updated_at": "2026-12-01T01:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.commentmention",
+      "pk": "a66c9ceb-5956-5b30-b38c-90cd3e8e2682",
+      "fields": {
+        "comment": "bbbbbbbb-0000-4000-8000-000000000001",
+        "user_id": "88888888-8888-4888-8888-888888888888",
+        "created_at": "2026-12-01T01:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000002",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "88888888-8888-4888-8888-888888888888",
+        "content_html": "<p>Đang chờ xác nhận trường liên kết GitHub từ nhóm Integration.</p>",
+        "content_stripped": "Đang chờ xác nhận trường liên kết GitHub từ nhóm Integration.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-01T02:00:00Z",
+        "updated_at": "2026-12-01T02:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000003",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "content_html": "<p>Đã thống nhất dùng trường version kiểu integer cho optimistic locking.</p>",
+        "content_stripped": "Đã thống nhất dùng trường version kiểu integer cho optimistic locking.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-01T03:00:00Z",
+        "updated_at": "2026-12-01T03:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.commentmention",
+      "pk": "36bc1533-7259-5941-b6d0-4ad7fe432da7",
+      "fields": {
+        "comment": "bbbbbbbb-0000-4000-8000-000000000003",
+        "user_id": "77777777-7777-4777-8777-777777777777",
+        "created_at": "2026-12-01T03:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000004",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "99999999-9999-4999-8999-999999999999",
+        "content_html": "<p>Đã bổ sung bộ test kiểm tra member chưa được gán việc bị trả 403.</p>",
+        "content_stripped": "Đã bổ sung bộ test kiểm tra member chưa được gán việc bị trả 403.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-01T04:00:00Z",
+        "updated_at": "2026-12-01T04:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000005",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "77777777-7777-4777-8777-777777777777",
+        "content_html": "<p>Cập nhật thông báo lỗi tiếng Việt khi thiếu tiêu đề hoặc ngày sai định dạng.</p>",
+        "content_stripped": "Cập nhật thông báo lỗi tiếng Việt khi thiếu tiêu đề hoặc ngày sai định dạng.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-01T05:00:00Z",
+        "updated_at": "2026-12-01T05:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000006",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "content_html": "<p>Kiểm tra lại điều kiện due_date không được đặt trước start_date của project.</p>",
+        "content_stripped": "Kiểm tra lại điều kiện due_date không được đặt trước start_date của project.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-01T06:00:00Z",
+        "updated_at": "2026-12-01T06:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000007",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "77777777-7777-4777-8777-777777777777",
+        "content_html": "<p>Đã mở PR #42 triển khai API quản lý task và kiểm tra quyền.</p>",
+        "content_stripped": "Đã mở PR #42 triển khai API quản lý task và kiểm tra quyền.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-02T01:00:00Z",
+        "updated_at": "2026-12-02T01:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.commentmention",
+      "pk": "ee09670c-1e17-5ff1-aaa2-68369fdbbe43",
+      "fields": {
+        "comment": "bbbbbbbb-0000-4000-8000-000000000007",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "created_at": "2026-12-02T01:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000008",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "99999999-9999-4999-8999-999999999999",
+        "content_html": "<p>Xác nhận PR #42 chạy pass các ca unit test serializer.</p>",
+        "content_stripped": "Xác nhận PR #42 chạy pass các ca unit test serializer.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-02T02:00:00Z",
+        "updated_at": "2026-12-02T02:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000009",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "88888888-8888-4888-8888-888888888888",
+        "content_html": "<p>Cần thêm test cho trường hợp đổi sprint và lý do scope_change_reason.</p>",
+        "content_stripped": "Cần thêm test cho trường hợp đổi sprint và lý do scope_change_reason.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-02T03:00:00Z",
+        "updated_at": "2026-12-02T03:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.commentmention",
+      "pk": "37a2e74a-e5c3-58d7-aac4-713fbc0d2a23",
+      "fields": {
+        "comment": "bbbbbbbb-0000-4000-8000-000000000009",
+        "user_id": "77777777-7777-4777-8777-777777777777",
+        "created_at": "2026-12-02T03:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000010",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "77777777-7777-4777-8777-777777777777",
+        "content_html": "<p>Đã thêm validation yêu cầu scope_change_reason khi đổi sprint đang ACTIVE.</p>",
+        "content_stripped": "Đã thêm validation yêu cầu scope_change_reason khi đổi sprint đang ACTIVE.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-02T04:00:00Z",
+        "updated_at": "2026-12-02T04:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000011",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "content_html": "<p>Đề nghị tách phần kiểm tra subtask lồng nhau tối đa theo quy tắc Core.</p>",
+        "content_stripped": "Đề nghị tách phần kiểm tra subtask lồng nhau tối đa theo quy tắc Core.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-02T05:00:00Z",
+        "updated_at": "2026-12-02T05:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000012",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "77777777-7777-4777-8777-777777777777",
+        "content_html": "<p>Đã chặn tạo subtask con dưới một subtask khác để khớp hợp đồng Core.</p>",
+        "content_stripped": "Đã chặn tạo subtask con dưới một subtask khác để khớp hợp đồng Core.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-02T06:00:00Z",
+        "updated_at": "2026-12-02T06:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000013",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "99999999-9999-4999-8999-999999999999",
+        "content_html": "<p>Kiểm tra lại thông báo khi task phụ thuộc chưa hoàn thành.</p>",
+        "content_stripped": "Kiểm tra lại thông báo khi task phụ thuộc chưa hoàn thành.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-02T07:00:00Z",
+        "updated_at": "2026-12-02T07:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000014",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "77777777-7777-4777-8777-777777777777",
+        "content_html": "<p>Cảnh báo rõ task đang phụ thuộc UTASK-2 chưa hoàn thành.</p>",
+        "content_stripped": "Cảnh báo rõ task đang phụ thuộc UTASK-2 chưa hoàn thành.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-02T08:00:00Z",
+        "updated_at": "2026-12-02T08:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000015",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "content_html": "<p>Nhờ Linh chạy thêm integration test với Postgres local cổng 55432.</p>",
+        "content_stripped": "Nhờ Linh chạy thêm integration test với Postgres local cổng 55432.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-02T09:00:00Z",
+        "updated_at": "2026-12-02T09:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.commentmention",
+      "pk": "57f4b65c-41b7-5ff7-87cc-3a3704af182a",
+      "fields": {
+        "comment": "bbbbbbbb-0000-4000-8000-000000000015",
+        "user_id": "99999999-9999-4999-8999-999999999999",
+        "created_at": "2026-12-02T09:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000016",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "99999999-9999-4999-8999-999999999999",
+        "content_html": "<p>Đã chạy integration test với Postgres local: toàn bộ case CRUD đều đạt.</p>",
+        "content_stripped": "Đã chạy integration test với Postgres local: toàn bộ case CRUD đều đạt.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-02T10:00:00Z",
+        "updated_at": "2026-12-02T10:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000017",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "88888888-8888-4888-8888-888888888888",
+        "content_html": "<p>Sẽ cập nhật lại schema UTASK-2 ngay sau khi chốt boundary với Integration.</p>",
+        "content_stripped": "Sẽ cập nhật lại schema UTASK-2 ngay sau khi chốt boundary với Integration.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-02T11:00:00Z",
+        "updated_at": "2026-12-02T11:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000018",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "77777777-7777-4777-8777-777777777777",
+        "content_html": "<p>Đã đồng bộ format OpenAPI cho endpoint chuyển trạng thái.</p>",
+        "content_stripped": "Đã đồng bộ format OpenAPI cho endpoint chuyển trạng thái.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-03T01:00:00Z",
+        "updated_at": "2026-12-03T01:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000019",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "content_html": "<p>Lưu ý không để khối lượng của Nam vượt quá capacity 12 points trong tuần.</p>",
+        "content_stripped": "Lưu ý không để khối lượng của Nam vượt quá capacity 12 points trong tuần.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-03T02:00:00Z",
+        "updated_at": "2026-12-03T02:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.commentmention",
+      "pk": "c82d515f-b98d-5beb-b639-296efa5742ed",
+      "fields": {
+        "comment": "bbbbbbbb-0000-4000-8000-000000000019",
+        "user_id": "77777777-7777-4777-8777-777777777777",
+        "created_at": "2026-12-03T02:00:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000020",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "77777777-7777-4777-8777-777777777777",
+        "content_html": "<p>Đã đẩy commit kiểm tra optimistic locking lên nhánh feature.</p>",
+        "content_stripped": "Đã đẩy commit kiểm tra optimistic locking lên nhánh feature.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-03T03:30:00Z",
+        "updated_at": "2026-12-03T03:30:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000021",
+      "fields": {
+        "task": "22222222-2222-4222-8222-222222222222",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "content_html": "<p>Sau khi UTASK-2 mở khóa sẽ merge PR #42 để bắt đầu kiểm thử tổng thể.</p>",
+        "content_stripped": "Sau khi UTASK-2 mở khóa sẽ merge PR #42 để bắt đầu kiểm thử tổng thể.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-03T08:15:00Z",
+        "updated_at": "2026-12-03T08:15:00Z"
+      }
+    },
+    {
+      "model": "collaboration.commentmention",
+      "pk": "8dc94671-88c0-5a63-9619-6cbcc0ccc148",
+      "fields": {
+        "comment": "bbbbbbbb-0000-4000-8000-000000000021",
+        "user_id": "77777777-7777-4777-8777-777777777777",
+        "created_at": "2026-12-03T08:15:00Z"
+      }
+    },
+    {
+      "model": "collaboration.commentmention",
+      "pk": "d9454bea-39fb-5939-932c-8d2af394c0e7",
+      "fields": {
+        "comment": "bbbbbbbb-0000-4000-8000-000000000021",
+        "user_id": "88888888-8888-4888-8888-888888888888",
+        "created_at": "2026-12-03T08:15:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "bbbbbbbb-0000-4000-8000-000000000022",
+      "fields": {
+        "task": "44444444-4444-4444-8444-444444444444",
+        "user_id": "88888888-8888-4888-8888-888888888888",
+        "content_html": "<p>Task bị trễ hạn 2026-12-02 do cần chốt thêm quyền đọc PR với Integration.</p>",
+        "content_stripped": "Task bị trễ hạn 2026-12-02 do cần chốt thêm quyền đọc PR với Integration.",
+        "is_teacher_feedback": false,
+        "created_at": "2026-12-03T08:30:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "collaboration.commentmention",
+      "pk": "65ea3c5f-6513-5b57-ba46-9d19fb34a4de",
+      "fields": {
+        "comment": "bbbbbbbb-0000-4000-8000-000000000022",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "created_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "collaboration.comment",
+      "pk": "4dd80038-6716-5016-9b7c-1e1a19867bda",
+      "fields": {
+        "project": "11111111-1111-4111-8111-111111111111",
+        "user_id": "37aac2c1-d971-538e-8129-d1621c5d1c9c",
+        "content_html": "<p>Nhóm cần ưu tiên xử lý công việc quá hạn và cập nhật kế hoạch.</p>",
+        "content_stripped": "Nhóm cần ưu tiên xử lý công việc quá hạn và cập nhật kế hoạch.",
+        "is_teacher_feedback": true,
+        "created_at": "2026-12-03T08:30:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    }
+  ],
+  "sprint_closures": [
+    {
+      "id": "33333333-3333-4333-8333-333333333331",
+      "started_at": "2026-11-15T01:00:00Z",
+      "closed_at": "2026-11-28T10:00:00Z",
+      "closure_snapshot": {
+        "snapshot_version": 1,
+        "formula_version": "work-metrics-v1",
+        "captured_at": "2026-11-28T10:00:00Z",
+        "cut_project_sequence": 0,
+        "task_facts": [
+          {
+            "task_id": "22222222-2222-4222-8222-222222222219",
+            "state_id": "aaaaaaaa-0000-4000-8000-000000000005",
+            "state_group": "COMPLETED",
+            "story_points": 3,
+            "parent_id": null,
+            "version": 2,
+            "assignee_ids": [
+              "00000000-0000-4000-8000-000000000001"
+            ],
+            "deleted_at": null,
+            "archived_at": null
+          },
+          {
+            "task_id": "22222222-2222-4222-8222-222222222220",
+            "state_id": "aaaaaaaa-0000-4000-8000-000000000005",
+            "state_group": "COMPLETED",
+            "story_points": 5,
+            "parent_id": null,
+            "version": 3,
+            "assignee_ids": [
+              "77777777-7777-4777-8777-777777777777"
+            ],
+            "deleted_at": null,
+            "archived_at": null
+          },
+          {
+            "task_id": "22222222-2222-4222-8222-222222222221",
+            "state_id": "aaaaaaaa-0000-4000-8000-000000000005",
+            "state_group": "COMPLETED",
+            "story_points": 5,
+            "parent_id": null,
+            "version": 2,
+            "assignee_ids": [
+              "88888888-8888-4888-8888-888888888888"
+            ],
+            "deleted_at": null,
+            "archived_at": null
+          },
+          {
+            "task_id": "22222222-2222-4222-8222-222222222226",
+            "state_id": "aaaaaaaa-0000-4000-8000-000000000005",
+            "state_group": "COMPLETED",
+            "story_points": 3,
+            "parent_id": null,
+            "version": 2,
+            "assignee_ids": [
+              "99999999-9999-4999-8999-999999999999"
+            ],
+            "deleted_at": null,
+            "archived_at": null
+          }
+        ],
+        "scope_history": [
+          {
+            "task_id": "22222222-2222-4222-8222-222222222219",
+            "added_at": "2026-11-15T02:00:00Z",
+            "ended_at": null,
+            "end_reason": null,
+            "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+            "removal_reason": null
+          },
+          {
+            "task_id": "22222222-2222-4222-8222-222222222220",
+            "added_at": "2026-11-15T02:00:00Z",
+            "ended_at": null,
+            "end_reason": null,
+            "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+            "removal_reason": null
+          },
+          {
+            "task_id": "22222222-2222-4222-8222-222222222221",
+            "added_at": "2026-11-15T02:00:00Z",
+            "ended_at": null,
+            "end_reason": null,
+            "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+            "removal_reason": null
+          },
+          {
+            "task_id": "22222222-2222-4222-8222-222222222226",
+            "added_at": "2026-11-15T02:00:00Z",
+            "ended_at": null,
+            "end_reason": null,
+            "scope_change_reason": "Bổ sung công việc trong bộ dữ liệu mẫu.",
+            "removal_reason": null
+          }
+        ],
+        "totals": {
+          "cancelled_task_count": 0,
+          "cancelled_work_item_count": 0,
+          "blocked_task_count": 0,
+          "overdue_task_count": 0,
+          "unestimated_count": 0,
+          "cancelled_estimate_points": 0,
+          "task_count": 4,
+          "work_item_count": 4,
+          "completed_task_count": 4,
+          "completed_work_item_count": 4,
+          "estimated_count": 4,
+          "known_estimate_points": 16,
+          "completed_estimate_points": 16,
+          "completion_percent": "100.00"
+        },
+        "daily_burndown": {
+          "formula_version": "work-burndown-v1",
+          "days": [
+            {
+              "date": "2026-11-15",
+              "observed_at": "2026-11-15T23:59:59.999999+07:00",
+              "scope_work_item_count": 4,
+              "remaining_work_item_count": 0,
+              "remaining_estimate_points": 0,
+              "unestimated_remaining_count": 0
+            },
+            {
+              "date": "2026-11-16",
+              "observed_at": "2026-11-16T23:59:59.999999+07:00",
+              "scope_work_item_count": 4,
+              "remaining_work_item_count": 0,
+              "remaining_estimate_points": 0,
+              "unestimated_remaining_count": 0
+            },
+            {
+              "date": "2026-11-17",
+              "observed_at": "2026-11-17T23:59:59.999999+07:00",
+              "scope_work_item_count": 4,
+              "remaining_work_item_count": 0,
+              "remaining_estimate_points": 0,
+              "unestimated_remaining_count": 0
+            },
+            {
+              "date": "2026-11-18",
+              "observed_at": "2026-11-18T23:59:59.999999+07:00",
+              "scope_work_item_count": 4,
+              "remaining_work_item_count": 0,
+              "remaining_estimate_points": 0,
+              "unestimated_remaining_count": 0
+            },
+            {
+              "date": "2026-11-19",
+              "observed_at": "2026-11-19T23:59:59.999999+07:00",
+              "scope_work_item_count": 4,
+              "remaining_work_item_count": 0,
+              "remaining_estimate_points": 0,
+              "unestimated_remaining_count": 0
+            },
+            {
+              "date": "2026-11-20",
+              "observed_at": "2026-11-20T23:59:59.999999+07:00",
+              "scope_work_item_count": 4,
+              "remaining_work_item_count": 0,
+              "remaining_estimate_points": 0,
+              "unestimated_remaining_count": 0
+            },
+            {
+              "date": "2026-11-21",
+              "observed_at": "2026-11-21T23:59:59.999999+07:00",
+              "scope_work_item_count": 4,
+              "remaining_work_item_count": 0,
+              "remaining_estimate_points": 0,
+              "unestimated_remaining_count": 0
+            },
+            {
+              "date": "2026-11-22",
+              "observed_at": "2026-11-22T23:59:59.999999+07:00",
+              "scope_work_item_count": 4,
+              "remaining_work_item_count": 0,
+              "remaining_estimate_points": 0,
+              "unestimated_remaining_count": 0
+            },
+            {
+              "date": "2026-11-23",
+              "observed_at": "2026-11-23T23:59:59.999999+07:00",
+              "scope_work_item_count": 4,
+              "remaining_work_item_count": 0,
+              "remaining_estimate_points": 0,
+              "unestimated_remaining_count": 0
+            },
+            {
+              "date": "2026-11-24",
+              "observed_at": "2026-11-24T23:59:59.999999+07:00",
+              "scope_work_item_count": 4,
+              "remaining_work_item_count": 0,
+              "remaining_estimate_points": 0,
+              "unestimated_remaining_count": 0
+            },
+            {
+              "date": "2026-11-25",
+              "observed_at": "2026-11-25T23:59:59.999999+07:00",
+              "scope_work_item_count": 4,
+              "remaining_work_item_count": 0,
+              "remaining_estimate_points": 0,
+              "unestimated_remaining_count": 0
+            },
+            {
+              "date": "2026-11-26",
+              "observed_at": "2026-11-26T23:59:59.999999+07:00",
+              "scope_work_item_count": 4,
+              "remaining_work_item_count": 0,
+              "remaining_estimate_points": 0,
+              "unestimated_remaining_count": 0
+            },
+            {
+              "date": "2026-11-27",
+              "observed_at": "2026-11-27T23:59:59.999999+07:00",
+              "scope_work_item_count": 4,
+              "remaining_work_item_count": 0,
+              "remaining_estimate_points": 0,
+              "unestimated_remaining_count": 0
+            },
+            {
+              "date": "2026-11-28",
+              "observed_at": "2026-11-28T10:00:00+00:00",
+              "scope_work_item_count": 4,
+              "remaining_work_item_count": 0,
+              "remaining_estimate_points": 0,
+              "unestimated_remaining_count": 0
+            }
+          ],
+          "window_truncated": false
+        }
+      },
+      "version": 5
+    }
+  ]
+}
