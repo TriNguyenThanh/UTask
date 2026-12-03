@@ -14,6 +14,65 @@ code trong `apps/ai-service/**`, agent phải cập nhật file này trong cùng
 
 ## Đã hoàn thành
 
+### 2026-12-03 — Sắp xếp, tinh gọn cấu hình AI Service cho Docker
+
+- Trạng thái: Đã triển khai trong source, kiểm thử và tài liệu liên quan;
+  chưa build lại Docker image hoặc xác minh runtime Docker/LLM thật.
+- Tinh gọn `src/config.py`: bỏ `settings_customise_sources` (cùng import
+  `EnvSettingsSource`, `PydanticBaseSettingsSource`) do runtime chạy qua
+  Docker Compose với whitelist `infra/env/ai-service.env`; gom tính `ROOT_DIR`
+  và `MOCK_DATA_DIR` theo bố cục monorepo/container (`env_file` chỉ bật khi
+  nằm trong `apps/`); liệt kê rõ `DEFAULT_AUTHORIZATION_URLS`,
+  `DEFAULT_CONTEXT_URLS` và `WORK_CONTEXT_PAIRS` dạng danh sách tường minh
+  thay cho `lambda` hoặc hàm factory lồng nhau; chuẩn hóa
+  `jwt_algorithm: Literal["RS256"]` và helper `_has_text` trong
+  `safe_configuration`; sắp xếp lại các nhóm field trong `Settings`.
+- Cập nhật test `tests/test_env_location.py` (kiểm tra `mock_data_dir` và
+  `env_file` theo bố cục checkout vs container) và
+  `tests/test_environment_modes.py` (bỏ test ghi đè biến env URL cũ, giữ kiểm
+  tra mặc định `identity_base_url`, `authorization_urls`, `context_urls`).
+- Đồng bộ ghi chú cấu hình trong `docs/ai-service/service-integration.md`,
+  `docs/system/infrastructure/environment.md`,
+  `docs/core-service/work/ai-integration.md`,
+  `docs/system/ai-integration-team-handoff-guide.md`,
+  `docs/system/backend-web-gap-implementation-plan.md` và
+  `docs/system/infrastructure/ci-cd.md`.
+- Kiểm tra: chạy `ruff check .`, `ruff format --check .`, full `pytest`
+  `apps/ai-service` (test tích hợp cần PostgreSQL/Redis thật tiếp tục skip),
+  `scripts/tests/test_ai_compose.py`, `scripts/tests/test_staging_deployment.py`,
+  kiểm tra liên kết nội bộ tài liệu, `git diff --check` và GitNexus
+  `detect-changes`. Dùng venv `/tmp/utask-ai-mock-config-check` cùng thư viện
+  đã cài trong `.venv` của service.
+
+### 2026-12-03 — Quản lý đường dẫn dữ liệu mẫu AI trong config
+
+- Trạng thái: Đã triển khai trong source, cấu hình và kiểm thử; chưa xác minh
+  runtime Docker hoặc LLM thật.
+- `src/config.py` quản lý `Settings.mock_data_dir` như cấu hình ổn định: dùng
+  `mock-data/` tại root trên host và `/app/mock-data` trong image. Nguồn settings
+  bỏ qua `AI_MOCK_DATA_DIR` trong process environment và dotenv. Unit test có
+  thể chỉ định fixture tối thiểu trực tiếp; đường dẫn không tự bật chế độ mock.
+- Bỏ biến khỏi `.env.example`, `infra/env/ai-service.env` và `.env.development`
+  local; giữ nguyên các giá trị còn lại. `.env` và `.env.staging` không chứa biến
+  này nên không thay đổi. Thêm mount chỉ đọc cho các process AI standalone;
+  giữ giới hạn chỉ dùng mock trong development/test.
+- File: `src/config.py`, `compose.yaml`, ba test env/context/chat, test AI
+  Compose ở root, mẫu/mapping env, `docs/ai-service/service-integration.md`,
+  `docs/system/infrastructure/environment.md`, `mock-data/README.md` và log này.
+- Kiểm tra: AI suite **685 passed, 68 skipped**, một cảnh báo tính năng thử
+  nghiệm ADK; các test cần PostgreSQL/Redis thật chưa chạy. **96 test** Compose
+  và mô phỏng deploy đạt. Ruff check/format năm file Python đạt. Render ba
+  topology xác nhận mọi process AI có một mount mock-data chỉ đọc và không nhận
+  biến cũ; staging với đầu vào kiểm tra vẫn tắt mock. **41 link tương đối** đạt,
+  tài liệu không rỗng, không còn hướng dẫn gán biến cũ; `git diff --check` đạt.
+- Dùng venv uv tại `/tmp/utask-ai-mock-config-check` với package có sẵn của AI
+  qua đường dẫn chỉ đọc; không đổi dependency hoặc interpreter của repo.
+- GitNexus impact báo **CRITICAL** cho Settings và một số test, **HIGH** cho
+  tài liệu môi trường; UNKNOWN được đối chiếu source và nơi gọi. Một số kết quả
+  symbol/flow không khớp source, nên không dùng graph làm bằng chứng runtime.
+- Chưa build/deploy/recreate container hay gọi provider thật; cần build lại
+  image AI khi áp dụng thay đổi cấu hình nguồn.
+
 ### 2026-12-03 — Quản lý URL nội bộ AI tại config
 
 - Trạng thái: Đã triển khai trong source/config/test và tài liệu; runtime thật

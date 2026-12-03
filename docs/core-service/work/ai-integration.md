@@ -324,9 +324,9 @@ Python để adapter sử dụng; URL mặc định được quản lý trong
 trong `.env` hoặc `infra/env/ai-service.env`. Nếu topology thay đổi, cập nhật map
 trong `config.py`. `authorization_urls` cần đủ ba đích `project`, `task`, `sprint`;
 `context_urls` cần đủ mười cặp Work theo contract. Khởi tạo `Settings` trực tiếp
-trong test vẫn có thể truyền các thuộc tính này. Nếu các biến môi trường URL cũ
-`AI_IDENTITY_BASE_URL`, `AI_AUTHORIZATION_URLS` hoặc `AI_CONTEXT_URLS` còn sót lại,
-AI Service sẽ bỏ qua chúng.
+trong test vẫn có thể truyền các thuộc tính này. Các biến môi trường URL cũ
+`AI_IDENTITY_BASE_URL`, `AI_AUTHORIZATION_URLS` và `AI_CONTEXT_URLS` không còn
+nằm trong `.env.example` hay mapping Compose vào container.
 
 Chỉ hai placeholder `{target_type}` và `{target_id}` được hỗ trợ; không dùng
 `{domain}` hoặc `{project_id}`. Khi đủ điều kiện bật GitHub, thêm key

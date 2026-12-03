@@ -13,6 +13,7 @@ from pydantic import TypeAdapter, ValidationError
 from config import Settings
 from context.tools import ContextToolPool
 from errors import ServiceError
+from infrastructure.chat_context_fixtures import MockChatContextAdapter
 from infrastructure.context_factory import build_context_adapter
 from infrastructure.context_fixtures import FIXTURE_PATH, FixtureContextAdapter, load_mock_dataset
 from infrastructure.context_http import InternalContextAdapter
@@ -218,11 +219,19 @@ async def test_api_and_worker_composition_use_same_fixture_adapter(monkeypatch):
     assert isinstance(captured[0][0], FixtureContextAdapter) and captured[0][0] is captured[0][1]
 
 
-def test_mock_data_dir_rejects_non_mock_or_deployed_environments(tmp_path):
-    with pytest.raises(ValidationError):
-        Settings(_env_file=None, environment="staging", mock_test=False, mock_data_dir=tmp_path)
-    with pytest.raises(ValidationError):
-        Settings(_env_file=None, environment="development", mock_test=False, mock_data_dir=tmp_path)
+@pytest.mark.parametrize("environment", ["development", "staging", "production"])
+def test_mock_data_dir_rejects_non_mock_or_deployed_environments(tmp_path, environment):
+    settings = Settings(
+        _env_file=None,
+        environment=environment,
+        mock_test=False,
+        mock_data_dir=tmp_path,
+        identity_service_key="test-identity-key",
+    )
+    assert settings.mock_data_dir == tmp_path
+    for adapter_class in (FixtureContextAdapter, MockChatContextAdapter):
+        with pytest.raises(ValueError):
+            adapter_class(settings)
 
 
 async def test_root_mock_data_domain_and_requests_are_valid():
@@ -234,8 +243,8 @@ async def test_root_mock_data_domain_and_requests_are_valid():
         environment="test",
         mock_test=True,
         github_context_enabled=True,
-        mock_data_dir=root_mock,
     )
+    assert settings.mock_data_dir == root_mock
     adapter = FixtureContextAdapter(settings)
     principal = Principal("00000000-0000-4000-8000-000000000001", "verified")
     for filename in ("backlog-generation.json", "task-decomposition.json", "risk-analysis.json"):

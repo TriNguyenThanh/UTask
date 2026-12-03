@@ -179,11 +179,14 @@ truy cập được từ host, không dùng DNS nội bộ Docker.
 `AI_WORKER_CONCURRENCY` chỉ nội suy tham số `--concurrency` của worker Compose
 (mặc định 2), còn `AI_HTTP_PORT` chỉ nội suy cổng host standalone; cả hai không
 được truyền vào environment runtime. Giá trị runtime thực tế trên máy staging
-chưa được xác minh. Dữ liệu mẫu được đọc ngay tại adapter; không cần
-server/mock microservice hay launcher riêng. Compose local gắn sẵn
-[`mock-data/`](../../../mock-data/README.md) vào `/app/mock-data:ro`; đặt
-`AI_MOCK_DATA_DIR=/app/mock-data` khi muốn dùng bộ mock-data riêng tại root thay
-cho fixture mặc định (biến này bị từ chối khi tắt `MOCK_TEST` hoặc ở staging/production).
+chưa được xác minh. Dữ liệu giả lập được adapter đọc khi `MOCK_TEST=true` trong
+`development` hoặc `test`; staging giữ `MOCK_TEST=false`. Đường dẫn là cấu hình
+ổn định `Settings.mock_data_dir` trong
+[`src/config.py`](../../../apps/ai-service/src/config.py): mặc định trỏ tới
+[`mock-data/`](../../../mock-data/README.md) ở root khi chạy trên máy và
+`/app/mock-data` trong Docker. Không đặt `AI_MOCK_DATA_DIR` trong `.env` hoặc
+process environment; biến này không còn được ánh xạ. Compose local và staging
+mount thư mục dữ liệu read-only; mount không tự bật mock hoặc nạp seed Core.
 Compose root dùng chung container
 `postgres` cho mọi service, AI nhận database riêng qua `AI_DB_NAME` (mặc định
 `ai_context_db`), cùng `POSTGRES_USER`/`POSTGRES_PASSWORD` như các service còn
@@ -465,8 +468,8 @@ tương ứng với `Settings.identity_base_url`, `Settings.authorization_urls`,
 `work-service:8000`. Cả hai tên host đều trỏ về `core-service:8000` nhờ Docker network aliases theo
 [ADR-006](../adr/006-consolidate-core-monolith.md). Ba biến env cũ
 `AI_IDENTITY_BASE_URL`, `AI_AUTHORIZATION_URLS`, `AI_CONTEXT_URLS` không còn
-được đọc từ `.env` hoặc process environment và không được mapping Compose
-truyền vào container. Đổi URL bằng cách sửa config rồi build lại image.
+nằm trong `.env.example` và không được mapping Compose truyền vào container.
+Đổi URL bằng cách sửa config rồi build lại image.
 
 Identity giữ khóa RSA và công bố JWKS. Qua gateway, đường dẫn công khai là
 `/api/auth/.well-known/jwks.json`; AI dùng URL nội bộ phía trên. AI kiểm tra

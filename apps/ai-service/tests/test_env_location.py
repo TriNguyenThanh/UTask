@@ -9,6 +9,23 @@ from pydantic import ValidationError
 import config
 
 
+@pytest.mark.parametrize("layout", ["checkout/apps/ai-service", "container/app"])
+def test_mock_data_directory_and_env_file_follow_source_layout(tmp_path, layout):
+    service_dir = tmp_path / layout
+    source = service_dir / "src" / "config.py"
+    source.parent.mkdir(parents=True)
+    source.write_text(Path(config.__file__).read_text())
+    namespace = runpy.run_path(str(source))
+    settings_class = namespace["Settings"]
+    in_monorepo = layout.startswith("checkout/")
+    expected_mock_dir = (
+        tmp_path / "checkout" / "mock-data" if in_monorepo else service_dir / "mock-data"
+    )
+    expected_env_file = tmp_path / "checkout" / ".env" if in_monorepo else None
+    assert settings_class(_env_file=None).mock_data_dir == expected_mock_dir
+    assert settings_class.model_config["env_file"] == expected_env_file
+
+
 def test_settings_reads_central_env_and_preserves_environment_precedence(tmp_path, monkeypatch):
     source = tmp_path / "checkout" / "apps" / "ai-service" / "src" / "config.py"
     source.parent.mkdir(parents=True)

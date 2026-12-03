@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from config import Settings
 from context.chat_tools import ChatContextToolPool
 from errors import ServiceError
-from infrastructure.chat_context_fixtures import MockChatContextAdapter
+from infrastructure.chat_context_fixtures import CHAT_FIXTURE_PATH, MockChatContextAdapter
 from models.chat_context import ChatContextDocument
 from models.security import Principal
 
@@ -23,7 +23,9 @@ ACTOR = "00000000-0000-4000-8000-000000000001"
 
 @pytest.fixture
 def chat_adapter():
-    return MockChatContextAdapter(Settings(mock_test=True, environment="test"))
+    return MockChatContextAdapter(
+        Settings(mock_test=True, environment="test"), fixture_path=CHAT_FIXTURE_PATH
+    )
 
 
 @pytest.fixture
@@ -315,8 +317,8 @@ async def test_root_mock_data_chat_covers_pagination_subtasks_sprints_and_github
         mock_test=True,
         chat_enabled=True,
         github_context_enabled=True,
-        mock_data_dir=root_mock,
     )
+    assert settings.mock_data_dir == root_mock
     adapter = MockChatContextAdapter(settings)
     principal = Principal("00000000-0000-4000-8000-000000000001", "verified")
     pool = ChatContextToolPool(adapter, principal, PROJECT, max_calls=30, github_enabled=True)

@@ -42,14 +42,16 @@ Các file này chưa phải bộ ca đánh giá chuẩn đang được dùng. M�
    MOCK_TEST=true
    AI_CHAT_ENABLED=true
    AI_GITHUB_CONTEXT_ENABLED=true
-   AI_MOCK_DATA_DIR=/app/mock-data
    ```
    Sau đó tạo lại các container AI (`docker compose --profile ai-service up -d --force-recreate`).
 
 2. **Chạy trực tiếp trên host từ `apps/ai-service`**:
    ```bash
-   AI_ENVIRONMENT=development MOCK_TEST=true AI_CHAT_ENABLED=true AI_GITHUB_CONTEXT_ENABLED=true AI_MOCK_DATA_DIR=../../mock-data uv run uvicorn main:app --app-dir src --port 8000
+   AI_ENVIRONMENT=development MOCK_TEST=true AI_CHAT_ENABLED=true AI_GITHUB_CONTEXT_ENABLED=true uv run uvicorn main:app --app-dir src --port 8000
    ```
+
+   Khi chạy trên máy, cấu hình `Settings.mock_data_dir` tự chọn thư mục
+   `mock-data/` ở root; trong Docker, cấu hình này trỏ tới `/app/mock-data`.
 
 3. **Sinh JWT mock local** (nếu cần gọi HTTP trực tiếp):
    Chạy từ `apps/ai-service`: `uv run python scripts/setup_mock.py` (tạo `.env.mock/mock-owner.jwt` cho `Minh` và `.env.mock/mock-outsider.jwt` cho user ngoài project để test `403`).

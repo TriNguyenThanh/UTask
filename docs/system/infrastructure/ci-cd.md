@@ -570,7 +570,7 @@ hoặc endpoint proxy local làm cấu hình staging mặc định.
 
 AI lấy JWKS từ `Settings.identity_base_url` trong
 [`apps/ai-service/src/config.py`](../../../apps/ai-service/src/config.py), ghép
-`/.well-known/jwks.json` như Work; `AI_IDENTITY_BASE_URL` không còn được đọc.
+`/.well-known/jwks.json` như Work; `AI_IDENTITY_BASE_URL` không còn được ánh xạ vào container.
 Không cấu hình PEM hay URL JWKS riêng. Giá trị cấu hình staging thực tế
 **Chưa xác minh**.
 Khi kết nối Work thật, cấu hình `AI_WORK_SERVICE_AUTH_ENABLED=true` và key

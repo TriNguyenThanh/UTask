@@ -102,7 +102,7 @@
 
 #### C. Cấu hình môi trường & Đồng bộ staging (`B32`)
 1. Khai báo `AI_INBOUND_SERVICE_KEYS` theo pipeline `.env.example` → `infra/env/ai-service.env` → [src/config.py](../../apps/ai-service/src/config.py) (JSON map `{"work": "<random-secret >= 32 chars>"}`, giá trị phải khớp `WORK_AI_SERVICE_KEY` phía Work; mặc định rỗng để fail-closed khi chưa bật).
-2. Rà soát cấu hình JWT staging (`B32`): giữ `AI_JWT_ISSUER`, `AI_JWT_AUDIENCE`, `AI_IDENTITY_SERVICE_KEY`, `AI_WORK_SERVICE_AUTH_ENABLED=true` và `AI_WORK_SERVICE_KEY` theo pipeline môi trường. URL JWKS lấy từ `Settings.identity_base_url` trong `apps/ai-service/src/config.py`; `AI_IDENTITY_BASE_URL` cũ sẽ bị bỏ qua. Giá trị runtime staging **Chưa xác minh**.
+2. Rà soát cấu hình JWT staging (`B32`): giữ `AI_JWT_ISSUER`, `AI_JWT_AUDIENCE`, `AI_IDENTITY_SERVICE_KEY`, `AI_WORK_SERVICE_AUTH_ENABLED=true` và `AI_WORK_SERVICE_KEY` theo pipeline môi trường. URL JWKS lấy từ `Settings.identity_base_url` trong `apps/ai-service/src/config.py`; `AI_IDENTITY_BASE_URL` không còn được ánh xạ vào container. Giá trị runtime staging **Chưa xác minh**.
 
 #### D. Phạm vi hoãn (DG5) & Nghiệm thu phía Team AI
 - **Hoãn `POST /projects/{id}/ai-actions/apply/` (`kind="ACTION"`):** Không cần hỗ trợ `proposal_type="ACTION"` ở AI v1 vì `risk_analysis` v1 chỉ trả văn bản `suggested_actions: list[str]`.

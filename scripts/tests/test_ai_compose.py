@@ -157,6 +157,7 @@ class AIComposeTests(unittest.TestCase):
         }
         # Old tuning variables must no longer override versioned config in containers.
         config_overrides = {
+            "AI_MOCK_DATA_DIR": "/ignored/mock-data",
             "AI_IDENTITY_BASE_URL": "https://identity.example.invalid",
             "AI_AUTHORIZATION_URLS": '{"task":"https://work.example.invalid/auth"}',
             "AI_CONTEXT_URLS": '{"task:details":"https://work.example.invalid/context"}',

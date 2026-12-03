@@ -22,6 +22,7 @@ def test_mock_mode_is_allowed_only_in_local_environments(environment):
 @pytest.mark.parametrize("environment", ["development", "staging", "production"])
 def test_default_work_routes_are_ready_without_url_environment(environment):
     settings = Settings(environment=environment, identity_service_key="test-identity-key")
+    assert settings.identity_base_url == "http://identity-service:8000"
     prefix = "http://work-service:8000/api/v1/internal/ai/targets/"
     for target, template in settings.authorization_urls.items():
         assert template.format(target_type=target, target_id="target-id") == (
@@ -34,33 +35,6 @@ def test_default_work_routes_are_ready_without_url_environment(environment):
         )
     settings.context_urls.clear()
     assert set(Settings().context_urls) == WORK_CONTEXT_PAIRS
-
-
-@pytest.mark.parametrize("source", ["dotenv", "process"])
-@pytest.mark.parametrize(
-    "value", ["", "{}", "invalid-json", '{"project":"https://work.example/path"}']
-)
-def test_internal_urls_keep_config_values_despite_legacy_environment(
-    tmp_path, monkeypatch, source, value
-):
-    env_file = tmp_path / ".env"
-    values = {
-        "AI_IDENTITY_BASE_URL": "http://other-identity:8000",
-        "AI_AUTHORIZATION_URLS": value,
-        "AI_CONTEXT_URLS": value,
-    }
-    if source == "dotenv":
-        env_file.write_text("\n".join(f"{key}={value}" for key, value in values.items()))
-    else:
-        for key, value in values.items():
-            monkeypatch.setenv(key, value)
-    settings = Settings(_env_file=env_file)
-    assert settings.identity_base_url == "http://identity-service:8000"
-    assert settings.authorization_urls["project"] == (
-        "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/authorize"
-    )
-    assert set(settings.authorization_urls) == {"project", "task", "sprint"}
-    assert set(settings.context_urls) == WORK_CONTEXT_PAIRS
 
 
 @pytest.mark.parametrize("key", ["authorization_urls", "context_urls"])
