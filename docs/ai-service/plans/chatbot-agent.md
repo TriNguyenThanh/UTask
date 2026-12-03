@@ -1,6 +1,6 @@
 # Kế hoạch phát triển chatbot agent hỗ trợ dự án
 
-**Trạng thái: Thiết kế mục tiêu.** Cập nhật ngày 01/12/2026. Kế hoạch chuyển
+**Trạng thái: Thiết kế mục tiêu.** Cập nhật ngày 03/12/2026. Kế hoạch chuyển
 trải nghiệm AI từ gửi một yêu cầu độc lập sang hội thoại hỗ trợ công việc trong
 Project. Các khả năng mới bên dưới cần được đặc tả, triển khai và nghiệm thu;
 không phải hợp đồng API đã có.
@@ -21,7 +21,9 @@ Các quyết định về sản phẩm:
 - Agent phải hỏi lại khi thiếu thông tin tối thiểu, có dữ liệu mâu thuẫn hoặc
   chưa xác định duy nhất đối tượng. Không tự bịa dữ liệu để hoàn thành yêu cầu.
 - **Không lưu lịch sử chat lâu dài.** Nội dung hội thoại chỉ tồn tại trong
-  phiên đang mở; tải lại hoặc đóng trang sẽ bắt đầu phiên mới.
+  tab trình duyệt đang mở (RAM hoặc `sessionStorage` theo tab để giữ trạng thái
+  khi tải lại trang); đóng tab, đăng xuất hoặc đổi Project sẽ xóa phiên và bắt
+  đầu phiên mới.
 - AI chỉ đọc và tạo đề xuất. Người dùng duyệt thay đổi; Work sở hữu việc ghi
   dữ liệu và kết quả thực thi. Quyền hiện hành của người dùng tiếp tục áp dụng.
 
@@ -198,10 +200,15 @@ thành công từ Work. Mất response sau commit phải tra receipt trước kh
 
 ### Nội dung hội thoại
 
-Web chỉ giữ các lượt gần đây và tham chiếu đối tượng trong bộ nhớ của phiên
-đang mở. Không ghi chat vào localStorage, sessionStorage hoặc IndexedDB. Tải
-lại, đóng trang, đăng xuất hoặc đổi Project sẽ xóa phiên hội thoại. Không có
-danh sách lịch sử để mở lại cuộc chat cũ.
+Web giữ các lượt gần đây, `session_id`, tham chiếu đối tượng và ID lượt/kế
+hoạch đang theo dõi trong bộ nhớ của phiên đang mở, và được phép lưu tạm vào
+`sessionStorage` theo phạm vi tab (khóa theo tài khoản và Project) để khôi phục
+khi tải lại trang (F5), kèm bước nối lại trạng thái lượt chạy hoặc kế hoạch còn
+hạn từ AI. Không ghi chat vào `localStorage` hoặc `IndexedDB`. Đóng tab, đăng
+xuất, hết phiên hoặc đổi Project phải xóa dữ liệu chat khỏi bộ nhớ và
+`sessionStorage`; khi tải lại trang nếu tài khoản hoặc Project không khớp phải
+xóa ngay. Không có danh sách lịch sử dài hạn để mở lại cuộc chat cũ sau khi đóng
+tab.
 
 Backend chỉ xử lý nguyên văn tin nhắn, phần lịch sử được gửi kèm và câu trả lời
 hội thoại trong bộ nhớ tạm của lần xử lý. Không ghi chúng vào database, log,
@@ -269,7 +276,7 @@ liệu đã được hoàn tác. Đóng panel chỉ ngừng hiển thị; không
 | Bước | Công việc | Điều kiện hoàn thành |
 | --- | --- | --- |
 | 1. Chốt contract và dữ liệu | Quy tắc thông tin tối thiểu, action, làm rõ/duyệt, đầu vào tạm, xác minh/apply, hạn lưu và quyền. | Contract được hai phía thống nhất; giải quyết xong cơ chế truyền chat không lưu lịch sử và thiếu API verify. |
-| 2. Nền chat tạm thời | State trong phiên Web, lượt xử lý, làm rõ, tham chiếu giữa lượt, giới hạn và hủy. | Nối tiếp đúng yêu cầu; đóng/reload không khôi phục chat; đầu vào mất không bị dựng lại. |
+| 2. Nền chat tạm thời | State trong phiên Web, lượt xử lý, làm rõ, tham chiếu giữa lượt, giới hạn và hủy. | Nối tiếp đúng yêu cầu; F5 cùng tab/Project khôi phục từ `sessionStorage`, đóng tab/đăng xuất/đổi Project xóa sạch; đầu vào mất không bị dựng lại. |
 | 3. Tools và năng lực | Tìm/đọc dữ liệu Project; tái sử dụng ba workflow; thêm lập kế hoạch Task/Sprint/Comment. | Mỗi chức năng trong bảng mục 2 có tool/context và schema phù hợp, dẫn nguồn và tôn trọng quyền. |
 | 4. Duyệt và áp dụng | Bản xem trước, sửa/chọn mục, xác minh kế hoạch, transaction Work và receipt. | Chỉ bản đã duyệt được áp dụng; gửi lại không tạo trùng; xung đột hoặc lỗi một bước không ghi một phần. |
 | 5. Giao diện và nghiệm thu | SSE, trạng thái phục hồi, cập nhật Board/Backlog/Sprint, evaluation và chạy liên service. | Đủ phạm vi bản đầu hoạt động đầu cuối; phân biệt kết quả fake với môi trường thật. |
@@ -296,7 +303,9 @@ phép; không ghi nội dung chat để đo các chỉ số này.
 - Transaction rollback toàn kế hoạch khi một bước lỗi; xử lý đúng phiên bản
   và phụ thuộc. Gửi lặp hoặc mất response sau commit không tạo trùng cả task,
   Sprint và bình luận.
-- Reload/đóng tab/đăng xuất/đổi Project xóa chat. Kiểm tra storage trình duyệt,
+- F5 trong cùng tab/tài khoản/Project khôi phục đúng phiên từ `sessionStorage`
+  và nối lại trạng thái lượt/kế hoạch còn hạn; đóng tab/đăng xuất/đổi Project
+  xóa sạch `sessionStorage` và state. Kiểm tra `localStorage`/`IndexedDB`,
   request payload/response bền vững, log/trace, job và SSE không giữ transcript.
 - Mất dữ liệu tạm, worker/API lỗi, lỗi provider và reconnect phải báo đúng kết
   quả; không lấy lỗi mạng làm bằng chứng dữ liệu không tồn tại hoặc đã thành công.

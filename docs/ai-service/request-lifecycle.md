@@ -159,5 +159,6 @@ Nhánh mock yêu cầu **một process API**: RAM không chia sẻ giữa các w
 replica. Restart, đóng process hoặc TTL làm mất lượt; API trả
 `CHAT_TURN_NOT_FOUND` và yêu cầu gửi lại, không phục hồi transcript từ kế
 hoạch. Client mới có thể đọc kế hoạch có cấu trúc theo ID nếu còn quyền và
-chưa hết hạn. Web cần tự xóa hội thoại khi đóng/reload/đổi Project theo plan;
-frontend chưa được thay đổi ở phạm vi này.
+chưa hết hạn. Web có thể giữ tạm hội thoại trong `sessionStorage` theo tab (khóa
+theo tài khoản và Project) để khôi phục khi reload, và tự xóa khi đóng tab, đăng
+xuất hoặc đổi Project theo plan; frontend chưa được thay đổi ở phạm vi này.

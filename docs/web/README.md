@@ -28,6 +28,11 @@ Xem thêm:
   Service.
 - [Tích hợp API thật](api-integration.md) — cách chạy với Identity thật, hiện
   trạng từng Phase, việc cần backend.
+- [Kế hoạch Chatbot Agent trên Web](ai-chatbot-plan.md) — thiết kế mục tiêu
+  (`Chưa triển khai`): nút nổi góc dưới bên phải, panel chat bên phải có nút
+  ẩn/hiện, SSE và khôi phục phiên theo tab (`sessionStorage`).
+- [Demo chatbot độc lập](demos/chatbot-agent/README.md) — trang HTML để thử API
+  chat, tách khỏi ứng dụng Web; hướng dẫn và giới hạn kiểm chứng nằm cùng demo.
 - [Lộ trình frontend](frontend-roadmap.md) — hiện trạng backend và frontend,
   các mảng công việc, thứ tự các đợt từ mock sang tích hợp thật.
 - [Phân tích vai trò](utask-role-analysis.md) — nguồn nghiệp vụ về vai trò,
