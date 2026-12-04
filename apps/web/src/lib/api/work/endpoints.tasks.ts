@@ -8,6 +8,7 @@ import type {
   LabelDto,
   RelationTypeDto,
   StateDto,
+  StateGroupDto,
   TaskDto,
   TaskPriorityDto,
   TaskScopeDto,
@@ -359,5 +360,49 @@ export async function getKanbanColumnPage(
   const { data } = await client.requestEnvelope<BoardColumnDto>(
     `${ROOT}${project(projectId)}/kanban/states/${encodeURIComponent(stateId)}/tasks/?${search.toString()}`,
   );
+  return data;
+}
+
+export interface StateInput {
+  name: string;
+  /** `#RRGGBB`. */
+  color: string;
+  group: StateGroupDto;
+  /** Thứ tự cột trên Board, tăng dần. */
+  sequence: number;
+}
+
+const states = (projectId: string) => `${ROOT}${project(projectId)}/states/`;
+
+export async function createState(client: ApiClient, projectId: string, input: StateInput) {
+  const { data } = await client.requestEnvelope<StateDto>(states(projectId), { method: "POST", body: input });
+  return data;
+}
+
+export async function patchState(
+  client: ApiClient,
+  projectId: string,
+  stateId: string,
+  input: Partial<StateInput> & { isDefault?: boolean },
+) {
+  const { isDefault, ...rest } = input;
+  const body: Record<string, unknown> = { ...rest };
+  if (isDefault !== undefined) body.is_default = isDefault;
+  const { data } = await client.requestEnvelope<StateDto>(`${states(projectId)}${encodeURIComponent(stateId)}/`, {
+    method: "PATCH",
+    body,
+  });
+  return data;
+}
+
+/** Xóa cột và chuyển task của nó sang `targetStateId`. */
+export async function deleteState(client: ApiClient, projectId: string, stateId: string, targetStateId: string) {
+  const { data } = await client.requestEnvelope<{
+    deleted_state_id: string;
+    migrated_tasks_count: number;
+    target_state_id: string | null;
+  }>(`${states(projectId)}${encodeURIComponent(stateId)}/?target_state_id=${encodeURIComponent(targetStateId)}`, {
+    method: "DELETE",
+  });
   return data;
 }

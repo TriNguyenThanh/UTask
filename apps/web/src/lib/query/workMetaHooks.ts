@@ -8,17 +8,22 @@ import {
   createEpic,
   createLabel,
   createRelation,
+  createState,
   deleteEpic,
   deleteLabel,
   deleteRelation,
+  deleteState,
   listEpics,
   listLabels,
+  listStates,
   listTasksInScope,
   patchEpic,
   patchLabel,
+  patchState,
   setTaskLabels,
   type EpicInput,
   type LabelInput,
+  type StateInput,
   type TaskLifecycleAction,
 } from "@/lib/api/work/endpoints";
 import { useRefetchingMutation } from "@/lib/query/workWriteHooks";
@@ -33,6 +38,7 @@ function useUserId(): string {
 export const workMetaKeys = {
   epics: (userId: string, projectId: string) => ["work", userId, "epics", projectId] as const,
   labels: (userId: string, projectId: string) => ["work", userId, "labels", projectId] as const,
+  states: (userId: string, projectId: string) => ["work", userId, "states", projectId] as const,
   scoped: (userId: string, projectId: string, scope: TaskScopeDto) =>
     ["work", userId, "scoped-tasks", projectId, scope] as const,
 };
@@ -121,4 +127,32 @@ export function useTaskLifecycle() {
   const client = useApiClient();
   return useRefetchingMutation((input: { taskId: string; action: TaskLifecycleAction; expectedVersion: number }) =>
     changeTaskLifecycle(client, input.taskId, input.action, input.expectedVersion));
+}
+
+/** Trạng thái (cột Board) của dự án, có đủ `sequence` và `is_default` cho màn cài đặt. */
+export function useStatesReal(projectId: string) {
+  const client = useApiClient();
+  const userId = useUserId();
+  return useQuery({
+    queryKey: workMetaKeys.states(userId, projectId),
+    queryFn: () => listStates(client, projectId),
+  });
+}
+
+export function useCreateState(projectId: string) {
+  const client = useApiClient();
+  return useRefetchingMutation((input: StateInput) => createState(client, projectId, input));
+}
+
+export function usePatchState(projectId: string) {
+  const client = useApiClient();
+  return useRefetchingMutation(({ stateId, ...input }: Parameters<typeof patchState>[3] & { stateId: string }) =>
+    patchState(client, projectId, stateId, input));
+}
+
+/** Xóa cột chuyển task sang cột đích nên mọi cache Work được làm mới. */
+export function useDeleteState(projectId: string) {
+  const client = useApiClient();
+  return useRefetchingMutation((input: { stateId: string; targetStateId: string }) =>
+    deleteState(client, projectId, input.stateId, input.targetStateId));
 }
