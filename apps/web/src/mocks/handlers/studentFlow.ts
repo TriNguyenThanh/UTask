@@ -18,11 +18,14 @@ import { DEMO_STATES, STATUS_LABELS, statusForGroup } from "@/features/projects/
 import type { MockCreatedTeam, MockDatabase, MockIssueState } from "@/mocks/data/database";
 import {
   accessibleProjectsForUser,
+  assignmentFor,
   classesVisibleForNotifications,
   enrolledCoursesFor,
+  membersOfTeam,
   projectViewerFor,
   type MockProjectViewer,
 } from "@/mocks/data/relationships";
+import { MOCK_TEAM_META, MOCK_PEOPLE } from "@/mocks/data/directory";
 import type { MockRepository } from "@/mocks/data/storage";
 import { historyCourseIdsFor } from "@/mocks/data/courseHistory";
 
@@ -872,6 +875,72 @@ export function createStudentFlowHandlers(
       };
       repository.save();
       return new HttpResponse(null, { status: 204 });
+    }),
+
+    // ----------------------------------------------------------------
+    // Classroom API — `my-group` per lớp
+    // ----------------------------------------------------------------
+    http.get("/api/classroom/classes/:classId/my-group/", async ({ params, request }) => {
+      await sleepFor(scenario);
+      const userId = resolveMockUserId(request);
+      if (!userId) return unauthorized();
+
+      const classId = String(params.classId);
+
+      // Không ghi danh → 403 ENROLLMENT_REQUIRED (lớp dạy hoặc lớp không tồn tại)
+      if (!enrolledCoursesFor(userId).includes(classId)) {
+        return HttpResponse.json(
+          { success: false, message: "Bạn không có ghi danh đang hoạt động trong lớp này.", data: null, meta: null, error: { code: "ENROLLMENT_REQUIRED", details: [] } },
+          { status: 403 },
+        );
+      }
+
+      const assignment = assignmentFor(userId, classId);
+
+      // Ghi danh nhưng chưa có nhóm
+      if (!assignment) {
+        return HttpResponse.json({ success: true, message: "OK", data: null, meta: null, error: null });
+      }
+
+      const { teamId, role } = assignment;
+      const teamMeta = MOCK_TEAM_META[teamId];
+      const rawMembers = membersOfTeam(teamId);
+      const leader = rawMembers.find((m) => m.role === "leader");
+      const members = rawMembers.map((m, index) => {
+        const person = MOCK_PEOPLE[m.userId];
+        return {
+          id: `member-${teamId}-${index}`,
+          group_id: teamId,
+          user_id: m.userId,
+          enrollment_id: `enroll-${m.userId}-${classId}`,
+          role: m.role === "leader" ? "LEADER" : "MEMBER",
+          status: "ACTIVE",
+          skills: null,
+          responsibility: m.responsibility ?? "",
+          joined_at: "2026-09-02T00:00:00Z",
+          left_at: null,
+          profile: { display_name: person?.displayName ?? "", email: person?.email ?? "", student_id: person?.studentCode ?? null, avatar_url: null },
+        };
+      });
+
+      const data = {
+        id: teamId,
+        name: teamMeta?.name ?? teamId,
+        status: "ACTIVE",
+        member_count: rawMembers.length,
+        leader_id: leader?.userId ?? null,
+        my_role: role === "leader" ? "LEADER" : "MEMBER",
+        members,
+        source_version: 1,
+        invite_expires_at: null,
+        is_recruiting: false,
+        recruitment_note: "",
+        needed_skills: null,
+        updated_at: "2026-09-02T00:00:00Z",
+        class_section: classId,
+      };
+
+      return HttpResponse.json({ success: true, message: "OK", data, meta: null, error: null });
     }),
   ];
 }

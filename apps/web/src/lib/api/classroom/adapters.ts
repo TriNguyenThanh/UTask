@@ -1,27 +1,28 @@
 import type { CourseDetail, TeamMember } from "@/features/courses/types";
 import type { CourseEnrollment, TeamMembership } from "@/features/my-work/types";
-import type { ClassDto, CourseDto, GroupDto, MemberDto, TeacherDto } from "@/lib/api/classroom/dto";
+import type { ClassDto, CourseDto, GroupDto, MemberDto, MemberRole, TeacherDto } from "@/lib/api/classroom/dto";
 import type { PublicUserDto } from "@/lib/api/identity/dto";
 
 /** Nhóm của người dùng cùng danh sách thành viên ACTIVE, hoặc `null` khi chưa có nhóm. */
 export interface MyGroup {
   group: GroupDto;
   members: MemberDto[];
+  /** Vai trò của người gọi API (`my_role` từ endpoint `/my-group/`). */
+  myRole: MemberRole;
 }
 
 // Sinh viên vào nhóm bằng mã mời; chưa có hạn đăng ký nhóm trong API (B6).
 const TEAM_FORMATION: CourseEnrollment["teamFormation"] = { mode: "join-code", registrationDeadline: null };
 
-export function membershipOf(userId: string, mine: MyGroup | null): TeamMembership {
+export function membershipOf(_userId: string, mine: MyGroup | null): TeamMembership {
   if (!mine) {
     return { status: "none" };
   }
-  const self = mine.members.find((member) => member.user_id === userId && member.status === "ACTIVE");
   return {
     status: "assigned",
     teamId: mine.group.id,
     teamName: mine.group.name,
-    role: self?.role === "LEADER" ? "leader" : "member",
+    role: mine.myRole === "LEADER" ? "leader" : "member",
   };
 }
 

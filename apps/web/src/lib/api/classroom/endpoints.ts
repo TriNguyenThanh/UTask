@@ -4,6 +4,7 @@ import type {
   ActivityDto,
   AdjustResultDto,
   ClassDto,
+  ClassSummaryDto,
   ClassStatus,
   CourseDto,
   EnrollmentDto,
@@ -13,6 +14,7 @@ import type {
   ImportResultDto,
   MemberDto,
   MemberStatus,
+  MyGroupDto,
   ProjectLinkDto,
   StudentRowInput,
   TeacherDto,
@@ -51,6 +53,19 @@ export function listClasses(client: ApiClient, status?: ClassDto["status"]) {
 
 export async function getClass(client: ApiClient, classId: string) {
   const { data } = await client.requestEnvelope<ClassDto>(`${ROOT}/classes/${encodeURIComponent(classId)}/`);
+  return data;
+}
+
+/**
+ * Nhóm của người dùng hiện tại trong lớp.
+ * - `null` khi có ghi danh nhưng chưa có nhóm.
+ * - Ném `ApiError` 403 (`ENROLLMENT_REQUIRED`) khi người gọi không có ghi danh ACTIVE.
+ * - Ném `ApiError` 404 khi không tìm thấy lớp.
+ */
+export async function getMyGroup(client: ApiClient, classId: string): Promise<MyGroupDto | null> {
+  const { data } = await client.requestEnvelope<MyGroupDto | null>(
+    `${ROOT}/classes/${encodeURIComponent(classId)}/my-group/`,
+  );
   return data;
 }
 
@@ -403,4 +418,11 @@ export async function listGroupActivities(client: ApiClient, groupId: string) {
     pageSize: ACTIVITY_PAGE_SIZE,
   });
   return data;
+}
+
+/** Danh sách lớp giảng viên phụ trách kèm số liệu tổng hợp. Chỉ có ở `GET /teacher/classes/summary/`. */
+export async function listTeacherClassSummaries(client: ApiClient): Promise<ClassSummaryDto[]> {
+  return collectAllPages((cursor) =>
+    fetchPage<ClassSummaryDto, never>(client, "/teacher/classes/summary/", { cursor }),
+  );
 }

@@ -13,6 +13,7 @@ import {
   buildCourse,
   buildGroup,
   buildMember,
+  buildMyGroupDto,
   classroomHandlers,
   envelope,
   envelopeError,
@@ -187,9 +188,17 @@ describe("leave group", () => {
     setup(
       teamFixture(),
       memberTestSession,
-      http.get("/api/classroom/classes/class-1/groups/", () => {
+      http.get("/api/classroom/classes/class-1/my-group/", () => {
         fetches += 1;
-        return envelope([buildGroup({ source_version: 3 })]);
+        return envelope(
+          buildMyGroupDto({
+            source_version: 3,
+            my_role: "MEMBER",
+            leader_id: LEADER_ID,
+            member_count: 2,
+            members: teamFixture().members!["group-1"],
+          }),
+        );
       }),
       http.post("/api/classroom/groups/group-1/leave/", () => envelopeError(409, "VERSION_CONFLICT", "Nhóm học tập đã thay đổi. Vui lòng tải lại dữ liệu.")),
     );

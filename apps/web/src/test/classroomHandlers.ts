@@ -7,10 +7,12 @@ import { http, HttpResponse, type HttpHandler } from "msw";
 import type {
   ActivityDto,
   ClassDto,
+  ClassSummaryDto,
   CourseDto,
   EnrollmentDto,
   GroupDto,
   MemberDto,
+  MyGroupDto,
   TeacherDto,
 } from "@/lib/api/classroom/dto";
 import type { PublicUserDto } from "@/lib/api/identity/dto";
@@ -42,6 +44,28 @@ export function buildCourse(overrides: Partial<CourseDto> = {}): CourseDto {
   return { id: "course-1", code: "SE100", name: "Đồ án phần mềm", created_by_id: null, archived_at: null, ...overrides };
 }
 
+/** Tạo ClassSummaryDto từ ClassDto và CourseDto để dùng trong test endpoint tổng hợp giảng viên. */
+export function buildClassSummary(cls: ClassDto, course: CourseDto, overrides: Partial<ClassSummaryDto> = {}): ClassSummaryDto {
+  return {
+    class_id: cls.id,
+    code: cls.code,
+    name: cls.name,
+    term: cls.term,
+    status: cls.status,
+    grouping_phase: cls.grouping_phase,
+    group_min_size: cls.group_min_size,
+    group_max_size: cls.group_max_size,
+    course_summary: { id: course.id, code: course.code, name: course.name },
+    enrolled_active_count: 0,
+    active_group_count: 0,
+    students_without_team_count: 0,
+    groups_below_min_size_count: 0,
+    groups_without_project_count: 0,
+    group_ids: [],
+    ...overrides,
+  };
+}
+
 export function buildGroup(overrides: Partial<GroupDto> = {}): GroupDto {
   return {
     id: "group-1",
@@ -52,6 +76,26 @@ export function buildGroup(overrides: Partial<GroupDto> = {}): GroupDto {
     source_version: 1,
     created_at: "2026-09-02T00:00:00Z",
     updated_at: "2026-09-02T00:00:00Z",
+    ...overrides,
+  };
+}
+
+export function buildMyGroupDto(overrides: Partial<MyGroupDto> = {}): MyGroupDto {
+  return {
+    id: "group-1",
+    name: "Nhóm 1",
+    status: "ACTIVE",
+    member_count: 1,
+    leader_id: "user-1",
+    my_role: "MEMBER",
+    members: [buildMember()],
+    source_version: 1,
+    invite_expires_at: null,
+    is_recruiting: false,
+    recruitment_note: "",
+    needed_skills: null,
+    updated_at: "2026-09-02T00:00:00Z",
+    class_section: "class-1",
     ...overrides,
   };
 }
@@ -122,6 +166,12 @@ export interface ClassroomFixture {
   users?: PublicUserDto[];
   /** Lịch sử theo mã lớp hoặc mã nhóm. */
   activities?: Record<string, ActivityDto[]>;
+  /**
+   * Kết quả `GET /classes/:id/my-group/` per lớp.
+   * `null` = ghi danh nhưng chưa có nhóm; `"not-enrolled"` = 403 ENROLLMENT_REQUIRED.
+   * Lớp không có key → trả `null` mặc định.
+   */
+  myGroup?: Record<string, MyGroupDto | null | "not-enrolled">;
 }
 
 export function envelope<T>(data: T, extra: { status?: number; hasNext?: boolean; nextCursor?: string | null } = {}) {
@@ -156,12 +206,76 @@ export function envelopeError(status: number, code: string, message: string) {
 }
 
 export function classroomHandlers(fixture: ClassroomFixture): HttpHandler[] {
+  /** Tạo tóm tắt lớp từ dữ liệu fixture (nếu không có trường thì dùng mặc định 0). */
+  function summaryFrom(cls: ClassDto): ClassSummaryDto {
+    const course = fixture.courses.find((c) => c.id === cls.course);
+    const courseSummary = course
+      ? { id: course.id, code: course.code, name: course.name }
+      : { id: cls.course, code: cls.code, name: cls.name };
+    const enrollments = fixture.enrollments?.[cls.id] ?? [];
+    const groups = fixture.groups?.[cls.id] ?? [];
+    return {
+      class_id: cls.id,
+      code: cls.code,
+      name: cls.name,
+      term: cls.term,
+      status: cls.status,
+      grouping_phase: cls.grouping_phase,
+      group_min_size: cls.group_min_size,
+      group_max_size: cls.group_max_size,
+      course_summary: courseSummary,
+      enrolled_active_count: enrollments.filter((e) => e.status === "ACTIVE").length,
+      active_group_count: groups.filter((g) => g.status === "ACTIVE").length,
+      students_without_team_count: 0,
+      groups_below_min_size_count: 0,
+      groups_without_project_count: 0,
+      group_ids: groups.map((g) => g.id),
+    };
+  }
+
   return [
     http.get("/api/classroom/classes/", () => envelope(fixture.classes)),
     http.get("/api/classroom/courses/", () => envelope(fixture.courses)),
+    http.get("/api/classroom/teacher/classes/summary/", () =>
+      envelope(fixture.classes.map(summaryFrom))),
     http.get("/api/classroom/classes/:classId/", ({ params }) => {
       const found = fixture.classes.find((cls) => cls.id === params.classId);
       return found ? envelope(found) : envelopeError(404, "RESOURCE_NOT_FOUND", "Không tìm thấy lớp học.");
+    }),
+    http.get("/api/classroom/classes/:classId/my-group/", ({ params, request }) => {
+      const classId = String(params.classId);
+      const found = fixture.classes.find((cls) => cls.id === classId);
+      if (!found) return envelopeError(404, "RESOURCE_NOT_FOUND", "Không tìm thấy lớp học.");
+      const explicit = fixture.myGroup?.[classId];
+      if (explicit === "not-enrolled") {
+        return envelopeError(403, "ENROLLMENT_REQUIRED", "Bạn không có ghi danh đang hoạt động.");
+      }
+      if (explicit !== undefined) {
+        return envelope(explicit);
+      }
+      // Không khai báo: suy ra từ nhóm và thành viên của fixture theo người gọi (token `mock-access:<id>:...`).
+      const userId = request.headers.get("Authorization")?.split(":")[1];
+      for (const group of fixture.groups?.[classId] ?? []) {
+        const members = fixture.members?.[group.id] ?? [];
+        const mine = members.find((member) => member.user_id === userId && member.status === "ACTIVE");
+        if (mine) {
+          return envelope(
+            buildMyGroupDto({
+              id: group.id,
+              name: group.name,
+              status: group.status,
+              leader_id: members.find((member) => member.role === "LEADER")?.user_id ?? null,
+              source_version: group.source_version,
+              invite_expires_at: group.invite_expires_at,
+              class_section: classId,
+              my_role: mine.role,
+              member_count: members.length,
+              members,
+            }),
+          );
+        }
+      }
+      return envelope(null);
     }),
     http.get("/api/classroom/classes/:classId/teachers/", ({ params }) =>
       envelope(fixture.teachers?.[String(params.classId)] ?? [])),

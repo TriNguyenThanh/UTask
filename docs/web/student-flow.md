@@ -5,6 +5,33 @@ tối ưu hóa Student Flow (2026-10). Mỗi mục ghi nhãn theo bằng chứng
 khai** (có mã nguồn + kiểm thử), **Demo MSW** (chạy được với mock, chưa có
 backend), **Chưa triển khai** (nút bị vô hiệu hóa hoặc chưa có).
 
+
+## Phân quyền route sinh viên (C2.1)
+
+- **Đã triển khai**: `/courses` và `/courses/:courseId/team` được bọc bởi `RequireStudentSpace` —
+  tài khoản không có vai trò STUDENT nhận trang Forbidden thay vì dữ liệu trống.
+- **Đã triển khai**: `GET /api/classroom/classes/{id}/my-group/` thay thế hoàn toàn logic dò
+  nhóm cũ (vòng lặp `MAX_GROUPS_PROBED`). Kết quả:
+  - `200 data:null` → sinh viên chưa có nhóm.
+  - `200 data:{...}` → nhóm của sinh viên kèm `my_role`.
+  - `403 ENROLLMENT_REQUIRED` → lớp giảng dạy hoặc không ghi danh; lọc khỏi danh sách lớp học.
+  - `404` → lớp không tồn tại; ném lỗi lên router.
+- **Đã triển khai**: `loadCourseEnrollments` lọc lớp dạy bằng kết quả `"not-enrolled"`,
+  tốn 1 request mỗi lớp cho tới khi BE thêm bộ lọc (BE-01).
+- **Đã triển khai**: `loadCourseDetail` ném 404 khi người dùng không ghi danh vào lớp.
+- **Demo MSW**: Handler `/api/classroom/classes/:classId/my-group/` trong `createStudentFlowHandlers`
+  dùng graph quan hệ (`enrolledCoursesFor`, `assignmentFor`, `membersOfTeam`) để trả đúng
+  vai trò và danh sách thành viên theo tài khoản đang đăng nhập.
+
+## Bàn làm việc từ /me/ (C2.2)
+
+- **Đã triển khai**: `loadMyWorkOverview` nay gọi `GET /api/work/me/overview/` và
+  `GET /api/work/me/tasks/` song song thay vì fan-out theo từng dự án.
+- **Đã triển khai**: `useRealOverview` chỉ cần `isRealService("work")` (không cần Classroom thật);
+  danh sách môn học vẫn từ Classroom (thật hoặc MSW) để có semester và tên môn.
+- **Đã triển khai**: `summary.openPullRequests` đổi kiểu thành `number | null`; chế độ thật gán `null` (BE-10 pending).
+- **Đã triển khai**: `useRefetchingMutation`, `useJoinClass` và `useGroupMutation` invalidate cả `myWorkKeys.all` sau khi ghi thành công hoặc 409.
+- **Demo MSW**: Handler `/api/work/me/overview/` và `/api/work/me/tasks/` được thêm vào `workHandlers` (test fixture) để hỗ trợ test với `work` thật.
 ## Điều hướng
 
 - **Đã triển khai**: Task trên Bàn làm việc liên kết

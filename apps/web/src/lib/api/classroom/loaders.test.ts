@@ -1,24 +1,17 @@
 import { http } from "msw";
 import { describe, expect, it } from "vitest";
 
-import {
-  CLASS_CONCURRENCY,
-  loadCourseDetail,
-  loadCourseEnrollments,
-  loadMyGroup,
-  MAX_GROUPS_PROBED,
-} from "@/lib/api/classroom/loaders";
+import { loadCourseDetail, loadCourseEnrollments, loadMyGroup } from "@/lib/api/classroom/loaders";
 import { createApiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import { server } from "@/mocks/server";
 import {
   buildClass,
   buildCourse,
-  buildGroup,
   buildMember,
+  buildMyGroupDto,
   buildTeacher,
   classroomHandlers,
-  envelope,
   envelopeError,
 } from "@/test/classroomHandlers";
 
@@ -30,97 +23,83 @@ function user(id: string, display_name: string) {
 }
 
 describe("loadMyGroup", () => {
-  it("returns null when the class has no groups", async () => {
-    server.use(...classroomHandlers({ classes: [buildClass()], courses: [] }));
+  it("returns null when enrolled but no group (data: null)", async () => {
+    server.use(...classroomHandlers({ classes: [buildClass()], courses: [], myGroup: { "class-1": null } }));
     expect(await loadMyGroup(client, "class-1")).toBeNull();
   });
 
-  it("skips groups that answer 404 and returns the one the user belongs to", async () => {
-    server.use(
-      ...classroomHandlers({
-        classes: [buildClass()],
-        courses: [],
-        groups: { "class-1": [buildGroup({ id: "g1" }), buildGroup({ id: "g2", name: "Nhóm 2" })] },
-        members: { g2: [buildMember({ group_id: "g2" })] },
-      }),
-    );
-    const mine = await loadMyGroup(client, "class-1");
-    expect(mine?.group.id).toBe("g2");
-    expect(mine?.members).toHaveLength(1);
+  it("returns not-enrolled when API responds 403 ENROLLMENT_REQUIRED", async () => {
+    server.use(...classroomHandlers({ classes: [buildClass()], courses: [], myGroup: { "class-1": "not-enrolled" } }));
+    expect(await loadMyGroup(client, "class-1")).toBe("not-enrolled");
   });
 
-  it("propagates a non-404 failure instead of reporting no group", async () => {
+  it("maps the DTO to MyGroup using my_role and members", async () => {
+    const dto = buildMyGroupDto({
+      id: "g1",
+      name: "Nhóm A",
+      my_role: "LEADER",
+      members: [buildMember({ role: "LEADER" })],
+    });
+    server.use(...classroomHandlers({ classes: [buildClass()], courses: [], myGroup: { "class-1": dto } }));
+    const result = await loadMyGroup(client, "class-1");
+    expect(result).not.toBeNull();
+    expect(result).not.toBe("not-enrolled");
+    if (result && result !== "not-enrolled") {
+      expect(result.group.id).toBe("g1");
+      expect(result.group.name).toBe("Nhóm A");
+      expect(result.myRole).toBe("LEADER");
+      expect(result.members).toHaveLength(1);
+    }
+  });
+
+  it("propagates a non-403 failure without swallowing it", async () => {
     server.use(
-      http.get("/api/classroom/groups/:groupId/members/", () => envelopeError(500, "INTERNAL_ERROR", "Lỗi máy chủ.")),
-      ...classroomHandlers({ classes: [buildClass()], courses: [], groups: { "class-1": [buildGroup()] } }),
+      http.get("/api/classroom/classes/:classId/my-group/", () => envelopeError(500, "INTERNAL_ERROR", "Lỗi máy chủ.")),
+      ...classroomHandlers({ classes: [buildClass()], courses: [] }),
     );
     await expect(loadMyGroup(client, "class-1")).rejects.toBeInstanceOf(ApiError);
-  });
-
-  it("probes at most MAX_GROUPS_PROBED groups", async () => {
-    const groups = Array.from({ length: MAX_GROUPS_PROBED + 10 }, (_, index) => buildGroup({ id: `g${index}` }));
-    let probed = 0;
-    server.use(
-      http.get("/api/classroom/groups/:groupId/members/", () => {
-        probed += 1;
-        return envelopeError(404, "RESOURCE_NOT_FOUND", "Không tìm thấy nhóm học tập.");
-      }),
-      ...classroomHandlers({ classes: [buildClass()], courses: [], groups: { "class-1": groups } }),
-    );
-    expect(await loadMyGroup(client, "class-1")).toBeNull();
-    expect(probed).toBe(MAX_GROUPS_PROBED);
   });
 });
 
 describe("loadCourseEnrollments", () => {
-  it("maps each class with its membership", async () => {
+  it("maps each student class with its membership and filters out teacher classes", async () => {
     server.use(
       ...classroomHandlers({
-        classes: [buildClass({ id: "c1" }), buildClass({ id: "c2", name: "Lớp 2" })],
+        classes: [buildClass({ id: "c1" }), buildClass({ id: "c2", name: "Lớp 2" }), buildClass({ id: "c3", name: "Lớp dạy" })],
         courses: [buildCourse()],
-        groups: { c2: [buildGroup({ id: "g1", class_section: "c2" })] },
-        members: { g1: [buildMember({ user_id: ME, role: "LEADER" })] },
+        myGroup: {
+          "c1": null,
+          "c2": buildMyGroupDto({ id: "g2", name: "Nhóm 2", my_role: "LEADER", class_section: "c2" }),
+          "c3": "not-enrolled",
+        },
       }),
     );
     const result = await loadCourseEnrollments(client, ME);
-    expect(result.map((item) => item.membership.status)).toEqual(["none", "assigned"]);
-    expect(result[1].membership).toMatchObject({ role: "leader" });
+    // c3 is filtered out (teacher class)
+    expect(result.map((item) => item.courseId)).toEqual(["c1", "c2"]);
+    expect(result[0].membership.status).toBe("none");
+    expect(result[1].membership).toMatchObject({ status: "assigned", role: "leader" });
   });
 
-  it("probes several classes at once, never more than CLASS_CONCURRENCY, and keeps class order", async () => {
-    const ids = Array.from({ length: 8 }, (_, index) => `c${index + 1}`);
-    let inFlight = 0;
-    let peak = 0;
-    // Giữ các request `groups` cho tới khi đủ CLASS_CONCURRENCY request đang chờ; nếu loader
-    // chạy ít lớp hơn thế thì test treo, nếu nhiều hơn thì `peak` vượt.
-    let openGate: () => void = () => undefined;
-    const gate = new Promise<void>((resolve) => {
-      openGate = resolve;
-    });
-    server.use(
-      http.get("/api/classroom/classes/:classId/groups/", async ({ params }) => {
-        inFlight += 1;
-        peak = Math.max(peak, inFlight);
-        if (inFlight >= CLASS_CONCURRENCY) openGate();
-        await gate;
-        inFlight -= 1;
-        return envelope(params.classId === "c8" ? [buildGroup({ id: "g8", class_section: "c8" })] : []);
-      }),
-      ...classroomHandlers({
-        classes: ids.map((id) => buildClass({ id, name: id })),
-        courses: [buildCourse()],
-        members: { g8: [buildMember({ user_id: ME })] },
-      }),
-    );
-    const result = await loadCourseEnrollments(client, ME);
-    expect(result.map((item) => item.courseId)).toEqual(ids);
-    expect(result.map((item) => item.membership.status)).toEqual([...Array(7).fill("none"), "assigned"]);
-    expect(peak).toBe(CLASS_CONCURRENCY);
-  });
-
-  it("returns an empty list for a user with no classes", async () => {
+  it("returns an empty list for a user with no enrolled classes", async () => {
     server.use(...classroomHandlers({ classes: [], courses: [] }));
     expect(await loadCourseEnrollments(client, ME)).toEqual([]);
+  });
+
+  it("issues exactly one request per class (no group probing)", async () => {
+    let myGroupRequests = 0;
+    server.use(
+      http.get("/api/classroom/classes/:classId/my-group/", () => {
+        myGroupRequests += 1;
+        return new Response(JSON.stringify({ success: true, message: "OK", data: null, meta: null, error: null }), { headers: { "Content-Type": "application/json" } });
+      }),
+      ...classroomHandlers({
+        classes: [buildClass({ id: "c1" }), buildClass({ id: "c2" })],
+        courses: [buildCourse()],
+      }),
+    );
+    await loadCourseEnrollments(client, ME);
+    expect(myGroupRequests).toBe(2);
   });
 });
 
@@ -149,8 +128,19 @@ describe("loadCourseDetail", () => {
     expect((await loadCourseDetail(client, ME, "class-1")).instructorName).toBe("");
   });
 
-  it("rejects with the 404 for an unknown class", async () => {
+  it("rejects with 404 for an unknown class", async () => {
     server.use(...classroomHandlers({ classes: [], courses: [] }));
     await expect(loadCourseDetail(client, ME, "nope")).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("rejects with 404 when the user is not enrolled (teacher class)", async () => {
+    server.use(
+      ...classroomHandlers({
+        classes: [buildClass()],
+        courses: [buildCourse()],
+        myGroup: { "class-1": "not-enrolled" },
+      }),
+    );
+    await expect(loadCourseDetail(client, ME, "class-1")).rejects.toMatchObject({ status: 404 });
   });
 });
