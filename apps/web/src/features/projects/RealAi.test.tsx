@@ -37,8 +37,9 @@ function setup(
   ai: AiFixture,
   session: typeof leaderTestSession | typeof memberTestSession | typeof teacherTestSession = leaderTestSession,
   path = "/projects/project-1/board?issue=NEXUS-1",
+  services = "auth,classroom,work,ai",
 ) {
-  vi.stubEnv("VITE_REAL_SERVICES", "auth,classroom,work,ai");
+  vi.stubEnv("VITE_REAL_SERVICES", services);
   const calls: WorkCall[] = [];
   const aiCalls: AiCall[] = [];
   server.use(
@@ -272,5 +273,20 @@ describe("AI backlog generation", () => {
 
     expect(screen.getByText("Nhập mô tả dự án.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Tạo gợi ý" })).toBeDisabled();
+  });
+});
+
+describe("AI buttons when Work is real but AI is mocked", () => {
+  it("hides the decomposition button in the issue panel", async () => {
+    setup({}, TWO_SUBTASKS, leaderTestSession, undefined, "auth,classroom,work");
+    await screen.findByRole("heading", { name: "Thiết kế đăng nhập" }, { timeout: 5000 });
+    expect(screen.queryByRole("button", { name: OPEN })).not.toBeInTheDocument();
+  });
+
+  it("hides the backlog generation button", async () => {
+    setup({}, BACKLOG_ITEMS, leaderTestSession, BACKLOG, "auth,classroom,work");
+    await screen.findByText("Product Backlog", {}, { timeout: 5000 });
+    expect(screen.getByRole("button", { name: "Tạo Sprint" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "AI gợi ý backlog" })).not.toBeInTheDocument();
   });
 });

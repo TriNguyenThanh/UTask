@@ -11,6 +11,7 @@ import { useIssueParam } from "@/features/projects/hooks/useIssueParam";
 import type { ActivityLookup } from "@/features/projects/lib/activity";
 import { statusForGroup } from "@/features/projects/issueMeta";
 import { useProjectWorkspaceContext } from "@/features/projects/routes/ProjectWorkspaceLayout";
+import { isAiAvailable } from "@/lib/config/services";
 import {
   aiRequiresKey,
   canBreakdownTaskWithAI,
@@ -103,7 +104,7 @@ export function IssuePanelHost({
         real && canEditRealIssue && detail.data ? <SubtaskCreateForm parentId={detail.data.issue.id} /> : undefined
       }
       aiSlot={
-        real && canEditRealIssue && detail.data ? (
+        real && isAiAvailable() && canEditRealIssue && detail.data ? (
           <AiDecomposeButton
             taskId={detail.data.issue.id}
             description={detail.data.description}

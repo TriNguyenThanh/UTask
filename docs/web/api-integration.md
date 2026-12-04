@@ -19,11 +19,21 @@ VITE_API_BASE_URL=
 ```
 
 - `VITE_REAL_SERVICES` là danh sách phân cách bằng dấu phẩy
-  (`auth|classroom|work`). Service có trong danh sách không còn handler MSW; lỗi
-  của service thật **không bao giờ** rơi về mock.
+  (`auth|classroom|work|ai|notifications|integrations`). Service có trong danh
+  sách không còn handler MSW; lỗi của service thật **không bao giờ** rơi về
+  mock. Tên lạ hoặc tổ hợp sai làm ứng dụng báo lỗi ngay khi khởi động:
+  - bật bất kỳ service nào thì phải bật cả `auth`, vì token mock không được
+    service thật chấp nhận;
+  - `ai` thật phải đi cùng `work` thật. Nếu `work` thật mà `ai` vẫn mock thì mọi
+    nút AI bị ẩn, vì đề xuất giả sẽ ghi vào dữ liệu Work thật.
+- Dữ liệu demo nằm dưới `/api/work/api/v1`. `mocks/handlers.ts` chỉ nạp nhóm
+  route demo mà service tương ứng chưa thật: `/courses` và `/teacher/` theo
+  `classroom`; `/projects` và `/me/` theo `work`; `/notifications` theo
+  `notifications`; `/my-work` chỉ bị bỏ khi cả `work` và `classroom` thật.
 - Phần chưa có backend (GitHub, thông báo, Classroom…) vẫn do MSW trả. Cầu
   nối persona (`mocks/personaBridge.ts`) ánh xạ người dùng thật sang dữ liệu
-  demo để các màn đó còn hiển thị được.
+  demo để các màn đó còn hiển thị được. Trang Tích hợp GitHub hiện "chưa khả
+  dụng" khi `work` thật mà `integrations` chưa thật.
 - Dev server chuyển tiếp `/api` sang staging qua proxy cùng origin
   (`vite.config.ts`) vì CORS của staging không cho `http://localhost:5173`.
   Proxy bỏ `Origin`/`Referer` và ghi lại `Domain` của cookie; nếu không,

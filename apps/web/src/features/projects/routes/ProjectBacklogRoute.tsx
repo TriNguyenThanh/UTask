@@ -1,4 +1,4 @@
-import { isRealService } from "@/lib/config/services";
+import { isAiAvailable, isRealService } from "@/lib/config/services";
 import { RealWorkspaceBoundary } from "@/features/projects/components/RealWorkspaceBoundary";
 import {
   BookOpen,
@@ -708,7 +708,7 @@ function BacklogView({
           {real && realCanWrite && isLeader ? (
             <div className="mb-3 flex flex-wrap gap-2">
               <CreateSprintButton projectId={projectId} />
-              <AiBacklogButton projectId={projectId} />
+              {isAiAvailable() ? <AiBacklogButton projectId={projectId} /> : null}
             </div>
           ) : null}
 

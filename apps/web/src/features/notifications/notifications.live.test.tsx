@@ -21,7 +21,7 @@ function setup() {
   return { wrapper, queryClient };
 }
 beforeEach(() => {
-  vi.stubEnv("VITE_REAL_SERVICES", "notifications");
+  vi.stubEnv("VITE_REAL_SERVICES", "auth,notifications");
   auth.user = { ...studentTestSession.user, id: "first" };
   auth.accessToken = "first";
 });
