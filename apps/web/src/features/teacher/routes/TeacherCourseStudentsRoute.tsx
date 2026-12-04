@@ -14,6 +14,7 @@ import { useTeacherCourseContext } from "@/features/teacher/courseContext";
 import type { TeacherStudent } from "@/lib/api/teacherFlow";
 import { useTeacherStudents } from "@/lib/query/teacherFlowHooks";
 import { cn } from "@/lib/utils";
+import { InactiveEnrollmentsPanel } from "@/features/teacher/components/InactiveEnrollmentsPanel";
 
 type TeamFilter = "all" | "has-team" | "no-team";
 
@@ -236,6 +237,7 @@ export function Component() {
       {canExit ? (
         <StudentExitDialog classId={course.courseId} student={exiting} onClose={() => setExiting(null)} />
       ) : null}
+      {course.classroom ? <InactiveEnrollmentsPanel classId={course.courseId} canReactivate={course.classroom.status === "OPEN"} /> : null}
     </div>
   );
 }

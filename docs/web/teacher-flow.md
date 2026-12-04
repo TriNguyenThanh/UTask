@@ -1186,3 +1186,32 @@ Thêm:
 - `TeacherCourseOversightRoute`: xóa nhánh `WorkDataUnavailable`; tên hàm đổi thành `OversightContent`;
   `503 CLASSROOM_UNAVAILABLE` hiện "Chưa tải được dữ liệu lớp, vui lòng thử lại sau" + nút thử lại;
   Khi `classroom` thật mà `work` chưa cấu hình: hiện "Giám sát tiến độ chưa khả dụng vì Work service chưa được cấu hình."
+
+## 18. Vòng đời lập nhóm, ghi danh và lưu trữ nhóm
+
+**Đã triển khai frontend**: typecheck, 1.288 test toàn ứng dụng và build đã đạt.
+Đã smoke các thành phần vòng đời bằng MSW trên trang kiểm thử tách biệt; **Chưa xác minh**
+luồng đầu-cuối với backend thật (Docker chưa khả dụng trong WSL của phiên kiểm tra).
+Mục này thay thế các mô tả cũ rằng không thể mở lại giai đoạn lập nhóm.
+
+- Trong **Cài đặt lớp**, chốt nhóm mặc định không bỏ qua điều kiện. Nếu nhận
+  `409 GROUPING_PRECONDITIONS_UNMET`, giao diện hỏi lại trước khi gửi `force: true`;
+  lần gửi này dùng `Idempotency-Key` mới. Hủy hộp thoại không gửi lệnh thứ hai.
+- Lớp đang mở và đã chốt có nút **Mở lại lập nhóm**. Lệnh gửi phiên bản lớp đang
+  hiển thị và lý do đã bỏ khoảng trắng đầu/cuối, dài **1–500 ký tự**.
+- Tab **Sinh viên** giữ danh sách đang học riêng và tải thêm các ghi danh
+  `LEFT`/`REMOVED`. Nút **Khôi phục ghi danh** yêu cầu lý do; khôi phục không đưa
+  sinh viên trở lại nhóm cũ. Lớp không mở thì không cho khôi phục.
+- Tab **Nhóm** có nút **Lưu trữ nhóm** trên nhóm thật có phiên bản. Lệnh
+  `PATCH /groups/{id}/` gửi `status: ARCHIVED`, phiên bản nhóm và lý do.
+  Thành viên được giải phóng, yêu cầu gia nhập đang chờ bị hủy; lịch sử giữ lại.
+- Các lệnh dùng chung cơ chế làm mới dữ liệu lớp, khu giảng viên và My Work,
+  kể cả khi gặp xung đột phiên bản. Thông báo lỗi được chọn theo mã/trạng thái,
+  không hiển thị nguyên văn lỗi máy chủ.
+
+Mã: `lifecycleEndpoints.ts`, `classroomLifecycleHooks.ts`,
+`ClassStateCard`, `InactiveEnrollmentsPanel`, `GroupArchiveButton`.
+Kiểm thử bổ sung: `lifecycleEndpoints.test.ts`, `TeacherLifecycle.test.tsx`,
+`LifecycleReasonDialog.test.tsx`. Bộ mô phỏng có trạng thái dùng riêng trong test
+(`src/test/classroomLifecycleHandlers.ts`); không thay đổi kho dữ liệu demo khi
+ứng dụng đang gọi API thật.

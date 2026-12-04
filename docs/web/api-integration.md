@@ -291,9 +291,9 @@ nhóm, trang nhóm và thẻ lịch sử). **Chưa smoke trình duyệt** cho di
 một thành viên, chỉ định Leader, tạo nhóm và nhập quá 100 dòng (các luồng này có
 test giao diện với MSW và đã kiểm tra API thật ở trên).
 
-Chưa làm trong Phase 8: duyệt yêu cầu gia nhập chờ (B6), phân trang lịch sử
-quá 50 dòng, nút "Bỏ khỏi nhóm" riêng ngoài hộp điều chỉnh, ghi danh lại sinh
-viên đã bị loại (B12).
+Ghi chú lịch sử Phase 8: lúc đó chưa có duyệt yêu cầu gia nhập và khôi phục ghi danh.
+Hai luồng này được bổ sung ở mục Phase 3 bên dưới. Phân trang lịch sử quá 50 dòng
+vẫn ngoài phạm vi đợt bổ sung này.
 
 ## Work Project (Phase 9)
 
@@ -441,15 +441,15 @@ Giới hạn:
 | B2 | `CSRF_TRUSTED_ORIGINS`/`SECURE_PROXY_SSL_HEADER`; nếu không, refresh từ origin production có `Origin` sẽ bị 403 |
 | B3 | Xác nhận gửi email và định dạng link kích hoạt/đặt lại mật khẩu, `IDENTITY_FRONTEND_URL` |
 | B4 | Schema Classroom: khai báo enum trong OpenAPI; khóa của `profile` (`display_name, email, student_id, avatar_url`); cấu trúc `Activity.changes` (khóa `students[]`/`results[]` của import đã xác định từ mã nguồn và đã kiểm trên staging ở Phase 8, nhưng chưa có trong OpenAPI); khóa lạ trong một dòng import bị đánh dấu lỗi ở dòng đó (`VALIDATION_ERROR`) chứ không từ chối cả yêu cầu |
-| B5 | Thêm vào API: `Group.member_count`, `Group.leader_id`, `Class.enrolled_count`, `Class.grouped_count`, `Class.primary_teacher_id`, course `{id, code, name}` nhúng trong Class, và "nhóm của tôi" của lớp. Hiện sinh viên không biết số thành viên/trưởng nhóm của nhóm khác và phải dò từng nhóm; giảng viên phải tải thành viên của từng nhóm để biết sinh viên chưa có nhóm |
-| B6 | Tính năng UI chưa có API: đề tài, yêu cầu gia nhập chờ duyệt, hạn đăng ký nhóm, kỹ năng cần/trách nhiệm, giám sát của giảng viên (tín hiệu, quá hạn, hoạt động gần nhất, project của nhóm), tổng quan My Work, thông báo, GitHub |
+| B5 | Một phần: C2.1 đã nối `/my-group/`; Phase 3 dùng `/open-groups/` và `/unassigned-students/` thay việc dò nhóm. Lớp trong `ClassDto` vẫn không nhúng số lượng ghi danh/nhóm hay thông tin môn học; giảng viên lấy số liệu tổng hợp từ `/teacher/classes/summary/` |
+| B6 | Đề tài, yêu cầu gia nhập, kỹ năng/trách nhiệm đã có hợp đồng Classroom và được nối trong Phase 3 bên dưới. Hạn đăng ký nhóm vẫn chưa có trong `ClassDto`; không dùng danh sách khoảng trống cũ làm bằng chứng API hiện tại |
 | B7 | Khoảng trống Work: xem B14–B21 |
 | B8 | Ngữ nghĩa `preferences`; giá trị `refresh` trong body đăng nhập (frontend bỏ qua) |
 | B9 | Tra cứu người dùng theo email (Phase 7 buộc phải nhập UUID để thêm giảng viên đồng phụ trách) |
 | Mới | Đăng nhập email chưa xác minh trả `VALIDATION_ERROR` "E-mail is not verified." thay vì `ACCOUNT_PENDING_ACTIVATION`; đăng ký mật khẩu nhận mọi tên miền trong khi OAuth sinh viên yêu cầu `.edu.vn` |
 | Mới | `PATCH /users/me` chỉ trả một phần hồ sơ; hành vi xoay/phát hiện tái dùng refresh token khi nhiều tab chưa xác minh |
 | B11 | Giảng viên không đưa được Trưởng nhóm duy nhất của một nhóm ra khỏi nhóm hoặc lớp: `adjust-member` và `enrollments/{id}/exit/` trả 409 `LEADER_SUCCESSOR_REQUIRED`, mà người kế nhiệm phải là thành viên cùng nhóm (nếu không có thì 404). Hiện phải xếp thêm một người vào nhóm trước. Cần cho phép giải thể/bỏ nhóm một người hoặc cho nhóm không có Leader khi nó chỉ còn một người |
-| B12 | Sinh viên đã rời hoặc bị loại khỏi lớp không ghi danh lại được bằng thêm/nhập danh sách (`ENROLLMENT_INACTIVE`); chưa có API khôi phục ghi danh. Giảng viên bấm "Loại khỏi lớp" nhầm thì không hoàn tác được trên giao diện |
+| B12 | Đã có `POST /classes/{id}/enrollments/{eid}/reactivate/` kèm lý do để khôi phục ghi danh; không khôi phục tư cách thành viên nhóm cũ. Giao diện bổ sung ở Phase 3 bên dưới |
 | B13 | Lịch sử lớp/nhóm chỉ lấy trang đầu (50 dòng mới nhất); chưa có cách lọc theo loại sự kiện hay người làm. `Activity.changes` (B4f) chưa có hợp đồng nên giao diện chỉ hiện việc gì, ai, lúc nào |
 | B14 | Work không có API cấu hình AI key (BYOK) → tab Cài đặt ở chế độ thật không nối được |
 | B15 | `Project` thiếu tên môn/lớp/nhóm và tóm tắt sprint/tiến độ; đề nghị nhúng `class {code,name}`, `group {name}`, `active_sprint {name,end_date,done_points,total_points}` để bỏ N+1 (danh sách dự án hiện gọi thêm `getClass`, `listClassGroups`, `members` cho từng dự án) |
@@ -486,21 +486,19 @@ Smoke trình duyệt thật (Chrome qua relay, staging, `VITE_REAL_SERVICES=auth
   khi mở hộp thoại), chốt lập nhóm, đóng/lưu trữ lớp, thêm giảng viên, chỉnh
   nhóm, lịch sử, `VERSION_CONFLICT`, nhập trên 100 dòng.
 
-Hiệu năng danh sách lớp của sinh viên: API không có "nhóm của tôi" (B5) nên
-`loadCourseEnrollments` dò `groups/` rồi `members/` của từng lớp. Mỗi request
-trên staging mất khoảng 330 ms. Các lớp được dò song song tối đa
-`CLASS_CONCURRENCY` (3) lớp; trang `/courses` với 4 lớp tải xong sau khoảng
-4,5 giây thay vì 6,8 giây (đo trên Chrome qua relay, gồm cả `refresh` và
-`users/me`). Phần còn lại là chuỗi request nối tiếp; chỉ hết hẳn khi backend
-thêm `my_group` hoặc `member_count` (B5). Chưa smoke trình duyệt cho refresh
-khi 401 hoặc hết hạn 15 phút.
+Số đo lịch sử trước C2.1: khi chưa dùng `/my-group/`, danh sách lớp dò `groups/` rồi
+`members/` theo lô tối đa 3 lớp; 4 lớp từng tải trong khoảng 4,5 giây trên staging.
+C2.1 đã thay đường dò đó bằng một request `/my-group/` cho mỗi lớp. Phase 3 bổ sung
+`my-join-requests/?status=PENDING` riêng cho lớp chưa có nhóm để thể hiện đúng yêu
+cầu đang chờ duyệt. Các số đo cũ không mô tả hiệu năng của loader hiện tại.
+Chưa smoke trình duyệt cho refresh khi 401 hoặc hết hạn 15 phút.
 
 ## Phase 2: Classroom, My Work, giám sát, quản trị và nhập XLSX
 
 - **Nhóm của sinh viên:** `GET /api/classroom/classes/{id}/my-group/`. `403 ENROLLMENT_REQUIRED` nghĩa là
   không học lớp đó (lớp bị bỏ khỏi `/courses`); `200` với `data: null` là đã ghi danh nhưng chưa có nhóm.
-  Mỗi lớp tốn một request cho đến khi backend có bộ lọc "lớp tôi đang học". `/courses` và trang nhóm chỉ
-  dành cho tài khoản sinh viên (`RequireStudentSpace`).
+  Mỗi lớp tốn một request nhóm; lớp chưa có nhóm gọi thêm danh sách yêu cầu chờ duyệt.
+  `/courses` và trang nhóm chỉ dành cho tài khoản sinh viên (`RequireStudentSpace`).
 - **My Work (`work` thật):** `GET /api/work/me/overview/` và `GET /api/work/me/tasks/`
   (`include_completed=false`, `page_size=100`, lấy mọi trang). Số Pull Request mở là `null` nên ô chỉ số bị ẩn.
   Ghi thành công ở Work, Classroom hoặc giảng viên làm mất hiệu lực dữ liệu My Work.
@@ -515,3 +513,34 @@ khi 401 hoặc hết hạn 15 phút.
   chỉ có `SYSTEM_ADMIN` vào thẳng `/admin/users`. Handler MSW nạp khi `auth` không thật.
 - **Nhập sinh viên:** nhận `.xlsx` (SheetJS 0.20.3 từ CDN chính thức, nạp khi cần), dùng chung bước kiểm tra
   dòng với CSV; sau khi nhập hiện tóm tắt theo `account_result` và `account_status`.
+
+## Phase 3: Thành lập nhóm, đề tài và vòng đời lớp
+
+Các luồng mới dùng hợp đồng `contracts/api/classroom-service.yaml`, không thay đổi backend.
+Giao diện thật chỉ bật khi `classroom` nằm trong `VITE_REAL_SERVICES`; bản demo hiện có giữ nguyên.
+
+**Đã triển khai frontend**: typecheck, `pnpm test --maxWorkers=3` (112 file, 1.288 test)
+và `pnpm build` đã đạt. Smoke trình duyệt với fixture đã kiểm tra gửi/hủy/duyệt yêu cầu,
+lưu tuyển thành viên/hồ sơ, soạn/nộp/xét duyệt đề tài, chốt/mở lại nhóm, khôi phục ghi danh
+và lưu trữ nhóm. Đây là kiểm tra thành phần với MSW, không phải nghiệm thu backend thật;
+luồng đầu-cuối với backend hiện **Chưa xác minh**.
+
+- **Tìm nhóm:** `GET /classes/{id}/open-groups/` hỗ trợ tìm theo tên và kỹ năng;
+  `GET /classes/{id}/unassigned-students/` hiển thị bạn học chưa có nhóm.
+- **Gia nhập:** gửi, hủy và duyệt/từ chối yêu cầu qua `join-requests/`.
+  Trạng thái chờ duyệt của sinh viên lấy từ `my-join-requests/?status=PENDING`,
+  không được coi là thành viên đã xác nhận.
+- **Tuyển và hồ sơ:** trưởng nhóm sửa thông tin tuyển; mỗi thành viên sửa kỹ năng
+  (tối đa 10 mục, mỗi mục 50 ký tự) và trách nhiệm (200 ký tự) qua `members/me/`.
+- **Đề tài:** `GET/PUT /groups/{id}/topic/` đọc/lưu bản nháp; chưa có đề tài trả
+  `data: null`. Trưởng nhóm nộp qua `submit/`; giảng viên duyệt, yêu cầu sửa hoặc
+  từ chối qua `review/`. Các lệnh dùng phiên bản đang hiển thị, không ghi đè khi xung đột.
+- **Vòng đời lớp:** sau `GROUPING_PRECONDITIONS_UNMET`, giảng viên xác nhận trước
+  khi chốt nhóm với `force: true` và khóa chống trùng mới. Mở lại chia nhóm, khôi phục
+  ghi danh và lưu trữ nhóm đều yêu cầu lý do. Khôi phục ghi danh không tự đưa sinh viên
+  về nhóm cũ.
+- **Cache và lỗi:** dùng lại cơ chế làm mới Classroom, My Work và dữ liệu giảng viên
+  sau lệnh thành công hoặc xung đột. `VERSION_CONFLICT`, `CLASS_NOT_OPEN` và
+  `SOLE_LEADER_DISSOLVE_REQUIRED` có thông báo nghiệp vụ riêng, không hiện lỗi nội bộ.
+- **MSW:** mô phỏng hợp đồng mới bằng fixture trạng thái trong test; không thêm kho dữ
+  liệu demo tách rời hoặc để API thật lỗi rồi quay về dữ liệu giả.

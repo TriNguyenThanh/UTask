@@ -231,14 +231,13 @@ describe("real class settings", () => {
     expect(seen[0].body).toEqual({ version: 1, enabled: false });
   });
 
-  it("locks grouping only after an irreversible-action confirmation", async () => {
+  it("locks grouping only after confirmation", async () => {
     const seen = record("post", "/api/classroom/classes/class-1/lock-grouping/", () => envelope(buildClass({ version: 2, grouping_phase: "LOCKED" })));
     setup("/teacher/courses/class-1/settings");
     const user = userEvent.setup();
     const page = await main();
     await user.click(await page.findByRole("button", { name: "Chốt lập nhóm" }));
     const dialog = within(await screen.findByRole("dialog"));
-    expect(dialog.getByText(/không có cách mở lại/)).toBeInTheDocument();
     expect(seen).toHaveLength(0);
     await user.click(dialog.getByRole("button", { name: "Chốt lập nhóm" }));
     await waitFor(() => expect(seen).toHaveLength(1));

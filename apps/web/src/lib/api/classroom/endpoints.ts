@@ -326,11 +326,11 @@ export async function issueClassJoinCode(
   return data;
 }
 
-/** Chốt giai đoạn lập nhóm; không có API mở lại. */
-export async function lockGrouping(client: ApiClient, classId: string, input: { version: number } & CommandOptions) {
+/** Chốt giai đoạn lập nhóm; `force` chỉ gửi sau khi giảng viên xác nhận bỏ qua điều kiện. */
+export async function lockGrouping(client: ApiClient, classId: string, input: { version: number; force?: boolean } & CommandOptions) {
   const { data } = await client.requestEnvelope<ClassDto>(
     `${ROOT}/classes/${encodeURIComponent(classId)}/lock-grouping/`,
-    { method: "POST", body: { version: input.version }, idempotencyKey: input.idempotencyKey },
+    { method: "POST", body: { version: input.version, ...(input.force === undefined ? {} : { force: input.force }) }, idempotencyKey: input.idempotencyKey },
   );
   return data;
 }
