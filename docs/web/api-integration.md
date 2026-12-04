@@ -449,11 +449,11 @@ Mã giữ theo từng cờ. Phần GitHub chỉ bật khi `VITE_REAL_SERVICES` c
 | Gợi ý AI hàng loạt (C5.10) | Chưa làm: AI không trả `local_id`, `ai_revision`, `context_version` dạng số nên không áp dụng hàng loạt được (B31/BE-07) | Chưa triển khai (chờ backend) |
 | Trợ năng | Quét axe trên các trang chính chạy như test (`src/a11y`); không phủ độ tương phản màu và bố cục theo khung nhìn thật | Một phần |
 | ESLint | `pnpm lint` chạy ESLint (typescript-eslint, react-hooks); `pnpm typecheck` vẫn là `tsc --noEmit` | Đã triển khai |
-| Luồng người dùng | `src/app/UserJourneys.test.tsx`: Student, Teacher, Admin và trường hợp tắt mock, chạy trong jsdom với API giả. Chưa phải E2E trình duyệt trên Docker | Một phần |
+| Luồng người dùng | `src/app/UserJourneys.test.tsx`: Student, Teacher, Admin và đăng nhập sai, chạy trong jsdom với API giả. Chưa có trường hợp tắt mock (cờ `VITE_ENABLE_MOCKS` chỉ chi phối thao tác kéo thả demo) và chưa phải E2E trình duyệt trên Docker | Một phần |
 
 Giới hạn và điều kiện cấu hình:
 
-- Board chỉ chứa task của Sprint đang chạy, nên mã issue ngoài Sprint hiện "không tìm thấy" trên Board (Backlog vẫn thấy); `updatedAt` của issue trên Board là chuỗi rỗng vì endpoint kanban không trả.
+- Board chỉ chứa task của Sprint đang chạy, nên mã issue ngoài Sprint hiện "không tìm thấy" trên Board (Backlog vẫn thấy); `updatedAt` của issue trên Board là chuỗi rỗng vì endpoint kanban không trả. Liên kết `?issue=` tới task ngoài Sprint đang chạy (từ My Work, thông báo) được chuyển sang Backlog.
 - `INTEGRATION_GITHUB_REDIRECT_URI` phải trỏ tới `<origin web>/settings/integrations/github/callback`; URL thiết lập (setup URL) của GitHub App cũng dùng đường dẫn này để nhận `installation_id`.
 - Giả định chưa kiểm với backend thật: `expected_connection_generation` lấy từ `connection_generation` của repository (không phải `command_generation`); chưa có Integration staging để xác nhận.
 - Tab Code, tài khoản GitHub và chọn repository vẫn cần Integration chạy thật mới dùng được; cờ `integrations` mặc định tắt.

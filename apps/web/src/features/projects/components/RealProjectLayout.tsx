@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Breadcrumbs } from "@/components/navigation/Breadcrumbs";
 import { segmentedTabClass, segmentedTabsListClass } from "@/components/navigation/segmentedTabs";
 import { ApiError } from "@/lib/api/errors";
+import { isRealService } from "@/lib/config/services";
 import type { WorkProjectShell } from "@/lib/api/work/adapters";
 import { useWorkProject } from "@/lib/query/workHooks";
 
@@ -68,12 +69,19 @@ export function RealProjectLayout() {
   return <RealProjectLayoutInner projectId={projectId} shell={query.data} />;
 }
 
-/** Các tab đã nối API Work; Mã nguồn và Cài đặt thêm vào khi tích hợp xong. */
-const REAL_TABS = [
-  { id: "backlog", label: "Backlog" },
-  { id: "board", label: "Bảng công việc" },
-  { id: "info", label: "Thông tin" },
-] as const;
+/**
+ * Các tab đã nối API Work. Mã nguồn cần Integration thật; Cài đặt chỉ dành cho Leader
+ * (khớp với `RequireProjectManagePermission`).
+ */
+function realTabs(canManage: boolean) {
+  return [
+    { id: "backlog", label: "Backlog" },
+    { id: "board", label: "Bảng công việc" },
+    { id: "info", label: "Thông tin" },
+    ...(isRealService("integrations") ? [{ id: "code", label: "Mã nguồn" }] : []),
+    ...(canManage ? [{ id: "settings", label: "Cài đặt" }] : []),
+  ];
+}
 
 function RealProjectLayoutInner({
   projectId,
@@ -131,7 +139,7 @@ function RealProjectLayoutInner({
             aria-label="Project navigation"
             className={`${segmentedTabsListClass} my-3`}
           >
-            {REAL_TABS.map((tab) => {
+            {realTabs(shell.canEdit).map((tab) => {
               const to = `/projects/${projectId}/${tab.id}`;
               const isActive = pathname === to;
               return (

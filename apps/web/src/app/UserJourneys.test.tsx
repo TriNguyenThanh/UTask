@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { renderAppRoutes } from "@/test/render";
 
@@ -43,14 +43,5 @@ describe("user journeys through the whole app (mock API)", () => {
   it("shows a plain Vietnamese message when the account is rejected", async () => {
     await signIn("leader@utask.test", "wrong-password");
     expect(await screen.findByText("Email hoặc mật khẩu không đúng.")).toBeInTheDocument();
-  });
-});
-
-describe("user journeys with the mock layer off", () => {
-  it("sends the visitor to the sign-in page and keeps protected data out of reach", async () => {
-    vi.stubEnv("VITE_ENABLE_MOCKS", "false");
-    const { router } = renderAppRoutes("/projects", null);
-    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
-    expect(within(document.body).queryByText("leader@utask.test")).not.toBeInTheDocument();
   });
 });

@@ -29,7 +29,7 @@ export async function startGitHubConsent(client: ApiClient): Promise<GitHubConse
   const { data } = await client.requestEnvelope<GitHubConsentStartDto>(`${INTEGRATION_ROOT}/authorizations/start`, {
     method: "POST",
   });
-  if (!data.authorization_url.startsWith("https://github.com/")) {
+  if (!/^https:\/\/github\.com\/login\/oauth\/authorize\?/.test(data.authorization_url)) {
     throw new ApiError({ status: 503, message: "Địa chỉ kết nối GitHub không hợp lệ." });
   }
   return data;

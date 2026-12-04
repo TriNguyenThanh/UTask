@@ -4,7 +4,7 @@ import { useRealProjectContext } from "@/features/projects/components/RealProjec
 import { useRealIssueDetail, type IssueDetailState } from "@/features/projects/hooks/useRealIssueDetail";
 import { Plus, Zap } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 
 import { DisabledAction } from "@/components/feedback/DisabledAction";
 import { EmptyState } from "@/components/feedback/EmptyState";
@@ -380,8 +380,13 @@ function DemoBoard() {
 function RealBoardContent() {
   const { projectId, workspace } = useProjectWorkspaceContext();
   const { shell } = useRealProjectContext();
-  const detail = useRealIssueDetail(workspace, shell, useIssueParam().issueKey);
+  const { issueKey } = useIssueParam();
+  const detail = useRealIssueDetail(workspace, shell, issueKey);
   const realTools = useRealIssueTools(projectId, workspace.states, "board");
+  // Bảng chỉ có task của Sprint đang chạy; liên kết tới task khác mở ở Backlog, nơi có đủ task.
+  if (issueKey !== null && !workspace.issues.some((issue) => issue.key === issueKey)) {
+    return <Navigate to={`/projects/${encodeURIComponent(projectId)}/backlog?issue=${encodeURIComponent(issueKey)}`} replace />;
+  }
   return <BoardView detail={detail} real realTools={realTools} />;
 }
 

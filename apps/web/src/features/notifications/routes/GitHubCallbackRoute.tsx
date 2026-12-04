@@ -68,6 +68,8 @@ function GitHubCallback() {
       {
         onSuccess: () => {
           toast.success("Đã kết nối tài khoản GitHub");
+          // Xóa đường dẫn quay lại còn sót từ lần cài ứng dụng bỏ dở.
+          takeGitHubReturnPath(SETTINGS_PATH);
           navigate(SETTINGS_PATH, { replace: true });
         },
       },

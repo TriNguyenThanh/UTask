@@ -9,7 +9,7 @@ import type { GitHubIntegrationState } from "@/features/notifications/types";
  */
 export function toGitHubIntegrationState(account: GitHubAccountDto): GitHubIntegrationState {
   const linked = account.status === "LINKED" && account.github_username !== null;
-  const reauth = linked && account.authorization_status === "REAUTH_REQUIRED";
+  const reauth = linked && account.authorization_status !== "ACTIVE";
   return {
     status: !linked ? "disconnected" : reauth ? "token-expired" : "connected",
     username: linked ? account.github_username : null,

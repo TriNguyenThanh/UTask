@@ -4,7 +4,8 @@ import { useState } from "react";
 import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { collabWriteErrorMessage } from "@/features/projects/lib/moveErrors";
+import { githubErrorMessage } from "@/features/notifications/lib/githubAccount";
+import { ApiError } from "@/lib/api/errors";
 import { newIdempotencyKey } from "@/lib/api/idempotency";
 import type { GitHubLinkDto } from "@/lib/api/work/dto";
 import { useConfirmGitHubLink, useDeleteGitHubLink, useTaskGitHubLinks } from "@/lib/query/workGithubHooks";
@@ -14,6 +15,14 @@ const KIND = {
   COMMIT: { label: "Commit", Icon: GitCommitHorizontal },
   PULL_REQUEST: { label: "Pull Request", Icon: GitPullRequest },
 } as const;
+
+/** Lý do server nêu rõ khi từ chối nội dung; các lỗi khác dùng lời giải thích chung về GitHub. */
+function linkErrorMessage(failure: unknown): string {
+  if (failure instanceof ApiError && (failure.code === "VALIDATION_ERROR" || failure.code === "INVALID_OPERATION") && failure.message) {
+    return failure.message;
+  }
+  return githubErrorMessage(failure);
+}
 
 function linkLabel(link: GitHubLinkDto): string {
   return link.github_title ?? link.github_ref_id;
@@ -55,7 +64,7 @@ export function RealGitLinks({ taskId, canWrite }: Readonly<{ taskId: string; ca
 
   return (
     <div className="space-y-2">
-      {failure ? <p className="text-xs text-destructive" role="alert">{collabWriteErrorMessage(failure)}</p> : null}
+      {failure ? <p className="text-xs text-destructive" role="alert">{linkErrorMessage(failure)}</p> : null}
       <ul className="space-y-1.5" aria-label="Liên kết GitHub">
         {query.data.map((link) => {
           const pending = link.confirmation_status === "PENDING";

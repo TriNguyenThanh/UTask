@@ -97,6 +97,8 @@ export function useRealIssueWrites(projectId: string, source: "board" | "backlog
   const queryClient = useQueryClient();
   const userId = useUserId();
   const workspaceKey = source === "board" ? workKeys.board(userId, projectId) : workKeys.workspace(userId, projectId);
+  // Màn còn lại giữ cache riêng; phải đánh dấu cũ để không hiện vị trí và `version` trước khi ghi.
+  const siblingKey = source === "board" ? workKeys.workspace(userId, projectId) : workKeys.board(userId, projectId);
 
   const onError = (error: unknown, snapshot: Snapshot | undefined) => {
     if (snapshot) queryClient.setQueryData(workspaceKey, snapshot.workspace);
@@ -143,7 +145,10 @@ export function useRealIssueWrites(projectId: string, source: "board" | "backlog
       }
       // Tổng điểm của sprint, tiến độ và burndown đều đổi khi phạm vi đổi.
       if (intent.sprintId !== undefined) void queryClient.invalidateQueries({ queryKey: workKeys.all });
-      else void queryClient.invalidateQueries({ queryKey: workKeys.task(userId, issue.id), exact: true });
+      else {
+        void queryClient.invalidateQueries({ queryKey: workKeys.task(userId, issue.id), exact: true });
+        void queryClient.invalidateQueries({ queryKey: siblingKey, exact: true });
+      }
       // My Work overview đổi theo khi task đổi sprint hoặc state.
       void queryClient.invalidateQueries({ queryKey: myWorkKeys.all });
     },
@@ -168,6 +173,7 @@ export function useRealIssueWrites(projectId: string, source: "board" | "backlog
         current ? applyServerVersion(current, issue.key, task.version) : current,
       );
       void queryClient.invalidateQueries({ queryKey: workKeys.task(userId, issue.id), exact: true });
+      void queryClient.invalidateQueries({ queryKey: siblingKey, exact: true });
       void queryClient.invalidateQueries({ queryKey: myWorkKeys.all });
     },
     onError: (error, _command, snapshot) => onError(error, snapshot),
