@@ -17,10 +17,13 @@ import { useWorkspaceReal } from "@/lib/query/workHooks";
  * Tải workspace (states, epics, tasks, sprints) của Work thật rồi cấp cùng context
  * mà Board/Backlog của demo đang đọc, nên hai màn hình dùng chung một giao diện.
  */
-export function RealWorkspaceBoundary({ children }: Readonly<{ children: ReactNode }>) {
+export function RealWorkspaceBoundary({
+  children,
+  source = "backlog",
+}: Readonly<{ children: ReactNode; source?: "board" | "backlog" }>) {
   const { projectId, shell } = useRealProjectContext();
   const { pathname } = useLocation();
-  const query = useWorkspaceReal(shell);
+  const query = useWorkspaceReal(shell, source);
   const workspace = query.data;
   const active = useMemo(() => shell.members.filter((member) => member.status === "ACTIVE"), [shell.members]);
   const namesQuery = useUserNames(active.filter((m) => !m.display_name).map((m) => m.user_id));

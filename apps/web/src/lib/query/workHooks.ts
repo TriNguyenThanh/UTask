@@ -4,7 +4,13 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { isConflict } from "@/features/courses/lib/groupErrors";
 import { useApiClient } from "@/lib/api/ApiClientProvider";
 import type { WorkProjectShell } from "@/lib/api/work/adapters";
-import { loadGroupProjects, loadProjectCards, loadProjectShell, loadWorkspace } from "@/lib/api/work/loaders";
+import {
+  loadBoardWorkspace,
+  loadGroupProjects,
+  loadProjectCards,
+  loadProjectShell,
+  loadWorkspace,
+} from "@/lib/api/work/loaders";
 import {
   createProject,
   getProject,
@@ -22,6 +28,7 @@ export const workKeys = {
   project: (userId: string, projectId: string) => ["work", userId, "project", projectId] as const,
   groupProjects: (userId: string) => ["work", userId, "group-projects"] as const,
   workspace: (userId: string, projectId: string) => ["work", userId, "workspace", projectId] as const,
+  board: (userId: string, projectId: string) => ["work", userId, "board", projectId] as const,
   projectRecord: (userId: string, projectId: string) => ["work", userId, "project-record", projectId] as const,
   task: (userId: string, taskId: string) => ["work", userId, "task", taskId] as const,
 };
@@ -71,13 +78,17 @@ export function useGroupProjects() {
   });
 }
 
-/** Board/Backlog: states, epics, tasks, sprints ghép thành `ProjectWorkspace`. */
-export function useWorkspaceReal(shell: WorkProjectShell) {
+/**
+ * Backlog: states, epics, tasks, sprints ghép thành `ProjectWorkspace`. Board chỉ cần Sprint đang
+ * chạy nên đọc `kanban` một lần (`source: "board"`), khóa cache riêng.
+ */
+export function useWorkspaceReal(shell: WorkProjectShell, source: "board" | "backlog" = "backlog") {
   const client = useApiClient();
   const userId = useUserId();
   return useQuery({
-    queryKey: workKeys.workspace(userId, shell.project.id),
-    queryFn: () => loadWorkspace(client, userId, shell),
+    queryKey: source === "board" ? workKeys.board(userId, shell.project.id) : workKeys.workspace(userId, shell.project.id),
+    queryFn: () =>
+      source === "board" ? loadBoardWorkspace(client, userId, shell) : loadWorkspace(client, userId, shell),
   });
 }
 

@@ -169,7 +169,7 @@ function BoardToolbar({
         <IssueFilterBar
           issues={issues}
           filters={filters}
-          flags={BOARD_FLAGS.filter((flag) => (showMine || flag !== "mine") && !(flag === "pr" && isRealService("work")))}
+          flags={BOARD_FLAGS.filter((flag) => showMine || flag !== "mine")}
           onChange={onFiltersChange}
           onToggleFlag={onToggleFlag}
           onClear={onClear}
@@ -381,13 +381,13 @@ function RealBoardContent() {
   const { projectId, workspace } = useProjectWorkspaceContext();
   const { shell } = useRealProjectContext();
   const detail = useRealIssueDetail(workspace, shell, useIssueParam().issueKey);
-  const realTools = useRealIssueTools(projectId, workspace.states);
+  const realTools = useRealIssueTools(projectId, workspace.states, "board");
   return <BoardView detail={detail} real realTools={realTools} />;
 }
 
 function RealBoard() {
   return (
-    <RealWorkspaceBoundary>
+    <RealWorkspaceBoundary source="board">
       <RealBoardContent />
     </RealWorkspaceBoundary>
   );

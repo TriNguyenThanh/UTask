@@ -92,11 +92,11 @@ async function moveToSprint(
  * Lạc quan: sửa cache trước, hoàn tác khi lỗi. Thành công thì ghi `version` và `sort_order` thật của
  * server, không tải lại cả workspace (tải workspace tốn nhiều lời gọi).
  */
-export function useRealIssueWrites(projectId: string): IssueWrites {
+export function useRealIssueWrites(projectId: string, source: "board" | "backlog" = "backlog"): IssueWrites {
   const client = useApiClient();
   const queryClient = useQueryClient();
   const userId = useUserId();
-  const workspaceKey = workKeys.workspace(userId, projectId);
+  const workspaceKey = source === "board" ? workKeys.board(userId, projectId) : workKeys.workspace(userId, projectId);
 
   const onError = (error: unknown, snapshot: Snapshot | undefined) => {
     if (snapshot) queryClient.setQueryData(workspaceKey, snapshot.workspace);

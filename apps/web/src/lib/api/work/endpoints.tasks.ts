@@ -1,6 +1,8 @@
 import type { ApiClient } from "@/lib/api/client";
 import { collectAllPages } from "@/lib/api/pagination";
 import type {
+  BoardColumnDto,
+  BoardDto,
   EpicDto,
   EpicStatusDto,
   LabelDto,
@@ -329,6 +331,33 @@ export async function deleteLabel(client: ApiClient, projectId: string, labelId:
   const { data } = await client.requestEnvelope<{ deleted_label_id: string }>(
     `${labels(projectId)}${encodeURIComponent(labelId)}/`,
     { method: "DELETE" },
+  );
+  return data;
+}
+
+export interface KanbanOptions {
+  sprintId: string;
+  limitPerColumn?: number;
+}
+
+/** Board một lời gọi: mỗi cột kèm trang đầu của thẻ. Không lấy subtask (Board chỉ hiện task gốc). */
+export async function getKanban(client: ApiClient, projectId: string, options: KanbanOptions) {
+  const search = new URLSearchParams({ sprint_id: options.sprintId, include_subtasks: "false" });
+  if (options.limitPerColumn) search.set("limit_per_column", String(options.limitPerColumn));
+  const { data } = await client.requestEnvelope<BoardDto>(`${ROOT}${project(projectId)}/kanban/?${search.toString()}`);
+  return data;
+}
+
+/** Trang kế tiếp của một cột khi `has_more`. */
+export async function getKanbanColumnPage(
+  client: ApiClient,
+  projectId: string,
+  stateId: string,
+  options: { sprintId: string; cursor: string },
+) {
+  const search = new URLSearchParams({ sprint_id: options.sprintId, include_subtasks: "false", cursor: options.cursor });
+  const { data } = await client.requestEnvelope<BoardColumnDto>(
+    `${ROOT}${project(projectId)}/kanban/states/${encodeURIComponent(stateId)}/tasks/?${search.toString()}`,
   );
   return data;
 }

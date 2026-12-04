@@ -169,11 +169,37 @@ describe("Real Board — /projects/:id/board", () => {
     expect(link).toHaveAttribute("target", "_blank");
   });
 
-  it("does not offer the Pull Request filter, which Work cannot answer yet", async () => {
-    setup("/projects/project-1/board", WORKSPACE);
+  it("reads the board with one kanban request for the active sprint instead of listing every task", async () => {
+    const { calls } = setup("/projects/project-1/board", WORKSPACE);
     await screen.findByText("Thiết kế đăng nhập", undefined, { timeout: 5000 });
-    expect(screen.getByRole("button", { name: "Chỉ lỗi (Bugs)" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Có Pull Request" })).not.toBeInTheDocument();
+    const kanban = calls.filter((call) => call.path.startsWith("/kanban/"));
+    expect(kanban).toHaveLength(1);
+    expect(kanban[0].path).toContain("sprint_id=s1");
+    expect(kanban[0].path).toContain("include_subtasks=false");
+    expect(screen.queryByText("Việc ngoài sprint")).not.toBeInTheDocument();
+  });
+
+  it("loads the rest of a column that has more cards than one page", async () => {
+    const many = ["a", "b", "c"].map((id, index) =>
+      buildTask({ id: `m${id}`, code: `NEXUS-${10 + index}`, title: `Thẻ ${id}`, state_id: "state-todo", sort_order: 100 + index }),
+    );
+    const { calls } = setup("/projects/project-1/board", {
+      ...WORKSPACE,
+      tasks: [...many],
+      sprintTasks: { s1: many.map((task) => task.id) },
+      kanbanPageSize: 1,
+    });
+    expect(await screen.findByText("Thẻ c", undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(calls.some((call) => call.path.startsWith("/kanban/states/state-todo/tasks/"))).toBe(true);
+  });
+
+  it("offers the Pull Request filter from the card flag and narrows the board to those cards", async () => {
+    const user = userEvent.setup();
+    setup("/projects/project-1/board", { ...WORKSPACE, pullRequestTaskIds: ["t1"] });
+    await screen.findByText("API đăng nhập", undefined, { timeout: 5000 });
+    await user.click(screen.getByRole("button", { name: "Có Pull Request" }));
+    expect(screen.getByText("Thiết kế đăng nhập")).toBeInTheDocument();
+    expect(screen.queryByText("API đăng nhập")).not.toBeInTheDocument();
   });
 
   it("locks the status field and subtasks on a card the member does not own, with no AI key link", async () => {

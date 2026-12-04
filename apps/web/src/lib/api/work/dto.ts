@@ -425,3 +425,45 @@ export interface MyOverviewDto {
   projects: MyOverviewProjectDto[];
   upcoming_tasks: MyTaskDto[];
 }
+
+/** Thẻ trên Board (`GET /projects/{id}/kanban/`): gọn hơn `TaskDto`, có `has_pull_request`. */
+export interface BoardCardDto {
+  id: string;
+  code: string;
+  title: string;
+  type: TaskTypeDto;
+  priority: TaskPriorityDto;
+  story_points: number | null;
+  due_date: string | null;
+  is_blocked: boolean;
+  blocked_reason: string | null;
+  epic_id: string | null;
+  parent_id: string | null;
+  sort_order: number;
+  version: number;
+  assignees: TaskAssigneeDto[];
+  labels: Pick<LabelDto, "id" | "name" | "color">[];
+  subtasks_count: number;
+  comments_count: number;
+  attachments_count: number;
+  has_pull_request: boolean;
+}
+
+export interface BoardColumnDto {
+  state_id: string;
+  state_name: string;
+  state_group: string;
+  sequence: number;
+  column_total_tasks: number;
+  has_more: boolean;
+  next_cursor: string | null;
+  tasks: BoardCardDto[];
+}
+
+export interface BoardDto {
+  project_id: string;
+  board_revision: number;
+  columns: BoardColumnDto[];
+  total_columns: number;
+  total_tasks: number;
+}

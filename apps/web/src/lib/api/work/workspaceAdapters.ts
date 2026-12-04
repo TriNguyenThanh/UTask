@@ -9,7 +9,15 @@ import type {
   Sprint,
 } from "@/features/projects/types";
 import type { WorkProjectShell } from "@/lib/api/work/adapters";
-import type { EpicDto, SprintDto, StateDto, TaskDto, TaskGitHubLinkDto } from "@/lib/api/work/dto";
+import type {
+  BoardCardDto,
+  BoardColumnDto,
+  EpicDto,
+  SprintDto,
+  StateDto,
+  TaskDto,
+  TaskGitHubLinkDto,
+} from "@/lib/api/work/dto";
 
 /** Work không lưu màu epic (D6): màu suy ra từ `id` nên ổn định giữa các lần tải. */
 const EPIC_COLORS = ["#7c3aed", "#2563eb", "#0891b2", "#059669", "#d97706", "#dc2626", "#db2777", "#475569"];
@@ -115,15 +123,53 @@ export function toSprint(dto: SprintDto, issues: readonly Issue[]): Sprint {
   };
 }
 
+/** Thẻ Board → `Issue`. `null` cho SUBTASK dù Board đã xin `include_subtasks=false`. */
+export function toBoardIssue(
+  card: BoardCardDto,
+  column: Pick<BoardColumnDto, "state_id" | "state_group">,
+  context: { userId: string; sprintId: string },
+): Issue | null {
+  if (card.type === "SUBTASK") return null;
+  const group = (column.state_group as ProjectState["group"]) ?? "UNSTARTED";
+  const assignee = card.assignees[0];
+  return {
+    id: card.id,
+    key: card.code,
+    type: TYPES[card.type] ?? "task",
+    title: card.title,
+    status: statusForGroup(group),
+    statusId: column.state_id,
+    stateGroup: group,
+    priority: card.priority === "LOW" ? "low" : card.priority === "MEDIUM" ? "medium" : "high",
+    storyPoints: card.story_points ?? 0,
+    epicId: card.epic_id,
+    sprintId: context.sprintId,
+    assignee: assignee
+      ? { userId: assignee.user_id, displayName: assignee.display_name, initials: initialsOf(assignee.display_name) }
+      : null,
+    hasPullRequest: card.has_pull_request,
+    isMine: card.assignees.some((member) => member.user_id === context.userId),
+    dueAt: card.due_date,
+    updatedAt: "",
+    rank: card.sort_order,
+    version: card.version,
+    blocked: card.is_blocked,
+    blockedReason: card.blocked_reason,
+    labels: card.labels.map(({ id, name, color }) => ({ id, name, color })),
+  };
+}
+
 export interface WorkspaceInput {
   shell: WorkProjectShell;
   userId: string;
   states: readonly StateDto[];
   epics: readonly EpicDto[];
-  tasks: readonly TaskDto[];
+  tasks?: readonly TaskDto[];
   sprints: readonly SprintDto[];
   /** `taskId → sprintId`, ghép từ các lời gọi `sprint_id=<id>` (D4). */
-  sprintByTask: ReadonlyMap<string, string>;
+  sprintByTask?: ReadonlyMap<string, string>;
+  /** Board dựng từ `kanban`: thẻ đã thành `Issue`, thay cho `tasks`. */
+  boardIssues?: readonly Issue[];
 }
 
 /** Ghép dữ liệu Work thành `ProjectWorkspace` mà Board/Backlog hiện có đang đọc. */
@@ -131,10 +177,12 @@ export function buildWorkspace(input: WorkspaceInput): ProjectWorkspace {
   const { shell, userId } = input;
   const states = sortStates(input.states.map(toProjectState));
   const statesById = new Map(states.map((state) => [state.id, state]));
-  const issues = input.tasks
-    .map((task) => toIssue(task, { userId, statesById, sprintByTask: input.sprintByTask }))
-    .filter((issue): issue is Issue => issue !== null)
-    .sort((a, b) => a.rank - b.rank || a.key.localeCompare(b.key));
+  const issues: Issue[] =
+    (input.boardIssues ? [...input.boardIssues] : undefined) ??
+    (input.tasks ?? [])
+      .map((task) => toIssue(task, { userId, statesById, sprintByTask: input.sprintByTask ?? new Map() }))
+      .filter((issue): issue is Issue => issue !== null)
+      .sort((a, b) => a.rank - b.rank || a.key.localeCompare(b.key));
 
   const epics = input.epics
     .filter((epic) => epic.deleted_at === null)
