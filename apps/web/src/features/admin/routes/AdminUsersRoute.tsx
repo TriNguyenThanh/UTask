@@ -201,7 +201,7 @@ export function Component() {
           value={searchParams.get("role") ?? "all"}
           onValueChange={(v) => setParam("role", v, "all")}
         >
-          <SelectTrigger className="h-8 w-36">
+          <SelectTrigger className="h-8 w-36" aria-label="Lọc theo vai trò">
             <SelectValue placeholder="Vai trò" />
           </SelectTrigger>
           <SelectContent>
@@ -215,7 +215,7 @@ export function Component() {
           value={searchParams.get("status") ?? "all"}
           onValueChange={(v) => setParam("status", v, "all")}
         >
-          <SelectTrigger className="h-8 w-40">
+          <SelectTrigger className="h-8 w-40" aria-label="Lọc theo trạng thái">
             <SelectValue placeholder="Trạng thái" />
           </SelectTrigger>
           <SelectContent>
@@ -229,7 +229,7 @@ export function Component() {
           value={searchParams.get("deleted") ?? "active"}
           onValueChange={(v) => setParam("deleted", v, "active")}
         >
-          <SelectTrigger className="h-8 w-32">
+          <SelectTrigger className="h-8 w-32" aria-label="Lọc theo tình trạng xóa">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

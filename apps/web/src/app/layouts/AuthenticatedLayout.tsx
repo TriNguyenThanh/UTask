@@ -257,6 +257,7 @@ export function AuthenticatedLayout() {
           aside inside it animates its own width and floats over the page. */}
       <div className="relative hidden lg:block lg:min-h-0">
         <aside
+          aria-label="Điều hướng chính"
           className={cn(
             "absolute inset-y-0 left-0 z-30 flex flex-col overflow-hidden border-r border-sidebar-border bg-sidebar transition-[width,box-shadow] duration-200 ease-in-out",
             collapsed ? "w-[var(--sidebar-rail-width)]" : "w-[var(--sidebar-width)]",

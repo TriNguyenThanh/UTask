@@ -268,7 +268,7 @@ export function Component() {
             return (
               <>
                 <Select value={effectiveRole} onValueChange={(v) => setRoleToAdd(v as Role)}>
-                  <SelectTrigger className="h-8 w-40">
+                  <SelectTrigger className="h-8 w-40" aria-label="Vai trò cần thêm">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

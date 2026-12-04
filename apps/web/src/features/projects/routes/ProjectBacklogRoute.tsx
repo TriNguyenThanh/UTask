@@ -597,7 +597,7 @@ function BacklogView({
       <div className="flex flex-1 min-h-0 flex-col md:flex-row">
 
         {/* Epic panel */}
-        <aside className="w-full shrink-0 border-b bg-background p-4 md:w-56 md:border-b-0 md:border-r">
+        <aside aria-label="Danh sách Epic" className="w-full shrink-0 border-b bg-background p-4 md:w-56 md:border-b-0 md:border-r">
           <div className="mb-3 flex items-center justify-between border-b pb-1">
             <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
               Epics

@@ -158,7 +158,7 @@ export function SettingsProfilePage() {
                   Đã xác thực
                 </Badge>
               </div>
-              <Input value={settings.studentId} readOnly className="cursor-not-allowed font-mono" />
+              <Input aria-label="Mã số sinh viên" value={settings.studentId} readOnly className="cursor-not-allowed font-mono" />
             </div>
 
             <div className="space-y-1.5">
@@ -178,7 +178,7 @@ export function SettingsProfilePage() {
                 </Label>
                 <span className="text-xs text-muted-foreground">Chỉ đọc</span>
               </div>
-              <Input type="email" value={settings.email} readOnly className="cursor-not-allowed" />
+              <Input aria-label="Email" type="email" value={settings.email} readOnly className="cursor-not-allowed" />
             </div>
 
             <div className="space-y-1.5">
