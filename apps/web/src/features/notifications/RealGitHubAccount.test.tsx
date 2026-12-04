@@ -102,4 +102,29 @@ describe("Real GitHub linking — consent and callback", () => {
     expect(await screen.findByText(/không còn hiệu lực/, undefined, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.queryByText("state expired")).not.toBeInTheDocument();
   });
+
+  it("completes an app installation from the callback with the returned id and action, once", async () => {
+    vi.stubEnv("VITE_REAL_SERVICES", "auth,integrations");
+    sessionStorage.setItem("utask.github.return", "/settings/profile");
+    const calls: IntegrationCall[] = [];
+    server.use(...integrationHandlers({ calls }), ...createAuthHandlers("default", createMemoryRepository("default")));
+    const { router } = renderAppRoutes(
+      "/settings/integrations/github/callback?installation_id=900&setup_action=install&state=" + "s".repeat(24),
+      studentTestSession,
+    );
+    await waitFor(() => expect(router.state.location.pathname).toBe("/settings/profile"), { timeout: 5000 });
+    const completes = calls.filter((call) => call.path === "/installations/complete");
+    expect(completes).toHaveLength(1);
+    expect(completes[0].body).toEqual({ state: "s".repeat(24), installation_id: "900", setup_action: "install" });
+    expect(calls.filter((call) => call.path === "/authorizations/complete")).toHaveLength(0);
+  });
+
+  it("rejects an installation callback with an unknown setup action without calling Integration", async () => {
+    vi.stubEnv("VITE_REAL_SERVICES", "auth,integrations");
+    const calls: IntegrationCall[] = [];
+    server.use(...integrationHandlers({ calls }), ...createAuthHandlers("default", createMemoryRepository("default")));
+    renderAppRoutes("/settings/integrations/github/callback?installation_id=900&setup_action=weird&state=" + "s".repeat(24), studentTestSession);
+    expect(await screen.findByText(/thiếu thông tin/, undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(0);
+  });
 });

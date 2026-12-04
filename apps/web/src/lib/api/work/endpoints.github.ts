@@ -1,0 +1,41 @@
+import type { ApiClient } from "@/lib/api/client";
+import type { RepositoryDto } from "@/lib/api/work/dto";
+import { ROOT } from "@/lib/api/work/endpoints.shared";
+
+const repository = (projectId: string) => `${ROOT}/projects/${encodeURIComponent(projectId)}/github/repository/`;
+
+export async function getRepository(client: ApiClient, projectId: string): Promise<RepositoryDto> {
+  const { data } = await client.requestEnvelope<RepositoryDto>(repository(projectId));
+  return data;
+}
+
+export interface SelectRepositoryInput {
+  githubRepoId: string;
+  /** Thế hệ kết nối đang thấy; lệch với backend thì 409 để không ghi đè kết nối người khác vừa đổi. */
+  expectedConnectionGeneration: number;
+  /** Một khóa cho một ý định chọn; dùng làm cả `Idempotency-Key` lẫn `operation_id`. */
+  idempotencyKey: string;
+}
+
+/** Trả `202`: kết nối chạy nền, trạng thái `PENDING` cho tới khi xong. */
+export async function selectRepository(client: ApiClient, projectId: string, input: SelectRepositoryInput) {
+  const { data } = await client.requestEnvelope<RepositoryDto>(repository(projectId), {
+    method: "POST",
+    idempotencyKey: input.idempotencyKey,
+    body: {
+      github_repo_id: input.githubRepoId,
+      operation_id: input.idempotencyKey,
+      expected_connection_generation: input.expectedConnectionGeneration,
+    },
+  });
+  return data;
+}
+
+/** Ngắt kết nối repository; cũng chạy nền (`202`). */
+export async function disconnectRepository(client: ApiClient, projectId: string, idempotencyKey: string) {
+  const { data } = await client.requestEnvelope<RepositoryDto>(repository(projectId), {
+    method: "DELETE",
+    idempotencyKey,
+  });
+  return data;
+}

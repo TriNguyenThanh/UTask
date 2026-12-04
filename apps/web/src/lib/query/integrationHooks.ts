@@ -1,8 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useApiClient } from "@/lib/api/ApiClientProvider";
-import { completeGitHubConsent, getGitHubAccount, revokeGitHubAccount, startGitHubConsent } from "@/lib/api/integration/endpoints";
+import {
+  completeGitHubConsent,
+  completeGitHubInstallation,
+  getGitHubAccount,
+  listGitHubInstallations,
+  listGitHubRepositories,
+  revokeGitHubAccount,
+  startGitHubConsent,
+  startGitHubInstallation,
+} from "@/lib/api/integration/endpoints";
 
 function useUserId(): string {
   const { user } = useAuth();
@@ -14,6 +23,8 @@ function useUserId(): string {
 export const integrationKeys = {
   all: (userId: string) => ["integration", userId] as const,
   account: (userId: string) => ["integration", userId, "account"] as const,
+  installations: (userId: string) => ["integration", userId, "installations"] as const,
+  repositories: (userId: string, installationId: string) => ["integration", userId, "repositories", installationId] as const,
 };
 
 export function useGitHubAccount(enabled = true) {
@@ -49,5 +60,46 @@ export function useCompleteGitHubConsent() {
   return useMutation({
     mutationFn: (input: { code: string; state: string }) => completeGitHubConsent(client, input),
     onSuccess: (account) => queryClient.setQueryData(integrationKeys.account(userId), account),
+  });
+}
+
+export function useStartGitHubInstallation() {
+  const client = useApiClient();
+  return useMutation({ mutationFn: () => startGitHubInstallation(client) });
+}
+
+export function useCompleteGitHubInstallation() {
+  const client = useApiClient();
+  const userId = useUserId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Parameters<typeof completeGitHubInstallation>[1]) => completeGitHubInstallation(client, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: integrationKeys.installations(userId) }),
+  });
+}
+
+/** Quyền thay đổi ở GitHub bất cứ lúc nào nên không cache lâu (`staleTime` 0). */
+export function useGitHubInstallations(enabled: boolean) {
+  const client = useApiClient();
+  const userId = useUserId();
+  return useQuery({
+    queryKey: integrationKeys.installations(userId),
+    queryFn: () => listGitHubInstallations(client),
+    enabled,
+    staleTime: 0,
+  });
+}
+
+/** Repository của một installation, tải thêm theo `next_page`. */
+export function useGitHubRepositories(installationId: string | null) {
+  const client = useApiClient();
+  const userId = useUserId();
+  return useInfiniteQuery({
+    queryKey: integrationKeys.repositories(userId, installationId ?? ""),
+    queryFn: ({ pageParam }) => listGitHubRepositories(client, installationId as string, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (last) => last.next_page ?? undefined,
+    enabled: installationId !== null,
+    staleTime: 0,
   });
 }

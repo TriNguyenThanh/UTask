@@ -467,3 +467,20 @@ export interface BoardDto {
   total_columns: number;
   total_tasks: number;
 }
+
+export type RepositoryStatusDto = "PENDING" | "CONNECTED" | "DISCONNECTED";
+
+/** Repository GitHub đang gắn với dự án (`Repository`). Mọi trường là `null` khi chưa từng kết nối. */
+export interface RepositoryDto {
+  project_id: string;
+  github_repo_id: string | null;
+  github_repo_owner: string | null;
+  github_repo_name: string | null;
+  github_default_branch: string | null;
+  operation_id: string | null;
+  status: RepositoryStatusDto | null;
+  connection_generation: number | null;
+  source_version: number | null;
+  synced_at: string | null;
+  command_generation: number;
+}

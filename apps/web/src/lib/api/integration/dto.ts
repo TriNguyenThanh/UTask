@@ -21,3 +21,34 @@ export interface GitHubConsentStartDto {
   authorization_url: string;
   expires_at: string;
 }
+
+export interface GitHubInstallationDto {
+  installation_id: string;
+  app_id: string;
+  account: { id: string; login: string; type: "User" | "Organization" };
+  repository_selection: "all" | "selected";
+  suspended_at: string | null;
+}
+
+export interface GitHubRepositoryDto {
+  repository_id: string;
+  name: string;
+  full_name: string;
+  private: boolean;
+}
+
+export interface GitHubPageDto<T> {
+  items: T[];
+  /** `null` ở trang cuối. */
+  next_page: number | null;
+}
+
+export interface GitHubInstallationStartDto {
+  installation_url: string;
+  expires_at: string;
+}
+
+/** `PENDING_APPROVAL`: yêu cầu cài App đang chờ chủ tổ chức duyệt, chưa có quyền. */
+export type GitHubInstallationCompleteDto =
+  | ({ status: "ACTIVE" } & GitHubInstallationDto)
+  | { status: "PENDING_APPROVAL"; installation_id: string };

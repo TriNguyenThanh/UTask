@@ -1,6 +1,6 @@
 import { http, HttpResponse, type HttpHandler } from "msw";
 
-import type { GitHubAccountDto } from "@/lib/api/integration/dto";
+import type { GitHubAccountDto, GitHubInstallationDto, GitHubRepositoryDto } from "@/lib/api/integration/dto";
 
 export interface IntegrationCall {
   method: string;
@@ -10,6 +10,11 @@ export interface IntegrationCall {
 
 export interface IntegrationFixture {
   account?: GitHubAccountDto;
+  installations?: GitHubInstallationDto[];
+  /** Repository theo `installation_id`. */
+  repositories?: Record<string, GitHubRepositoryDto[]>;
+  /** Cắt danh sách repository thành trang cỡ này để thử "Tải thêm". */
+  repositoryPageSize?: number;
   /** Mọi lệnh trả lỗi này (envelope riêng của Integration: `{success:false, error:{code,message}}`). */
   error?: { status: number; code: string; message: string };
   calls?: IntegrationCall[];
@@ -77,5 +82,46 @@ export function integrationHandlers(fixture: IntegrationFixture): HttpHandler[] 
       fixture.account = buildLinkedAccount();
       return ok(fixture.account);
     }),
+    http.get("/api/integrations/api/v1/github/installations", () => {
+      record("GET", "/installations");
+      if (fixture.error) return fail(fixture.error);
+      return ok({ items: fixture.installations ?? [], next_page: null });
+    }),
+    http.get("/api/integrations/api/v1/github/installations/:installationId/repositories", ({ request, params }) => {
+      const page = Number(new URL(request.url).searchParams.get("page") ?? 1);
+      record("GET", `/installations/${String(params.installationId)}/repositories?page=${page}`);
+      if (fixture.error) return fail(fixture.error);
+      const all = fixture.repositories?.[String(params.installationId)] ?? [];
+      const size = fixture.repositoryPageSize ?? 100;
+      const items = all.slice((page - 1) * size, page * size);
+      return ok({ items, next_page: page * size < all.length ? page + 1 : null });
+    }),
+    http.post("/api/integrations/api/v1/github/installations/start", () => {
+      record("POST", "/installations/start");
+      if (fixture.error) return fail(fixture.error);
+      return ok({ installation_url: "https://github.com/apps/utask/installations/new?state=abc", expires_at: "2026-10-19T00:10:00Z" });
+    }),
+    http.post("/api/integrations/api/v1/github/installations/complete", async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      record("POST", "/installations/complete", body);
+      if (fixture.error) return fail(fixture.error);
+      if (body.setup_action === "request") return ok({ status: "PENDING_APPROVAL", installation_id: String(body.installation_id) });
+      return ok({ status: "ACTIVE", ...buildInstallation({ installation_id: String(body.installation_id) }) });
+    }),
   ];
+}
+
+export function buildInstallation(overrides: Partial<GitHubInstallationDto> = {}): GitHubInstallationDto {
+  return {
+    installation_id: "900",
+    app_id: "1",
+    account: { id: "7", login: "nhom-nexus", type: "Organization" },
+    repository_selection: "selected",
+    suspended_at: null,
+    ...overrides,
+  };
+}
+
+export function buildGitHubRepository(overrides: Partial<GitHubRepositoryDto> = {}): GitHubRepositoryDto {
+  return { repository_id: "5001", name: "nexus", full_name: "nhom-nexus/nexus", private: false, ...overrides };
 }

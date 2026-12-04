@@ -2,8 +2,10 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { LabelManagerDialog } from "@/features/projects/components/LabelManagerDialog";
+import { ProjectRepositorySection } from "@/features/projects/components/ProjectRepositorySection";
 import { ProjectStatesSection } from "@/features/projects/components/ProjectStatesSection";
 import { useRealProjectContext } from "@/features/projects/components/RealProjectLayout";
+import { isRealService } from "@/lib/config/services";
 
 /**
  * Cài đặt dự án của Work thật: trạng thái và nhãn do Trưởng nhóm quản lý. Thành viên đồng bộ từ
@@ -35,6 +37,8 @@ export function RealProjectSettings() {
         </p>
         <LabelManagerDialog projectId={projectId} open={labelsOpen} onOpenChange={setLabelsOpen} />
       </section>
+
+      {isRealService("integrations") ? <ProjectRepositorySection projectId={projectId} canEdit={canEdit} /> : null}
 
       <section className="rounded-md border bg-card">
         <div className="border-b px-4 py-3">
