@@ -494,3 +494,24 @@ trên staging mất khoảng 330 ms. Các lớp được dò song song tối đa
 `users/me`). Phần còn lại là chuỗi request nối tiếp; chỉ hết hẳn khi backend
 thêm `my_group` hoặc `member_count` (B5). Chưa smoke trình duyệt cho refresh
 khi 401 hoặc hết hạn 15 phút.
+
+## Phase 2: Classroom, My Work, giám sát, quản trị và nhập XLSX
+
+- **Nhóm của sinh viên:** `GET /api/classroom/classes/{id}/my-group/`. `403 ENROLLMENT_REQUIRED` nghĩa là
+  không học lớp đó (lớp bị bỏ khỏi `/courses`); `200` với `data: null` là đã ghi danh nhưng chưa có nhóm.
+  Mỗi lớp tốn một request cho đến khi backend có bộ lọc "lớp tôi đang học". `/courses` và trang nhóm chỉ
+  dành cho tài khoản sinh viên (`RequireStudentSpace`).
+- **My Work (`work` thật):** `GET /api/work/me/overview/` và `GET /api/work/me/tasks/`
+  (`include_completed=false`, `page_size=100`, lấy mọi trang). Số Pull Request mở là `null` nên ô chỉ số bị ẩn.
+  Ghi thành công ở Work, Classroom hoặc giảng viên làm mất hiệu lực dữ liệu My Work.
+- **Lớp của giảng viên:** `GET /api/classroom/teacher/classes/summary/`, một request cho cả danh sách.
+- **Giảng viên đồng hành:** tìm bằng `GET /api/auth/users/search?q&role=TEACHER&limit=10` (tối thiểu 2 ký tự,
+  chờ 300 ms); gỡ bằng phân công `status: "LEFT"`. Lớp không còn mở thì khóa các lệnh. Chuyển giảng viên
+  chính chưa làm vì backend không tự hạ giảng viên chính cũ.
+- **Giám sát tiến độ (`work` thật):** `GET /api/work/teacher/oversight/projects/?class_id&inactive_days`;
+  `503 CLASSROOM_UNAVAILABLE` hiện thông báo kèm nút thử lại.
+- **Quản trị:** nhóm route `/admin/*` cần vai trò `SYSTEM_ADMIN` (`RequireSystemAdmin`); endpoint dưới
+  `/api/auth/admin/` (người dùng, vai trò, phiên, `audit-logs`) trong `lib/api/identity/admin.ts`. Tài khoản
+  chỉ có `SYSTEM_ADMIN` vào thẳng `/admin/users`. Handler MSW nạp khi `auth` không thật.
+- **Nhập sinh viên:** nhận `.xlsx` (SheetJS 0.20.3 từ CDN chính thức, nạp khi cần), dùng chung bước kiểm tra
+  dòng với CSV; sau khi nhập hiện tóm tắt theo `account_result` và `account_status`.
