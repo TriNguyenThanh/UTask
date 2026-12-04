@@ -109,3 +109,13 @@ export interface PublicUserDto {
   roles: string[];
   account_status: string;
 }
+
+/** Kết quả tìm kiếm người dùng từ `GET /users/search`. */
+export interface UserSearchDto {
+  id: string;
+  display_name: string;
+  email: string;
+  student_id: string | null;
+  avatar_url: string | null;
+  roles: string[];
+}

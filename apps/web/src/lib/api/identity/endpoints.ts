@@ -9,9 +9,10 @@ import type {
   RegisterDto,
   PasswordChangeDto,
   ProfilePatchDto,
-  RefreshDataDto,
   PublicUserDto,
+  RefreshDataDto,
   SessionDto,
+  UserSearchDto,
 } from "@/lib/api/identity/dto";
 
 const ROOT = "/api/auth";
@@ -122,4 +123,21 @@ export async function usersBatch(client: ApiClient, userIds: readonly string[]) 
     users.push(...data.users);
   }
   return users;
+}
+
+export interface UserSearchParams {
+  q: string;
+  role?: string;
+  limit?: number;
+}
+
+/** Tìm kiếm người dùng theo từ khóa (tối thiểu 2 ký tự). `role` lọc theo vai trò toàn cục. */
+export async function searchUsers(client: ApiClient, params: UserSearchParams): Promise<UserSearchDto[]> {
+  const search = new URLSearchParams({ q: params.q });
+  if (params.role) search.set("role", params.role);
+  if (params.limit !== undefined) search.set("limit", String(params.limit));
+  const { data } = await client.requestEnvelope<{ users: UserSearchDto[] }>(
+    `${ROOT}/users/search?${search.toString()}`,
+  );
+  return data.users;
 }
