@@ -176,11 +176,23 @@ export function createAuthHandlers(
       return ok({ access: `mock-access:${user.id}:${sessionId}`, refresh: "", user });
     }),
 
-    // Backend đặt cookie `csrftoken` khi mở trang docs; web dùng nó làm điểm lấy CSRF.
-    http.get("/api/auth/docs/", () =>
-      new HttpResponse("<html></html>", {
-        headers: { "Content-Type": "text/html", "Set-Cookie": "csrftoken=mock-csrf; Path=/" },
-      })),
+    // Backend đặt cookie `csrftoken` ở endpoint CSRF riêng; MSW không áp `Set-Cookie` nên ghi thẳng vào document.
+    http.get("/api/auth/csrf", () => {
+      document.cookie = "csrftoken=mock-csrf; Path=/";
+      return ok({ csrf_token: "mock-csrf" });
+    }),
+
+    http.post("/api/auth/logout", async ({ request }) => {
+      await sleepFor(scenario);
+      const user = userForToken(db, request);
+      const sessionId = currentSessionId(request);
+      if (!user || !sessionId || sessions.get(sessionId)?.userId !== user.id) {
+        return fail(401, "TOKEN_REVOKED", "Phiên đăng nhập đã bị thu hồi.");
+      }
+      sessions.delete(sessionId);
+      setRefreshCookie("", 0);
+      return ok(null);
+    }),
 
     http.post("/api/auth/refresh", async () => {
       await sleepFor(scenario);

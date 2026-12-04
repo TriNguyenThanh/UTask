@@ -58,6 +58,15 @@ export async function refresh(client: ApiClient, csrfToken: string | null) {
   return { accessToken: data.access };
 }
 
+/** Thu hồi phiên hiện tại. Backend cần `X-CSRFToken` khi request mang cookie `refresh_token`. */
+export async function logout(client: ApiClient, csrfToken: string | null): Promise<void> {
+  await client.requestEnvelope<unknown>(`${ROOT}/logout`, {
+    method: "POST",
+    body: {},
+    headers: csrfHeaders(csrfToken),
+  });
+}
+
 export async function logoutAll(client: ApiClient, csrfToken: string | null) {
   const { data } = await client.requestEnvelope<LogoutAllDataDto>(`${ROOT}/logout-all`, {
     method: "POST",

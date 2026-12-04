@@ -19,11 +19,10 @@ import { ensureCsrfToken } from "@/lib/api/csrf";
 import { ApiError } from "@/lib/api/errors";
 import {
   getMe,
-  listSessions,
   login as loginRequest,
+  logout as logoutRequest,
   logoutAll as logoutAllRequest,
   refresh as refreshRequest,
-  revokeSession,
 } from "@/lib/api/identity/endpoints";
 import { jwtExpiry } from "@/lib/api/jwt";
 
@@ -208,24 +207,42 @@ export function AuthProvider({
   }, [queryClient, unauthenticatedClient]);
 
   const logout = useCallback(async () => {
-    let revoked = true;
+    let revoked = false;
+    const isRevokedError = (error: unknown) =>
+      error instanceof ApiError && error.status === 401 && error.code === "TOKEN_REVOKED";
     try {
       if (sessionRef.current) {
-        const current = (await listSessions(sessionClient)).find((item) => item.is_current);
-        if (current) {
-          await revokeSession(sessionClient, current.id);
+        const csrfToken = await ensureCsrfToken(baseUrl);
+        try {
+          await logoutRequest(sessionClient, csrfToken);
+          revoked = true;
+        } catch (error) {
+          if (isRevokedError(error)) {
+            // Phiên đã bị thu hồi trên máy chủ từ trước.
+            revoked = true;
+          } else if (error instanceof ApiError && error.status === 401) {
+            // Access token hết hạn: làm mới đúng một lần rồi gọi lại.
+            const fresh = await refreshAccessToken();
+            if (fresh !== null) {
+              try {
+                await logoutRequest(sessionClient, csrfToken);
+                revoked = true;
+              } catch (retryError) {
+                revoked = isRevokedError(retryError);
+              }
+            }
+          }
         }
       }
-    } catch (error) {
-      // Phiên đã không còn trên máy chủ nghĩa là đã thu hồi.
-      revoked = error instanceof ApiError && error.code === "SESSION_NOT_FOUND";
+    } catch {
+      // Lỗi mạng hoặc lỗi máy chủ: chưa thu hồi được phiên trên máy chủ.
     } finally {
       // An explicit sign-out also forgets unsent drafts; an expired session does not.
       clearAllDrafts();
       clearSession("signed-out");
     }
     return { revoked };
-  }, [clearSession, sessionClient]);
+  }, [baseUrl, clearSession, refreshAccessToken, sessionClient]);
 
   const logoutAll = useCallback(async () => {
     try {

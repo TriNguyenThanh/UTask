@@ -70,16 +70,19 @@ VITE_API_BASE_URL=
   token là cookie HttpOnly do backend đặt. Lỗi được dịch ở
   `features/auth/errorMessages.ts` (gồm `INVALID_CREDENTIALS`, khóa tài khoản,
   chưa kích hoạt, email chưa xác minh).
-- Đăng xuất: `GET /sessions` để tìm phiên `is_current`, rồi `DELETE
-  /sessions/{id}`. `SESSION_NOT_FOUND` coi như đã thu hồi. Trạng thái cục bộ
-  luôn bị xóa; nếu máy chủ chưa thu hồi được thì hiện cảnh báo.
+- Đăng xuất: `POST /api/auth/logout` kèm `X-CSRFToken`. Nếu access token hết
+  hạn (401 khác `TOKEN_REVOKED`), làm mới token đúng một lần rồi gọi lại.
+  2xx hoặc `401 TOKEN_REVOKED` coi như đã thu hồi; `403`, lỗi mạng và `5xx` thì
+  chưa thu hồi. Trạng thái cục bộ luôn bị xóa; nếu máy chủ chưa thu hồi được
+  thì hiện cảnh báo.
 - Khôi phục phiên: khi tải trang, `AuthProvider` ở trạng thái `restoring` →
   `POST /refresh` → `GET /users/me`. Hẹn giờ làm mới trước hạn JWT 60 giây.
 - Request nhận 401 có token: refresh một lần (dùng chung một promise) rồi gọi
   lại đúng một lần với cùng `Idempotency-Key`. Refresh thất bại → về đăng nhập.
-- CSRF: `refresh` và `logout-all` cần header `X-CSRFToken`. Frontend lấy cookie
-  `csrftoken` bằng `GET /api/auth/docs/` (`lib/api/csrf.ts`). Đây là cách tạm
-  chờ backend có endpoint riêng (mục B2).
+- CSRF: `refresh`, `logout` và `logout-all` cần header `X-CSRFToken`. Frontend
+  lấy cookie `csrftoken` bằng `GET /api/auth/csrf` (`lib/api/csrf.ts`); endpoint
+  này trả `Cache-Control: no-store`. Phần còn lại của B2 là
+  `CSRF_TRUSTED_ORIGINS` cho origin production.
 - Mock dùng cookie qua `document.cookie` (`Path=/`) vì MSW 3 không lưu
   `Set-Cookie` trong Node.
 
@@ -425,7 +428,7 @@ Giới hạn:
 | Mã | Nội dung |
 |---|---|
 | B1 | Chưa có tài khoản TEACHER sẵn trên staging; Phase 7 phải gán role qua API Admin cho hai tài khoản sinh viên. Cần tài khoản giảng viên cố định và quy trình cấp role |
-| B2 | Endpoint CSRF sạch và `CSRF_TRUSTED_ORIGINS`/`SECURE_PROXY_SSL_HEADER`; nếu không, refresh từ origin production có `Origin` sẽ bị 403 |
+| B2 | `CSRF_TRUSTED_ORIGINS`/`SECURE_PROXY_SSL_HEADER`; nếu không, refresh từ origin production có `Origin` sẽ bị 403 |
 | B3 | Xác nhận gửi email và định dạng link kích hoạt/đặt lại mật khẩu, `IDENTITY_FRONTEND_URL` |
 | B4 | Schema Classroom: khai báo enum trong OpenAPI; khóa của `profile` (`display_name, email, student_id, avatar_url`); cấu trúc `Activity.changes` (khóa `students[]`/`results[]` của import đã xác định từ mã nguồn và đã kiểm trên staging ở Phase 8, nhưng chưa có trong OpenAPI); khóa lạ trong một dòng import bị đánh dấu lỗi ở dòng đó (`VALIDATION_ERROR`) chứ không từ chối cả yêu cầu |
 | B5 | Thêm vào API: `Group.member_count`, `Group.leader_id`, `Class.enrolled_count`, `Class.grouped_count`, `Class.primary_teacher_id`, course `{id, code, name}` nhúng trong Class, và "nhóm của tôi" của lớp. Hiện sinh viên không biết số thành viên/trưởng nhóm của nhóm khác và phải dò từng nhóm; giảng viên phải tải thành viên của từng nhóm để biết sinh viên chưa có nhóm |

@@ -33,10 +33,10 @@ function envelope<T>(data: T) {
   return HttpResponse.json({ success: true, message: "OK", data, meta: null, error: null });
 }
 
-const sessionsFixture = [
-  { id: "s1", token_family: "f", device_name: "x", ip_address: null, is_current: false, created_at: "", expires_at: "" },
-  { id: "s2", token_family: "g", device_name: "y", ip_address: null, is_current: true, created_at: "", expires_at: "" },
-];
+function clearCsrfCookie() {
+  document.cookie = "csrftoken=; Max-Age=0; Path=/";
+}
+afterEach(clearCsrfCookie);
 
 describe("AuthProvider.login", () => {
   it("stores the user and access token and publishes the session", async () => {
@@ -79,89 +79,103 @@ describe("AuthProvider.login", () => {
   });
 });
 
+function logoutError(status: number, code: string) {
+  return HttpResponse.json(
+    { success: false, message: "x", data: null, error: { code, details: [] } },
+    { status },
+  );
+}
+
+async function signOutOnce(session: AuthSession) {
+  const { result } = setup(session);
+  let outcome: { revoked: boolean } | undefined;
+  await act(async () => {
+    outcome = await result.current.logout();
+  });
+  return { result, outcome };
+}
+
 describe("AuthProvider.logout", () => {
-  it("revokes the current session and clears local state", async () => {
-    const revoked: string[] = [];
+  it("sends one CSRF-protected logout request and clears local state", async () => {
+    document.cookie = "csrftoken=cold-token; Path=/";
+    const csrfHeaders: (string | null)[] = [];
     server.use(
-      http.get("/api/auth/sessions", () => envelope(sessionsFixture)),
-      http.delete("/api/auth/sessions/:id", ({ params }) => {
-        revoked.push(String(params.id));
+      http.post("/api/auth/logout", ({ request }) => {
+        csrfHeaders.push(request.headers.get("X-CSRFToken"));
         return envelope(null);
       }),
     );
-    const { result } = setup(leaderTestSession);
 
-    let outcome: { revoked: boolean } | undefined;
-    await act(async () => {
-      outcome = await result.current.logout();
-    });
+    const { result, outcome } = await signOutOnce(leaderTestSession);
 
     expect(outcome).toEqual({ revoked: true });
-    expect(revoked).toEqual(["s2"]);
+    expect(csrfHeaders).toEqual(["cold-token"]);
     expect(result.current.status).toBe("anonymous");
     expect(result.current.accessToken).toBeNull();
     expect(events.at(-1)).toBeNull();
   });
 
-  it("treats a missing current session as already revoked", async () => {
-    server.use(http.get("/api/auth/sessions", () => envelope([sessionsFixture[0]])));
-    const { result } = setup(leaderTestSession);
+  it("refreshes the access token once and retries when the first logout is 401", async () => {
+    document.cookie = "csrftoken=t; Path=/";
+    const calls: string[] = [];
+    server.use(
+      http.post("/api/auth/logout", () => {
+        calls.push("logout");
+        return calls.filter((call) => call === "logout").length === 1
+          ? logoutError(401, "TOKEN_EXPIRED")
+          : envelope(null);
+      }),
+      http.post("/api/auth/refresh", () => {
+        calls.push("refresh");
+        return envelope({ access: "mock-access:fresh", access_expiration: "2099-01-01T00:00:00Z" });
+      }),
+    );
 
-    let outcome: { revoked: boolean } | undefined;
-    await act(async () => {
-      outcome = await result.current.logout();
-    });
+    const { result, outcome } = await signOutOnce(leaderTestSession);
 
+    expect(calls).toEqual(["logout", "refresh", "logout"]);
     expect(outcome).toEqual({ revoked: true });
     expect(result.current.status).toBe("anonymous");
   });
 
-  it("treats SESSION_NOT_FOUND as revoked", async () => {
+  it("treats 401 TOKEN_REVOKED as revoked without refreshing", async () => {
+    document.cookie = "csrftoken=t; Path=/";
+    let refreshed = false;
     server.use(
-      http.get("/api/auth/sessions", () => envelope(sessionsFixture)),
-      http.delete("/api/auth/sessions/:id", () =>
-        HttpResponse.json(
-          { success: false, message: "x", data: null, error: { code: "SESSION_NOT_FOUND", details: [] } },
-          { status: 404 },
-        )),
+      http.post("/api/auth/logout", () => logoutError(401, "TOKEN_REVOKED")),
+      http.post("/api/auth/refresh", () => {
+        refreshed = true;
+        return envelope({ access: "x", access_expiration: "2099-01-01T00:00:00Z" });
+      }),
     );
-    const { result } = setup(leaderTestSession);
 
-    let outcome: { revoked: boolean } | undefined;
-    await act(async () => {
-      outcome = await result.current.logout();
-    });
+    const { result, outcome } = await signOutOnce(leaderTestSession);
 
     expect(outcome).toEqual({ revoked: true });
+    expect(refreshed).toBe(false);
+    expect(result.current.status).toBe("anonymous");
   });
 
-  it("reports revoked:false on a network failure but still clears local state", async () => {
-    server.use(
-      http.get("/api/auth/sessions", () => envelope(sessionsFixture)),
-      http.delete("/api/auth/sessions/:id", () => HttpResponse.error()),
-    );
-    const { result } = setup(leaderTestSession);
+  it("reports revoked:false on 403 but still clears local state", async () => {
+    document.cookie = "csrftoken=t; Path=/";
+    server.use(http.post("/api/auth/logout", () => logoutError(403, "CSRF_FAILED")));
 
-    let outcome: { revoked: boolean } | undefined;
-    await act(async () => {
-      outcome = await result.current.logout();
-    });
+    const { result, outcome } = await signOutOnce(leaderTestSession);
 
     expect(outcome).toEqual({ revoked: false });
     expect(result.current.status).toBe("anonymous");
     expect(result.current.user).toBeNull();
   });
 
-  it("reports revoked:false on other API errors", async () => {
-    server.use(http.get("/api/auth/sessions", () => HttpResponse.json({}, { status: 500 })));
-    const { result } = setup(leaderTestSession);
+  it("reports revoked:false on a network failure but still clears local state", async () => {
+    document.cookie = "csrftoken=t; Path=/";
+    server.use(http.post("/api/auth/logout", () => HttpResponse.error()));
 
-    let outcome: { revoked: boolean } | undefined;
-    await act(async () => {
-      outcome = await result.current.logout();
-    });
+    const { result, outcome } = await signOutOnce(leaderTestSession);
 
     expect(outcome).toEqual({ revoked: false });
+    expect(result.current.status).toBe("anonymous");
+    expect(result.current.user).toBeNull();
   });
 });
 
@@ -337,7 +351,7 @@ describe("AuthProvider.logoutAll", () => {
 
 describe("AuthProvider.signedOut", () => {
   it("is true after the user signs out, and false again after the next login", async () => {
-    server.use(http.get("/api/auth/sessions", () => envelope(sessionsFixture)), http.delete("/api/auth/sessions/:id", () => envelope(null)));
+    server.use(http.post("/api/auth/logout", () => envelope(null)));
     const { result } = setup(leaderTestSession);
     expect(result.current.signedOut).toBe(false);
 
