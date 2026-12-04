@@ -12,6 +12,7 @@ import {
   buildMyGroupDto,
   buildTeacher,
   classroomHandlers,
+  envelope,
   envelopeError,
 } from "@/test/classroomHandlers";
 
@@ -79,6 +80,31 @@ describe("loadCourseEnrollments", () => {
     expect(result.map((item) => item.courseId)).toEqual(["c1", "c2"]);
     expect(result[0].membership.status).toBe("none");
     expect(result[1].membership).toMatchObject({ status: "assigned", role: "leader" });
+  });
+
+  it("shows a pending request without treating it as confirmed membership", async () => {
+    server.use(
+      http.get("/api/classroom/classes/class-1/my-join-requests/", ({ request }) => {
+        expect(new URL(request.url).searchParams.get("status")).toBe("PENDING");
+        return envelope([{
+          id: "request-1", class_section_id: "class-1", group_id: "group-2",
+          group_name: "Nhóm đang tuyển", user_id: ME, enrollment_id: "enrollment-1",
+          requester_profile: null, status: "PENDING", message: "", review_note: "",
+          reviewed_by_user_id: null, reviewed_at: null,
+          created_at: "2026-12-01T09:00:00Z", updated_at: "2026-12-01T09:00:00Z",
+        }]);
+      }),
+      ...classroomHandlers({ classes: [buildClass()], courses: [buildCourse()] }),
+    );
+    const [enrollment] = await loadCourseEnrollments(client, ME);
+    const detail = await loadCourseDetail(client, ME, "class-1");
+    const pending = {
+      status: "pending", teamId: "group-2", teamName: "Nhóm đang tuyển",
+      requestedAt: "2026-12-01T09:00:00Z",
+    };
+    expect(enrollment.membership).toEqual(pending);
+    expect(detail.membership).toEqual(pending);
+    expect(detail.team).toBeNull();
   });
 
   it("returns an empty list for a user with no enrolled classes", async () => {

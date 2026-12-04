@@ -60,9 +60,8 @@ export function toTeamMember(member: MemberDto): TeamMember {
     displayName: member.profile?.display_name ?? "",
     studentId: member.profile?.student_id ?? "",
     email: member.profile?.email ?? "",
-    // Skill và trách nhiệm không có trong API (B6).
-    skill: "",
-    responsibility: "",
+    skill: member.skills?.join(", ") ?? "",
+    responsibility: member.responsibility ?? "",
     role: member.role === "LEADER" ? "leader" : "member",
   };
 }

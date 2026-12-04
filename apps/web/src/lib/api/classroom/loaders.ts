@@ -1,5 +1,6 @@
 import { toCourseDetail, toCourseEnrollment, membershipOf, instructorNameOf, type MyGroup } from "@/lib/api/classroom/adapters";
-import type { CourseEnrollment } from "@/features/my-work/types";
+import type { CourseEnrollment, TeamMembership } from "@/features/my-work/types";
+import { listMyJoinRequests } from "@/lib/api/classroom/groupFormationEndpoints";
 import {
   getClass,
   getMyGroup,
@@ -42,9 +43,19 @@ export async function loadMyGroup(client: ApiClient, classId: string): Promise<M
   }
 }
 
+/** Yêu cầu chờ duyệt không đồng nghĩa với việc đã trở thành thành viên nhóm. */
+async function loadMembership(client: ApiClient, userId: string, classId: string, mine: MyGroup | null): Promise<TeamMembership> {
+  if (mine) return membershipOf(userId, mine);
+  const requests = await listMyJoinRequests(client, classId, "PENDING");
+  const pending = requests.find((request) => request.status === "PENDING");
+  return pending
+    ? { status: "pending", teamId: pending.group_id, teamName: pending.group_name, requestedAt: pending.created_at }
+    : { status: "none" };
+}
+
 /**
  * Danh sách lớp đang học của sinh viên — lọc bỏ lớp giảng viên (trả `"not-enrolled"`).
- * Tốn 1 request mỗi lớp cho tới khi BE có bộ lọc (BE-01).
+ * Tốn 1 request nhóm mỗi lớp; lớp chưa có nhóm thêm 1 request yêu cầu chờ duyệt.
  */
 export async function loadCourseEnrollments(client: ApiClient, userId: string) {
   const [classes, courses] = await Promise.all([listClasses(client), listCourses(client)]);
@@ -53,7 +64,7 @@ export async function loadCourseEnrollments(client: ApiClient, userId: string) {
     classes.map(async (cls: ClassDto) => {
       const mine = await loadMyGroup(client, cls.id);
       if (mine === "not-enrolled") return null;
-      return toCourseEnrollment(cls, courseById.get(cls.course), membershipOf(userId, mine));
+      return toCourseEnrollment(cls, courseById.get(cls.course), await loadMembership(client, userId, cls.id, mine));
     }),
   );
   return results.filter((e): e is CourseEnrollment => e !== null);
@@ -81,5 +92,6 @@ export async function loadCourseDetail(client: ApiClient, userId: string, classI
     throw new ApiError({ status: 404, message: "Không tìm thấy lớp học.", code: "RESOURCE_NOT_FOUND" });
   }
   const courseById = new Map(courses.map((c) => [c.id, c]));
-  return toCourseDetail({ userId, cls, course: courseById.get(cls.course), instructorName, mine });
+  const detail = toCourseDetail({ userId, cls, course: courseById.get(cls.course), instructorName, mine });
+  return { ...detail, membership: await loadMembership(client, userId, classId, mine) };
 }

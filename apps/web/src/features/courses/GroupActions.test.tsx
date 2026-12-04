@@ -210,7 +210,7 @@ describe("leave group", () => {
     await waitFor(() => expect(fetches).toBeGreaterThan(1));
   });
 
-  it("shows the server message when leaving is forbidden", async () => {
+  it("explains when grouping is locked", async () => {
     const user = userEvent.setup();
     setup(
       teamFixture(),
