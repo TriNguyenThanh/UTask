@@ -68,7 +68,7 @@ export function useJoinClass() {
  * Lệnh nhóm: không cập nhật lạc quan; chỉ refetch sau thành công, và cả khi 409
  * (dữ liệu đang hiển thị có thể đã cũ). `idempotencyKey` do nơi gọi sinh cho mỗi lần bấm.
  */
-function useGroupMutation<V, R>(run: (client: ApiClient, variables: V) => Promise<R>) {
+export function useGroupMutation<V, R>(run: (client: ApiClient, variables: V) => Promise<R>) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   const refetch = () => {

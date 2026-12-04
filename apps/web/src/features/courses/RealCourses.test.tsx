@@ -136,16 +136,16 @@ describe("JoinClassDialog", () => {
 describe("CourseTeamRoute (real classroom)", () => {
   const routes = (element: React.ReactElement) => [{ path: "/courses/:courseId", element }];
 
-  it("shows a student without group an explanatory state and no fabricated class numbers", async () => {
+  it("offers the group directory without fabricated class numbers", async () => {
     useRealClassroom({ classes: [buildClass()], courses: [buildCourse()] });
     renderApp(<CourseTeamRoute />, { route: "/courses/class-1", session: leaderTestSession, routes: routes(<CourseTeamRoute />) });
 
-    expect(await screen.findByText("Bạn chưa có nhóm")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nhóm đang tuyển thành viên" })).toBeInTheDocument();
     expect(screen.queryByText(/Sĩ số lớp/)).not.toBeInTheDocument();
     expect(screen.queryByText("Các nhóm đang còn chỗ trống")).not.toBeInTheDocument();
   });
 
-  it("shows the team hub without topic or skill columns", async () => {
+  it("shows the team hub with an empty topic and member profile controls", async () => {
     useRealClassroom({
       classes: [buildClass()],
       courses: [buildCourse()],
@@ -155,8 +155,8 @@ describe("CourseTeamRoute (real classroom)", () => {
     renderApp(<CourseTeamRoute />, { route: "/courses/class-1", session: leaderTestSession, routes: routes(<CourseTeamRoute />) });
 
     expect(await screen.findByText("Nguyễn Văn An")).toBeInTheDocument();
-    expect(screen.queryByText("Vai trò chuyên môn")).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /Đề tài/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Đề tài đồ án" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Hồ sơ của bạn trong nhóm" })).toBeInTheDocument();
   });
 
   it("shows not-found for a class the student cannot read", async () => {

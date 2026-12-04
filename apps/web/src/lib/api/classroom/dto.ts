@@ -119,6 +119,8 @@ export interface MemberDto {
   joined_at: string;
   left_at: string | null;
   profile?: ProfileDto;
+  skills?: string[];
+  responsibility?: string;
 }
 
 /**

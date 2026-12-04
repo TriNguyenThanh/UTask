@@ -242,6 +242,17 @@ export function classroomHandlers(fixture: ClassroomFixture): HttpHandler[] {
       const found = fixture.classes.find((cls) => cls.id === params.classId);
       return found ? envelope(found) : envelopeError(404, "RESOURCE_NOT_FOUND", "Không tìm thấy lớp học.");
     }),
+    http.get("/api/classroom/classes/:classId/my-join-requests/", () => envelope([])),
+    http.get("/api/classroom/classes/:classId/open-groups/", () => envelope([])),
+    http.get("/api/classroom/classes/:classId/unassigned-students/", () => envelope([])),
+    http.get("/api/classroom/groups/:groupId/join-requests/", () => envelope([])),
+    http.get("/api/classroom/groups/:groupId/topic/", () => envelope(null)),
+    http.get("/api/classroom/groups/:groupId/", ({ params }) => {
+      const group = Object.values(fixture.groups ?? {}).flat().find((item) => item.id === params.groupId);
+      return group
+        ? envelope({ ...group, is_recruiting: false, recruitment_note: "", needed_skills: [] })
+        : envelopeError(404, "RESOURCE_NOT_FOUND", "Không tìm thấy nhóm học tập.");
+    }),
     http.get("/api/classroom/classes/:classId/my-group/", ({ params, request }) => {
       const classId = String(params.classId);
       const found = fixture.classes.find((cls) => cls.id === classId);
@@ -279,8 +290,11 @@ export function classroomHandlers(fixture: ClassroomFixture): HttpHandler[] {
     }),
     http.get("/api/classroom/classes/:classId/teachers/", ({ params }) =>
       envelope(fixture.teachers?.[String(params.classId)] ?? [])),
-    http.get("/api/classroom/classes/:classId/enrollments/", ({ params }) =>
-      envelope(fixture.enrollments?.[String(params.classId)] ?? [])),
+    http.get("/api/classroom/classes/:classId/enrollments/", ({ params, request }) => {
+      const status = new URL(request.url).searchParams.get("status");
+      const enrollments = fixture.enrollments?.[String(params.classId)] ?? [];
+      return envelope(status ? enrollments.filter((item) => item.status === status) : enrollments);
+    }),
     http.get("/api/classroom/classes/:classId/groups/", ({ params }) =>
       envelope(fixture.groups?.[String(params.classId)] ?? [])),
     http.get("/api/classroom/groups/:groupId/members/", ({ params }) => {

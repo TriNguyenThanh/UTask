@@ -37,7 +37,7 @@ import { myWorkKeys } from "@/features/my-work/queries";
  * công, và cả khi 409 (phiên bản đang hiển thị đã cũ), tải lại dữ liệu giảng
  * viên và Classroom. `idempotencyKey` do nơi gọi sinh cho mỗi lần bấm.
  */
-function useTeacherCommand<V, R>(run: (client: ApiClient, variables: V) => Promise<R>) {
+export function useTeacherCommand<V, R>(run: (client: ApiClient, variables: V) => Promise<R>) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -104,7 +104,7 @@ export function useIssueClassJoinCode(classId: string) {
 }
 
 export function useLockGrouping(classId: string) {
-  return useTeacherCommand((client, input: { version: number; idempotencyKey: string }) =>
+  return useTeacherCommand((client, input: { version: number; force?: boolean; idempotencyKey: string }) =>
     lockGrouping(client, classId, input),
   );
 }

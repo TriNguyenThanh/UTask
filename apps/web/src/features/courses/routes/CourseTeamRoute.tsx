@@ -42,6 +42,10 @@ import type {
 } from "@/features/courses/types";
 import { CreateGroupDialog } from "@/features/courses/components/CreateGroupDialog";
 import { InviteCodeCard } from "@/features/courses/components/InviteCodeCard";
+import { GroupFormationDirectory, PendingJoinRequests } from "@/features/courses/components/GroupFormationDirectory";
+import { GroupJoinRequestInbox, GroupRecruitmentSettings, MemberProfileSettings } from "@/features/courses/components/GroupMembershipSettings";
+import { GroupTopicSection } from "@/features/courses/components/GroupTopicSection";
+import { TOPIC_STATUS } from "@/features/courses/lib/topicStatus";
 import { JoinGroupDialog } from "@/features/courses/components/JoinGroupDialog";
 import { TeamProjectSection } from "@/features/courses/components/TeamProjectSection";
 import { useGroupCommands } from "@/features/courses/hooks/useGroupCommands";
@@ -475,7 +479,7 @@ function TeamFormationView({ course }: Readonly<{ course: CourseDetail }>) {
 
       <DeadlineBanner course={course} />
 
-      {course.formation ? (
+      {isRealService("classroom") ? <GroupFormationDirectory classId={course.courseId} /> : course.formation ? (
         <>
           <OpenTeamsSection openTeams={course.formation.openTeams} />
           <UnassignedClassmatesSection classmates={course.formation.unassignedClassmates} />
@@ -501,6 +505,7 @@ function TeamFormationView({ course }: Readonly<{ course: CourseDetail }>) {
 /* ------------------------------------------------------------------ */
 
 function PendingJoinRequestView({ course }: Readonly<{ course: CourseDetail }>) {
+  if (isRealService("classroom")) return <PendingJoinRequests classId={course.courseId} />;
   const membership = course.membership;
   if (membership.status !== "pending") {
     return null;
@@ -566,23 +571,6 @@ function PendingJoinRequestView({ course }: Readonly<{ course: CourseDetail }>) 
 /* View: membership.status === "assigned" (Team Hub)                   */
 /* ------------------------------------------------------------------ */
 
-const TOPIC_STATUS: Record<
-  TopicProposal["status"],
-  { label: string; className: string }
-> = {
-  draft: { label: "CHƯA CÓ ĐỀ TÀI", className: "border-dashed bg-secondary text-muted-foreground" },
-  submitted: { label: "ĐÃ NỘP (Submitted)", className: "border-sky-200 bg-sky-50 text-sky-900" },
-  under_review: { label: "ĐANG CHỜ DUYỆT", className: "border-sky-200 bg-sky-50 text-sky-900" },
-  revision_required: {
-    label: "CẦN CHỈNH SỬA LẠI",
-    className: "border-amber-200 bg-amber-50 text-amber-900",
-  },
-  approved: {
-    label: "ĐÃ ĐƯỢC GIẢNG VIÊN PHÊ DUYỆT",
-    className: "border-emerald-200 bg-emerald-50 text-emerald-800",
-  },
-  rejected: { label: "BỊ TỪ CHỐI", className: "border-red-200 bg-red-50 text-red-800" },
-};
 
 function TopicTitle({
   topic,
@@ -665,8 +653,8 @@ function TopicSection({
   permissionCtx: CoursePermissionContext;
 }>) {
   const team = course.team;
+  if (isRealService("classroom") && team) return <GroupTopicSection groupId={team.teamId} mode={team.isLeader ? "leader" : "member"} />;
   const topic = team?.topic;
-  // Chế độ service thật chưa có API đề tài: ẩn cả mục.
   if (!team || !topic) return null;
   const status = TOPIC_STATUS[topic.status];
   const isDraft = topic.status === "draft";
@@ -924,6 +912,14 @@ function TeamHubView({ course }: Readonly<{ course: CourseDetail }>) {
           >
             Rời nhóm
           </Button>
+      {isRealService("classroom") ? (
+        <div className="space-y-6">
+          {team.isLeader ? <><GroupRecruitmentSettings groupId={team.teamId} /><GroupJoinRequestInbox team={team} /></> : null}
+          {user && team.members.some((member) => member.userId === user.id) ? (
+            <MemberProfileSettings groupId={team.teamId} member={team.members.find((member) => member.userId === user.id)!} />
+          ) : null}
+        </div>
+      ) : null}
         </div>
       ) : null}
 
