@@ -328,7 +328,6 @@ describe("Import preview (T06)", () => {
     ]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
     const xlsxFile = new File([new Blob([XLSX.write(wb, { type: "array", bookType: "xlsx" })])], "ds.xlsx", { type: "text/csv" });
     const { main } = await choose(xlsxFile);
     expect(await main.findByRole("table")).toBeInTheDocument();

@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-import type { ClassDto, ClassSummaryDto, CourseDto, EnrollmentDto, GroupDto, MemberDto } from "@/lib/api/classroom/dto";
+import type { ClassDto, CourseDto, EnrollmentDto, GroupDto, MemberDto } from "@/lib/api/classroom/dto";
 import {
   getClass,
   listClassGroups,

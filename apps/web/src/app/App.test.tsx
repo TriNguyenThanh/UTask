@@ -6,7 +6,6 @@ import { RequireAuth } from "@/app/router/RequireAuth";
 import { AuthLayout } from "@/app/layouts/AuthLayout";
 import { Component as LoginRoute } from "@/features/auth/routes/LoginRoute";
 import { LoginForm } from "@/features/auth/components/LoginForm";
-import { LEADER_ID } from "@/mocks/data/database";
 import { renderApp } from "@/test/render";
 
 afterEach(() => {
@@ -18,7 +17,7 @@ describe("authentication routes", () => {
   it("shows generic invalid-credential error and signs in a valid Leader", async () => {
     vi.stubEnv("VITE_ENABLE_MOCKS", "true");
     const user = userEvent.setup();
-    const first = renderApp(<LoginRoute />, {
+    renderApp(<LoginRoute />, {
       route: "/login",
       session: null,
       routes: [

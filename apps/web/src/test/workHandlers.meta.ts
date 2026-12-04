@@ -83,7 +83,10 @@ export function metaHandlers(fixture: TaskFixture): HttpHandler[] {
       const known = new Set((fixture.labels ?? []).map((label) => label.id));
       if (ids.some((id) => !known.has(id))) return envelopeError(422, "VALIDATION_ERROR", "Nhãn công việc phải đang hoạt động trong cùng dự án.");
       const next = new Set(task.label_ids);
-      for (const id of ids) (body.action === "ADD" ? next.add(id) : next.delete(id));
+      for (const id of ids) {
+        if (body.action === "ADD") next.add(id);
+        else next.delete(id);
+      }
       Object.assign(task, { label_ids: [...next], version: task.version + 1 });
       return envelope(task);
     }),

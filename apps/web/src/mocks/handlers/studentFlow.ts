@@ -3,7 +3,6 @@ import { delay, http, HttpResponse, type HttpHandler } from "msw";
 import { resolveMockUserId } from "@/mocks/resolveMockUserId";
 import type { MockScenario } from "@/mocks/scenarios";
 import {
-  accountSettingsForScenario,
   courseDetailForScenario,
   issueDetailFor,
   notificationsForScenario,

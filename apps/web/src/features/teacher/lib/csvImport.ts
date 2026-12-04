@@ -162,7 +162,7 @@ function consumeChar(state: CsvState, source: string, i: number, delimiter: stri
 
 /** RFC 4180-style records: quoted fields, doubled quotes, CRLF or LF, optional BOM. */
 export function parseCsv(text: string, delimiter: string): string[][] {
-  const source = text.replace(/^﻿/, "");
+  const source = text.replace(/^\uFEFF/, "");
   const state: CsvState = { records: [], record: [], field: "", inQuotes: false };
   for (let i = 0; i < source.length; i += 1) {
     i = consumeChar(state, source, i, delimiter);
@@ -273,7 +273,7 @@ export function readImportFile(fileName: string, size: number, text: string): Im
     return { ok: false, problem: "File trống: không có dòng nào để kiểm tra." };
   }
 
-  const firstLine = text.replace(/^﻿/, "").split(/\r?\n/, 1)[0] ?? "";
+  const firstLine = text.replace(/^\uFEFF/, "").split(/\r?\n/, 1)[0] ?? "";
   const delimiter = detectDelimiter(firstLine);
   const records = parseCsv(text, delimiter);
   return validateRowsFromRecords(fileName, records, delimiter);

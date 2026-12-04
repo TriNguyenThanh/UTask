@@ -13,7 +13,6 @@ import {
 
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { ErrorState } from "@/components/feedback/ErrorState";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -99,7 +98,7 @@ export function NotificationsPage() {
 
   const now = useMemo(() => new Date(), []);
 
-  const notifications = notificationsQuery.data ?? [];
+  const notifications = useMemo(() => notificationsQuery.data ?? [], [notificationsQuery.data]);
   const unreadCount = unreadQuery.data?.count ?? notifications.filter((item) => !item.read).length;
 
   const visible = useMemo(() => {

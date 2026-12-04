@@ -6,7 +6,6 @@ import {
   Calculator,
   CheckCircle2,
   ChevronLeft,
-  CircleDot,
   GitPullRequest,
   Plus,
   Sparkles,
@@ -29,7 +28,6 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   CreateEpicButton,
   EpicEditButton,
@@ -426,31 +424,6 @@ function emptyBacklogDescription(hasActiveFilters: boolean, readOnly: boolean): 
   }
   if (readOnly) return "Nhóm này chưa có issue nào trong dự án.";
   return "Dự án này chưa có issue nào. Trưởng nhóm sẽ thêm issue khi bắt đầu lập kế hoạch Sprint.";
-}
-
-function BacklogSkeleton() {
-  return (
-    <div
-      className="flex flex-col gap-5 p-4 md:p-6"
-      role="status"
-      aria-label="Đang tải backlog dự án"
-    >
-      <div className="space-y-2">
-        <Skeleton className="h-6 w-1/2" />
-        <Skeleton className="h-4 w-3/4" />
-      </div>
-      <div className="flex gap-4">
-        <Skeleton className="hidden w-56 shrink-0 md:block" />
-        <div className="flex-1 space-y-4">
-          <Skeleton className="h-8 w-72" />
-          <Skeleton className="h-10 w-full" />
-          {[0, 1, 2].map((row) => (
-            <Skeleton key={row} className="h-16 w-full" />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
 }
 
 /** `real`: dữ liệu Work thật; `writes` là cách ghi thật cho menu/kéo-thả. AI chưa tích hợp nên ẩn thanh AI. */
