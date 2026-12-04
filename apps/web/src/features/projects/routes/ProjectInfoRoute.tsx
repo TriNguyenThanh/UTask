@@ -1,3 +1,5 @@
+import { useAuth } from "@/features/auth/AuthProvider";
+import { RealComments } from "@/features/projects/components/RealCollab";
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
 import { isRealService } from "@/lib/config/services";
@@ -464,6 +466,8 @@ function RealProjectInfo() {
         </div>
       </section>
 
+      <ProjectFeedbackSection projectId={projectId} members={members} isLeader={isLeader} isArchived={isArchived} />
+
       <ConfirmDialog
         open={archiveDialogOpen}
         title={isArchived ? "Mở lại dự án" : "Lưu trữ dự án"}
@@ -487,3 +491,34 @@ export function Component() {
 }
 
 export default Component;
+
+/** Phản hồi cấp dự án: thành viên và giảng viên cùng đọc, cùng gửi; dự án lưu trữ thì chỉ đọc. */
+function ProjectFeedbackSection({
+  projectId,
+  members,
+  isLeader,
+  isArchived,
+}: Readonly<{ projectId: string; members: ProjectMemberDto[]; isLeader: boolean; isArchived: boolean }>) {
+  const { user } = useAuth();
+  const namesQuery = useUserNames(members.filter((member) => !member.display_name).map((member) => member.user_id));
+  if (!user) return null;
+  const people = members.map((member) => ({
+    userId: member.user_id,
+    name: member.display_name || (namesQuery.data?.get(member.user_id) ?? UNKNOWN_NAME),
+  }));
+  return (
+    <section className="rounded-md border bg-card">
+      <div className="border-b px-4 py-3">
+        <h2 className="font-semibold">Phản hồi dự án</h2>
+      </div>
+      <div className="p-4">
+        <RealComments
+          target={{ projectId }}
+          title="Phản hồi"
+          actor={{ userId: user.id, isLeader, canComment: !isArchived, canUpload: false }}
+          people={people}
+        />
+      </div>
+    </section>
+  );
+}
