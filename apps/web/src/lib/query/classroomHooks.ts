@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "@/features/auth/AuthProvider";
+import { myWorkKeys } from "@/features/my-work/queries";
 import { isConflict } from "@/features/courses/lib/groupErrors";
 import { useApiClient } from "@/lib/api/ApiClientProvider";
 import type { ApiClient } from "@/lib/api/client";
@@ -56,7 +57,10 @@ export function useJoinClass() {
   return useMutation({
     mutationFn: ({ code, idempotencyKey }: { code: string; idempotencyKey: string }) =>
       joinClass(client, code.trim(), idempotencyKey),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: classroomKeys.all }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: classroomKeys.all });
+      void queryClient.invalidateQueries({ queryKey: myWorkKeys.all });
+    },
   });
 }
 
@@ -67,7 +71,10 @@ export function useJoinClass() {
 function useGroupMutation<V, R>(run: (client: ApiClient, variables: V) => Promise<R>) {
   const client = useApiClient();
   const queryClient = useQueryClient();
-  const refetch = () => queryClient.invalidateQueries({ queryKey: classroomKeys.all });
+  const refetch = () => {
+    void queryClient.invalidateQueries({ queryKey: classroomKeys.all });
+    void queryClient.invalidateQueries({ queryKey: myWorkKeys.all });
+  };
   return useMutation({
     mutationFn: (variables: V) => run(client, variables),
     onSuccess: refetch,

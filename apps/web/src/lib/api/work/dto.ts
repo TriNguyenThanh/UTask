@@ -327,3 +327,101 @@ export interface AttachmentDownloadDto {
   download_url: string;
   expires_in: number;
 }
+
+/** Trạng thái task trong `/me/tasks/`. */
+export interface MyTaskStateDto {
+  id: string;
+  name: string;
+  color: string;
+  group: StateGroupDto;
+}
+
+/** Sprint tóm tắt trong `/me/tasks/`. */
+export interface MyTaskSprintDto {
+  id: string;
+  name: string;
+  end_date: string | null;
+}
+
+/** Dự án trong `/me/tasks/`. */
+export interface MyTaskProjectDto {
+  id: string;
+  identifier: string;
+  name: string;
+  classroom_class_id: string | null;
+  classroom_group_id: string;
+}
+
+/** Task cá nhân từ `GET /me/tasks/`. Chỉ task gốc (subtask có `parent_id !== null`). */
+export interface MyTaskDto {
+  id: string;
+  code: string;
+  title: string;
+  type: TaskTypeDto;
+  priority: TaskPriorityDto;
+  story_points: number | null;
+  due_date: string | null;
+  is_blocked: boolean;
+  blocked_reason: string | null;
+  parent_id: string | null;
+  epic_id: string | null;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+  project: MyTaskProjectDto;
+  state: MyTaskStateDto;
+  sprint: MyTaskSprintDto | null;
+  labels: { id: string; name: string; color: string }[];
+}
+
+/** Tiến độ dự án trong `/me/overview/`. */
+export interface MyOverviewProjectProgressDto {
+  work_item_count: number;
+  completed_work_item_count: number;
+  completion_percent: number | null;
+  overdue_task_count: number;
+  blocked_task_count: number;
+  known_estimate_points: number;
+  completed_estimate_points: number;
+}
+
+/** Sprint đang chạy tóm tắt trong `MyOverviewProject`. */
+export interface ActiveSprintBriefDto {
+  id: string;
+  name: string;
+  start_date: string | null;
+  end_date: string | null;
+}
+
+/** Dự án trong `/me/overview/`. */
+export interface MyOverviewProjectDto {
+  id: string;
+  identifier: string;
+  name: string;
+  classroom_class_id: string | null;
+  classroom_group_id: string;
+  my_role: ProjectMemberRole;
+  last_activity_at: string | null;
+  active_sprint: ActiveSprintBriefDto | null;
+  progress: MyOverviewProjectProgressDto;
+}
+
+/** Bộ đếm task mở trong `/me/overview/`. */
+export interface MyOverviewTaskCountsDto {
+  total_open: number;
+  overdue: number;
+  due_today: number;
+  due_this_week: number;
+  no_due: number;
+  blocked: number;
+}
+
+/** Phản hồi `GET /me/overview/`. */
+export interface MyOverviewDto {
+  business_date: string;
+  formula_version: string;
+  task_counts: MyOverviewTaskCountsDto;
+  projects: MyOverviewProjectDto[];
+  upcoming_tasks: MyTaskDto[];
+}

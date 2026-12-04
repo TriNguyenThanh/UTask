@@ -129,7 +129,8 @@ export interface GitHubActivity {
 export interface MyWorkSummary {
   dueToday: number;
   overdue: number;
-  openPullRequests: number;
+  /** `null` khi service không cung cấp số liệu PR (BE-10). UI ẩn ô chỉ số này khi null. */
+  openPullRequests: number | null;
   /** Average sprint completion across assigned teams, 0–100. */
   sprintProgressPercent: number;
 }

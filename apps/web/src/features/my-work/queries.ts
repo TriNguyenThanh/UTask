@@ -13,10 +13,10 @@ export const myWorkKeys = {
 };
 
 /**
- * Work và Classroom cùng thật: tổng quan dựng từ lớp học (môn) và fan-out theo từng dự án.
- * Chỉ một trong hai thật thì không có đủ nguồn nên giữ MSW.
+ * Work thật: tổng quan dựng từ `/me/overview/` và `/me/tasks/`.
+ * Danh sách môn vẫn từ Classroom (thật hoặc MSW) để có semester và tên môn.
  */
-const useRealOverview = () => isRealService("work") && isRealService("classroom");
+const useRealOverview = () => isRealService("work");
 
 export function useMyWorkOverview() {
   const client = useApiClient();
@@ -27,7 +27,8 @@ export function useMyWorkOverview() {
     queryFn: async () => {
       if (!real) return myWorkOverviewRequest(client);
       const userId = user?.id ?? "";
-      return loadMyWorkOverview(client, userId, await loadCourseEnrollments(client, userId));
+      const enrollments = await loadCourseEnrollments(client, userId);
+      return loadMyWorkOverview(client, userId, enrollments);
     },
   });
 }

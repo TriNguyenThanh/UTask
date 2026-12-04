@@ -1,3 +1,4 @@
+import { http, HttpResponse } from "msw";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -87,37 +88,36 @@ describe("my-work mixed scenario", () => {
 });
 
 describe("my-work no-team scenario", () => {
-  it("shows the no-team empty state instead of fake sprint data", async () => {
+  it("shows NoGroupHome with link to the team page when no enrollment has a group", async () => {
     useMyWorkScenario("my-work-no-team");
     renderApp(<RequireAuth><AuthenticatedLayout /></RequireAuth>, {
       route: "/my-work",
       routes: myWorkRoutes(),
     });
 
-    const courses = await screen.findByRole("region", { name: "Môn học" });
-    expect(within(courses).getAllByText("Cần lập nhóm")).toHaveLength(4);
-
-    // No fabricated sprint rows.
+    expect(await screen.findByText(/Bạn chưa có nhóm/i)).toBeInTheDocument();
+    // Link points to the first class's team page, not the courses list.
+    const link = screen.getByRole("link", { name: /Đến trang nhóm/i });
+    expect(link.getAttribute("href")).toMatch(/^\/courses\/.+\/team$/);
+    // No fabricated sprint or course-list UI.
     expect(screen.queryByText(/Tiến độ Sprint$/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Chưa có Sprint nào/)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Môn học" })).not.toBeInTheDocument();
   });
 });
 
 describe("my-work pending membership", () => {
-  it("blocks board access copy and shows request details", async () => {
+  it("shows NoGroupHome because pending users have no confirmed group yet", async () => {
     useMyWorkScenario("my-work-pending-membership");
     renderApp(<RequireAuth><AuthenticatedLayout /></RequireAuth>, {
       route: "/my-work",
       routes: myWorkRoutes(),
     });
 
-    const courses = await screen.findByRole("region", { name: "Môn học" });
-    expect(within(courses).getAllByText("Chờ duyệt").length).toBeGreaterThan(0);
-    // The old pending card with its own copy is gone; Home only lists the course.
-    expect(screen.queryByText(/sẽ mở sau khi Leader duyệt/i)).not.toBeInTheDocument();
-    // No "Vào Board" action for a pending member.
-    const boardButtons = screen.queryAllByRole("link", { name: /Vào Board/ });
-    expect(boardButtons).toHaveLength(0);
+    // Pending is treated as "no group" — link to team page so the user can check their request.
+    expect(await screen.findByText(/Bạn chưa có nhóm/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Đến trang nhóm/i }).getAttribute("href")).toMatch(/\/team$/);
+    // No "Vào Board" action for a user without a confirmed group.
+    expect(screen.queryAllByRole("link", { name: /Vào Board/ })).toHaveLength(0);
   });
 });
 
@@ -166,7 +166,7 @@ describe("home without GitHub activity", () => {
 });
 
 describe("no courses onboarding", () => {
-  it("shows the onboarding empty state", async () => {
+  it("shows the onboarding empty state with a real link to /courses", async () => {
     useMyWorkScenario("my-work-no-courses");
     renderApp(<RequireAuth><AuthenticatedLayout /></RequireAuth>, {
       route: "/my-work",
@@ -175,6 +175,107 @@ describe("no courses onboarding", () => {
     expect(
       await screen.findByText(/Bạn chưa có môn học trong học kỳ hiện tại/i),
     ).toBeInTheDocument();
+    // A real link (not DisabledAction) must navigate to /courses.
+    expect(screen.getByRole("link", { name: /Tham gia lớp/i })).toHaveAttribute("href", "/courses");
     expect(screen.queryByText("NEXUS-12")).not.toBeInTheDocument();
+  });
+});
+
+/** Trả overview có enrollment "assigned" nhưng projectId là null. */
+function overviewWithGroupNoProject() {
+  return HttpResponse.json({
+    semester: "HK1 2026–2027",
+    refreshedAt: new Date().toISOString(),
+    enrollments: [
+      {
+        courseId: "course-1",
+        courseCode: "SE100",
+        courseName: "Nhập môn SE",
+        semester: "HK1 2026–2027",
+        teamFormation: { mode: "self-select", registrationDeadline: null },
+        projectId: null,
+        membership: { status: "assigned", teamId: "g1", teamName: "Nhóm 1", role: "member" },
+        formationClosed: false,
+      },
+    ],
+    tasks: [],
+    sprints: [],
+    summary: { dueToday: 0, overdue: 0, openPullRequests: 0, sprintProgressPercent: 0 },
+  });
+}
+
+describe("no project empty state", () => {
+  it("shows NoProjectHome when assigned group has no project workspace", async () => {
+    server.use(http.get("/api/work/api/v1/my-work/overview", overviewWithGroupNoProject));
+    renderApp(<RequireAuth><AuthenticatedLayout /></RequireAuth>, {
+      route: "/my-work",
+      routes: myWorkRoutes(),
+    });
+    expect(await screen.findByText(/Nhóm của bạn chưa có dự án/i)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Tham gia lớp/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Đến trang nhóm/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("openPullRequests stat tile", () => {
+  it("hides the PR stat tile when openPullRequests is null (pending BE-10)", async () => {
+    server.use(
+      http.get("/api/work/api/v1/my-work/overview", () =>
+        HttpResponse.json({
+          semester: "HK1 2026–2027",
+          refreshedAt: new Date().toISOString(),
+          enrollments: [
+            {
+              courseId: "c1",
+              courseCode: "SE100",
+              courseName: "Nhập môn SE",
+              semester: "HK1 2026–2027",
+              teamFormation: { mode: "self-select", registrationDeadline: null },
+              projectId: "p1",
+              membership: { status: "assigned", teamId: "g1", teamName: "Nhóm 1", role: "member" },
+            },
+          ],
+          tasks: [],
+          sprints: [],
+          summary: { dueToday: 0, overdue: 0, openPullRequests: null, sprintProgressPercent: 0 },
+        }),
+      ),
+    );
+    renderApp(<RequireAuth><AuthenticatedLayout /></RequireAuth>, {
+      route: "/my-work",
+      routes: myWorkRoutes(),
+    });
+    await screen.findByText(/Không có việc gì cần làm trong hôm nay/i);
+    expect(screen.queryByRole("status", { name: /PR đang mở/i })).not.toBeInTheDocument();
+  });
+
+  it("shows the PR stat tile when openPullRequests is a number", async () => {
+    server.use(
+      http.get("/api/work/api/v1/my-work/overview", () =>
+        HttpResponse.json({
+          semester: "HK1 2026–2027",
+          refreshedAt: new Date().toISOString(),
+          enrollments: [
+            {
+              courseId: "c1",
+              courseCode: "SE100",
+              courseName: "Nhập môn SE",
+              semester: "HK1 2026–2027",
+              teamFormation: { mode: "self-select", registrationDeadline: null },
+              projectId: "p1",
+              membership: { status: "assigned", teamId: "g1", teamName: "Nhóm 1", role: "member" },
+            },
+          ],
+          tasks: [],
+          sprints: [],
+          summary: { dueToday: 0, overdue: 0, openPullRequests: 3, sprintProgressPercent: 0 },
+        }),
+      ),
+    );
+    renderApp(<RequireAuth><AuthenticatedLayout /></RequireAuth>, {
+      route: "/my-work",
+      routes: myWorkRoutes(),
+    });
+    expect(await screen.findByRole("status", { name: /3 Pull Request đang mở/i })).toBeInTheDocument();
   });
 });

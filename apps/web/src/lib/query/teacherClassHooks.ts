@@ -27,9 +27,10 @@ import {
   type ClassFields,
 } from "@/lib/api/classroom/endpoints";
 import { newIdempotencyKey } from "@/lib/api/idempotency";
-import { usersBatch } from "@/lib/api/identity/endpoints";
+import { searchUsers, usersBatch } from "@/lib/api/identity/endpoints";
 import { classroomKeys } from "@/lib/query/classroomHooks";
 import { teacherKeys } from "@/lib/query/teacherFlowHooks";
+import { myWorkKeys } from "@/features/my-work/queries";
 
 /**
  * Lệnh quản lý lớp của giảng viên. Không cập nhật lạc quan: sau khi thành
@@ -43,6 +44,7 @@ function useTeacherCommand<V, R>(run: (client: ApiClient, variables: V) => Promi
   const refetch = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: classroomKeys.all }),
+      queryClient.invalidateQueries({ queryKey: myWorkKeys.all }),
       user ? queryClient.invalidateQueries({ queryKey: teacherKeys.all(user.id) }) : undefined,
     ]);
   return useMutation({
@@ -127,6 +129,17 @@ export function useUserLookup() {
   const client = useApiClient();
   return useMutation({
     mutationFn: async (userId: string) => (await usersBatch(client, [userId]))[0] ?? null,
+  });
+}
+
+/** Tìm kiếm giảng viên theo từ khóa (tối thiểu 2 ký tự, debounce 300ms ở component). */
+export function useUserSearch(q: string) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: ["user-search", q],
+    queryFn: () => searchUsers(client, { q, role: "TEACHER", limit: 10 }),
+    enabled: q.trim().length >= 2,
+    staleTime: 30_000,
   });
 }
 
