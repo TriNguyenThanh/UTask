@@ -1,16 +1,14 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-import type { ClassDto, CourseDto, EnrollmentDto, GroupDto, MemberDto } from "@/lib/api/classroom/dto";
+import type { ClassDto, ClassSummaryDto, CourseDto, EnrollmentDto, GroupDto, MemberDto } from "@/lib/api/classroom/dto";
 import {
-  countActiveEnrollments,
-  countActiveGroups,
   getClass,
-  listClasses,
   listClassGroups,
   listClassTeachers,
   listCourses,
   listEnrollments,
   listGroupMembers,
+  listTeacherClassSummaries,
 } from "@/lib/api/classroom/endpoints";
 import type { ApiClient } from "@/lib/api/client";
 import { usersBatch } from "@/lib/api/identity/endpoints";
@@ -58,26 +56,24 @@ function indexCourses(courses: readonly CourseDto[]): Map<string, CourseDto> {
   return new Map(courses.map((course) => [course.id, course]));
 }
 
-/** Danh sách lớp phụ trách; số liệu lấy từ tổng phân trang (2 request nhẹ mỗi lớp). */
+/** Danh sách lớp phụ trách; số liệu lấy từ endpoint tổng hợp `GET /teacher/classes/summary/`. */
 export async function loadTeacherCourses(client: ApiClient): Promise<{ courses: TeacherCourseSummary[] }> {
-  const [classes, courses] = await Promise.all([listClasses(client), listCourses(client)]);
-  const courseById = indexCourses(courses);
-  const summaries = await Promise.all(
-    classes.map(async (cls): Promise<TeacherCourseSummary> => {
-      const [studentCount, teamCount] = await Promise.all([
-        countActiveEnrollments(client, cls.id),
-        countActiveGroups(client, cls.id),
-      ]);
-      return {
-        ...summaryBase(cls, courseById.get(cls.course)),
-        studentCount,
-        // Cần thành viên của mọi nhóm; chỉ tính ở trang chi tiết lớp.
-        studentsWithoutTeam: null,
-        teamCount,
-      };
-    }),
-  );
-  return { courses: summaries };
+  const summaries = await listTeacherClassSummaries(client);
+  const courses = summaries.map((cls): TeacherCourseSummary => ({
+    courseId: cls.class_id,
+    courseCode: cls.course_summary.code,
+    section: cls.code,
+    name: cls.name,
+    term: cls.term,
+    studentCount: cls.enrolled_active_count,
+    studentsWithoutTeam: cls.students_without_team_count,
+    teamCount: cls.active_group_count,
+    teamsWithoutProject: cls.groups_without_project_count,
+    teamsWithSignals: null,
+    overdue: null,
+    lastActivity: null,
+  }));
+  return { courses };
 }
 
 async function loadMembers(client: ApiClient, groups: readonly GroupDto[]): Promise<Record<string, MemberDto[]>> {
