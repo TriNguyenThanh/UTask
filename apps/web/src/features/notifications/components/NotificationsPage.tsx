@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { segmentedTabClass, segmentedTabsListClass } from "@/components/navigation/segmentedTabs";
@@ -255,19 +256,15 @@ export function NotificationsPage() {
             <li key={item.id}>
               <article
                 className={cn(
-                  "flex cursor-pointer items-start gap-4 rounded-lg px-3 py-4 transition-colors hover:bg-accent",
+                  "flex items-start gap-4 rounded-lg px-3 py-4 transition-colors hover:bg-accent",
                   !item.read && "bg-primary/5",
                 )}
-                tabIndex={item.read ? undefined : 0}
-                onKeyDown={(event) => {
-                  if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
-                    event.preventDefault();
-                    handleRowClick(item);
-                  }
-                }}
-                onClick={() => handleRowClick(item)}
-                aria-label={item.read ? "Thông báo đã đọc" : "Thông báo chưa đọc"}
               >
+                <NotificationBody
+                  unread={!item.read}
+                  label={`Đánh dấu đã đọc: ${item.title}`}
+                  onMarkRead={() => handleRowClick(item)}
+                >
                 <div className="flex shrink-0 items-center gap-2.5 pt-0.5">
                   <span
                     title={item.read ? "Đã đọc" : "Chưa đọc"}
@@ -306,6 +303,7 @@ export function NotificationsPage() {
                     <span>{formatRelative(item.at, now)}</span>
                   </div>
                 </div>
+                </NotificationBody>
                 {item.actionLabel && item.target ? (
                   <div className="shrink-0 pt-0.5">
                     <Button
@@ -331,5 +329,21 @@ export function NotificationsPage() {
         </Button>
       ) : null}
     </div>
+  );
+}
+
+/** Thông báo chưa đọc là một nút thật (chuột và bàn phím cùng đánh dấu đã đọc); đã đọc không còn thao tác. */
+function NotificationBody({
+  unread,
+  label,
+  onMarkRead,
+  children,
+}: Readonly<{ unread: boolean; label: string; onMarkRead: () => void; children: ReactNode }>) {
+  const className = "flex min-w-0 flex-1 items-start gap-4 text-left";
+  if (!unread) return <div className={className}>{children}</div>;
+  return (
+    <button type="button" className={cn(className, "cursor-pointer rounded-md")} aria-label={label} onClick={onMarkRead}>
+      {children}
+    </button>
   );
 }
