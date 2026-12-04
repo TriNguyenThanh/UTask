@@ -58,6 +58,18 @@ export type EpicStatusDto = "PLANNED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED
 
 export type RelationTypeDto = "BLOCKS" | "BLOCKED_BY" | "DUPLICATE" | "RELATES_TO";
 
+export type GitHubLinkTypeDto = "BRANCH" | "COMMIT" | "PULL_REQUEST";
+
+/** Liên kết task với nhánh, commit hoặc Pull Request (`TaskGitHubLinkSummary`). */
+export interface TaskGitHubLinkDto {
+  id: string;
+  link_type: GitHubLinkTypeDto;
+  github_ref_id: string;
+  github_title: string | null;
+  github_status: string | null;
+  github_url: string | null;
+}
+
 /** Liên kết task theo góc nhìn của task đang xem (`expand=relations`). */
 export interface RelationDto {
   id: string;
@@ -252,6 +264,8 @@ export interface TaskDto {
   subtasks?: TaskDto[];
   /** Chỉ có ở trang chi tiết (`expand=relations`). */
   relations?: RelationDto[];
+  /** Chỉ có ở trang chi tiết (`expand=github_links`). */
+  github_links?: TaskGitHubLinkDto[];
 }
 
 /** Bình luận trên task hoặc dự án (`CommentSerializer`). `deleted_at` luôn `null` trong danh sách. */

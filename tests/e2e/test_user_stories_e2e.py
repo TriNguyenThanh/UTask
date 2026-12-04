@@ -273,13 +273,6 @@ def test_us02_ai_backlog_cancel_and_selective_confirm(
 
 
 @pytest.mark.case_id("TC_US01_015")
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "BUG-01: workspaceAdapters.ts hardcodes gitLinks=[] in real Work mode "
-        "so confirmed GitHub PR #42 in DB does not appear inside IssuePanel."
-    ),
-)
 def test_us01_issue_panel_displays_github_links_real_mode(
     page,
     vite_base_url: str,

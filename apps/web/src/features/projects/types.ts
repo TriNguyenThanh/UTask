@@ -156,7 +156,7 @@ export interface IssueDetail {
   comments: IssueComment[];
   history: IssueHistoryEntry[];
   subtasks: { id: string; title: string; done: boolean }[];
-  gitLinks: { kind: "branch" | "commit" | "pr"; label: string }[];
+  gitLinks: { kind: "branch" | "commit" | "pr"; label: string; url: string | null; status: string | null }[];
 }
 
 export type ContributorStatus = "key" | "active" | "watch";

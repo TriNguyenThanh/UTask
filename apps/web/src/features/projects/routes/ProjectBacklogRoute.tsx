@@ -697,7 +697,7 @@ function BacklogView({
             <IssueFilterBar
               issues={workspace.issues}
               filters={filters}
-              flags={BACKLOG_FLAGS.filter((flag) => !(readOnly && flag === "mine"))}
+              flags={BACKLOG_FLAGS.filter((flag) => !(readOnly && flag === "mine") && !(real && flag === "pr"))}
               onChange={setFilters}
               onToggleFlag={toggleFlag}
               onClear={clearFilters}

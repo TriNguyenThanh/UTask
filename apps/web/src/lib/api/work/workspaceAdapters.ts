@@ -9,7 +9,7 @@ import type {
   Sprint,
 } from "@/features/projects/types";
 import type { WorkProjectShell } from "@/lib/api/work/adapters";
-import type { EpicDto, SprintDto, StateDto, TaskDto } from "@/lib/api/work/dto";
+import type { EpicDto, SprintDto, StateDto, TaskDto, TaskGitHubLinkDto } from "@/lib/api/work/dto";
 
 /** Work không lưu màu epic (D6): màu suy ra từ `id` nên ổn định giữa các lần tải. */
 const EPIC_COLORS = ["#7c3aed", "#2563eb", "#0891b2", "#059669", "#d97706", "#dc2626", "#db2777", "#475569"];
@@ -169,9 +169,29 @@ export function buildWorkspace(input: WorkspaceInput): ProjectWorkspace {
   };
 }
 
+const GIT_LINK_KINDS: Partial<Record<string, IssueDetail["gitLinks"][number]["kind"]>> = {
+  BRANCH: "branch",
+  COMMIT: "commit",
+  PULL_REQUEST: "pr",
+};
+
+/** Tiêu đề (hoặc mã tham chiếu) kèm phần đường dẫn sau `owner/repo`, ví dụ `pull/42`. */
+function gitLinkLabel(link: TaskGitHubLinkDto): string {
+  const title = link.github_title ?? link.github_ref_id;
+  if (!link.github_url) {
+    return title;
+  }
+  try {
+    const path = new URL(link.github_url).pathname.split("/").filter(Boolean).slice(2).join("/");
+    return path && !title.includes(path) ? `${title} · ${path}` : title;
+  } catch {
+    return title;
+  }
+}
+
 /**
- * Chi tiết task cho `IssuePanel`. Bình luận, lịch sử và liên kết Git chưa có ở Phase 10
- * (Phase 14 nối), nên để rỗng thay vì bịa dữ liệu.
+ * Chi tiết task cho `IssuePanel`. Bình luận và lịch sử do hook cộng tác nối vào; liên kết Git
+ * lấy từ `github_links` của trang chi tiết.
  */
 export function toIssueDetail(
   dto: TaskDto,
@@ -194,6 +214,9 @@ export function toIssueDetail(
       title: subtask.title,
       done: subtask.completed_at !== null,
     })),
-    gitLinks: [],
+    gitLinks: (dto.github_links ?? []).flatMap((link) => {
+      const kind = GIT_LINK_KINDS[link.link_type];
+      return kind ? [{ kind, label: gitLinkLabel(link), url: link.github_url, status: link.github_status }] : [];
+    }),
   };
 }

@@ -169,7 +169,7 @@ function BoardToolbar({
         <IssueFilterBar
           issues={issues}
           filters={filters}
-          flags={BOARD_FLAGS.filter((flag) => showMine || flag !== "mine")}
+          flags={BOARD_FLAGS.filter((flag) => (showMine || flag !== "mine") && !(flag === "pr" && isRealService("work")))}
           onChange={onFiltersChange}
           onToggleFlag={onToggleFlag}
           onClear={onClear}

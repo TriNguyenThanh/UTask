@@ -789,9 +789,9 @@ export function issueDetailFor(
     gitLinks:
       issue.key === "NEXUS-104"
         ? [
-            { kind: "branch", label: "feat/vnpay-ipn" },
-            { kind: "commit", label: "9a4d8c2" },
-            { kind: "pr", label: "PR #12" },
+            { kind: "branch", label: "feat/vnpay-ipn", url: null, status: null },
+            { kind: "commit", label: "9a4d8c2", url: null, status: null },
+            { kind: "pr", label: "PR #12", url: null, status: null },
           ]
         : [],
   };

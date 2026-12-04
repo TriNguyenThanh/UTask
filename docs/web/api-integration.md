@@ -346,9 +346,9 @@ hiện trạng thái thật của task. Tải workspace mất khoảng 8–11 gi
 
 Giới hạn đã biết:
 
-- Ưu tiên `URGENT` hiển thị là "Cao"; chỉ hiện người được giao đầu tiên; `hasPullRequest` luôn `false`.
+- Ưu tiên `URGENT` hiển thị là "Cao"; chỉ hiện người được giao đầu tiên; `hasPullRequest` luôn `false`, nên bộ lọc "Có Pull Request" bị ẩn trên Board và Backlog khi `work` thật.
 - Người được giao hiện "?" khi `display_name` rỗng (B21).
-- Bình luận, lịch sử và liên kết GitHub trong panel trống cho đến Phase 14.
+- Bình luận và lịch sử trong panel do hook cộng tác nối vào. Liên kết GitHub lấy từ `github_links` của chi tiết task (`expand=github_links`): nhánh, commit, Pull Request; liên kết có URL http(s) mở ở tab mới, nhãn kèm đường dẫn sau `owner/repo` (ví dụ `pull/42`).
 - Task đã xong trong sprint `COMPLETED` hiện như nằm ngoài sprint (D4).
 - Dòng Backlog hiện trạng thái suy ra từ nhóm state ("Cần làm" cho cả Backlog và To Do); Board và panel hiện đúng tên state.
 

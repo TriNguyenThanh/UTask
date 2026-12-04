@@ -225,4 +225,19 @@ describe("toIssueDetail", () => {
     const dto = buildTask();
     expect(toIssueDetail(dto, toIssue(dto, context)!, []).reporterName).toBe("");
   });
+
+  it("maps GitHub links by type, adding the path after owner/repo and keeping a missing url as null", () => {
+    const dto = buildTask({
+      github_links: [
+        { id: "1", link_type: "BRANCH", github_ref_id: "feat/login", github_title: null, github_status: null, github_url: null },
+        { id: "2", link_type: "COMMIT", github_ref_id: "9a4d8c2", github_title: "fix: token", github_status: "MERGED", github_url: "https://github.com/o/r/commit/9a4d8c2" },
+        { id: "3", link_type: "PULL_REQUEST", github_ref_id: "42", github_title: "feat: login", github_status: "OPEN", github_url: "https://github.com/o/r/pull/42" },
+      ],
+    });
+    expect(toIssueDetail(dto, toIssue(dto, context)!, []).gitLinks).toEqual([
+      { kind: "branch", label: "feat/login", url: null, status: null },
+      { kind: "commit", label: "fix: token · commit/9a4d8c2", url: "https://github.com/o/r/commit/9a4d8c2", status: "MERGED" },
+      { kind: "pr", label: "feat: login · pull/42", url: "https://github.com/o/r/pull/42", status: "OPEN" },
+    ]);
+  });
 });

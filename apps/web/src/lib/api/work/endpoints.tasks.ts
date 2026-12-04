@@ -43,7 +43,7 @@ export function listTasks(client: ApiClient, projectId: string, options: ListTas
 }
 
 /** Chi tiết task; backend chỉ cho `relations/subtasks/attachments/github_links` ở trang chi tiết. */
-export async function getTask(client: ApiClient, taskId: string, expand = "state,epic,labels,assignees,subtasks,relations") {
+export async function getTask(client: ApiClient, taskId: string, expand = "state,epic,labels,assignees,subtasks,relations,github_links") {
   const { data } = await client.requestEnvelope<TaskDto>(
     `${ROOT}/tasks/${encodeURIComponent(taskId)}/?expand=${encodeURIComponent(expand)}`,
   );

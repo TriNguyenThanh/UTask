@@ -144,6 +144,38 @@ describe("Real Board — /projects/:id/board", () => {
     expect(await screen.findByText("Việc con")).toBeInTheDocument();
   });
 
+  it("shows the task's GitHub links in the panel, opening http(s) ones in a new tab", async () => {
+    setup("/projects/project-1/board?issue=NEXUS-1", {
+      ...WORKSPACE,
+      tasks: [
+        buildTask({
+          ...TASKS[0],
+          github_links: [
+            {
+              id: "l1",
+              link_type: "PULL_REQUEST",
+              github_ref_id: "42",
+              github_title: "feat: đăng nhập",
+              github_status: "OPEN",
+              github_url: "https://github.com/utask-demo/utask-sample/pull/42",
+            },
+          ],
+        }),
+        ...TASKS.slice(1),
+      ],
+    });
+    const link = await screen.findByRole("link", { name: /pull\/42/ }, { timeout: 5000 });
+    expect(link).toHaveAttribute("href", "https://github.com/utask-demo/utask-sample/pull/42");
+    expect(link).toHaveAttribute("target", "_blank");
+  });
+
+  it("does not offer the Pull Request filter, which Work cannot answer yet", async () => {
+    setup("/projects/project-1/board", WORKSPACE);
+    await screen.findByText("Thiết kế đăng nhập", undefined, { timeout: 5000 });
+    expect(screen.getByRole("button", { name: "Chỉ lỗi (Bugs)" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Có Pull Request" })).not.toBeInTheDocument();
+  });
+
   it("locks the status field and subtasks on a card the member does not own, with no AI key link", async () => {
     setup("/projects/project-1/board?issue=NEXUS-2", { ...WORKSPACE, tasks: [...TASKS.slice(0, 1), buildTask({ ...TASKS[1] }), TASKS[2], buildTask({ ...TASKS[3], parent_id: "t2" })] }, memberTestSession);
     const select = await screen.findByLabelText("Trạng thái");

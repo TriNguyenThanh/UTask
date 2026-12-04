@@ -63,13 +63,29 @@ function GitLinkBadge({ link }: Readonly<{ link: IssueDetail["gitLinks"][number]
     link.kind === "branch" ? GitBranch : link.kind === "pr" ? GitPullRequest : GitCommitHorizontal;
   const kindLabel =
     link.kind === "branch" ? "Nhánh" : link.kind === "pr" ? "Pull Request" : "Commit";
-  return (
-    <span
-      className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-outline-subtle bg-card px-2 py-1 font-mono text-xs text-primary"
-      title={`${kindLabel}: ${link.label}`}
-    >
+  const className =
+    "inline-flex max-w-full items-center gap-1.5 rounded-md border border-outline-subtle bg-card px-2 py-1 font-mono text-xs text-primary";
+  const content = (
+    <>
       <Icon className="size-3.5 shrink-0" aria-hidden />
       <span className="truncate">{link.label}</span>
+    </>
+  );
+  const title = `${kindLabel}: ${link.label}`;
+  // Chỉ mở liên kết http(s); giá trị khác hiện dạng chữ.
+  return link.url && /^https?:\/\//i.test(link.url) ? (
+    <a
+      href={link.url}
+      target="_blank"
+      rel="noreferrer noopener"
+      className={`${className} hover:underline`}
+      title={title}
+    >
+      {content}
+    </a>
+  ) : (
+    <span className={className} title={title}>
+      {content}
     </span>
   );
 }
