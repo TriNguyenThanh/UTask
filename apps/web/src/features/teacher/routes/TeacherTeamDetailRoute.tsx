@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FeedbackComposer } from "@/features/teacher/components/FeedbackComposer";
 import { RealTeamDetail } from "@/features/teacher/components/RealTeamDetail";
+import { GroupTopicSection } from "@/features/courses/components/GroupTopicSection";
 import {
   PersonAvatar,
   ProgressMeter,
@@ -361,5 +362,10 @@ function DemoTeamDetail() {
 
 export function Component() {
   const course = useTeacherCourseContext();
-  return course.classroom ? <RealTeamDetail /> : <DemoTeamDetail />;
+  return course.classroom ? <RealTeamWithTopic /> : <DemoTeamDetail />;
+}
+
+function RealTeamWithTopic() {
+  const { teamId = "" } = useParams();
+  return <div className="space-y-4"><RealTeamDetail /><GroupTopicSection groupId={teamId} mode="teacher" /></div>;
 }

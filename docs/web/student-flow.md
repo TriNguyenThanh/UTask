@@ -16,8 +16,8 @@ backend), **Chưa triển khai** (nút bị vô hiệu hóa hoặc chưa có).
   - `200 data:{...}` → nhóm của sinh viên kèm `my_role`.
   - `403 ENROLLMENT_REQUIRED` → lớp giảng dạy hoặc không ghi danh; lọc khỏi danh sách lớp học.
   - `404` → lớp không tồn tại; ném lỗi lên router.
-- **Đã triển khai**: `loadCourseEnrollments` lọc lớp dạy bằng kết quả `"not-enrolled"`,
-  tốn 1 request mỗi lớp cho tới khi BE thêm bộ lọc (BE-01).
+- **Đã triển khai**: `loadCourseEnrollments` lọc lớp dạy bằng kết quả `"not-enrolled"`.
+  Mỗi lớp gọi `/my-group/` một lần; lớp chưa có nhóm gọi thêm danh sách yêu cầu chờ duyệt.
 - **Đã triển khai**: `loadCourseDetail` ném 404 khi người dùng không ghi danh vào lớp.
 - **Demo MSW**: Handler `/api/classroom/classes/:classId/my-group/` trong `createStudentFlowHandlers`
   dùng graph quan hệ (`enrolledCoursesFor`, `assignmentFor`, `membersOfTeam`) để trả đúng
@@ -111,7 +111,7 @@ backend), **Chưa triển khai** (nút bị vô hiệu hóa hoặc chưa có).
 
 ## Chưa có backend — nút vô hiệu hóa kèm giải thích
 
-- Nộp đề tài, hủy yêu cầu tham gia nhóm, kết thúc sprint: chưa có endpoint.
+- Demo cũ vẫn giữ giao diện đề tài/yêu cầu gia nhập chỉ đọc; khi bật Classroom thật, các lệnh soạn/nộp đề tài và gửi/hủy yêu cầu đã có giao diện riêng (xem bên dưới).
 - Board và Backlog: kéo thả, menu di chuyển, đổi trạng thái và cờ bị chặn chạy trên
   Demo MSW (chỉ khi `VITE_ENABLE_MOCKS=true`); xem [kanban-board.md](kanban-board.md).
   Tạo và sửa nội dung issue, lưu subtask, comment: chưa có endpoint.
@@ -131,3 +131,23 @@ backend), **Chưa triển khai** (nút bị vô hiệu hóa hoặc chưa có).
   sidebar không cần đăng nhập lại, mở lớp chưa có nhóm IT3090 ở chế độ
   thành lập nhóm, project ngoài phạm vi trả "Không tìm thấy dự án", và
   Home tổng hợp enrollment + task từ cả hai team.
+
+## Nhóm đang tuyển và bạn học chưa có nhóm (C3.1)
+
+- Khi bật Classroom thật, trang thành lập nhóm tải riêng danh sách nhóm đang tuyển và sinh viên chưa có nhóm. Lỗi một danh sách không che danh sách còn lại; từng khối có nút thử lại.
+- Tìm nhóm theo tên/ghi chú và lọc kỹ năng gửi tới máy chủ; danh sách sinh viên chỉ dùng tên, MSSV và thông tin công khai, không suy diễn kỹ năng từ hồ sơ. Các danh sách tải đủ trang theo con trỏ.
+
+## Yêu cầu gia nhập và hồ sơ nhóm (C3.2)
+
+- Sinh viên gửi lời nhắn khi xin gia nhập, chỉ có một yêu cầu chờ duyệt trong lớp; có thể hủy yêu cầu của mình. Trạng thái chờ lấy từ danh sách yêu cầu thật, không phụ thuộc nhóm còn xuất hiện trong danh sách đang tuyển.
+- Trưởng nhóm xem, duyệt hoặc từ chối kèm ghi chú. Nhóm đủ sĩ số không hiện nút duyệt khả dụng; máy chủ vẫn kiểm tra lại khi gửi lệnh.
+- Chỉ Trưởng nhóm có cấu hình mở tuyển, ghi chú tuyển và kỹ năng cần. Mỗi thành viên tự sửa kỹ năng/trách nhiệm của mình; tối đa 10 kỹ năng, mỗi kỹ năng 50 ký tự và trách nhiệm 200 ký tự.
+- Lệnh thành công hoặc xung đột làm mới dữ liệu lớp và My Work; lỗi nghiệp vụ hiển thị thông báo tiếng Việt an toàn, không lấy nội dung lỗi thô làm điều kiện.
+
+## Đề tài nhóm (C3.3)
+
+- Không có đề tài là kết quả thành công `data:null`. Trưởng nhóm soạn tên, tóm tắt và mục tiêu; lưu bản nháp trước khi nộp. Thành viên khác chỉ đọc.
+- `DRAFT` ánh xạ `draft`, `PENDING` thành `under_review`, `REVISION_REQUESTED` thành `revision_required`; `APPROVED`/`REJECTED` dùng trạng thái đã có. Đề tài bị yêu cầu sửa hoặc từ chối được lưu lại thành bản nháp rồi nộp lại.
+- Trang chi tiết nhóm của Giảng viên có xét duyệt đề tài đang chờ: phê duyệt, yêu cầu chỉnh sửa hoặc từ chối. Hai kết quả sau bắt buộc phản hồi.
+- Lưu đề tài, cấu hình tuyển và hồ sơ thành viên không gửi `Idempotency-Key`; gửi/hủy/duyệt yêu cầu, nộp và xét duyệt đề tài có khóa chống lặp. Cập nhật đề tài dùng phiên bản đề tài, cấu hình tuyển dùng phiên bản nhóm; gặp xung đột sẽ tải lại dữ liệu.
+- **Đã triển khai frontend**: kiểm thử hành vi trong `GroupFormationDirectory.test.tsx`, `GroupMembershipSettings.test.tsx`, `GroupTopic.test.tsx`; dữ liệu MSW từ `src/test/groupFormationFixtures.ts` và `groupFormationHandlers.ts`, không thay đồ thị quan hệ demo. Typecheck, 1.288 test toàn ứng dụng và build đã đạt. Đã smoke các thành phần giao diện trên trình duyệt bằng fixture; **Chưa xác minh** các luồng mới với backend thật.
