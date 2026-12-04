@@ -536,3 +536,20 @@ export interface ProjectGitHubActivityDto {
   synced_at: string | null;
   cached: boolean;
 }
+
+export type GitHubLinkConfirmationDto = "PENDING" | "CONFIRMED";
+
+/** Liên kết task với GitHub ở dạng đầy đủ (`GitHubLink`); khác `TaskGitHubLinkDto`, có trạng thái xác nhận. */
+export interface GitHubLinkDto {
+  id: string;
+  task_id: string;
+  link_type: GitHubLinkTypeDto;
+  github_ref_id: string;
+  github_title: string | null;
+  github_status: string | null;
+  github_url: string | null;
+  /** `PENDING`: ứng viên do webhook phát hiện, chưa tính vào tiến độ cho tới khi thành viên xác nhận. */
+  confirmation_status: GitHubLinkConfirmationDto;
+  confirmed_at: string | null;
+  is_verified: boolean;
+}

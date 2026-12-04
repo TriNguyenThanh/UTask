@@ -3,7 +3,16 @@ import { useRef } from "react";
 
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useApiClient } from "@/lib/api/ApiClientProvider";
-import { disconnectRepository, getGitHubActivity, getRepository, selectRepository, type SelectRepositoryInput } from "@/lib/api/work/endpoints";
+import {
+  confirmGithubLink,
+  deleteGithubLink,
+  disconnectRepository,
+  getGitHubActivity,
+  getRepository,
+  listTaskGithubLinks,
+  selectRepository,
+  type SelectRepositoryInput,
+} from "@/lib/api/work/endpoints";
 import { useRefetchingMutation } from "@/lib/query/workWriteHooks";
 
 /** Backend xử lý kết nối nền; hỏi lại mỗi 2 giây, tối đa 30 giây rồi dừng để khỏi hỏi mãi. */
@@ -20,6 +29,7 @@ function useUserId(): string {
 export const workGithubKeys = {
   repository: (userId: string, projectId: string) => ["work", userId, "repository", projectId] as const,
   activity: (userId: string, projectId: string) => ["work", userId, "github-activity", projectId] as const,
+  links: (userId: string, taskId: string) => ["work", userId, "github-links", taskId] as const,
 };
 
 export function useRepository(projectId: string, enabled = true) {
@@ -60,4 +70,25 @@ export function useGitHubActivity(projectId: string) {
     queryFn: () => getGitHubActivity(client, projectId),
     staleTime: 45_000,
   });
+}
+
+export function useTaskGitHubLinks(taskId: string) {
+  const client = useApiClient();
+  const userId = useUserId();
+  return useQuery({
+    queryKey: workGithubKeys.links(userId, taskId),
+    queryFn: () => listTaskGithubLinks(client, taskId),
+  });
+}
+
+/** `idempotencyKey` sinh một lần cho mỗi lần bấm xác nhận. */
+export function useConfirmGitHubLink(taskId: string) {
+  const client = useApiClient();
+  return useRefetchingMutation((input: { linkId: string; idempotencyKey: string }) =>
+    confirmGithubLink(client, taskId, input.linkId, input.idempotencyKey));
+}
+
+export function useDeleteGitHubLink(taskId: string) {
+  const client = useApiClient();
+  return useRefetchingMutation((linkId: string) => deleteGithubLink(client, taskId, linkId));
 }

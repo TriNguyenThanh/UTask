@@ -1,12 +1,16 @@
 import { http } from "msw";
 
-import type { ProjectGitHubActivityDto, RepositoryDto } from "@/lib/api/work/dto";
+import type { GitHubLinkDto, ProjectGitHubActivityDto, RepositoryDto } from "@/lib/api/work/dto";
 import { envelope, envelopeError } from "@/test/classroomHandlers";
 import { failure, record, type BaseWorkFixture, type WorkError } from "@/test/workHandlers.shared";
 
 export interface GitHubFixture {
   repository?: RepositoryDto;
   activity?: ProjectGitHubActivityDto;
+  /** Liên kết GitHub theo `task_id`. */
+  githubLinks?: Record<string, GitHubLinkDto[]>;
+  /** Lệnh xác nhận/gỡ liên kết trả lỗi này. */
+  linkWriteError?: WorkError;
   activityError?: WorkError;
   /** Lệnh ghi repository trả lỗi này. */
   repositoryWriteError?: WorkError;
@@ -35,6 +39,22 @@ export function githubHandlers(fixture: GitHubFixture & BaseWorkFixture) {
   const path = "/api/work/projects/:projectId/github/repository/";
   let pending = 0;
   return [
+    http.get("/api/work/tasks/:taskId/github-links/", ({ params }) => envelope(fixture.githubLinks?.[String(params.taskId)] ?? [])),
+    http.post("/api/work/tasks/:taskId/github-links/:linkId/confirm/", async ({ request, params }) => {
+      await record(request, fixture, `/tasks/${String(params.taskId)}/github-links/${String(params.linkId)}/confirm/`);
+      if (fixture.linkWriteError) return failure(fixture.linkWriteError);
+      const link = fixture.githubLinks?.[String(params.taskId)]?.find((row) => row.id === params.linkId);
+      if (!link) return envelopeError(404, "RESOURCE_NOT_FOUND", "Không tìm thấy liên kết.");
+      link.confirmation_status = "CONFIRMED";
+      return envelope(link);
+    }),
+    http.delete("/api/work/tasks/:taskId/github-links/:linkId/", async ({ request, params }) => {
+      await record(request, fixture, `/tasks/${String(params.taskId)}/github-links/${String(params.linkId)}/`);
+      if (fixture.linkWriteError) return failure(fixture.linkWriteError);
+      const key = String(params.taskId);
+      if (fixture.githubLinks?.[key]) fixture.githubLinks[key] = fixture.githubLinks[key].filter((row) => row.id !== params.linkId);
+      return envelope({ unlinked_id: String(params.linkId) });
+    }),
     http.get("/api/work/projects/:projectId/github/activity/", () => {
       if (fixture.activityError) return failure(fixture.activityError);
       return envelope(fixture.activity ?? buildGitHubActivity({ status: "DISCONNECTED", repo_id: null, repo_owner: null, repo_name: null, default_branch: null, connection_generation: 0, open_pull_requests_count: 0, branches: [], commits: [], pull_requests: [], issues: [], synced_at: null }));
@@ -93,6 +113,22 @@ export function buildGitHubActivity(overrides: Partial<ProjectGitHubActivityDto>
     issues: [{ id: "7", title: "Lỗi nút gửi", status: "CLOSED", url: "javascript:alert(1)", occurred_at: "2026-10-17T04:00:00Z" }],
     synced_at: "2026-10-18T04:05:00Z",
     cached: false,
+    ...overrides,
+  };
+}
+
+export function buildGitHubLink(overrides: Partial<GitHubLinkDto> = {}): GitHubLinkDto {
+  return {
+    id: "link-1",
+    task_id: "t1",
+    link_type: "PULL_REQUEST",
+    github_ref_id: "42",
+    github_title: "Đăng nhập",
+    github_status: "OPEN",
+    github_url: "https://github.com/nhom-nexus/nexus/pull/42",
+    confirmation_status: "CONFIRMED",
+    confirmed_at: "2026-10-18T05:00:00Z",
+    is_verified: true,
     ...overrides,
   };
 }

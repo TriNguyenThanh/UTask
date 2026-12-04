@@ -23,6 +23,8 @@ import {
   useUploadAttachment,
 } from "@/lib/query/workCollabHooks";
 import { cn } from "@/lib/utils";
+import { RealGitLinks } from "@/features/projects/components/RealGitLinks";
+import { isRealService } from "@/lib/config/services";
 
 export interface CollabActor {
   userId: string;
@@ -467,5 +469,7 @@ export function collabSlots(taskId: string, actor: CollabActor, people: readonly
     commentsSlot: <RealComments key={taskId} target={{ taskId }} actor={actor} people={people} />,
     attachmentsSlot: <RealAttachments key={taskId} taskId={taskId} actor={actor} />,
     historySlot: <RealActivity key={taskId} taskId={taskId} people={people} lookup={lookup} />,
+    // Liên kết GitHub đầy đủ (có trạng thái xác nhận) chỉ có khi Integration thật chạy.
+    gitLinksSlot: isRealService("integrations") ? <RealGitLinks key={taskId} taskId={taskId} canWrite={actor.canUpload} /> : undefined,
   };
 }

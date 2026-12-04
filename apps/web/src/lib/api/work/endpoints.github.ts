@@ -1,5 +1,5 @@
 import type { ApiClient } from "@/lib/api/client";
-import type { ProjectGitHubActivityDto, RepositoryDto } from "@/lib/api/work/dto";
+import type { GitHubLinkDto, ProjectGitHubActivityDto, RepositoryDto } from "@/lib/api/work/dto";
 import { ROOT } from "@/lib/api/work/endpoints.shared";
 
 const repository = (projectId: string) => `${ROOT}/projects/${encodeURIComponent(projectId)}/github/repository/`;
@@ -45,5 +45,28 @@ export async function getGitHubActivity(client: ApiClient, projectId: string): P
   const { data } = await client.requestEnvelope<ProjectGitHubActivityDto>(
     `${ROOT}/projects/${encodeURIComponent(projectId)}/github/activity/`,
   );
+  return data;
+}
+
+const links = (taskId: string) => `${ROOT}/tasks/${encodeURIComponent(taskId)}/github-links/`;
+
+export async function listTaskGithubLinks(client: ApiClient, taskId: string): Promise<GitHubLinkDto[]> {
+  const { data } = await client.requestEnvelope<GitHubLinkDto[]>(links(taskId));
+  return data;
+}
+
+/** Xác nhận ứng viên `PENDING`; backend từ chối khi người liên kết chưa xác minh tài khoản GitHub. */
+export async function confirmGithubLink(client: ApiClient, taskId: string, linkId: string, idempotencyKey: string) {
+  const { data } = await client.requestEnvelope<GitHubLinkDto>(`${links(taskId)}${encodeURIComponent(linkId)}/confirm/`, {
+    method: "POST",
+    idempotencyKey,
+  });
+  return data;
+}
+
+export async function deleteGithubLink(client: ApiClient, taskId: string, linkId: string) {
+  const { data } = await client.requestEnvelope<{ unlinked_id: string }>(`${links(taskId)}${encodeURIComponent(linkId)}/`, {
+    method: "DELETE",
+  });
   return data;
 }
