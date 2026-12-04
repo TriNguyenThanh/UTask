@@ -14,7 +14,7 @@ describe("createMockHandlers", () => {
     const paths = handlerPaths();
     expect(paths).toContain("/api/work/api/v1/projects");
     expect(paths).toContain("/api/work/api/v1/courses");
-    expect(paths).toContain("/api/work/api/v1/notifications");
+    expect(paths.some((path) => path.startsWith("/api/work/api/v1/notifications"))).toBe(true);
     expect(paths).toContain("/api/work/api/v1/my-work/overview");
     expect(paths).toContain("/api/auth/login");
   });

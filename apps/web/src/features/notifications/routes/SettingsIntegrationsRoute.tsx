@@ -11,7 +11,7 @@ export function Component() {
         <SettingsHeader />
         <EmptyState
           title="Tích hợp GitHub chưa khả dụng"
-          description="Bạn chưa thể kết nối hoặc ngắt kết nối tài khoản GitHub ở môi trường này."
+          description="Tính năng kết nối GitHub chưa được bật nên bạn chưa thể kết nối hoặc ngắt kết nối tài khoản."
         />
       </div>
     );

@@ -81,7 +81,7 @@ VITE_API_BASE_URL=
   `features/auth/errorMessages.ts` (gồm `INVALID_CREDENTIALS`, khóa tài khoản,
   chưa kích hoạt, email chưa xác minh).
 - Đăng xuất: `POST /api/auth/logout` kèm `X-CSRFToken`. Nếu access token hết
-  hạn (401 khác `TOKEN_REVOKED`), làm mới token đúng một lần rồi gọi lại.
+  hạn (401 khác `TOKEN_REVOKED`), làm mới token đúng một lần rồi gọi lại. Nếu làm mới thất bại thì bỏ qua lần gọi lại: `revoked: false`, phiên cục bộ vẫn bị xóa.
   2xx hoặc `401 TOKEN_REVOKED` coi như đã thu hồi; `403`, lỗi mạng và `5xx` thì
   chưa thu hồi. Trạng thái cục bộ luôn bị xóa; nếu máy chủ chưa thu hồi được
   thì hiện cảnh báo.

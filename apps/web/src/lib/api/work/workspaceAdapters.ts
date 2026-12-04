@@ -183,7 +183,11 @@ function gitLinkLabel(link: TaskGitHubLinkDto): string {
   }
   try {
     const path = new URL(link.github_url).pathname.split("/").filter(Boolean).slice(2).join("/");
-    return path && !title.includes(path) ? `${title} · ${path}` : title;
+    if (!path || title.includes(path)) {
+      return title;
+    }
+    // Không có tiêu đề: tránh lặp mã tham chiếu (`9a4d8c2 · commit/9a4d8c2`).
+    return !link.github_title && path.endsWith(link.github_ref_id) ? path : `${title} · ${path}`;
   } catch {
     return title;
   }

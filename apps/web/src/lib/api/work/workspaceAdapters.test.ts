@@ -226,6 +226,15 @@ describe("toIssueDetail", () => {
     expect(toIssueDetail(dto, toIssue(dto, context)!, []).reporterName).toBe("");
   });
 
+  it("does not repeat the reference when a link has no title", () => {
+    const dto = buildTask({
+      github_links: [
+        { id: "1", link_type: "PULL_REQUEST", github_ref_id: "42", github_title: null, github_status: null, github_url: "https://github.com/o/r/pull/42" },
+      ],
+    });
+    expect(toIssueDetail(dto, toIssue(dto, context)!, []).gitLinks[0].label).toBe("pull/42");
+  });
+
   it("maps GitHub links by type, adding the path after owner/repo and keeping a missing url as null", () => {
     const dto = buildTask({
       github_links: [
