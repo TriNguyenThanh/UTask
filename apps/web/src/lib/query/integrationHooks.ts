@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useApiClient } from "@/lib/api/ApiClientProvider";
-import { getGitHubAccount, revokeGitHubAccount } from "@/lib/api/integration/endpoints";
+import { completeGitHubConsent, getGitHubAccount, revokeGitHubAccount, startGitHubConsent } from "@/lib/api/integration/endpoints";
 
 function useUserId(): string {
   const { user } = useAuth();
@@ -32,6 +32,22 @@ export function useRevokeGitHubAccount() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => revokeGitHubAccount(client),
+    onSuccess: (account) => queryClient.setQueryData(integrationKeys.account(userId), account),
+  });
+}
+
+/** Trả địa chỉ GitHub; người gọi chuyển trình duyệt sang đó. */
+export function useStartGitHubConsent() {
+  const client = useApiClient();
+  return useMutation({ mutationFn: () => startGitHubConsent(client) });
+}
+
+export function useCompleteGitHubConsent() {
+  const client = useApiClient();
+  const userId = useUserId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { code: string; state: string }) => completeGitHubConsent(client, input),
     onSuccess: (account) => queryClient.setQueryData(integrationKeys.account(userId), account),
   });
 }

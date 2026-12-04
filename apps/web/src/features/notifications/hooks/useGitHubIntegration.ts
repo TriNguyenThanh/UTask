@@ -1,8 +1,9 @@
 import { githubErrorMessage, toGitHubIntegrationState } from "@/features/notifications/lib/githubAccount";
 import type { GitHubIntegrationState } from "@/features/notifications/types";
 import { ApiError } from "@/lib/api/errors";
+import { redirectToExternal } from "@/lib/navigation/externalRedirect";
 import { isRealService } from "@/lib/config/services";
-import { useGitHubAccount, useRevokeGitHubAccount } from "@/lib/query/integrationHooks";
+import { useGitHubAccount, useRevokeGitHubAccount, useStartGitHubConsent } from "@/lib/query/integrationHooks";
 import { useAccountSettings, useDisconnectGitHub } from "@/lib/query/studentFlowHooks";
 
 export interface GitHubIntegrationSource {
@@ -13,6 +14,8 @@ export interface GitHubIntegrationSource {
   refetch: () => void;
   disconnect: (options: { onSuccess: () => void; onError: (error: unknown) => void }) => void;
   disconnectPending: boolean;
+  /** `null` khi không có cách kết nối thật (chế độ demo). */
+  connect: { start: (onError: (error: unknown) => void) => void; pending: boolean } | null;
 }
 
 /** Nguồn trạng thái GitHub của trang: Integration khi `integrations` thật, ngược lại dữ liệu demo. */
@@ -22,6 +25,7 @@ export function useGitHubIntegration(): GitHubIntegrationSource {
   const demoDisconnect = useDisconnectGitHub();
   const account = useGitHubAccount(real);
   const revoke = useRevokeGitHubAccount();
+  const consent = useStartGitHubConsent();
 
   if (real) {
     return {
@@ -32,6 +36,14 @@ export function useGitHubIntegration(): GitHubIntegrationSource {
       refetch: () => void account.refetch(),
       disconnect: (options) => revoke.mutate(undefined, options),
       disconnectPending: revoke.isPending,
+      connect: {
+        pending: consent.isPending,
+        start: (onError) =>
+          consent.mutate(undefined, {
+            onSuccess: (result) => redirectToExternal(result.authorization_url),
+            onError,
+          }),
+      },
     };
   }
   return {
@@ -42,5 +54,6 @@ export function useGitHubIntegration(): GitHubIntegrationSource {
     refetch: () => void demo.refetch(),
     disconnect: (options) => demoDisconnect.mutate(undefined, options),
     disconnectPending: demoDisconnect.isPending,
+    connect: null,
   };
 }

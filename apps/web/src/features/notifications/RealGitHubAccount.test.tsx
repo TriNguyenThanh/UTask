@@ -59,3 +59,47 @@ function within_dialog() {
   const dialog = screen.getByRole("dialog");
   return Array.from(dialog.querySelectorAll("button")).find((button) => button.textContent === "Ngắt kết nối") as HTMLElement;
 }
+
+const redirectToExternal = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/navigation/externalRedirect", () => ({ redirectToExternal }));
+
+describe("Real GitHub linking — consent and callback", () => {
+  it("starts consent and sends the browser to the GitHub address from Integration", async () => {
+    const user = userEvent.setup();
+    const { calls } = setup({ account: buildGitHubAccount() });
+    await user.click(await screen.findByRole("button", { name: "Kết nối GitHub" }, { timeout: 5000 }));
+    await waitFor(() => expect(redirectToExternal).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/github\.com\/login\/oauth\/authorize/)));
+    expect(calls.map((call) => call.path)).toContain("/authorizations/start");
+  });
+
+  it("completes consent from the callback exactly once, then shows the linked account", async () => {
+    vi.stubEnv("VITE_REAL_SERVICES", "auth,integrations");
+    const calls: IntegrationCall[] = [];
+    server.use(...integrationHandlers({ account: buildGitHubAccount(), calls }), ...createAuthHandlers("default", createMemoryRepository("default")));
+    renderAppRoutes("/settings/integrations/github/callback?code=abc&state=" + "s".repeat(24), studentTestSession);
+    expect(await screen.findByText("@My-Login", undefined, { timeout: 5000 })).toBeInTheDocument();
+    const completes = calls.filter((call) => call.path === "/authorizations/complete");
+    expect(completes).toHaveLength(1);
+    expect(completes[0].body).toEqual({ code: "abc", state: "s".repeat(24) });
+  });
+
+  it("explains a refusal on GitHub without calling Integration", async () => {
+    vi.stubEnv("VITE_REAL_SERVICES", "auth,integrations");
+    const calls: IntegrationCall[] = [];
+    server.use(...integrationHandlers({ calls }), ...createAuthHandlers("default", createMemoryRepository("default")));
+    renderAppRoutes("/settings/integrations/github/callback?error=access_denied&state=x", studentTestSession);
+    expect(await screen.findByText(/từ chối cấp quyền/, undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(0);
+  });
+
+  it("shows a Vietnamese reason when the state has expired", async () => {
+    vi.stubEnv("VITE_REAL_SERVICES", "auth,integrations");
+    server.use(
+      ...integrationHandlers({ error: { status: 409, code: "STATE_EXPIRED", message: "state expired" } }),
+      ...createAuthHandlers("default", createMemoryRepository("default")),
+    );
+    renderAppRoutes("/settings/integrations/github/callback?code=abc&state=" + "s".repeat(24), studentTestSession);
+    expect(await screen.findByText(/không còn hiệu lực/, undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByText("state expired")).not.toBeInTheDocument();
+  });
+});

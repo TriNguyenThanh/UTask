@@ -63,5 +63,19 @@ export function integrationHandlers(fixture: IntegrationFixture): HttpHandler[] 
       fixture.account = buildGitHubAccount({ status: "REVOKED", revoked_at: "2026-10-19T00:00:00Z", source_version: 2, authorization_status: "REVOKED" });
       return ok(fixture.account);
     }),
+    http.post("/api/integrations/api/v1/github/authorizations/start", () => {
+      record("POST", "/authorizations/start");
+      if (fixture.error) return fail(fixture.error);
+      return ok({
+        authorization_url: "https://github.com/login/oauth/authorize?client_id=app&state=abc",
+        expires_at: "2026-10-19T00:10:00Z",
+      });
+    }),
+    http.post("/api/integrations/api/v1/github/authorizations/complete", async ({ request }) => {
+      record("POST", "/authorizations/complete", (await request.json()) as Record<string, unknown>);
+      if (fixture.error) return fail(fixture.error);
+      fixture.account = buildLinkedAccount();
+      return ok(fixture.account);
+    }),
   ];
 }

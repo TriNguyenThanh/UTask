@@ -160,6 +160,10 @@ export function SettingsIntegrationsPage() {
     });
   }
 
+  function handleConnect() {
+    integration.connect?.start((error) => toast.error(githubErrorMessage(error)));
+  }
+
   if (integration.isError) {
     return (
       <div className="page-container space-y-6 px-4 pt-7 short:pt-4 sm:px-6 lg:px-8">
@@ -207,24 +211,32 @@ export function SettingsIntegrationsPage() {
                   </p>
                 </div>
               </div>
-              <Button
-                size="sm"
-                disabled
-                title="Kết nối lại sẽ khả dụng khi backend hỗ trợ OAuth"
-                className="shrink-0"
-              >
-                Kết nối lại
-              </Button>
+              {integration.connect ? (
+                <Button size="sm" className="shrink-0" onClick={handleConnect} disabled={integration.connect.pending}>
+                  Kết nối lại
+                </Button>
+              ) : (
+                <Button size="sm" disabled title="Kết nối lại sẽ khả dụng khi backend hỗ trợ OAuth" className="shrink-0">
+                  Kết nối lại
+                </Button>
+              )}
             </div>
           ) : (
             <EmptyState
               title="Chưa kết nối GitHub"
               description="Liên kết tài khoản GitHub để tự động ghi nhận commit, Pull Request và điểm đóng góp đồ án."
               action={
-                <DisabledAction variant="default" reason="OAuth sẽ khả dụng khi backend hỗ trợ">
-                  <GitFork className="size-4" aria-hidden />
-                  Kết nối GitHub
-                </DisabledAction>
+                integration.connect ? (
+                  <Button onClick={handleConnect} disabled={integration.connect.pending}>
+                    <GitFork className="size-4" aria-hidden />
+                    Kết nối GitHub
+                  </Button>
+                ) : (
+                  <DisabledAction variant="default" reason="OAuth sẽ khả dụng khi backend hỗ trợ">
+                    <GitFork className="size-4" aria-hidden />
+                    Kết nối GitHub
+                  </DisabledAction>
+                )
               }
             />
           )}

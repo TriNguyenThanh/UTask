@@ -15,3 +15,9 @@ export interface GitHubAccountDto {
   source_version: number;
   authorization_status: GitHubAuthorizationStatusDto;
 }
+
+export interface GitHubConsentStartDto {
+  /** Địa chỉ `https://github.com/login/oauth/authorize?...`, đã gắn `state` một lần. */
+  authorization_url: string;
+  expires_at: string;
+}
