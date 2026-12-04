@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ImportRow } from "@/features/teacher/lib/csvImport";
 import type { ImportResultDto, ImportRowResultDto } from "@/lib/api/classroom/dto";
-import { chunk, describeResult, mergeSummaries, reasonLabel, sendableRows, toStudentRow } from "@/features/teacher/lib/importRun";
+import { buildAccountSummary, chunk, describeResult, mergeSummaries, reasonLabel, sendableRows, toStudentRow } from "@/features/teacher/lib/importRun";
 
 function row(overrides: Partial<ImportRow> = {}): ImportRow {
   return { rowNumber: 2, studentId: "", email: "", firstName: "", lastName: "", issues: [], ...overrides };
@@ -80,11 +80,42 @@ describe("reasonLabel and describeResult", () => {
   });
 
   it("tells a new account, an existing one, an already-enrolled one and a refusal apart", () => {
-    expect(describeResult(result({ account_result: "CREATED" }))).toMatchObject({ tone: "success", label: expect.stringContaining("Tạo tài khoản mới") });
+    // CREATED + PENDING_ACTIVATION
+    expect(describeResult(result({ account_result: "CREATED", account_status: "PENDING_ACTIVATION" }))).toMatchObject({
+      tone: "success",
+      label: expect.stringContaining("Tạo tài khoản mới"),
+      detail: expect.stringContaining("chờ kích hoạt"),
+    });
+    // CREATED + ACTIVE
+    expect(describeResult(result({ account_result: "CREATED", account_status: "ACTIVE" }))).toMatchObject({
+      tone: "success",
+      detail: expect.stringContaining("đã kích hoạt"),
+    });
+    // EXISTING: no detail
     expect(describeResult(result())).toMatchObject({ tone: "success", detail: null });
     expect(describeResult(result({ enrollment_result: "ALREADY_ENROLLED" }))).toMatchObject({ tone: "neutral", label: "Đã thuộc lớp" });
     const refused = describeResult(result({ enrollment_result: "FAILED", account_result: "FAILED", reason: "STUDENT_ID_NOT_FOUND" }));
     expect(refused.tone).toBe("problem");
     expect(refused.detail).toContain("MSSV");
+  });
+});
+
+describe("buildAccountSummary", () => {
+  it("counts pending, active-new and existing accounts correctly", () => {
+    const rows: ImportRowResultDto[] = [
+      result({ account_result: "CREATED", account_status: "PENDING_ACTIVATION" }),
+      result({ account_result: "CREATED", account_status: "PENDING_ACTIVATION" }),
+      result({ account_result: "CREATED", account_status: "ACTIVE" }),
+      result({ account_result: "EXISTING" }),
+      result({ account_result: "EXISTING" }),
+      result({ account_result: "EXISTING" }),
+      result({ account_result: "FAILED" }),
+    ];
+    expect(buildAccountSummary(rows)).toEqual({ pendingActivation: 2, activeNew: 1, existing: 3 });
+  });
+
+  it("returns all zeros when no relevant results", () => {
+    expect(buildAccountSummary([])).toEqual({ pendingActivation: 0, activeNew: 0, existing: 0 });
+    expect(buildAccountSummary([result({ account_result: "FLAGGED" })])).toEqual({ pendingActivation: 0, activeNew: 0, existing: 0 });
   });
 });

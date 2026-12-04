@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import * as XLSX from "xlsx";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http, type HttpHandler } from "msw";
 import { toast } from "sonner";
@@ -320,10 +321,30 @@ describe("Import preview (T06)", () => {
     }
   });
 
-  it("explains why an Excel file cannot be read, and offers CSV instead", async () => {
-    const { main } = await choose(csv("binary", "ds.xlsx"));
+  it("reads a valid .xlsx file and shows a preview table", async () => {
+    const ws = XLSX.utils.aoa_to_sheet([
+      ["student_id", "email", "first_name", "last_name"],
+      ["21000001", "a@truong.edu.vn", "Văn A", "Nguyễn"],
+    ]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+    const xlsxFile = new File([new Blob([XLSX.write(wb, { type: "array", bookType: "xlsx" })])], "ds.xlsx", { type: "text/csv" });
+    const { main } = await choose(xlsxFile);
+    expect(await main.findByRole("table")).toBeInTheDocument();
+    expect(main.queryByText("Không dùng được file này")).not.toBeInTheDocument();
+  });
+
+  it("shows an error when the .xlsx file is corrupt or unreadable", async () => {
+    // Binary data (PNG magic bytes, not a valid xlsx/zip) forces xlsx to throw.
+    const pngMagic = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).buffer;
+    const corruptXlsx = new File([pngMagic], "ds.xlsx", { type: "text/csv" });
+    const { main } = await choose(corruptXlsx);
+    // Error card title always shows when problem is set.
     expect(await main.findByText("Không dùng được file này")).toBeInTheDocument();
-    expect(main.getByText(/chưa có thư viện đọc Excel/)).toBeInTheDocument();
+    // Error description contains a Vietnamese message (either parse error or column error).
+    const alertEl = document.querySelector("[data-slot='alert']");
+    expect(alertEl?.textContent).toBeTruthy();
     expect(main.queryByRole("table")).not.toBeInTheDocument();
   });
 

@@ -1141,3 +1141,48 @@ Ghi chú kiểm tra: test cache (mục 1) ban đầu vẫn qua khi bỏ bản s�
 ngày, thay vì so hai mốc thời gian nguyên (một bên cố định giờ, một bên là giờ hiện tại), nên không
 còn phụ thuộc giờ chạy test. Có `TaskRow.test.ts` quét đủ 24 giờ để bảo đảm.
 
+
+## 17. Kết quả C2.3 / C2.4 / C2.5 — API thật cho danh sách lớp, giảng viên và giám sát
+
+### C2.3 — Danh sách lớp giảng viên từ `GET /teacher/classes/summary/`
+
+**Trạng thái:** Đã triển khai (classroom thật).
+
+Trước: `loadTeacherCourses` gọi `listClasses` + 2 request đếm mỗi lớp (N+2 requests).
+
+Sau: gọi một lần `GET /api/classroom/teacher/classes/summary/` trả `ClassSummaryDto[]`.
+Các trường được map: `class_id → courseId`, `course_summary.code → courseCode`, `code → section`,
+`enrolled_active_count → studentCount`, `active_group_count → teamCount`,
+`students_without_team_count → studentsWithoutTeam`, `groups_without_project_count → teamsWithoutProject`.
+
+Thêm:
+- `ClassSummaryDto`, `CourseSummaryDto` vào `lib/api/classroom/dto.ts`
+- `listTeacherClassSummaries()` vào `lib/api/classroom/endpoints.ts`
+- Handler tổng hợp trong `src/test/classroomHandlers.ts` (`buildClassSummary`, `summaryFrom`)
+
+### C2.4 — Quản lý giảng viên đồng phụ trách với tìm kiếm người dùng
+
+**Trạng thái:** Đã triển khai (classroom thật).
+
+Thay đổi so với thiết kế cũ (nhập UUID thủ công):
+- Thêm `UserSearchDto`, `searchUsers()` vào `lib/api/identity/endpoints.ts`
+- Thêm `useUserSearch(q)` vào `teacherClassHooks.ts` (debounce 300ms, role=TEACHER, limit=10 ở component)
+- `ClassTeachersCard`: autocomplete dropdown thay thế ô UUID + nút "Tra cứu"; nút "Gỡ" cho CO_TEACHER
+- Guard trạng thái lớp: form bị vô hiệu kèm lý do khi lớp `CLOSED` hoặc `ARCHIVED`
+- `classErrorMessage` xử lý thêm `CLASS_NOT_OPEN`
+- PRIMARY transfer không làm: BE (`assign_teacher` trong `classes.py`) không tự hạ PRIMARY cũ; giữ BE-09
+
+### C2.5 — Giám sát tiến độ thật từ Work
+
+**Trạng thái:** Đã triển khai (work thật); fallback demo vẫn chạy khi work là mock.
+
+Thêm:
+- `lib/api/work/endpoints.teacher.ts`: DTO và `getTeacherOversight(client, classId, inactiveDays=7)`
+- `OversightView` interface trong `lib/api/teacherFlow.ts` (dùng chung cho demo và thật)
+- `useTeacherOversight` chuyển sang gọi `getTeacherOversight` khi `isRealService("work")`
+- Adapter `adaptOversightProject`, `adaptSignal` trong `teacherFlowHooks.ts`; signal code mapping:
+  `OVERDUE_TASKS→overdue-tasks(stale-data)`, `BLOCKED_TASKS→blocked-tasks(structure)`,
+  `NO_RECENT_ACTIVITY→stale-activity(stale-data)`, `BEHIND_SPRINT_SCHEDULE→behind-sprint-schedule(stale-data)`
+- `TeacherCourseOversightRoute`: xóa nhánh `WorkDataUnavailable`; tên hàm đổi thành `OversightContent`;
+  `503 CLASSROOM_UNAVAILABLE` hiện "Chưa tải được dữ liệu lớp, vui lòng thử lại sau" + nút thử lại;
+  Khi `classroom` thật mà `work` chưa cấu hình: hiện "Giám sát tiến độ chưa khả dụng vì Work service chưa được cấu hình."
