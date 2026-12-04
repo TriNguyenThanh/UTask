@@ -229,11 +229,12 @@ export function useMarkAllNotificationsRead() {
   });
 }
 
-export function useAccountSettings() {
+export function useAccountSettings(enabled = true) {
   const client = useApiClient();
   return useQuery({
     queryKey: studentFlowKeys.settings,
     queryFn: () => accountSettingsRequest(client),
+    enabled,
   });
 }
 

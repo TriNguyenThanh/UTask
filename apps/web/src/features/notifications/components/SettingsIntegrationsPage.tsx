@@ -26,7 +26,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { SettingsHeader } from "@/features/notifications/components/SettingsHeader";
 import type { GitHubIntegrationState } from "@/features/notifications/types";
-import { useAccountSettings, useDisconnectGitHub } from "@/lib/query/studentFlowHooks";
+import { useGitHubIntegration } from "@/features/notifications/hooks/useGitHubIntegration";
+import { githubErrorMessage } from "@/features/notifications/lib/githubAccount";
 
 function formatRelative(at: string, now: Date): string {
   const diffMs = now.getTime() - new Date(at).getTime();
@@ -99,7 +100,7 @@ function ConnectedBanner({
           </div>
           <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
             Đồng bộ tự động {github.lastSyncedAt ? formatRelative(github.lastSyncedAt, now) : "—"} •
-            Repositories: {github.linkedRepositoryCount} môn học liên kết
+            {github.linkedRepositoryCount === null ? "Tài khoản đã được xác minh với GitHub" : `Repositories: ${github.linkedRepositoryCount} môn học liên kết`}
           </p>
         </div>
       </div>
@@ -143,29 +144,27 @@ function IntegrationsSkeleton() {
 }
 
 export function SettingsIntegrationsPage() {
-  const settingsQuery = useAccountSettings();
-  const disconnectGitHub = useDisconnectGitHub();
+  const integration = useGitHubIntegration();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const now = useMemo(() => new Date(), []);
 
-  const settings = settingsQuery.data;
-  const github = settings?.github;
+  const github = integration.github;
 
   function handleDisconnect() {
-    disconnectGitHub.mutate(undefined, {
+    integration.disconnect({
       onSuccess: () => {
         toast.success("Đã ngắt kết nối GitHub");
         setConfirmOpen(false);
       },
-      onError: () => toast.error("Không thể ngắt kết nối. Vui lòng thử lại."),
+      onError: (error) => toast.error(githubErrorMessage(error)),
     });
   }
 
-  if (settingsQuery.isError) {
+  if (integration.isError) {
     return (
       <div className="page-container space-y-6 px-4 pt-7 short:pt-4 sm:px-6 lg:px-8">
         <SettingsHeader />
-        <ErrorState error={settingsQuery.error} onRetry={() => settingsQuery.refetch()} />
+        <ErrorState error={integration.error} onRetry={integration.refetch} />
       </div>
     );
   }
@@ -174,7 +173,7 @@ export function SettingsIntegrationsPage() {
     <div className="page-container space-y-8 short:space-y-4 px-4 pt-7 short:pt-4 sm:px-6 lg:px-8">
       <SettingsHeader />
 
-      {settingsQuery.isPending || !settings || !github ? (
+      {integration.isPending || !github ? (
         <IntegrationsSkeleton />
       ) : (
         <section aria-labelledby="integrations-section-title" className="space-y-6">
@@ -194,7 +193,7 @@ export function SettingsIntegrationsPage() {
               github={github}
               now={now}
               onDisconnect={() => setConfirmOpen(true)}
-              disconnectPending={disconnectGitHub.isPending}
+              disconnectPending={integration.disconnectPending}
             />
           ) : github.status === "token-expired" ? (
             <div className="flex flex-col items-start justify-between gap-4 border-y border-amber-200 bg-amber-50 py-5 text-amber-900 lg:flex-row lg:items-center">
@@ -273,7 +272,7 @@ export function SettingsIntegrationsPage() {
                 <Button
                   variant="destructive"
                   onClick={handleDisconnect}
-                  disabled={disconnectGitHub.isPending}
+                  disabled={integration.disconnectPending}
                 >
                   Ngắt kết nối
                 </Button>
