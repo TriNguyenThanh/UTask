@@ -35,6 +35,8 @@ Xem thêm:
 - [Đánh giá UI/UX](ux-audit.md) — báo cáo hiện trạng trải nghiệm (2026-10-21):
   luồng chính, kết quả axe/đo DOM/responsive, danh sách phát hiện có mức độ và
   lộ trình khắc phục.
+- [Kế hoạch cải thiện frontend](frontend-improvement-plan.md) — kế hoạch theo
+  Audit v1.6 (thiết kế mục tiêu, chưa triển khai hết).
 - Hướng dẫn chạy ứng dụng và tài khoản demo: `apps/web/README.md`.
 ## Notification với backend thật
 
