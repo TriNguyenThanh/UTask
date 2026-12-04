@@ -3,7 +3,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { aiErrorMessage } from "@/features/projects/lib/aiErrors";
 
-/** Đang chạy (kèm nút Hủy) hoặc lỗi; không hiện gì khi lỗi do người dùng hủy. */
+/** Đang chạy (kèm nút Ngừng chờ) hoặc lỗi; không hiện gì khi lỗi do người dùng hủy. */
 export function AiRunStatus({
   pending,
   error,
@@ -17,7 +17,7 @@ export function AiRunStatus({
           AI đang phân tích… (có thể mất tới 30 giây)
         </span>
         <Button type="button" variant="outline" size="xs" onClick={onCancel}>
-          Hủy
+          Ngừng chờ
         </Button>
       </div>
     );

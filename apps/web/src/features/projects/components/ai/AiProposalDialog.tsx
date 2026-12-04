@@ -66,7 +66,7 @@ interface ApplyInput<S> {
 
 /**
  * Quy trình chung: nhập → AI gợi ý → chọn/sửa tiêu đề → Accept tạo thật.
- * Đóng hộp là bỏ gợi ý; hủy chỉ dừng chờ ở trình duyệt (request vẫn chạy ở server).
+ * Đóng hộp là bỏ gợi ý; Ngừng chờ chỉ dừng chờ ở trình duyệt (request vẫn chạy ở server).
  */
 export function AiProposalDialog<R, S extends { title: string }>(props: Readonly<AiProposalDialogProps<R, S>>) {
   const { select, create } = props;
@@ -212,7 +212,7 @@ export function AiProposalDialog<R, S extends { title: string }>(props: Readonly
               ) : null}
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => show(false)} disabled={apply.isPending}>
-                  Hủy
+                  Đóng
                 </Button>
                 <Button type="button" variant="outline" onClick={() => setDraft(null)} disabled={busy || retrying}>
                   Tạo lại
