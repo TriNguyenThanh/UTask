@@ -1,5 +1,5 @@
 import type { ApiClient } from "@/lib/api/client";
-import type { RepositoryDto } from "@/lib/api/work/dto";
+import type { ProjectGitHubActivityDto, RepositoryDto } from "@/lib/api/work/dto";
 import { ROOT } from "@/lib/api/work/endpoints.shared";
 
 const repository = (projectId: string) => `${ROOT}/projects/${encodeURIComponent(projectId)}/github/repository/`;
@@ -37,5 +37,13 @@ export async function disconnectRepository(client: ApiClient, projectId: string,
     method: "DELETE",
     idempotencyKey,
   });
+  return data;
+}
+
+/** Hoạt động gần nhất của repository; chưa kết nối vẫn là 200 với `DISCONNECTED`. */
+export async function getGitHubActivity(client: ApiClient, projectId: string): Promise<ProjectGitHubActivityDto> {
+  const { data } = await client.requestEnvelope<ProjectGitHubActivityDto>(
+    `${ROOT}/projects/${encodeURIComponent(projectId)}/github/activity/`,
+  );
   return data;
 }

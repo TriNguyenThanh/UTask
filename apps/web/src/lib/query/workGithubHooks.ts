@@ -3,7 +3,7 @@ import { useRef } from "react";
 
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useApiClient } from "@/lib/api/ApiClientProvider";
-import { disconnectRepository, getRepository, selectRepository, type SelectRepositoryInput } from "@/lib/api/work/endpoints";
+import { disconnectRepository, getGitHubActivity, getRepository, selectRepository, type SelectRepositoryInput } from "@/lib/api/work/endpoints";
 import { useRefetchingMutation } from "@/lib/query/workWriteHooks";
 
 /** Backend xử lý kết nối nền; hỏi lại mỗi 2 giây, tối đa 30 giây rồi dừng để khỏi hỏi mãi. */
@@ -19,6 +19,7 @@ function useUserId(): string {
 /** Nằm dưới `["work", userId]` nên lệnh ghi (`workKeys.all`) làm mới nó. */
 export const workGithubKeys = {
   repository: (userId: string, projectId: string) => ["work", userId, "repository", projectId] as const,
+  activity: (userId: string, projectId: string) => ["work", userId, "github-activity", projectId] as const,
 };
 
 export function useRepository(projectId: string, enabled = true) {
@@ -48,4 +49,15 @@ export function useSelectRepository(projectId: string) {
 export function useDisconnectRepository(projectId: string) {
   const client = useApiClient();
   return useRefetchingMutation((idempotencyKey: string) => disconnectRepository(client, projectId, idempotencyKey));
+}
+
+/** Backend đã cache 45 giây cho trạng thái đã kết nối nên không cần hỏi dày hơn. */
+export function useGitHubActivity(projectId: string) {
+  const client = useApiClient();
+  const userId = useUserId();
+  return useQuery({
+    queryKey: workGithubKeys.activity(userId, projectId),
+    queryFn: () => getGitHubActivity(client, projectId),
+    staleTime: 45_000,
+  });
 }

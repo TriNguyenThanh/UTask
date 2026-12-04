@@ -484,3 +484,55 @@ export interface RepositoryDto {
   synced_at: string | null;
   command_generation: number;
 }
+
+export type GitHubActivityStatusDto = "DISCONNECTED" | "PENDING" | "CONNECTED" | "PARTIAL" | "STALE" | "REAUTH_REQUIRED";
+
+export interface GitHubBranchDto {
+  name: string;
+  sha: string;
+  url: string;
+  linked_task_ids: string[];
+}
+
+export interface GitHubCommitDto {
+  id: string;
+  title: string;
+  url: string;
+  occurred_at: string;
+  linked_task_ids: string[];
+}
+
+export interface GitHubPullRequestDto {
+  id: string;
+  title: string;
+  status: "OPEN" | "MERGED" | "CLOSED";
+  url: string;
+  occurred_at: string;
+  linked_task_ids: string[];
+}
+
+export interface GitHubIssueDto {
+  id: string;
+  title: string;
+  status: "OPEN" | "CLOSED";
+  url: string;
+  occurred_at: string;
+}
+
+/** Hoạt động GitHub của dự án (`ProjectGitHubActivity`). Chưa kết nối thì các danh sách rỗng. */
+export interface ProjectGitHubActivityDto {
+  project_id: string;
+  status: GitHubActivityStatusDto;
+  repo_id: string | null;
+  repo_owner: string | null;
+  repo_name: string | null;
+  default_branch: string | null;
+  connection_generation: number;
+  open_pull_requests_count: number;
+  branches: GitHubBranchDto[];
+  commits: GitHubCommitDto[];
+  pull_requests: GitHubPullRequestDto[];
+  issues: GitHubIssueDto[];
+  synced_at: string | null;
+  cached: boolean;
+}

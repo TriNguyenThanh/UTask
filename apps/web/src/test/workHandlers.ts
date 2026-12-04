@@ -21,7 +21,7 @@ export type { WorkCall, WorkError } from "@/test/workHandlers.shared";
 
 export { buildDashboard, buildProgress } from "@/test/workHandlers.sprints";
 export { buildActivity, buildAttachment, buildComment, STORAGE_ORIGIN } from "@/test/workHandlers.collab";
-export { buildRepository } from "@/test/workHandlers.github";
+export { buildGitHubActivity, buildRepository } from "@/test/workHandlers.github";
 export { buildMyTaskDto, buildMeTaskProject } from "@/test/workHandlers.me";
 
 export type WorkFixture = ProjectFixture & TaskFixture & SprintFixtureExtras & CollabFixture & MeFixture & GitHubFixture;
