@@ -33,7 +33,8 @@ VITE_API_BASE_URL=
 - Phần chưa có backend (GitHub, thông báo, Classroom…) vẫn do MSW trả. Cầu
   nối persona (`mocks/personaBridge.ts`) ánh xạ người dùng thật sang dữ liệu
   demo để các màn đó còn hiển thị được. Trang Tích hợp GitHub hiện "chưa khả
-  dụng" khi `work` thật mà `integrations` chưa thật.
+  dụng" khi `work` thật mà `integrations` chưa thật; khi `integrations` thật, trang đọc và
+  gỡ liên kết tài khoản GitHub qua Integration (xem mục Phase 5 bên dưới).
 - Dev server chuyển tiếp `/api` sang staging qua proxy cùng origin
   (`vite.config.ts`) vì CORS của staging không cho `http://localhost:5173`.
   Proxy bỏ `Origin`/`Referer` và ghi lại `Domain` của cookie; nếu không,
@@ -67,7 +68,7 @@ VITE_API_BASE_URL=
 | 12 | Work: epic (tạo/sửa/xóa), nhãn (quản lý + gán), liên kết task, lưu trữ/xóa/khôi phục task | Một phần (đã smoke API thật và giao diện Backlog trên staging; xem giới hạn) |
 | 13 | Work: sprint (tạo/sửa/bắt đầu/kết thúc), thêm/bớt issue khỏi sprint (menu và kéo thả Backlog), tiến độ + burndown, tổng quan dự án, sửa capacity | Một phần (đã smoke API thật và giao diện tạo/bắt đầu sprint trên staging; xem giới hạn) |
 | 14 | Work: bình luận, lịch sử hoạt động, tệp đính kèm, phản hồi của giảng viên cho dự án | Một phần (đã smoke API thật trên staging; giao diện chỉ có test thành phần; upload từ trình duyệt có thể bị CORS của R2 chặn, B30) |
-| 14 (GitHub) | Work: repository, liên kết GitHub, username GitHub, tab Code thật | Chưa triển khai (hoãn theo yêu cầu, vẫn dùng dữ liệu mock) |
+| 14 (GitHub) | Work + Integration: tài khoản GitHub, chọn repository cho dự án, tab Code thật, xác nhận/gỡ liên kết GitHub của task | Một phần (mã và test đã có, bật bằng cờ `integrations`; chưa chạy với Integration thật, xem mục Phase 5) |
 | 15 | Work: Trang chủ (My Work) và Sidebar dựng từ dự án thật, tiến độ dự án cho giảng viên | Một phần (đã kiểm API đọc trên staging; chưa smoke giao diện; xem giới hạn) |
 | 16 | AI: nền (client, cờ `ai`, polling) và AI tách nhiệm vụ con (`task_decomposition`) | Một phần (đã smoke trình duyệt: Work thật trên staging + AI giả qua MSW; AI staging chưa dùng được, xem B32) |
 | 17 | AI: gợi ý backlog (`backlog_generation`) | Một phần (AI thật bị chặn bởi B32; smoke với AI qua MSW) |
@@ -346,7 +347,7 @@ hiện trạng thái thật của task. Tải workspace mất khoảng 8–11 gi
 
 Giới hạn đã biết:
 
-- Ưu tiên `URGENT` hiển thị là "Cao"; chỉ hiện người được giao đầu tiên; `hasPullRequest` luôn `false`, nên bộ lọc "Có Pull Request" bị ẩn trên Board và Backlog khi `work` thật.
+- Ưu tiên `URGENT` hiển thị là "Cao"; chỉ hiện người được giao đầu tiên; Backlog không có `hasPullRequest` nên bộ lọc "Có Pull Request" bị ẩn ở Backlog; Board thật lấy cờ này từ endpoint kanban (xem mục Phase 5).
 - Người được giao hiện "?" khi `display_name` rỗng (B21).
 - Bình luận và lịch sử trong panel do hook cộng tác nối vào. Liên kết GitHub lấy từ `github_links` của chi tiết task (`expand=github_links`): nhánh, commit, Pull Request; liên kết có URL http(s) mở ở tab mới, nhãn kèm đường dẫn sau `owner/repo` (ví dụ `pull/42`).
 - Task đã xong trong sprint `COMPLETED` hiện như nằm ngoài sprint (D4).
@@ -389,7 +390,7 @@ Giới hạn:
 - Nhãn hiện trên thẻ (tối đa 3, phần dư gộp "+n") lấy từ `expand=labels` của danh sách task; chưa lọc theo nhãn.
 - Epic lỗi không làm hỏng Board/Backlog: workspace đặt `partial` và hiện "Một phần dữ liệu chưa tải được (danh sách epic)."; states, tasks, sprints lỗi vẫn là lỗi cả trang.
 - Đích liên kết chỉ chọn trong issue đã tải ở Board/Backlog (không gồm nhiệm vụ con).
-- Kiểm tra: `tsc`, 74 file / 980 test cả khi có và không có `.env.local`, build; ESLint không chạy được. Smoke staging: API thật cho epic (cả lỗi ngày), nhãn, gán nhãn, liên kết, vòng chặn, trùng, lưu trữ/mở lại/xóa/khôi phục; giao diện Backlog tạo epic (lỗi ngày rồi thành công), xóa epic, mở hộp nhãn, tab "Đã lưu trữ". Chưa smoke giao diện: gán nhãn và liên kết trong panel, xóa/lưu trữ từ panel, khôi phục từ tab, thành viên không phải Leader.
+- Kiểm tra: `tsc`, 74 file / 980 test cả khi có và không có `.env.local`, build; (Lúc đó ESLint chưa được cài; nay đã có, xem mục Phase 5.) Smoke staging: API thật cho epic (cả lỗi ngày), nhãn, gán nhãn, liên kết, vòng chặn, trùng, lưu trữ/mở lại/xóa/khôi phục; giao diện Backlog tạo epic (lỗi ngày rồi thành công), xóa epic, mở hộp nhãn, tab "Đã lưu trữ". Chưa smoke giao diện: gán nhãn và liên kết trong panel, xóa/lưu trữ từ panel, khôi phục từ tab, thành viên không phải Leader.
 
 ## Work sprint, tiến độ, tổng quan (Phase 13)
 
@@ -419,7 +420,7 @@ Giới hạn:
 - Task chưa có hạn không thuộc bộ lọc Hôm nay/Tuần này/Quá hạn nên thêm tab "Chưa đặt hạn"; `MyTask.dueAt` có thể `null`. Hạn `due_date` chỉ có ngày, coi là hết ngày đó.
 - Thẻ sprint: điểm lấy từ server; "sức khỏe" (đúng tiến độ/rủi ro/trễ) là **ước lượng phía client** (quá hạn chưa xong → trễ; chậm hơn thời gian trôi trên 20 điểm % → rủi ro). Không có tên giảng viên (Work không cấp) nên ẩn dòng GVHD.
 - Giảng viên: trang nhóm có thẻ "Tiến độ dự án" (số task, % hoàn thành, quá hạn, đang bị chặn từ `dashboard`) và "Phản hồi cho nhóm" (bình luận cấp dự án). Các màn Board/Backlog đã chỉ đọc cho giảng viên từ Phase 10–13.
-- Không có ở chế độ thật: khối GitHub của Trang chủ, số PR (`openPullRequests` luôn 0, UI không hiện), tab Code và Settings (`WorkModuleNotIntegrated`, chờ GitHub và plan AI).
+- Không có ở chế độ thật: khối GitHub của Trang chủ, số PR (`openPullRequests` luôn 0, UI không hiện). Tab Code và Cài đặt dự án đã có bản thật ở mục Phase 5; tab Code vẫn hiện "chưa khả dụng" khi `work` thật mà `integrations` chưa thật.
 - Kiểm tra: `tsc`, test cả khi có và không có `.env.local`, build; ESLint không chạy được. Staging chỉ có dự án smoke đã lưu trữ nên fan-out Trang chủ chưa chạy với dữ liệu sống; đã kiểm `tasks?assignee_id`, `dashboard` và `comments` đọc được bằng cả hai tài khoản. Chưa smoke giao diện.
 
 ## AI Service (Phase 16–17)
@@ -432,6 +433,30 @@ Giới hạn:
 - `dependencies` AI trả là chuỗi tự do, chỉ hiện dạng văn bản, không tạo liên kết task. Gợi ý không lưu khi đóng hộp thoại.
 - AI gợi ý backlog (Phase 17): nút "AI gợi ý backlog" cạnh "Tạo sprint" ở trang Backlog, chỉ Leader, dự án chưa lưu trữ. Form điền sẵn mô tả (hoặc tên nếu mô tả trống) và mục tiêu từ dự án; công nghệ để trống vì `tech_stack` của Work là object tự do (B17). Mỗi danh sách một mục mỗi dòng, tối đa 30 mục (vượt thì chặn gửi); `deadline` = hết ngày `end_date` giờ Việt Nam (+07:00); khóa rỗng không gửi vì AI Service từ chối. Accept tạo từng issue qua `POST /projects/{id}/tasks/` (loại TASK, `priority` low/medium/high/critical → LOW/MEDIUM/HIGH/URGENT, điểm = làm tròn `estimate_points`), cùng cơ chế tuần tự/thử lại như tách nhiệm vụ con; issue tạo ra có `source=MANUAL`. Logic form ở `features/projects/lib/aiBacklogForm.ts`.
 - Kiểm tra: `tsc`, test cả khi có và không có `.env.local` (97 file, 1147 test), build. ESLint không chạy được. Smoke trình duyệt (Chrome, Vite `VITE_REAL_SERVICES=auth,classroom,work`, AI qua MSW): Phase 16 hộp gợi ý hiện sau ~3 giây, Accept tạo 3 nhiệm vụ con thật; Phase 17 form điền sẵn mô tả, gợi ý hiện sau ~3 giây, Accept tạo 3 issue thật hiện trong Backlog trên dự án smoke staging; đã xóa sau khi kiểm. Lưu ý WSL: `node.exe` không thấy biến môi trường của WSL nếu thiếu `WSLENV=VITE_REAL_SERVICES:VITE_ENABLE_MOCKS`.
+
+## Cài đặt dự án, GitHub và Board (Phase 5)
+
+Mã giữ theo từng cờ. Phần GitHub chỉ bật khi `VITE_REAL_SERVICES` có cả `work` và `integrations`.
+
+| Mục | Nội dung | Trạng thái |
+|---|---|---|
+| Board thật | Đọc `GET /projects/{id}/kanban/` (và trang tiếp theo của từng cột) thay vì tải toàn bộ task; thẻ có cờ Pull Request từ `has_pull_request`. Khóa cache riêng `workKeys.board`; mọi lệnh ghi làm mới `workKeys.all` | Đã triển khai (test với MSW; chưa smoke staging) |
+| Cài đặt dự án | Trạng thái workflow (tạo/sửa/xóa kèm `target_state_id`), nhãn (dùng lại hộp quản lý nhãn), chỉ Leader. Khóa AI của dự án hiện "chưa khả dụng" | Một phần |
+| Tài khoản GitHub | `GET/DELETE` liên kết tài khoản qua Integration; nối bằng OAuth, callback ở `/settings/integrations/github/callback` | Một phần (chỉ test với MSW) |
+| Repository của dự án | Chọn repository qua cài đặt GitHub App rồi `POST` chọn repository cho Work (`operation_id` = `Idempotency-Key`); theo dõi `PENDING` tối đa 30 giây | Một phần (chỉ test với MSW) |
+| Tab Code | `GET /projects/{id}/github/activity/`, đủ sáu trạng thái `DISCONNECTED/PENDING/CONNECTED/PARTIAL/STALE/REAUTH_REQUIRED`; chỉ mở liên kết http(s) | Một phần (chỉ test với MSW) |
+| Liên kết GitHub của task | Panel issue phân biệt `PENDING` và `CONFIRMED` từ `GET /tasks/{id}/github-links/`; xác nhận bằng `POST .../confirm/`, gỡ bằng `DELETE`. Chỉ thành viên ghi được | Một phần (chỉ test với MSW) |
+| Gợi ý AI hàng loạt (C5.10) | Chưa làm: AI không trả `local_id`, `ai_revision`, `context_version` dạng số nên không áp dụng hàng loạt được (B31/BE-07) | Chưa triển khai (chờ backend) |
+| Trợ năng | Quét axe trên các trang chính chạy như test (`src/a11y`); không phủ độ tương phản màu và bố cục theo khung nhìn thật | Một phần |
+| ESLint | `pnpm lint` chạy ESLint (typescript-eslint, react-hooks); `pnpm typecheck` vẫn là `tsc --noEmit` | Đã triển khai |
+| Luồng người dùng | `src/app/UserJourneys.test.tsx`: Student, Teacher, Admin và trường hợp tắt mock, chạy trong jsdom với API giả. Chưa phải E2E trình duyệt trên Docker | Một phần |
+
+Giới hạn và điều kiện cấu hình:
+
+- Board chỉ chứa task của Sprint đang chạy, nên mã issue ngoài Sprint hiện "không tìm thấy" trên Board (Backlog vẫn thấy); `updatedAt` của issue trên Board là chuỗi rỗng vì endpoint kanban không trả.
+- `INTEGRATION_GITHUB_REDIRECT_URI` phải trỏ tới `<origin web>/settings/integrations/github/callback`; URL thiết lập (setup URL) của GitHub App cũng dùng đường dẫn này để nhận `installation_id`.
+- Giả định chưa kiểm với backend thật: `expected_connection_generation` lấy từ `connection_generation` của repository (không phải `command_generation`); chưa có Integration staging để xác nhận.
+- Tab Code, tài khoản GitHub và chọn repository vẫn cần Integration chạy thật mới dùng được; cờ `integrations` mặc định tắt.
 
 ## Việc cần backend (tổng hợp)
 

@@ -36,7 +36,7 @@ Xem thêm:
   luồng chính, kết quả axe/đo DOM/responsive, danh sách phát hiện có mức độ và
   lộ trình khắc phục.
 - [Kế hoạch cải thiện frontend](frontend-improvement-plan.md) — kế hoạch theo
-  Audit v1.6 (thiết kế mục tiêu, chưa triển khai hết).
+  Audit v1.6 (Phase 1–5 đã làm trong mã; phần GitHub bật bằng cờ `integrations` và chưa chạy với backend thật, xem [api-integration.md](api-integration.md)).
 - Hướng dẫn chạy ứng dụng và tài khoản demo: `apps/web/README.md`.
 - [Luồng quản trị viên (Admin Flow)](admin-flow.md) — khu `/admin`: danh sách người dùng,
   chi tiết tài khoản, vai trò, phiên, nhật ký kiểm toán.
