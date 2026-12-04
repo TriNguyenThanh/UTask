@@ -77,8 +77,8 @@ describe("graph integrity", () => {
     const loginIds = new Set(MOCK_USERS.map((user) => user.id));
     const directoryOnly = Object.keys(MOCK_PEOPLE).filter((id) => !loginIds.has(id));
     expect(directoryOnly.length).toBeGreaterThan(0);
-    // Login ids are exactly the six demo accounts; the 100 roster students have none.
-    expect(loginIds.size).toBe(6);
+    // Login ids are exactly the seven demo accounts (including the system admin); the 100 roster students have none.
+    expect(loginIds.size).toBe(7);
   });
 
   it("only seats enrolled students in a team of the same class", () => {

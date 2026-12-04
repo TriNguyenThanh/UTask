@@ -1,4 +1,5 @@
 import { isRealService } from "@/lib/config/services";
+import { createAdminHandlers } from "@/mocks/handlers/admin";
 import { createAiHandlers } from "@/mocks/handlers/ai";
 import { createAuthHandlers } from "@/mocks/handlers/auth";
 import { createMyWorkHandlers } from "@/mocks/handlers/myWork";
@@ -43,6 +44,7 @@ export function createMockHandlers(scenario: MockScenario, repository: MockRepos
   return [
     // Service thật không còn handler mock: lỗi của service thật không bao giờ rơi về MSW.
     ...(isRealService("auth") ? [] : createAuthHandlers(scenario, repository)),
+    ...(isRealService("auth") ? [] : createAdminHandlers(scenario, repository)),
     ...(isRealService("ai") ? [] : createAiHandlers()),
     ...demoHandlers,
   ];

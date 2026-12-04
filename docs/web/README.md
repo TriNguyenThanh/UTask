@@ -38,6 +38,8 @@ Xem thêm:
 - [Kế hoạch cải thiện frontend](frontend-improvement-plan.md) — kế hoạch theo
   Audit v1.6 (thiết kế mục tiêu, chưa triển khai hết).
 - Hướng dẫn chạy ứng dụng và tài khoản demo: `apps/web/README.md`.
+- [Luồng quản trị viên (Admin Flow)](admin-flow.md) — khu `/admin`: danh sách người dùng,
+  chi tiết tài khoản, vai trò, phiên, nhật ký kiểm toán.
 ## Notification với backend thật
 
 Adapter Notification, badge, phân trang, trạng thái đọc và tùy chọn email đã
