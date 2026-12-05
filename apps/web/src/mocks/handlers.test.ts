@@ -33,6 +33,7 @@ describe("createMockHandlers", () => {
     vi.stubEnv("VITE_REAL_SERVICES", "auth,classroom");
     let paths = handlerPaths();
     expect(paths.filter((path) => /\/(teacher\/)?courses/.test(path))).toEqual([]);
+    expect(paths.filter((path) => path.startsWith("/api/classroom/"))).toEqual([]);
     expect(paths).toContain("/api/work/api/v1/my-work/overview");
 
     vi.stubEnv("VITE_REAL_SERVICES", "auth,classroom,work");

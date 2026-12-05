@@ -13,10 +13,11 @@ export const myWorkKeys = {
 };
 
 /**
- * Work thật: tổng quan dựng từ `/me/overview/` và `/me/tasks/`.
- * Danh sách môn vẫn từ Classroom (thật hoặc MSW) để có semester và tên môn.
+ * Tổng quan dựng từ `/me/overview/` và `/me/tasks/` của Work, ghép với danh sách lớp của Classroom
+ * (để có học kỳ và tên môn). Cần cả hai service thật; thiếu một thì giữ tổng quan demo,
+ * khớp với bộ lọc handler trong `mocks/handlers.ts`.
  */
-const useRealOverview = () => isRealService("work");
+const useRealOverview = () => isRealService("work") && isRealService("classroom");
 
 export function useMyWorkOverview() {
   const client = useApiClient();

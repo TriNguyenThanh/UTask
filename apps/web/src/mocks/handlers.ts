@@ -15,7 +15,14 @@ const DEMO_ROOT = "/api/work/api/v1";
 /** Service thật đang thay thế route demo này? Route lạ giữ lại để không làm mất mock ngoài ý muốn. */
 function isReplacedByRealService(handler: HttpHandler): boolean {
   const path = handler.info.path;
-  if (typeof path !== "string" || !path.startsWith(DEMO_ROOT)) {
+  if (typeof path !== "string") {
+    return false;
+  }
+  // Handler đặt trên tiền tố gateway thật: bỏ khi service tương ứng chạy thật.
+  if (path.startsWith("/api/classroom/")) {
+    return isRealService("classroom");
+  }
+  if (!path.startsWith(DEMO_ROOT)) {
     return false;
   }
   const route = path.slice(DEMO_ROOT.length);
