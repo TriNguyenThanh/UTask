@@ -1,0 +1,248 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import type { ChatAction, PublicChatPlan } from "@/lib/api/chat/dto";
+import { ChatPlanCard } from "./ChatPlanCard";
+
+const now = Date.parse("2026-12-05T00:00:00Z");
+function plan(
+  actions: ChatAction[] = [
+    {
+      action_id: "task",
+      type: "create_task",
+      fields: {
+        title: "Viết tài liệu",
+        priority: "HIGH",
+        description_html: "<b>Nội dung</b>",
+        assignee_ids: ["member"],
+      },
+    },
+  ],
+): PublicChatPlan {
+  return {
+    plan_id: "plan",
+    project_id: "project",
+    version: 1,
+    digest: "a".repeat(64),
+    actions,
+    created_at: "2026-12-05T00:00:00Z",
+    expires_at: "2026-12-05T01:00:00Z",
+    snapshots: [],
+  };
+}
+function setup(value = plan(), extra = {}) {
+  const props = {
+    messageId: "message",
+    plan: value,
+    onRevise: vi.fn().mockResolvedValue(undefined),
+    onReload: vi.fn().mockResolvedValue(undefined),
+    onApply: vi.fn().mockResolvedValue({
+      plan_id: value.plan_id,
+      project_id: value.project_id,
+      version: value.version,
+      digest: value.digest,
+      applied_at: "2026-12-05T00:01:00Z",
+      board_revision: 2,
+      applied_count: 1,
+      results: [
+        {
+          action_id: "task",
+          type: "create_task" as const,
+          resource_type: "task" as const,
+          resource_id: "00000000-0000-4000-8000-000000000010",
+          version: 1,
+          task_code: "UTASK-1",
+          title: "Viết tài liệu",
+        },
+      ],
+    }),
+    busy: false,
+    disabled: false,
+    now,
+    ...extra,
+  };
+  return { ...render(<ChatPlanCard {...props} />), props };
+}
+describe("ChatPlanCard", () => {
+  it("saves edited titles while retaining untouched fields and the original plan", async () => {
+    const { props } = setup();
+    const user = userEvent.setup();
+    await user.clear(screen.getByLabelText("Tiêu đề"));
+    await user.type(screen.getByLabelText("Tiêu đề"), "Tài liệu API");
+    expect(
+      screen.getByText(/bản nháp cần được kiểm tra lại/),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Lưu sửa" }));
+    await waitFor(() =>
+      expect(props.onRevise).toHaveBeenCalledWith("message", props.plan, [
+        {
+          ...props.plan.actions[0],
+          fields: {
+            ...(
+              props.plan.actions[0] as Extract<
+                ChatAction,
+                { type: "create_task" }
+              >
+            ).fields,
+            title: "Tài liệu API",
+          },
+        },
+      ]),
+    );
+    expect(
+      (props.plan.actions[0] as Extract<ChatAction, { type: "create_task" }>)
+        .fields.title,
+    ).toBe("Viết tài liệu");
+  });
+  it("edits sprint names and comment content while keeping references and mentions", async () => {
+    const value = plan([
+      {
+        action_id: "sprint",
+        type: "create_sprint",
+        fields: { name: "Chu kỳ", goal: "Mục tiêu", start_date: "2026-12-05" },
+      },
+      {
+        action_id: "comment",
+        type: "add_comment",
+        target: { kind: "project", project_id: "project" },
+        content_html: "Nội dung",
+        mentioned_user_ids: ["member"],
+      },
+    ]);
+    const { props } = setup(value);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Tên chu kỳ"), " tiếp theo");
+    await user.type(screen.getByLabelText("Nội dung bình luận"), " cập nhật");
+    await user.click(screen.getByRole("button", { name: "Lưu sửa" }));
+    expect(props.onRevise).toHaveBeenCalledWith("message", value, [
+      {
+        ...value.actions[0],
+        fields: {
+          name: "Chu kỳ tiếp theo",
+          goal: "Mục tiêu",
+          start_date: "2026-12-05",
+        },
+      },
+      { ...value.actions[1], content_html: "Nội dung cập nhật" },
+    ]);
+  });
+  it.each(["dependency", "reference"])(
+    "protects %s actions from removal",
+    (kind) => {
+      setup(
+        plan([
+          {
+            action_id: "first",
+            type: "create_task",
+            fields: { title: "Công việc" },
+          },
+          {
+            action_id: "comment",
+            type: "add_comment",
+            target:
+              kind === "reference"
+                ? { action_id: "first" }
+                : { kind: "project", project_id: "project" },
+            depends_on: kind === "dependency" ? ["first"] : [],
+            content_html: "Bình luận",
+          },
+        ]),
+      );
+      expect(
+        screen.getByRole("button", { name: "Bỏ hành động 1" }),
+      ).toBeDisabled();
+      expect(
+        screen.getByText(/hành động khác đang phụ thuộc/),
+      ).toBeInTheDocument();
+    },
+  );
+  it("allows removing an independent action only as an unsaved draft", async () => {
+    const { props } = setup(
+      plan([
+        { action_id: "first", type: "create_task", fields: { title: "Một" } },
+        { action_id: "second", type: "create_sprint", fields: { name: "Hai" } },
+      ]),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Bỏ hành động 1" }),
+    );
+    expect(props.onRevise).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("button", { name: "Bỏ hành động 1" }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Hủy sửa" }));
+    expect(screen.getByLabelText("Tiêu đề")).toHaveValue("Một");
+  });
+  it("renders untrusted preview and comment content as text", () => {
+    const value = plan([
+      {
+        action_id: "comment",
+        type: "add_comment",
+        target: { kind: "project", project_id: "project" },
+        content_html: '<img src=x onerror="alert(1)">',
+      },
+    ]);
+    value.snapshots = [
+      {
+        action_id: "comment",
+        before: {},
+        after: { content_html: "<script>alert(1)</script>" },
+      },
+    ];
+    const { container } = setup(value);
+    expect(container.querySelector("img,script")).toBeNull();
+    expect(screen.getByLabelText("Nội dung bình luận")).toHaveValue(
+      '<img src=x onerror="alert(1)">',
+    );
+    expect(
+      screen.getByText("Sau: <script>alert(1)</script>"),
+    ).toBeInTheDocument();
+  });
+  it.each([{ disabled: true }, { busy: true }, { now: now + 3600001 }])(
+    "locks editing for %j",
+    (extra) => {
+      setup(plan(), extra);
+      expect(screen.getByLabelText("Tiêu đề")).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Lưu sửa" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Áp dụng" })).toBeDisabled();
+    },
+  );
+  it("keeps failed revisions editable and offers reload", async () => {
+    const { props } = setup(plan(), {
+      onRevise: vi.fn().mockRejectedValue(new Error("private diagnostics")),
+    });
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Tiêu đề"), " thêm");
+    await user.click(screen.getByRole("button", { name: "Lưu sửa" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Chưa lưu được chỉnh sửa",
+    );
+    expect(screen.queryByText("private diagnostics")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Tiêu đề")).toHaveValue("Viết tài liệu thêm");
+    await user.click(screen.getByRole("button", { name: "Tải lại" }));
+    expect(props.onReload).toHaveBeenCalledWith("message", props.plan);
+  });
+  it("enables apply when clean and calls onApply, locking once applied", async () => {
+    const { props, rerender } = setup();
+    const user = userEvent.setup();
+    const applyButton = screen.getByRole("button", { name: "Áp dụng" });
+    expect(applyButton).toBeEnabled();
+
+    await user.type(screen.getByLabelText("Tiêu đề"), " tạm");
+    expect(screen.getByRole("button", { name: "Áp dụng" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Hủy sửa" }));
+    expect(screen.getByRole("button", { name: "Áp dụng" })).toBeEnabled();
+
+    await user.click(screen.getByRole("button", { name: "Áp dụng" }));
+    expect(props.onApply).toHaveBeenCalledWith("message", props.plan);
+
+    const receipt = await props.onApply.mock.results[0].value;
+    rerender(<ChatPlanCard {...props} applied={receipt} />);
+    expect(
+      screen.getByText("Đã áp dụng 1 thao tác vào dự án."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("UTASK-1 — Viết tài liệu")).toBeInTheDocument();
+    expect(screen.getByLabelText("Tiêu đề")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Đã áp dụng" })).toBeDisabled();
+  });
+});

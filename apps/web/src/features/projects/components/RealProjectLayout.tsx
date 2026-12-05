@@ -1,3 +1,5 @@
+import { AgentChatWorkspace } from "@/features/agent-chat/AgentChatWorkspace";
+
 import { createContext, useContext, useMemo } from "react";
 import { Link, Outlet, useLocation, useParams } from "react-router-dom";
 
@@ -100,6 +102,7 @@ function RealProjectLayoutInner({
 
   return (
     <RealProjectContext.Provider value={contextValue}>
+      <AgentChatWorkspace projectId={projectId} projectName={project.name}>
       <div className={onBoard ? "flex min-h-full flex-col lg:h-full" : "flex min-h-full flex-col"}>
         <header className="shrink-0 border-b px-4 pt-4 md:px-6">
           <Breadcrumbs
@@ -149,6 +152,7 @@ function RealProjectLayoutInner({
         </header>
         <Outlet />
       </div>
+      </AgentChatWorkspace>
     </RealProjectContext.Provider>
   );
 }

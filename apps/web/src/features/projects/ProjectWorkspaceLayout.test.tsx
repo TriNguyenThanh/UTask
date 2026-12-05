@@ -261,3 +261,19 @@ describe("sidebar project destination", () => {
     }
   });
 });
+describe("Project chat integration", () => {
+  it("keeps the same conversation panel when navigating from Backlog to Board", async () => {
+    renderApp(<ProjectWorkspaceLayout />, {
+      route: "/projects/project-nexus/backlog",
+      routes: workspaceRoutes(),
+    });
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { name: "Backlog & Sprint Planning" });
+    await user.click(screen.getByRole("button", { name: "Mở UAssistant" }));
+    await user.click(screen.getByRole("button", { name: "Tóm tắt tiến độ" }));
+    await user.click(screen.getByRole("link", { name: "Bảng công việc" }));
+    await screen.findByRole("heading", { name: "Bảng công việc Sprint" });
+    expect(screen.getByRole("dialog", { name: "UAssistant" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Tin nhắn cho UAssistant" })).toHaveValue("Tóm tắt tiến độ dự án và những công việc đang bị chặn.");
+  });
+});

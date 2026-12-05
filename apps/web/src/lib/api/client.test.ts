@@ -336,3 +336,39 @@ describe("refreshSession", () => {
     expect(refreshSession).not.toHaveBeenCalled();
   });
 });
+
+describe("authenticated stream", () => {
+  it("refreshes a 401 once and returns the unread body with Bearer authorization", async () => {
+    const response = new Response("event: status\ndata: {}\n\n", { headers: { "content-type": "text/event-stream" } });
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse({ error: { code: "AUTHENTICATION_REQUIRED", message: "Phiên đã hết hạn." } }, { status: 401 }))
+      .mockResolvedValueOnce(response);
+    vi.stubGlobal("fetch", fetchMock);
+    const refreshSession = vi.fn().mockResolvedValue("fresh");
+    const onUnauthorized = vi.fn();
+    const client = createApiClient({ baseUrl: "", getAccessToken: () => "old", refreshSession, onUnauthorized });
+    expect(await client.stream("/events")).toBe(response);
+    expect(response.bodyUsed).toBe(false);
+    expect(refreshSession).toHaveBeenCalledWith("old");
+    expect(new Headers(fetchMock.mock.calls[1][1]?.headers).get("Authorization")).toBe("Bearer fresh");
+    expect(new Headers(fetchMock.mock.calls[1][1]?.headers).get("Accept")).toBe("text/event-stream");
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it("uses the shared unauthorized flow when refreshed stream remains 401", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => jsonResponse({ error: { code: "AUTHENTICATION_REQUIRED" } }, { status: 401 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const onUnauthorized = vi.fn();
+    const client = createApiClient({ baseUrl: "", getAccessToken: () => "old", refreshSession: async () => "fresh", onUnauthorized });
+    await expect(client.stream("/events")).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves cancellation while connecting instead of reporting a network failure", async () => {
+    const controller = new AbortController();
+    vi.stubGlobal("fetch", vi.fn(async () => { controller.abort(); throw controller.signal.reason; }));
+    const client = createApiClient({ baseUrl: "", getAccessToken: () => "token", onUnauthorized: vi.fn() });
+    await expect(client.stream("/events", { signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
+  });
+});

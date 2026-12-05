@@ -10,6 +10,8 @@ import {
   type ReactNode,
 } from "react";
 
+import { clearAllChats } from "@/features/agent-chat/sessionStorage";
+
 import { deviceName } from "@/features/auth/deviceName";
 import { publishSession } from "@/features/auth/sessionEvents";
 import type { AuthSession, AuthStatus, AuthUser } from "@/features/auth/types";
@@ -97,6 +99,7 @@ export function AuthProvider({
     setStatus("anonymous");
     setSignedOut(reason === "signed-out");
     queryClient.clear();
+    clearAllChats();
     publishSession(null);
   }, [queryClient]);
 

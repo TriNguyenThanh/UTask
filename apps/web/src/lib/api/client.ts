@@ -28,6 +28,8 @@ export interface ApiEnvelopeResult<T, M> {
 export interface ApiClient {
   /** Trả body thô; dùng cho API mock cũ không có envelope. */
   request<T>(path: string, options?: ApiRequestOptions): Promise<T>;
+  /** Mở body stream với cùng cơ chế Bearer/làm mới phiên như request. */
+  stream(path: string, options?: ApiRequestOptions): Promise<Response>;
   /** Dùng cho API thật: kiểm envelope `{success, message, data, meta, error}`. */
   requestEnvelope<T, M = unknown>(path: string, options?: ApiRequestOptions): Promise<ApiEnvelopeResult<T, M>>;
 }
@@ -185,10 +187,11 @@ export function createApiClient({
     path: string,
     { idempotencyKey, ...options }: ApiRequestOptions,
     retryToken?: string,
-  ): Promise<{ status: number; payload: unknown }> {
+    streaming = false,
+  ): Promise<{ status: number; payload: unknown; response?: Response }> {
     const accessToken = retryToken ?? getAccessToken();
     const headers = new Headers(options.headers);
-    headers.set("Accept", "application/json");
+    headers.set("Accept", streaming ? "text/event-stream" : "application/json");
 
     let body: BodyInit | undefined;
     if (options.body !== undefined) {
@@ -210,13 +213,19 @@ export function createApiClient({
         headers,
         credentials: "include",
       });
-    } catch {
+    } catch (error) {
+      if (options.signal?.aborted) {
+        throw options.signal.reason ?? error;
+      }
       throw new ApiError({ status: 0, message: NETWORK_ERROR_MESSAGE });
     }
 
     if (response.ok) {
       if (accessToken && lastUnauthorizedToken !== accessToken) {
         lastUnauthorizedToken = null;
+      }
+      if (streaming) {
+        return { status: response.status, payload: undefined, response };
       }
       const payload = response.status === 204 ? undefined : await parseResponseBody(response);
       return { status: response.status, payload };
@@ -252,7 +261,7 @@ export function createApiClient({
           throw apiError;
         }
         if (freshToken) {
-          return execute(path, { ...options, idempotencyKey }, freshToken);
+          return execute(path, { ...options, idempotencyKey }, freshToken, streaming);
         }
       }
       if (lastUnauthorizedToken !== accessToken) {
@@ -265,6 +274,11 @@ export function createApiClient({
   }
 
   return {
+    async stream(path: string, options: ApiRequestOptions = {}) {
+      const { response } = await execute(path, options, undefined, true);
+      return response!;
+    },
+
     async request<T>(path: string, options: ApiRequestOptions = {}) {
       const { status, payload } = await execute(path, options);
       return (status === 204 ? undefined : payload) as T;

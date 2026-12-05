@@ -1,0 +1,809 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { ApiClient } from "@/lib/api/client";
+import type { ChatTurnResponse, PublicChatPlan } from "@/lib/api/chat/dto";
+import { ApiError } from "@/lib/api/errors";
+import * as transport from "@/lib/api/chat/endpoints";
+
+import {
+  CHAT_HTTP_TIMEOUT_MS,
+  CHAT_STREAM_WINDOW_MS,
+  ChatSession,
+  chatHistory,
+} from "./chatSession";
+import { readChat, writeChat, type SavedChat } from "./sessionStorage";
+import type { ChatEntry } from "./types";
+
+vi.mock("@/lib/api/chat/endpoints", () => ({
+  createChatTurn: vi.fn(),
+  getChatTurn: vi.fn(),
+  cancelChatTurn: vi.fn(),
+  getChatPlan: vi.fn(),
+  reviseChatPlan: vi.fn(),
+  applyChatPlan: vi.fn(),
+  getChatPlanReceipt: vi.fn(),
+  watchChatTurn: vi.fn(),
+}));
+const create = vi.mocked(transport.createChatTurn);
+const get = vi.mocked(transport.getChatTurn);
+const cancel = vi.mocked(transport.cancelChatTurn);
+const getPlan = vi.mocked(transport.getChatPlan);
+const revise = vi.mocked(transport.reviseChatPlan);
+const applyPlan = vi.mocked(transport.applyChatPlan);
+const getReceipt = vi.mocked(transport.getChatPlanReceipt);
+const watch = vi.mocked(transport.watchChatTurn);
+const userId = "user-1";
+const projectId = "00000000-0000-4000-8000-000000000001";
+const sessionId = "00000000-0000-4000-8000-000000000002";
+const turnId = "00000000-0000-4000-8000-000000000003";
+const planId = "00000000-0000-4000-8000-000000000004";
+const otherId = "00000000-0000-4000-8000-000000000005";
+const client: ApiClient = {
+  request: vi.fn(),
+  requestEnvelope: vi.fn(),
+  stream: vi.fn(),
+};
+const sessions: ChatSession[] = [];
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+}
+function plan(patch: Partial<PublicChatPlan> = {}): PublicChatPlan {
+  return {
+    plan_id: planId,
+    project_id: projectId,
+    version: 1,
+    digest: "a".repeat(64),
+    actions: [
+      {
+        action_id: "task1",
+        type: "create_task",
+        fields: { title: "Công việc" },
+      },
+    ],
+    created_at: "2026-12-05T00:00:00Z",
+    expires_at: "2099-12-05T00:00:00Z",
+    ...patch,
+  };
+}
+function turn(
+  id: string,
+  patch: Partial<ChatTurnResponse> = {},
+): ChatTurnResponse {
+  return {
+    turn_id: turnId,
+    project_id: projectId,
+    session_id: id,
+    status: "queued",
+    created_at: "2026-12-05T00:00:00Z",
+    updated_at: "2026-12-05T00:00:00Z",
+    expires_at: "2099-12-05T00:00:00Z",
+    ...patch,
+  };
+}
+function answer(id: string, message = "Đã phân tích"): ChatTurnResponse {
+  return turn(id, { status: "succeeded", result: { kind: "answer", message } });
+}
+function saved(patch: Partial<SavedChat> = {}): SavedChat {
+  return {
+    version: 1,
+    userId,
+    projectId,
+    sessionId,
+    open: true,
+    draft: "",
+    entries: [],
+    target: null,
+    activeTurnId: null,
+    pending: null,
+    ...patch,
+  };
+}
+function session(user = userId, project = projectId) {
+  const value = new ChatSession(client, user, project);
+  sessions.push(value);
+  value.start();
+  return value;
+}
+async function flush() {
+  for (let i = 0; i < 12; i++) await Promise.resolve();
+}
+function blockUntilAbort(signal: AbortSignal): Promise<void> {
+  return new Promise((_, reject) => {
+    if (signal.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    signal.addEventListener("abort", () => reject(signal.reason), {
+      once: true,
+    });
+  });
+}
+beforeEach(() => {
+  vi.resetAllMocks();
+  sessionStorage.clear();
+  localStorage.clear();
+  create.mockImplementation(async (_client, input) => turn(input.session_id));
+  watch.mockImplementation((_client, _id, _onTurn, signal) =>
+    blockUntilAbort(signal),
+  );
+});
+afterEach(async () => {
+  sessions.splice(0).forEach((value) => value.dispose());
+  await flush();
+  vi.useRealTimers();
+  sessionStorage.clear();
+  vi.restoreAllMocks();
+});
+
+describe("chat history bounds", () => {
+  it("keeps the latest twenty nonempty messages and excludes failed entries", () => {
+    const entries: ChatEntry[] = Array.from({ length: 25 }, (_, i) => ({
+      id: String(i),
+      role: "user",
+      text: `Tin ${i}`,
+    }));
+    entries.push(
+      {
+        id: "failed",
+        role: "assistant",
+        text: "Không thành công",
+        error: true,
+      },
+      { id: "empty", role: "user", text: " " },
+    );
+    const result = chatHistory(entries);
+    expect(result.trimmed).toBe(true);
+    expect(result.history).toHaveLength(20);
+    expect(result.history[0].content).toBe("Tin 5");
+    expect(result.history.at(-1)?.content).toBe("Tin 24");
+  });
+  it("caps history at 24000 Unicode characters while retaining complete messages", () => {
+    const entries: ChatEntry[] = [
+      { id: "1", role: "user", text: "a".repeat(12000) },
+      { id: "2", role: "assistant", text: "😀".repeat(12000) },
+      { id: "3", role: "user", text: "b".repeat(12000) },
+    ];
+    const result = chatHistory(entries);
+    expect(result.history).toHaveLength(2);
+    expect(
+      result.history.reduce(
+        (sum, entry) => sum + Array.from(entry.content).length,
+        0,
+      ),
+    ).toBe(24000);
+    expect(result.trimmed).toBe(true);
+  });
+});
+
+describe("chat turn lifecycle", () => {
+  it("creates a turn and accepts its SSE completion once", async () => {
+    const value = session();
+    watch.mockImplementation(async (_client, _id, onTurn) => {
+      onTurn(answer(value.getSnapshot().sessionId));
+    });
+    value.setDraft("Phân tích dự án");
+    await value.send();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(watch).toHaveBeenCalledTimes(1);
+    expect(get).not.toHaveBeenCalled();
+    expect(value.getSnapshot()).toMatchObject({
+      activeTurnId: null,
+      sending: false,
+      turnStatus: "succeeded",
+    });
+    expect(value.getSnapshot().entries.map((entry) => entry.text)).toEqual([
+      "Phân tích dự án",
+      "Đã phân tích",
+    ]);
+  });
+  it("retries the same uncertain submission with the same key and payload", async () => {
+    const value = session();
+    create
+      .mockRejectedValueOnce(
+        new ApiError({ status: 0, message: "Mất kết nối" }),
+      )
+      .mockImplementationOnce(async (_client, input) =>
+        answer(input.session_id),
+      );
+    value.setDraft("Tạo công việc");
+    await value.send();
+    expect(value.getSnapshot().retryable).toBe(true);
+    const first = create.mock.calls[0];
+    const persisted = readChat(userId, projectId);
+    expect(persisted?.pending?.key).toBe(first[2]);
+    await value.retry();
+    const second = create.mock.calls[1];
+    expect(second[1]).toEqual(first[1]);
+    expect(second[2]).toBe(first[2]);
+    expect(
+      value.getSnapshot().entries.filter((entry) => entry.role === "user"),
+    ).toHaveLength(1);
+    expect(readChat(userId, projectId)?.pending).toBeNull();
+  });
+  it("times out a stalled submission while preserving its idempotency key for retry", async () => {
+    vi.useFakeTimers();
+    create.mockImplementationOnce((_client, input, _key, signal) =>
+      blockUntilAbort(signal!).then(() => answer(input.session_id)),
+    );
+    const value = session();
+    value.setDraft("Yêu cầu chưa xác nhận");
+    const sending = value.send();
+    await flush();
+    await vi.advanceTimersByTimeAsync(CHAT_HTTP_TIMEOUT_MS);
+    await sending;
+    expect(value.getSnapshot()).toMatchObject({
+      sending: false,
+      retryable: true,
+    });
+    expect(create.mock.calls[0][3]?.aborted).toBe(true);
+    create.mockImplementationOnce(async (_client, input) =>
+      answer(input.session_id),
+    );
+    await value.retry();
+    expect(create.mock.calls[1][2]).toBe(create.mock.calls[0][2]);
+    expect(create.mock.calls[1][1]).toEqual(create.mock.calls[0][1]);
+  });
+  it("aborts a stalled SSE connection and reconciles via GET without a new POST", async () => {
+    vi.useFakeTimers();
+    const value = session();
+    get.mockResolvedValue(answer(value.getSnapshot().sessionId));
+    value.setDraft("Phân tích");
+    const sending = value.send();
+    await flush();
+    expect(watch).toHaveBeenCalledOnce();
+    const streamSignal = watch.mock.calls[0][3];
+    await vi.advanceTimersByTimeAsync(CHAT_STREAM_WINDOW_MS + 1000);
+    await sending;
+    expect(streamSignal.aborted).toBe(true);
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(value.getSnapshot().turnStatus).toBe("succeeded");
+  });
+  it("bounds fallback failures and lets retry GET the existing turn", async () => {
+    vi.useFakeTimers();
+    const value = session();
+    watch.mockResolvedValue();
+    get.mockRejectedValue(new ApiError({ status: 0, message: "Mất kết nối" }));
+    value.setDraft("Phân tích");
+    const sending = value.send();
+    await flush();
+    await vi.advanceTimersByTimeAsync(3000);
+    await sending;
+    expect(get).toHaveBeenCalledTimes(3);
+    expect(value.getSnapshot()).toMatchObject({
+      retryable: true,
+      activeTurnId: turnId,
+    });
+    get.mockResolvedValueOnce(answer(value.getSnapshot().sessionId));
+    await value.retry();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(get).toHaveBeenCalledTimes(4);
+    expect(value.getSnapshot().turnStatus).toBe("succeeded");
+  });
+  it("reuses a persisted uncertain key and payload after reload", async () => {
+    const pending = {
+      key: "persisted-intent",
+      input: {
+        project_id: projectId,
+        session_id: sessionId,
+        message: "Yêu cầu chưa rõ kết quả",
+        history: [],
+      },
+    };
+    writeChat(
+      saved({
+        pending,
+        entries: [{ id: "u", role: "user", text: pending.input.message }],
+      }),
+    );
+    create.mockResolvedValue(answer(sessionId));
+    const value = session();
+    expect(create).not.toHaveBeenCalled();
+    await value.retry();
+    expect(create).toHaveBeenCalledWith(
+      client,
+      pending.input,
+      pending.key,
+      expect.any(AbortSignal),
+    );
+    expect(
+      value.getSnapshot().entries.filter((entry) => entry.role === "user"),
+    ).toHaveLength(1);
+  });
+  it("restores an active turn by GET without a new POST", async () => {
+    writeChat(
+      saved({
+        activeTurnId: turnId,
+        entries: [{ id: "u", role: "user", text: "Yêu cầu trước" }],
+      }),
+    );
+    get.mockResolvedValue(answer(sessionId));
+    const value = session();
+    await vi.waitFor(() =>
+      expect(value.getSnapshot().turnStatus).toBe("succeeded"),
+    );
+    expect(get).toHaveBeenCalledWith(client, turnId, expect.any(AbortSignal));
+    expect(create).not.toHaveBeenCalled();
+  });
+  it("keeps the live stream when the panel is hidden", async () => {
+    const value = session();
+    value.setOpen(true);
+    value.setDraft("Phân tích");
+    const sending = value.send();
+    await vi.waitFor(() => expect(watch).toHaveBeenCalledOnce());
+    const streamSignal = watch.mock.calls[0][3];
+    value.setOpen(false);
+    expect(streamSignal.aborted).toBe(false);
+    expect(value.getSnapshot().activeTurnId).toBe(turnId);
+    value.dispose();
+    await sending;
+  });
+  it("ignores late SSE completion after cancelling and honors the cancellation response", async () => {
+    const stream = deferred<void>();
+    watch.mockReturnValue(stream.promise);
+    const value = session();
+    value.setDraft("Phân tích");
+    const sending = value.send();
+    await vi.waitFor(() => expect(watch).toHaveBeenCalledOnce());
+    const [, , lateStatus, signal] = watch.mock.calls[0];
+    cancel.mockResolvedValue(
+      turn(value.getSnapshot().sessionId, { status: "cancelled" }),
+    );
+    await value.cancel();
+    expect(signal.aborted).toBe(true);
+    lateStatus(answer(value.getSnapshot().sessionId, "Phản hồi đến muộn"));
+    stream.resolve();
+    await sending;
+    expect(value.getSnapshot().turnStatus).toBe("cancelled");
+    expect(
+      value
+        .getSnapshot()
+        .entries.some((entry) => entry.text === "Phản hồi đến muộn"),
+    ).toBe(false);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+  it("accepts a completion that wins the server-side cancel race", async () => {
+    const value = session();
+    value.setDraft("Phân tích");
+    const sending = value.send();
+    await vi.waitFor(() => expect(watch).toHaveBeenCalledOnce());
+    cancel.mockResolvedValue(
+      answer(value.getSnapshot().sessionId, "Đã xong trước khi hủy"),
+    );
+    await value.cancel();
+    await sending;
+    expect(value.getSnapshot().turnStatus).toBe("succeeded");
+    expect(value.getSnapshot().entries.at(-1)?.text).toBe(
+      "Đã xong trước khi hủy",
+    );
+  });
+  it.each(["TARGET_ACCESS_DENIED", "CHAT_TURN_NOT_FOUND"])(
+    "clears private content immediately on SSE %s",
+    async (code) => {
+      const value = session();
+      watch.mockRejectedValue(
+        new ApiError({ status: 0, code, message: "Không có quyền" }),
+      );
+      value.setDraft("Thông tin riêng tư");
+      await value.send();
+      expect(value.getSnapshot().entries).toEqual([]);
+      expect(value.getSnapshot()).toMatchObject({
+        draft: "",
+        activeTurnId: null,
+        retryable: false,
+      });
+      expect(readChat(userId, projectId)).toBeNull();
+      expect(get).not.toHaveBeenCalled();
+    },
+  );
+  it.each(["user", "project"])(
+    "clears prior storage and ignores late requests on %s switch",
+    async (scope) => {
+      const request = deferred<ChatTurnResponse>();
+      create.mockReturnValue(request.promise);
+      const previous = session();
+      previous.setDraft("Thông tin người trước");
+      const sending = previous.send();
+      const oldSessionId = previous.getSnapshot().sessionId;
+      previous.dispose();
+      const next =
+        scope === "user" ? session("user-2") : session(userId, otherId);
+      next.setDraft("Phiên mới");
+      request.resolve(answer(oldSessionId, "Kết quả riêng tư đến muộn"));
+      await sending;
+      await flush();
+      expect(readChat(userId, projectId)).toBeNull();
+      expect(next.getSnapshot().entries).toEqual([]);
+      expect(next.getSnapshot().draft).toBe("Phiên mới");
+      expect(watch).not.toHaveBeenCalled();
+      expect(localStorage.length).toBe(0);
+    },
+  );
+  it.each(["project", "session", "turn"])(
+    "rejects an SSE response with the wrong %s scope",
+    async (scope) => {
+      vi.useFakeTimers();
+      const value = session();
+      const response = answer(value.getSnapshot().sessionId, "Sai phạm vi");
+      if (scope === "project") response.project_id = otherId;
+      if (scope === "session") response.session_id = otherId;
+      if (scope === "turn") response.turn_id = otherId;
+      watch.mockImplementation(async (_client, _id, onTurn) => {
+        onTurn(response);
+      });
+      value.setDraft("Phân tích");
+      const sending = value.send();
+      await flush();
+      expect(
+        value
+          .getSnapshot()
+          .entries.some((entry) => entry.text === "Sai phạm vi"),
+      ).toBe(false);
+      value.dispose();
+      await sending;
+    },
+  );
+});
+
+describe("plan restoration and identity", () => {
+  it("restores a saved plan after StrictMode start-dispose-start and ignores the aborted response", async () => {
+    writeChat(
+      saved({
+        entries: [{ id: "entry", role: "assistant", text: "Kế hoạch", planId }],
+      }),
+    );
+    const first = deferred<PublicChatPlan>();
+    getPlan.mockReturnValueOnce(first.promise).mockResolvedValueOnce(plan());
+    const value = session();
+    value.dispose();
+    value.start();
+    await vi.waitFor(() =>
+      expect(value.getSnapshot().entries[0]?.result?.kind).toBe("plan"),
+    );
+    expect(getPlan).toHaveBeenCalledTimes(2);
+    first.resolve(plan({ project_id: otherId }));
+    await flush();
+    expect(value.getSnapshot().notice).toBeNull();
+    expect(value.getSnapshot().entries[0].result).toMatchObject({
+      kind: "plan",
+      plan: { plan_id: planId, project_id: projectId },
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+  it("preserves a pending key in storage after StrictMode lifecycle replay", async () => {
+    const pending = {
+      key: "uncertain-intent",
+      input: {
+        project_id: projectId,
+        session_id: sessionId,
+        message: "Yêu cầu cũ",
+        history: [],
+      },
+    };
+    writeChat(
+      saved({
+        pending,
+        entries: [{ id: "u", role: "user", text: "Yêu cầu cũ" }],
+      }),
+    );
+    const value = session();
+    value.dispose();
+    value.start();
+    await flush();
+    expect(readChat(userId, projectId)?.pending).toEqual(pending);
+    expect(create).not.toHaveBeenCalled();
+  });
+  it.each(["project", "id"])(
+    "rejects restored plans with a wrong %s",
+    async (scope) => {
+      writeChat(
+        saved({
+          entries: [
+            { id: "entry", role: "assistant", text: "Kế hoạch", planId },
+          ],
+        }),
+      );
+      getPlan.mockResolvedValue(
+        plan(
+          scope === "project" ? { project_id: otherId } : { plan_id: otherId },
+        ),
+      );
+      const value = session();
+      await vi.waitFor(() => expect(value.getSnapshot().notice).not.toBeNull());
+      expect(value.getSnapshot().entries[0].result).toBeUndefined();
+    },
+  );
+  it.each(["project", "id"])(
+    "rejects a reload response with a wrong %s",
+    async (scope) => {
+      const value = session();
+      create.mockImplementationOnce(async (_client, input) =>
+        turn(input.session_id, {
+          status: "succeeded",
+          result: { kind: "plan", message: "Kế hoạch", plan: plan() },
+        }),
+      );
+      value.setDraft("Lập kế hoạch");
+      await value.send();
+      const entry = value.getSnapshot().entries.at(-1)!;
+      getPlan.mockResolvedValue(
+        plan(
+          scope === "project" ? { project_id: otherId } : { plan_id: otherId },
+        ),
+      );
+      await expect(value.reload(entry.id, plan())).rejects.toThrow();
+      expect(value.getSnapshot().entries.at(-1)?.result).toMatchObject({
+        kind: "plan",
+        plan: { plan_id: planId, project_id: projectId },
+      });
+    },
+  );
+  it("rejects a revision with the wrong parent identity", async () => {
+    const value = session();
+    create.mockImplementationOnce(async (_client, input) =>
+      turn(input.session_id, {
+        status: "succeeded",
+        result: { kind: "plan", message: "Kế hoạch", plan: plan() },
+      }),
+    );
+    value.setDraft("Lập kế hoạch");
+    await value.send();
+    revise.mockResolvedValue(
+      plan({ plan_id: otherId, parent_plan_id: otherId, version: 2 }),
+    );
+    await expect(
+      value.revise(
+        value.getSnapshot().entries.at(-1)!.id,
+        plan(),
+        plan().actions,
+      ),
+    ).rejects.toThrow();
+    expect(value.getSnapshot().entries.at(-1)?.result).toMatchObject({
+      kind: "plan",
+      plan: { plan_id: planId, version: 1 },
+    });
+  });
+});
+
+describe("bounded browser persistence", () => {
+  it("trims an oversized transcript while preserving uncertain submission identity", () => {
+    const pending = {
+      key: "same-intent",
+      input: {
+        project_id: projectId,
+        session_id: sessionId,
+        message: "Yêu cầu chờ",
+        history: [],
+      },
+    };
+    const entries: SavedChat["entries"] = Array.from(
+      { length: 40 },
+      (_, i) => ({
+        id: String(i),
+        role: i % 2 ? "assistant" : "user",
+        text: "a".repeat(16000),
+      }),
+    );
+    expect(writeChat(saved({ entries, pending, activeTurnId: turnId }))).toBe(
+      true,
+    );
+    const restored = readChat(userId, projectId);
+    expect(restored).not.toBeNull();
+    expect(restored?.pending).toEqual(pending);
+    expect(restored?.activeTurnId).toBe(turnId);
+    expect(restored?.entries.length).toBeLessThan(entries.length);
+    expect(restored?.entries.at(-1)?.id).toBe("39");
+  });
+  it.each(["project", "session"])(
+    "does not load pending submissions for another %s",
+    (scope) => {
+      const key = `utask.agent-chat.${userId}.${projectId}`;
+      const pending = {
+        key: "same-intent",
+        input: {
+          project_id: scope === "project" ? otherId : projectId,
+          session_id: scope === "session" ? otherId : sessionId,
+          message: "Yêu cầu",
+          history: [],
+        },
+      };
+      sessionStorage.setItem(key, JSON.stringify(saved({ pending })));
+      expect(readChat(userId, projectId)).toBeNull();
+      expect(sessionStorage.getItem(key)).toBeNull();
+    },
+  );
+});
+
+describe("chat plan apply and receipt reconciliation", () => {
+  function planFixture() {
+    return {
+      plan_id: planId,
+      project_id: projectId,
+      version: 1,
+      digest: "a".repeat(64),
+      actions: [
+        {
+          action_id: "t1",
+          depends_on: [],
+          type: "create_task" as const,
+          fields: { title: "Tạo task mới" },
+        },
+      ],
+      snapshots: [],
+      source_versions: [],
+      parent_plan_id: null,
+      created_at: new Date().toISOString(),
+      expires_at: new Date(Date.now() + 300_000).toISOString(),
+    };
+  }
+
+  function receiptFixture() {
+    return {
+      plan_id: planId,
+      project_id: projectId,
+      version: 1,
+      digest: "a".repeat(64),
+      applied_at: new Date().toISOString(),
+      board_revision: 5,
+      applied_count: 1,
+      results: [
+        {
+          action_id: "t1",
+          type: "create_task" as const,
+          resource_type: "task" as const,
+          resource_id: "00000000-0000-4000-8000-000000000099",
+          version: 1,
+          task_code: "AIP-5",
+          title: "Tạo task mới",
+        },
+      ],
+    };
+  }
+
+  it("reuses the same Idempotency-Key across retries and persists applied receipt", async () => {
+    const onPlanApplied = vi.fn();
+    const p = planFixture();
+    const r = receiptFixture();
+    create.mockImplementationOnce(async (_c, input) =>
+      turn(input.session_id, {
+        status: "succeeded",
+        result: { kind: "plan", message: "Kế hoạch", plan: p },
+      }),
+    );
+
+    const value = session();
+    value.setCallbacks({ onPlanApplied });
+    value.setDraft("Tạo task");
+    await value.send();
+    const entryId = value.getSnapshot().entries.at(-1)!.id;
+
+    applyPlan
+      .mockRejectedValueOnce(new ApiError({ status: 0, message: "Mất kết nối" }))
+      .mockResolvedValueOnce(r);
+
+    await expect(value.apply(entryId, p)).rejects.toThrow("Chưa thể kết nối");
+    expect(readChat(userId, projectId)?.pendingApply?.idempotencyKey).toBe(
+      applyPlan.mock.calls[0][3],
+    );
+
+    const committed = await value.apply(entryId, p);
+    expect(committed).toEqual(r);
+    expect(applyPlan.mock.calls[1][3]).toBe(applyPlan.mock.calls[0][3]);
+    expect(value.getSnapshot().entries.at(-1)?.applied).toEqual(r);
+    expect(readChat(userId, projectId)?.pendingApply).toBeNull();
+    expect(onPlanApplied).toHaveBeenCalledWith(r);
+  });
+
+  it("keeps chat entries intact on 403/409 and notifies workspace stale on VERSION_CONFLICT", async () => {
+    const onWorkspaceStale = vi.fn();
+    const p = planFixture();
+    create.mockImplementationOnce(async (_c, input) =>
+      turn(input.session_id, {
+        status: "succeeded",
+        result: { kind: "plan", message: "Kế hoạch", plan: p },
+      }),
+    );
+    const value = session();
+    value.setCallbacks({ onWorkspaceStale });
+    value.setDraft("Sửa");
+    await value.send();
+    const entryId = value.getSnapshot().entries.at(-1)!.id;
+
+    applyPlan.mockRejectedValueOnce(
+      new ApiError({
+        status: 403,
+        code: "LEADER_PERMISSION_REQUIRED",
+        message: "Chỉ trưởng nhóm mới được phép.",
+      }),
+    );
+    await expect(value.apply(entryId, p)).rejects.toThrow("quyền áp dụng");
+    expect(value.getSnapshot().entries).toHaveLength(2);
+
+    applyPlan.mockRejectedValueOnce(
+      new ApiError({
+        status: 409,
+        code: "VERSION_CONFLICT",
+        message: "Xung đột phiên bản",
+      }),
+    );
+    await expect(value.apply(entryId, p)).rejects.toThrow("Dữ liệu dự án đã thay đổi");
+    expect(onWorkspaceStale).toHaveBeenCalledTimes(1);
+    expect(value.getSnapshot().entries).toHaveLength(2);
+  });
+
+  it("reconciles AI_OPERATION_CONFLICT cleanly via receipt lookup", async () => {
+    const p = planFixture();
+    const r = receiptFixture();
+    const onPlanApplied = vi.fn();
+    create.mockImplementationOnce(async (_c, input) =>
+      turn(input.session_id, {
+        status: "succeeded",
+        result: { kind: "plan", message: "Kế hoạch", plan: p },
+      }),
+    );
+    const value = session();
+    value.setCallbacks({ onPlanApplied });
+    value.setDraft("Áp dụng");
+    await value.send();
+    const entryId = value.getSnapshot().entries.at(-1)!.id;
+
+    applyPlan.mockRejectedValueOnce(
+      new ApiError({
+        status: 409,
+        code: "AI_OPERATION_CONFLICT",
+        message: "Đã áp dụng trước đó",
+      }),
+    );
+    getReceipt.mockResolvedValueOnce(r);
+    const result = await value.apply(entryId, p);
+    expect(result).toEqual(r);
+    expect(getReceipt).toHaveBeenCalledTimes(1);
+    expect(value.getSnapshot().entries.at(-1)?.applied).toEqual(r);
+    expect(onPlanApplied).toHaveBeenCalledWith(r);
+  });
+
+  it("displays safe server error messages on failed turns instead of hiding them", async () => {
+    const value = session();
+    create.mockImplementationOnce(async (_c, input) =>
+      turn(input.session_id, {
+        status: "failed",
+        error: {
+          code: "PROVIDER_UNAVAILABLE",
+          message: "Chưa lấy được dữ liệu cần thiết để phân tích.",
+          retryable: false,
+        },
+      }),
+    );
+    value.setDraft("Chọn Nam");
+    await value.send();
+    expect(value.getSnapshot().turnStatus).toBe("failed");
+    expect(value.getSnapshot().entries.at(-1)).toMatchObject({
+      role: "assistant",
+      error: true,
+      text: "Chưa lấy được dữ liệu cần thiết để phân tích.",
+    });
+
+    create.mockImplementationOnce(async (_c, input) =>
+      turn(input.session_id, {
+        status: "failed",
+        error: {
+          code: "PROVIDER_UNAVAILABLE",
+          message: "Traceback (most recent call last): internal error",
+          retryable: false,
+        },
+      }),
+    );
+    value.setDraft("Thử lại");
+    await value.send();
+    expect(value.getSnapshot().entries.at(-1)?.text).toBe(
+      "Dữ liệu hoặc dịch vụ phân tích hiện chưa sẵn sàng. Bạn có thể thử lại sau.",
+    );
+  });
+});
