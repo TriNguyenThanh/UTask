@@ -17,26 +17,26 @@ def chat_contract():
     app.include_router(router)
     document = app.openapi()
     document["info"]["description"] = (
-        "API chatbot đã triển khai phía AI với context mock trong development/test. "
+        "API chatbot dùng REST tới Core hoặc dữ liệu mẫu trong development/test. "
         "Đầu vào và kết quả hội thoại chỉ giữ tạm trong bộ nhớ API process; "
         "chỉ kế hoạch có cấu trúc được lưu ở PostgreSQL AI. "
         "Xác minh kế hoạch không phải xác nhận của người dùng hoặc áp dụng thay đổi Work. "
         "Adapter áp dụng kế hoạch của Work và nghiệm thu liên service "
         "chưa triển khai trong phạm vi này."
     )
-    document["x-context-mode"] = "mock-development-test-only"
+    document["x-context-mode"] = "owner-rest-or-development-fixture"
     document["x-context-tools"] = [
         "get_project_context",
         "search_tasks",
         "get_task_context",
         "get_team_context",
         "get_progress_context",
-        "get_development_context",
         "list_sprints",
         "get_sprint_context",
         "get_comments_context",
         "get_action_permissions",
     ]
+    document["x-development-only-context-tools"] = ["get_development_context"]
     summaries = {
         "create_chat_turn": "Gửi lượt chat tạm trong một dự án",
         "get_chat_turn": "Đọc trạng thái và kết quả tạm của lượt chat",

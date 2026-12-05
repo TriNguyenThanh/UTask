@@ -10,10 +10,9 @@ cung cấp mô hình **Chưa xác minh** trong lần kiểm tra trước commit 
 ## 1. Điều kiện phía Backend
 
 - Bật Docker Compose có profile `ai-service` (cùng `core-service`, `postgres`, `redis`, `nginx`).
-- Cấu hình AI Service chạy chế độ chat mock:
-  - `AI_CHAT_ENABLED=true`
-  - `MOCK_TEST=true`
-  - `AI_MODEL`, `AI_LLM_API_BASE`, `AI_LLM_API_KEY` hợp lệ.
+- Chat routes AI Service luôn được khởi tạo; demo này dùng fixture với
+  `MOCK_TEST=true` (chỉ development/test), không gọi REST Work.
+- Cấu hình `AI_MODEL`, `AI_LLM_API_BASE`, `AI_LLM_API_KEY` hợp lệ.
 - Tài khoản đăng nhập dùng để test phải có `user_id` nằm trong danh sách `members` của [`apps/ai-service/src/infrastructure/fixtures/chat.json`](../../../../apps/ai-service/src/infrastructure/fixtures/chat.json) (ví dụ Leader Minh: `00000000-0000-4000-8000-000000000001`).
 
 ## 2. Chạy Demo HTML

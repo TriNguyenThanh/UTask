@@ -15,11 +15,11 @@ thực **Chưa xác minh** trong lần kiểm tra trước commit này.
 
 | Thành phần | Trạng thái | Ghi chú |
 | --- | --- | --- |
-| API & Runtime Chat (`apps/ai-service`) | **Đã triển khai trong mã nguồn (context mẫu)** | Yêu cầu `AI_CHAT_ENABLED=true` và `MOCK_TEST=true`, dùng dữ liệu [`chat.json`](../../../../apps/ai-service/src/infrastructure/fixtures/chat.json) |
+| API & Runtime Chat (`apps/ai-service`) | **Đã triển khai trong mã nguồn** | Chat routes luôn được khởi tạo; demo dùng `MOCK_TEST=true` trong development/test và dữ liệu [`chat.json`](../../../../apps/ai-service/src/infrastructure/fixtures/chat.json). REST Work yêu cầu service key và Bearer; runtime thật chưa xác minh. |
 | Xác thực Identity (`JWT RS256` + `session-status`) | **Đã triển khai** | Kiểm tra qua `core-service` ngay cả khi bật mock context |
 | Tạo, sửa (`revisions`) & `verify` kế hoạch (`ai_chat_plan`) | **Đã triển khai (mock)** | Lưu trong PostgreSQL AI (`TTL 1800s`) |
 | Giao diện Chat trên `apps/web` | **Chưa triển khai** | Hiện có bản demo độc lập tại [`index.html`](index.html) |
-| Adapter Context thật & Work Apply cho Chat Plan | **Chưa triển khai** | Work mới có nền v1 cho `BACKLOG` / `SUBTASK` / `ACTION` |
+| Adapter Context thật & Work Apply cho Chat Plan | **Một phần** | AI có adapter REST Work trong source, nhưng runtime chưa xác minh; Work apply kế hoạch chat chưa triển khai. Work có apply proposal v1 riêng, không phải apply chat plan. |
 
 ---
 
@@ -144,7 +144,7 @@ sequenceDiagram
 
 ## Pipeline 4: Chạy Demo độc lập tại `docs/web/demos/chatbot-agent` (Hướng A)
 
-1. Khởi động stack Docker Compose kèm profile `ai-service` (`postgres`, `redis`, `nginx`, `core-service`, `ai-service` với `AI_CHAT_ENABLED=true`, `MOCK_TEST=true` và biến `AI_MODEL` / `AI_LLM_API_BASE` / `AI_LLM_API_KEY`).
+1. Khởi động stack Docker Compose kèm profile `ai-service` (`postgres`, `redis`, `nginx`, `core-service`, `ai-service` với `MOCK_TEST=true` và biến `AI_MODEL` / `AI_LLM_API_BASE` / `AI_LLM_API_KEY`). Chat routes luôn được khởi tạo; mock chỉ dành cho development/test.
 2. Đảm bảo `user_id` tài khoản đăng nhập có trong `members` của [`chat.json`](../../../../apps/ai-service/src/infrastructure/fixtures/chat.json).
 3. Chạy HTTP server cho thư mục demo (không mở bằng `file://` để tránh lỗi CORS):
    ```bash

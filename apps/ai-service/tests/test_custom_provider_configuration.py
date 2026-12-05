@@ -1,7 +1,7 @@
 import pytest
 from pydantic import SecretStr
 
-from config import WORK_CONTEXT_PAIRS, Settings
+from config import Settings
 from errors import ServiceError
 from infrastructure.providers import build_litellm_model
 
@@ -14,11 +14,7 @@ def model_settings(**overrides):
         "identity_service_key": "test-identity-key",
         "llm_api_base": "https://llm.example.test/v1",
         "llm_api_key": "test-api-key",
-        "work_service_key": "test-work-key",
-        "authorization_urls": {
-            kind: "https://work/authorize/{target_id}" for kind in ("project", "task", "sprint")
-        },
-        "context_urls": {pair: "https://work/context/{target_id}" for pair in WORK_CONTEXT_PAIRS},
+        "work_service_key": "test-work-key-32-characters-for-test-only-key",
     }
     values.update(overrides)
     return Settings(**values)

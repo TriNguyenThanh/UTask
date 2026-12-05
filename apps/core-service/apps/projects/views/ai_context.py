@@ -9,6 +9,7 @@ from apps.projects.serializers.ai_context import (
     AIAuthorizeInputSerializer,
     AIAuthorizeResultSerializer,
     ContextDocumentSerializer,
+    ContextQuerySerializer,
     ContextTargetSerializer,
     TargetSerializer,
 )
@@ -63,8 +64,22 @@ class AIContextView(InternalReadView):
         auth=AUTH,
         parameters=[
             *TARGET_PARAMETERS,
+            ContextQuerySerializer,
             OpenApiParameter(
-                "domain", str, OpenApiParameter.PATH, enum=["project", "task", "team", "progress"]
+                "domain",
+                str,
+                OpenApiParameter.PATH,
+                enum=[
+                    "project",
+                    "tasks",
+                    "task",
+                    "team",
+                    "progress",
+                    "sprints",
+                    "sprint",
+                    "comments",
+                    "permissions",
+                ],
             ),
         ],
         responses={200: ContextDocumentSerializer, **ERRORS},
@@ -75,9 +90,15 @@ class AIContextView(InternalReadView):
             data={"target_type": target_type, "target_id": target_id, "domain": domain}
         )
         target.is_valid(raise_exception=True)
-        if request.query_params or request.body:
+        query = ContextQuerySerializer(
+            data=request.query_params.dict(), context={"domain": domain, "target_type": target_type}
+        )
+        query.is_valid(raise_exception=True)
+        if any(len(request.query_params.getlist(key)) != 1 for key in request.query_params):
+            raise CoreAPIError("VALIDATION_ERROR", "Mỗi tham số chỉ được xuất hiện một lần.")
+        if request.body:
             raise CoreAPIError(
                 "VALIDATION_ERROR", "Yêu cầu này không nhận nội dung hoặc tham số bổ sung."
             )
-        data = read_ai_context(request.user, **target.validated_data)
+        data = read_ai_context(request.user, **target.validated_data, params=query.validated_data)
         return Response(ContextDocumentSerializer(data).data)

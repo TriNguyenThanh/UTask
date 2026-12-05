@@ -315,7 +315,6 @@ async def test_root_mock_data_chat_covers_pagination_subtasks_sprints_and_github
         _env_file=None,
         environment="test",
         mock_test=True,
-        chat_enabled=True,
         github_context_enabled=True,
     )
     assert settings.mock_data_dir == root_mock

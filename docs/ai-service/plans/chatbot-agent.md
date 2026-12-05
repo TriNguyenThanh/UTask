@@ -1,9 +1,11 @@
 # Kế hoạch phát triển chatbot agent hỗ trợ dự án
 
-**Trạng thái: Thiết kế mục tiêu.** Cập nhật ngày 03/12/2026. Kế hoạch chuyển
-trải nghiệm AI từ gửi một yêu cầu độc lập sang hội thoại hỗ trợ công việc trong
-Project. Các khả năng mới bên dưới cần được đặc tả, triển khai và nghiệm thu;
-không phải hợp đồng API đã có.
+**Trạng thái: Thiết kế mục tiêu.** Cập nhật ngày 05/12/2026 theo yêu cầu chỉ sử
+dụng chức năng AI thông qua agent trong chatbox. Tài liệu này là nguồn chuẩn cho
+phạm vi sản phẩm, trách nhiệm AI/Work và thứ tự chuyển đổi. Chi tiết giao diện
+và việc thay các nút AI nằm trong [kế hoạch Web](../../web/ai-chatbot-plan.md).
+Hiện trạng source được đối chiếu riêng ở mục 3; kế hoạch không xác nhận hệ thống
+đã chạy đầu cuối hoặc đã được triển khai lên staging.
 
 ## 1 Mục tiêu và các quyết định đã chốt
 
@@ -12,12 +14,24 @@ làm rõ thông tin còn thiếu, trả lời hoặc chuẩn bị kế hoạch t
 xem trước và duyệt cả kế hoạch một lần; Work kiểm tra quyền, quy tắc nghiệp vụ
 và thực hiện đúng nội dung đã duyệt.
 
+**Chatbox là cửa vào duy nhất của các chức năng AI trên sản phẩm.** Tạo backlog,
+phân rã task, phân tích rủi ro, đề xuất phân công hoặc lập Sprint đều bắt đầu
+từ tin nhắn gửi cho agent. Giao diện không còn các nút hoặc hộp thoại riêng tự
+gửi yêu cầu phân tích AI. Người dùng xem, yêu cầu sửa và xác nhận đề xuất ngay
+trong khung chat; kết quả ghi dữ liệu phải được Work trả về.
+
 Các quyết định về sản phẩm:
 
 - Một phiên chat làm việc trong **một Project**. Khi mở từ Task hoặc Sprint,
   đối tượng đó là ngữ cảnh ban đầu trong cùng Project.
 - Bản đầu hướng tới trợ lý dự án đầy đủ: tìm kiếm, tạo và sửa task, phân rã,
   phân công, lập Sprint, cập nhật hàng loạt, bình luận và báo cáo.
+- Các thao tác tạo/sửa công việc thủ công thông thường vẫn có giao diện riêng.
+  Yêu cầu chuyển sang chat áp dụng cho tính năng AI, không buộc người dùng phải
+  dùng AI để quản lý công việc bằng tay.
+- Các nút mở chat, gửi, dừng lượt, chọn câu trả lời làm rõ và duyệt kế hoạch
+  nằm trong trải nghiệm hội thoại. Gợi ý câu hỏi chỉ điền nội dung để người
+  dùng gửi; không âm thầm gọi API request v1 hoặc một luồng AI thứ hai.
 - Agent phải hỏi lại khi thiếu thông tin tối thiểu, có dữ liệu mâu thuẫn hoặc
   chưa xác định duy nhất đối tượng. Không tự bịa dữ liệu để hoàn thành yêu cầu.
 - **Không lưu lịch sử chat lâu dài.** Nội dung hội thoại chỉ tồn tại trong
@@ -26,6 +40,14 @@ Các quyết định về sản phẩm:
   đầu phiên mới.
 - AI chỉ đọc và tạo đề xuất. Người dùng duyệt thay đổi; Work sở hữu việc ghi
   dữ liệu và kết quả thực thi. Quyền hiện hành của người dùng tiếp tục áp dụng.
+- Giữ các thành phần API, dispatcher và Celery worker của AI cùng các kết nối
+  Identity/Work/Integration theo chức năng cần dùng. Việc thay điểm thao tác
+  trên giao diện không phải quyết định loại bỏ xử lý nền hoặc dữ liệu thật.
+
+Ví dụ: người dùng nhắn “Lập backlog cho đăng nhập GitHub” → agent đọc Project,
+hỏi lại nếu thiếu yêu cầu → hiển thị các task đề xuất → người dùng nhắn “bỏ mục
+thứ ba” → agent tạo bản kế hoạch mới → người dùng duyệt bản đã xem → Work áp
+dụng và trả biên nhận → chat hiển thị kết quả, Board/Backlog cập nhật.
 
 Ranh giới kỹ thuật tiếp tục theo [kiến trúc AI](../architecture.md),
 [kết nối service](../service-integration.md),
@@ -60,26 +82,47 @@ repository, đọc tệp đính kèm và nhắc việc theo lịch thuộc hư�
 
 ## 3 Nền hiện có và khoảng trống
 
-Phạm vi bằng chứng của bảng là source tại các đường dẫn được dẫn dưới đây;
-trạng thái nghiệm thu môi trường tiếp tục theo [checkpoint](../checkpoint.md).
+Phạm vi bằng chứng của bảng là source, cấu hình và contract ở worktree hiện
+tại ngày 05/12/2026, có các thay đổi chưa commit. Đã đọc đường đi Web → AI →
+Work và các test chat liên quan; lượt sửa tài liệu này không chạy test hay gọi
+LLM/service thật. Các bằng chứng nghiệm thu trước đó tiếp tục theo
+[checkpoint](../checkpoint.md), không suy ra đã nghiệm thu thay đổi hiện tại.
 Context là ngữ cảnh nghiệp vụ được chọn cho yêu cầu; domain tool là công cụ
 đọc dữ liệu theo phạm vi nghiệp vụ đã được cấp quyền.
 
 | Thành phần | Hiện trạng | Phần cần bổ sung |
 | --- | --- | --- |
-| API AI | **Một phần:** [routes hiện tại](../../../apps/ai-service/src/api/routes.py) nhận request và cung cấp GET trạng thái. | Giao thức lượt chat, trả lời làm rõ, bản kế hoạch và hủy lượt xử lý. |
-| Agent | **Một phần:** [runtime ADK](../../../apps/ai-service/src/infrastructure/providers.py) cấp domain tools, tạo session trong bộ nhớ cho từng request và lấy proposal đã validate. | Hội thoại trong phiên, tham chiếu đối tượng giữa các lượt, các dạng kết quả trả lời/làm rõ/kế hoạch. |
-| Context | **Một phần:** [tool pool](../../../apps/ai-service/src/context/tools.py) có Task, Project, Team, Progress và GitHub theo điều kiện. | Tìm kiếm có phân trang, đọc nhiều đối tượng trong Project, bình luận, phiên bản và quyền theo thao tác. |
-| Tìm task | **Một phần:** [bộ lọc Work](../../../apps/core-service/apps/tasks/filters.py) có tìm kiếm và lọc task. | Adapter và domain tool giới hạn đầu vào/đầu ra; không cho model gọi HTTP tùy ý. |
-| Áp dụng thay đổi | **Một phần:** [Work apply](../../../apps/core-service/apps/tasks/services/ai_actions.py) có giao dịch, biên nhận và kiểm tra phiên bản; [adapter xác minh](../../../apps/core-service/infrastructure/ai.py) mới nhận BACKLOG/SUBTASK và gọi route verify chưa có trong routes AI. | Hoàn thiện xác minh đề xuất và các thao tác có kiểu rõ ràng cho kế hoạch nhiều bước. |
-| Giao diện đề xuất | **Một phần:** [Web apply](../../../apps/web/src/lib/api/ai/applyProposal.ts) tạo từng mục qua API thường và có thể thành công một phần. | Khung chat, bản so sánh thay đổi, duyệt cả kế hoạch và hiển thị kết quả Work. |
-| Đầu vào và lưu trữ | **Một phần:** [request persistence](../../../apps/ai-service/src/infrastructure/db/tables.py) lưu đầu vào/kết quả trong `payload`/`response`. | Chính sách riêng cho chat tạm thời; không tái sử dụng các trường này để lưu nguyên văn hội thoại. |
+| API chat | **Một phần:** [chat routes](../../../apps/ai-service/src/api/chat_routes.py) và [contract chat](../../../contracts/api/ai-chat-v1.yaml) đã có gửi/đọc/hủy lượt, SSE, đọc/sửa kế hoạch và xác minh kế hoạch nội bộ trong source. | Nối Web và Work; nghiệm thu phiên/quyền/dữ liệu thật. Không viết lại giao thức chat từ đầu. |
+| Agent chat | **Một phần:** [application chat](../../../apps/ai-service/src/application/chat.py) chạy lượt tạm trong API; [runtime chat](../../../apps/ai-service/src/infrastructure/chat_runtime.py) trả `answer`, `clarification` hoặc `plan`. | Nghiệm thu hội thoại tiếp nối và toàn bộ năng lực mục 2 với dữ liệu thật. |
+| Context chat | **Một phần:** [tool pool](../../../apps/ai-service/src/context/chat_tools.py) và [REST adapter](../../../apps/ai-service/src/infrastructure/chat_context_http.py) đọc chín domain Work theo Project; [bootstrap](../../../apps/ai-service/src/infrastructure/chat_bootstrap.py) chọn REST khi `MOCK_TEST=false`, fixture khi mock bật. Work mở rộng additive context route và kiểm `chat_context` theo Project. | Runtime Work/AI thật, Web và áp dụng kế hoạch chat vẫn cần nghiệm thu/hoàn thiện; chat REST hiện không đọc GitHub qua Integration. |
+| Áp dụng tại Work | **Chưa triển khai:** endpoint apply proposal cũ đã gỡ; AI verify plan không áp dụng nghiệp vụ. | Chốt contract Work nhận plan/version/digest, kiểm quyền/version, áp dụng nguyên tử và trả biên nhận. |
+| Web | **Chưa triển khai chatbox:** nút/dialog và caller AI request cũ đã gỡ khỏi [Backlog](../../../apps/web/src/features/projects/routes/ProjectBacklogRoute.tsx) và [Issue panel](../../../apps/web/src/features/projects/components/IssuePanelHost.tsx). | Nối chat và xác nhận qua contract Work, không dùng chuỗi CRUD từng mục. |
+| Thực thi nền và lưu trữ | **Đã triển khai trong source:** chat dùng `asyncio.create_task()` trong API; [kế hoạch chat](../../../apps/ai-service/src/infrastructure/chat_plans.py) lưu PostgreSQL. Worker/dispatcher/completion cũ đã gỡ. | Nghiệm thu giới hạn RAM/TTL; nếu cần queue bền vững thì thiết kế và triển khai riêng, không coi là đã có. |
+| Cấu hình triển khai | Chat luôn khởi tạo; [Settings](../../../apps/ai-service/src/config.py) chọn REST khi `MOCK_TEST=false`, fixture khi development/test bật mock. REST luôn cần Bearer và service key. | Nghiệm thu dữ liệu và quyền thật; recreate container khi đổi env. |
 
 Hai thao tác cần chú ý khi thiết kế thử lại là
 [tạo Sprint](../../../apps/core-service/apps/sprints/views/lifecycle.py) và
 [tạo bình luận](../../../apps/core-service/apps/collaboration/services/comments.py):
 chưa có cơ chế biên nhận tương đương ở các entry point này. Kế hoạch được duyệt
 cần có biên nhận ở Work bao phủ cả hai để mất response không tạo dữ liệu trùng.
+
+### Trạng thái gỡ pipeline cũ
+
+Ngày 05/12/2026, pipeline request-analysis/verify-proposal, Core apply cũ,
+Web caller và các process AI worker/dispatcher đã gỡ. Không còn cờ bật chat,
+cờ tắt xác thực service hoặc cờ bật request cũ. Lịch sử migration và dữ liệu
+cũ được giữ nguyên; không tự phục hồi hoặc di chuyển request đang có.
+
+Chat chạy tạm trong API; không có hàng đợi chat bền vững. Gỡ pipeline không
+đồng nghĩa đã nối Web chat hoặc Work apply kế hoạch. Hai phần đó vẫn là mục
+tiêu cần triển khai và nghiệm thu riêng.
+
+`MOCK_TEST=true` chỉ phục vụ demo và kiểm thử. Với `MOCK_TEST=false`, source
+chọn adapter REST Work; mọi request luôn cần service key hợp lệ cùng Bearer
+actor, phiên và quyền Work hiện hành. Chat REST không có tool GitHub vì chưa có
+adapter chat qua Integration. Trong mock, tool GitHub chỉ được gắn khi
+`AI_GITHUB_CONTEXT_ENABLED` và
+`MOCK_TEST=true`. Không dùng fixture thay dữ liệu dự án để nghiệm thu chat thật.
 
 ## 4 Hỏi lại khi thiếu thông tin và ngăn bịa dữ liệu
 
@@ -144,15 +187,16 @@ không trình bày nó như số liệu thực tế đã được xác minh.
 
 ```mermaid
 flowchart TD
-    U[Người dùng nhập yêu cầu] --> A[Đọc context được phép]
+    U[Người dùng gửi yêu cầu trong chatbox] --> A[Agent đọc context được phép]
     A --> V{Đủ thông tin tối thiểu?}
     V -->|Chưa đủ hoặc mơ hồ| Q[Hỏi người dùng làm rõ]
     Q --> U
-    V -->|Đủ| R[Trả lời hoặc lập kế hoạch]
-    R --> P[Người dùng xem sửa và duyệt]
+    V -->|Đủ| R{Dạng kết quả}
+    R -->|Trả lời| T[Chat hiển thị câu trả lời và nguồn]
+    R -->|Kế hoạch thay đổi| P[Người dùng xem sửa và duyệt trong chat]
     P --> W[Work xác minh và kiểm tra quyền]
     W --> C[Thực thi transaction và lưu receipt]
-    C --> F[Hiển thị kết quả thực tế]
+    C --> F[Chat hiển thị kết quả Work và cập nhật giao diện]
 ```
 
 ### Phân công trách nhiệm
@@ -161,6 +205,10 @@ flowchart TD
   xem trước, chuyển xác nhận của người dùng tới Work.
 - **AI application** xác thực, quản lý lượt chạy, kiểm tra dữ liệu tối thiểu,
   chuẩn hóa kết quả và lưu kế hoạch có cấu trúc khi đủ điều kiện.
+- **Dispatcher và worker** thực hiện việc giao/chạy tác vụ nền của AI theo
+  contract xử lý đã chốt. Giữ ranh giới API → điều phối → thực thi; cách truyền
+  đầu vào chat tạm là hạng mục cần chốt ở mục 6. Nhánh chat trong API hiện tại
+  chỉ là nền đã có cho demo, không phải bằng chứng đã nối Celery cho chat.
 - **ADK workflow và agent** hiểu yêu cầu, chọn domain tools, hỏi làm rõ hoặc đề
   xuất trong giới hạn. Một agent điều phối là mặc định cho bản đầu.
 - **Context Layer** gọi các adapter REST được giới hạn; Work/Integration xác
@@ -183,6 +231,12 @@ mỗi thay đổi tạo một bản kế hoạch mới và phải kiểm tra l�
 Xác nhận áp dụng gắn với người dùng, Project, phiên bản kế hoạch và nội dung
 cụ thể đã xem. Khi xác nhận, Work gọi AI để xác minh bản kế hoạch bất biến.
 Model không được tự tạo trạng thái “đã được người dùng duyệt”.
+
+Nút duyệt trong chat gửi hành động xác nhận có cấu trúc của người dùng tới
+Work, gắn `plan_id`, `version`, `digest` và khóa chống gửi trùng. Một câu “đồng
+ý” trong history hoặc kết quả LLM không thay thế xác nhận đó. Nếu hỗ trợ người
+dùng nhắn để duyệt, giao diện vẫn phải chốt đúng bản kế hoạch và chuyển qua
+cùng cơ chế xác nhận; model không tự gọi công cụ ghi dữ liệu.
 
 Với bản đầu chỉ ghi dữ liệu Work trong một Project, thực hiện cả kế hoạch
 trong một transaction (giao dịch nguyên tử): một bước lỗi thì không áp dụng kế
@@ -242,6 +296,12 @@ payload bền vững hoặc dùng lại Redis có snapshot/AOF (cơ chế ghi d�
 đĩa) rồi giả định dữ liệu chỉ ở bộ nhớ. Nếu đầu vào tạm mất, lượt xử lý phải báo
 không hoàn thành và yêu cầu gửi lại; không dựng lại yêu cầu bằng suy đoán.
 
+Hạng mục này cần chốt trước khi thay executor chat bằng dispatcher/Celery.
+Đặc tả phải chỉ rõ nơi giữ đầu vào tạm, quyền lấy đầu vào của worker, tham
+chiếu gửi qua broker, TTL, xóa khi hoàn tất/hủy và kết quả khi API/worker mất
+process. Chỉ gửi ID qua queue chưa chứng minh transcript không bị lưu bền
+vững. Không thêm kho dữ liệu/công nghệ mới khi chưa có quyết định kiến trúc.
+
 Trước khi triển khai phải chốt TTL (thời hạn tồn tại) cho đầu vào tạm, hạn dùng
 kế hoạch, thời hạn lưu metadata/receipt và kiểm tra việc xóa. Các giá trị này
 thuộc cấu hình đã được đặc tả, không do mô hình tự quyết định. Chờ người dùng làm rõ hoặc duyệt
@@ -258,8 +318,9 @@ không giữ worker chạy hay gia hạn một vòng suy luận vô hạn.
 - Giao thức lượt chat trả được ba dạng: câu trả lời, yêu cầu làm rõ, kế hoạch
   có cấu trúc. Làm rõ và duyệt áp dụng là hai thao tác riêng.
 - API đọc trạng thái và hủy lượt chạy; API quản lý bản kế hoạch; API xác minh
-  nội bộ AI và API áp dụng của Work. Đặc tả schema/URL riêng khi triển khai,
-  giữ tương thích API request v1 hiện có.
+  nội bộ AI đã có source cho bản mock theo [contract chat](../../../contracts/api/ai-chat-v1.yaml).
+  API áp dụng và tra biên nhận kế hoạch chat ở Work cần được đặc tả riêng;
+  không dùng các URL apply v1 như thể đã nhận kế hoạch chat.
 - SSE (Server Sent Events, kênh cập nhật một chiều) gửi trạng thái an toàn và
   kết quả. Dùng streaming fetch có Bearer, không đặt JWT trong query string.
   Hỗ trợ reconnect bằng trạng thái/ID; không lưu transcript để replay.
@@ -271,24 +332,52 @@ Hủy trước khi có thay đổi nghiệp vụ phải ngăn việc tiếp tụ
 hoạch. Work đã commit thì trả receipt thực tế; nút hủy không được báo rằng dữ
 liệu đã được hoàn tác. Đóng panel chỉ ngừng hiển thị; không đồng nghĩa rollback.
 
+### Chuyển các điểm gọi AI hiện tại sang chat
+
+Chi tiết file Web và thao tác UI được quản lý tại
+[kế hoạch Web](../../web/ai-chatbot-plan.md). Chuyển đổi phải hoàn thành cả hai
+phía. Nút/hộp thoại và đường request cũ đã gỡ; phần chat thay thế còn phải
+triển khai/nghiệm thu. Backend tiếp tục dùng workflow/domain tool chat theo
+ngân sách và kiểm quyền; không mở lại một cửa gọi AI riêng cho Web.
+
+Đường request cũ đã gỡ trong source và hợp đồng; migration/dữ liệu đã có
+được giữ. Chat hiện chạy tạm trong API. Phần còn lại là nối giao diện chat,
+Work apply kế hoạch và nghiệm thu runtime; không mở lại caller cũ.
+
 ## 8 Lộ trình triển khai và điều kiện hoàn thành
 
 | Bước | Công việc | Điều kiện hoàn thành |
 | --- | --- | --- |
-| 1. Chốt contract và dữ liệu | Quy tắc thông tin tối thiểu, action, làm rõ/duyệt, đầu vào tạm, xác minh/apply, hạn lưu và quyền. | Contract được hai phía thống nhất; giải quyết xong cơ chế truyền chat không lưu lịch sử và thiếu API verify. |
-| 2. Nền chat tạm thời | State trong phiên Web, lượt xử lý, làm rõ, tham chiếu giữa lượt, giới hạn và hủy. | Nối tiếp đúng yêu cầu; F5 cùng tab/Project khôi phục từ `sessionStorage`, đóng tab/đăng xuất/đổi Project xóa sạch; đầu vào mất không bị dựng lại. |
-| 3. Tools và năng lực | Tìm/đọc dữ liệu Project; tái sử dụng ba workflow; thêm lập kế hoạch Task/Sprint/Comment. | Mỗi chức năng trong bảng mục 2 có tool/context và schema phù hợp, dẫn nguồn và tôn trọng quyền. |
-| 4. Duyệt và áp dụng | Bản xem trước, sửa/chọn mục, xác minh kế hoạch, transaction Work và receipt. | Chỉ bản đã duyệt được áp dụng; gửi lại không tạo trùng; xung đột hoặc lỗi một bước không ghi một phần. |
-| 5. Giao diện và nghiệm thu | SSE, trạng thái phục hồi, cập nhật Board/Backlog/Sprint, evaluation và chạy liên service. | Đủ phạm vi bản đầu hoạt động đầu cuối; phân biệt kết quả fake với môi trường thật. |
+| 1. Chốt phần chuyển đổi | Pipeline và caller cũ đã gỡ. Chốt contract xác nhận/apply/receipt Work và giới hạn thực thi lượt chat tạm. | Có ma trận chức năng cũ → yêu cầu trong chat, danh sách capability và quyền; không còn blocker contract cho phần bắt đầu triển khai. Không phải làm lại các route chat đã có. |
+| 2. Hoàn thiện dữ liệu thật và thực thi | AI đã có adapter REST chat và cấu hình chọn theo `MOCK_TEST`; tiếp tục kiểm tra Work/AI thật và hoàn thiện xác minh plan/apply nguyên tử cùng receipt tại Work. Chat hiện chạy tạm trong API; queue bền vững chưa triển khai. | Không phụ thuộc fixture; không mất kiểm quyền/phiên; lỗi truyền đầu vào không lưu hoặc dựng lại transcript; mọi ghi dữ liệu qua Work. |
+| 3. Hoàn thiện năng lực agent | Tái sử dụng phân tích/backlog/phân rã qua domain tools; bổ sung các hành động Task/Sprint/Comment theo contract; kiểm tra kế hoạch trước khi cho duyệt. | Các chức năng mục 2 đều bắt đầu bằng tin nhắn, biết hỏi lại và dẫn nguồn. Không mở lại endpoint AI độc lập cho UI. |
+| 4. Nối Web chat và xác nhận | Tích hợp launcher/panel, session tạm, ba dạng kết quả, SSE, chỉnh kế hoạch, duyệt qua Work và cập nhật dữ liệu hiển thị. Web có thể phát triển với mock contract song song bước 2–3. | Duyệt đúng phiên bản; mất response tra receipt; F5/ẩn/hủy/đổi Project có hành vi rõ ràng. Mock UI không được báo như nghiệm thu thật. |
+| 5. Thay điểm vào cũ và chuyển cấu hình | Đã gỡ các nút/dialog, caller và apply tuần tự AI cũ. Tiếp tục nối điểm vào chat và cập nhật docs/contract theo thay đổi thực tế. | Trên UI chỉ chat khởi phát AI; thao tác thủ công vẫn dùng được. Chat vẫn thực thi trong API sau khi gỡ pipeline cũ. |
+| 6. Nghiệm thu và bật môi trường thật | Chạy kịch bản mục 9 với Web/Identity/Work/AI thật; thêm Integration theo chức năng GitHub; kiểm provider, SSE/gateway, quyền, transaction và không lưu transcript. | Toàn bộ phạm vi bản đầu chạy đầu cuối, có bằng chứng phân biệt mock và thật; chỉ sau đó mới công bố hoàn tất chuyển đổi. |
 
-Triển khai theo thứ tự migration cần thiết, backend/contract, Web rồi bật tính
-năng theo cấu hình. Thay đổi biến đi qua [pipeline môi trường](../../system/infrastructure/environment.md).
+Nếu bước Work hoặc persistence cần đổi schema, đặc tả migration trước khi
+triển khai; tài liệu này không thêm schema giả vào `contracts/`. Triển khai
+contract/backend tương thích trước rồi nối Web và nghiệm thu môi trường thật;
+pipeline cũ đã gỡ. `MOCK_TEST=false` chọn adapter REST nhưng
+không tự chứng minh Work/AI runtime, LLM, Web hoặc Work apply đã nghiệm thu.
+Thay đổi biến đi qua
+[pipeline môi trường](../../system/infrastructure/environment.md); không hardcode
+cờ trong Compose và không tự tắt key/context mà chat cần.
 Đo thời gian chờ/chạy, độ trễ tool, số lần gọi model/tool, token, câu hỏi làm
 rõ, lỗi quyền, xung đột và tỷ lệ apply thành công. Log dùng ID và metadata được
 phép; không ghi nội dung chat để đo các chỉ số này.
 
 ## 9 Kịch bản kiểm thử và nghiệm thu
 
+- Không còn nút AI riêng trên Backlog/Task hoặc toolbar AI demo phát sinh một
+  luồng riêng. Gửi yêu cầu AI từ giao diện chỉ đi qua chat; thao tác CRUD thủ
+  công và nút duyệt trong chat vẫn dùng được.
+- Từ chat thực hiện đầy đủ một luồng tạo backlog, phân rã task, hỏi đáp tiến
+  độ/rủi ro và các hành động mục 2. Theo dõi network để bảo đảm Web không gọi
+  `POST /api/ai/v1/requests` hoặc dùng cơ chế tạo từng mục qua API CRUD làm
+  đường dự phòng khi áp dụng kế hoạch AI.
+- Xác minh chat tiếp tục hoạt động sau khi gỡ pipeline cũ; không gọi module
+  worker/dispatcher hoặc endpoint request đã gỡ.
 - Thiếu trường bắt buộc phải hỏi lại và chưa ghi dữ liệu; không tự sinh ID,
   người phụ trách, ngày hoặc trạng thái để bù phần thiếu.
 - Nhiều task/người trùng tên, thông tin mâu thuẫn, ngày tương đối và yêu cầu
@@ -316,3 +405,8 @@ Unit và contract tests dùng fake xác định để kiểm các nhánh; kiểm
 và receipt dùng PostgreSQL thật. Nghiệm thu quyền/context/apply liên service,
 gateway/SSE và chất lượng LLM được báo riêng. Hoàn thành kiểm tra tài liệu hoặc
 graph không thay thế các bước nghiệm thu chức năng này.
+
+**Phạm vi lượt cập nhật tài liệu 05/12/2026:** viết lại kế hoạch và các chỉ dẫn
+liên quan; không sửa code, env, Compose, contract thực thi hoặc khởi động lại
+container. Các kiểm thử ở mục này là tiêu chí cho lần triển khai tiếp theo,
+không phải kết quả đã chạy trong lượt cập nhật tài liệu.

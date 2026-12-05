@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 
 import { useAuth } from "@/features/auth/AuthProvider";
-import { AiDecomposeButton } from "@/features/projects/components/ai/AiDecomposeDialog";
 import { IssuePanel } from "@/features/projects/components/IssuePanel";
 import { collabSlots } from "@/features/projects/components/RealCollab";
 import { RealIssueEditor, SubtaskCreateForm } from "@/features/projects/components/RealIssueSlots";
@@ -12,8 +11,6 @@ import type { ActivityLookup } from "@/features/projects/lib/activity";
 import { statusForGroup } from "@/features/projects/issueMeta";
 import { useProjectWorkspaceContext } from "@/features/projects/routes/ProjectWorkspaceLayout";
 import {
-  aiRequiresKey,
-  canBreakdownTaskWithAI,
   canUpdateTask,
   type ProjectPermissionContext,
 } from "@/lib/permissions";
@@ -79,8 +76,6 @@ export function IssuePanelHost({
       detail={detail.data}
       isLoading={detail.isPending}
       error={detail.error}
-      canBreakdownWithAI={permissionCtx !== null && canBreakdownTaskWithAI(permissionCtx)}
-      aiKeyMissing={!real && permissionCtx !== null && aiRequiresKey(permissionCtx)}
       readOnly={readOnly}
       states={workspace.states}
       subtasksEditable={!real || canEditRealIssue}
@@ -101,16 +96,6 @@ export function IssuePanelHost({
       }
       subtaskCreateSlot={
         real && canEditRealIssue && detail.data ? <SubtaskCreateForm parentId={detail.data.issue.id} /> : undefined
-      }
-      aiSlot={
-        real && canEditRealIssue && detail.data ? (
-          <AiDecomposeButton
-            taskId={detail.data.issue.id}
-            description={detail.data.description}
-            acceptanceCriteria={detail.data.acceptanceCriteria}
-            isLeader={mover.role === "leader"}
-          />
-        ) : undefined
       }
       {...collab}
       onToggleSubtaskRemote={real ? toggleSubtask : undefined}

@@ -28,9 +28,11 @@ Xem thêm:
   Service.
 - [Tích hợp API thật](api-integration.md) — cách chạy với Identity thật, hiện
   trạng từng Phase, việc cần backend.
-- [Kế hoạch Chatbot Agent trên Web](ai-chatbot-plan.md) — thiết kế mục tiêu
-  (`Chưa triển khai`): nút nổi góc dưới bên phải, panel chat bên phải có nút
-  ẩn/hiện, SSE và khôi phục phiên theo tab (`sessionStorage`).
+- [Kế hoạch chuyển trải nghiệm AI trên Web sang chat](ai-chatbot-plan.md) —
+  thiết kế mục tiêu (`Chưa triển khai`): chatbox là cửa vào duy nhất cho chức
+  năng AI; các nút AI riêng được chuyển thành gợi ý nhập chat. CRUD thủ công
+  thông thường vẫn giữ nguyên. Contract áp dụng kế hoạch của Work cần được chốt
+  trước khi nghiệm thu production.
 - [Demo chatbot độc lập](demos/chatbot-agent/README.md) — trang HTML để thử API
   chat, tách khỏi ứng dụng Web; hướng dẫn và giới hạn kiểm chứng nằm cùng demo.
 - [Lộ trình frontend](frontend-roadmap.md) — hiện trạng backend và frontend,

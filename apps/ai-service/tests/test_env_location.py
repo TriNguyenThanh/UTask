@@ -46,7 +46,6 @@ def test_settings_reads_central_env_and_preserves_environment_precedence(tmp_pat
     # Tuning comes from config.py without repeating its defaults in root .env.
     assert settings.max_model_calls == 4
     assert settings.chat_plan_ttl_seconds == 1800
-    assert settings.terminal_retention_days == 30
     assert settings.llm_provider == "litellm"
     assert settings.jwt_algorithm == "RS256"
     assert settings.llm_api_key.get_secret_value() == "local-test-key"

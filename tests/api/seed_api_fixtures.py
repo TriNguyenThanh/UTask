@@ -450,7 +450,6 @@ def main() -> None:
             "unknown_uuid": str(uuid4()),
             "created_task_id": "",
             "created_task_code": "",
-            "ai_long_description": "",
         },
         run_tag=tag,
     )

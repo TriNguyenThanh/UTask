@@ -26,7 +26,7 @@ Mọi nhận định dưới đây đã được kiểm chứng trực tiếp tr
 | Classroom Service | `Một phần` | **37 thao tác / 32 path** (32 thao tác công khai / 27 path + 5 internal path cho Work) + 3 route hạ tầng — khớp 1:1 với `contracts/api/classroom-service.yaml`. | `apps/classroom-service/apps/{courses,groups,messaging}/urls.py`, `contracts/api/classroom-service.yaml` |
 | Work Service | `Một phần` | **84 thao tác / 65 URL pattern** (76 thao tác công khai / 57 path + 5 internal path cho AI/Integration/Notification + 3 route hạ tầng); `contracts/api/work-service.yaml` v1.5 mô tả 61 path / 80 thao tác. | `apps/work-service/config/urls.py`, `apps/{projects,sprints,tasks,collaboration,integrations}/urls.py` |
 | Integration Service | `Một phần` | Đã có public API quản lý GitHub account, OAuth PKCE, GitHub App installation/repositories, webhook inbox (`ping`, `installation`, `installation_repositories`, `github_app_authorization`), và 6 internal API cho Work/AI (`contracts/api/integration-service-v1.yaml` v1.4.0); **mặc định tắt cờ**, chưa xử lý webhook `push`/`pull_request` và chưa phát event tài khoản GitHub. | `apps/integration-service/config/urls.py`, `apps/github_connections/api.py`, `apps/github_jobs/webhooks.py` |
-| AI Service | `Một phần` | Chỉ có 3 route: `/healthz`, `POST /api/ai/v1/requests`, `GET /api/ai/v1/requests/{request_id}`. **Chưa có** internal API xác thực proposal cho Work và output schema hiện chưa có `local_id`, `ai_revision`, `context_version` kiểu số. | `apps/ai-service/src/api/routes.py`, `src/models/{results,responses}.py`, `contracts/api/ai-service-v1.yaml` |
+| AI Service | `Một phần` | Cập nhật 05/12/2026: chat và context REST Work đã có trong source; pipeline request/verify-proposal và Core apply cũ đã gỡ. Work apply plan chat và Web chatbox chưa triển khai; runtime thật chưa xác minh. | `apps/ai-service/src/api/chat_routes.py`, `contracts/api/ai-chat-v1.yaml` |
 | Nginx Gateway | `Một phần` | Đã proxy 6 service và chặn đường `/internal` bằng `404`, nhưng **thiếu `OPTIONS -> 204`** trên `/api/integrations/` (`:140-144`) và `/api/ai/` (`:153-156`), chưa chặn `/api/ai/v1/internal`. | `infra/nginx/nginx.conf` |
 
 ### 1.2. Đính chính kỹ thuật và tách bạch hạng mục không làm ở Backend
@@ -220,28 +220,21 @@ flowchart TD
 
 ### Đợt 5 — Tích hợp đầu-cuối AI Proposal (`bulk-apply-ai`) và GitHub Integration (Phần `work-service` `Đã triển khai (local)` + Bàn giao Team AI & Team Integration)
 
-> **Phân tách thực thi (cập nhật phạm vi sở hữu):** Trong kế hoạch này, **Team Core Backend chỉ triển khai phần `apps/work-service/`** (`RemoteProposals`, mở rộng consumer `integration.github.account.changed` & `integration.github.reference.detected`, và public BFF `GET /projects/{id}/github/activity/`). Toàn bộ công việc phía `apps/ai-service/` (mục 5.1.1) và `apps/integration-service/` (mục 5.2, 5.3 phía provider) thuộc trách nhiệm **Team AI** và **Team Integration**, được bàn giao chi tiết hợp đồng wire tại [Hướng dẫn bàn giao cho Team AI & Team Integration](ai-integration-team-handoff-guide.md).
+> **Phân tách thực thi (cập nhật phạm vi sở hữu):** Trong kế hoạch này, **Team Core Backend chỉ triển khai phần `apps/work-service/`** (mở rộng consumer `integration.github.account.changed` & `integration.github.reference.detected`, và public BFF `GET /projects/{id}/github/activity/`). Toàn bộ công việc phía `apps/ai-service/` (mục 5.1.1) và `apps/integration-service/` (mục 5.2, 5.3 phía provider) thuộc trách nhiệm **Team AI** và **Team Integration**, được bàn giao chi tiết hợp đồng wire tại [Hướng dẫn bàn giao cho Team AI & Team Integration](ai-integration-team-handoff-guide.md).
 
-**Mục tiêu:** Mở khóa thực sự luồng áp dụng đề xuất AI nguyên tử (`bulk-apply-ai`) và hoàn thiện đường truyền dữ liệu GitHub hai chiều giữa Integration Service và Work Service theo [ADR-004](adr/004-integration-github-account-ownership.md) và [ADR-005](adr/005-integration-work-ai-contracts.md).
+**Mục tiêu cập nhật:** Chốt Work apply chat plan riêng; hoàn thiện đường truyền dữ liệu GitHub hai chiều giữa Integration Service và Work Service theo [ADR-004](adr/004-integration-github-account-ownership.md) và [ADR-005](adr/005-integration-work-ai-contracts.md).
 
-#### 5.1. AI Proposal Verification & `bulk-apply-ai` (`B31`, `B32`, tuân thủ DG5)
-1. **Phía `apps/ai-service/`:**
-   - Mở rộng schema kết quả `backlog_generation.v1` và `task_decomposition.v1` (`src/models/results.py`, `contracts/api/ai-service-v1.yaml`):
-     - Tầng hậu xử lý tự gắn `local_id` ổn định (`item-1..N` / `subtask-1..N`) và `item_revision` (SHA-256 rút gọn của nội dung chuẩn hóa item) trước khi lưu vào `ai_request.response` (tương thích ngược).
-     - Lưu kèm `context_source_versions` (bản đồ `domain -> source_version` thu được từ Work Context).
-   - Thêm internal endpoint `POST /api/ai/v1/internal/requests/{request_id}/verify-proposal` (`src/api/routes.py`, `src/api/internal_auth.py`):
-     - Chặn `/api/ai/v1/internal` và `/api/ai/v1/internal/` trả `404` tại `infra/nginx/nginx.conf`.
-     - Xác thực bắt buộc `X-Service-Key` khớp `AI_INBOUND_SERVICE_KEYS["work"]` + `Authorization: Bearer <actor JWT>` (kiểm JWKS + Identity session-status).
-     - Kiểm tra: `ai_request` tồn tại, `status == "succeeded"`, `intent` khớp `proposal_type`, target khớp `project_id`/`parent_task_id`, actor là `requester_user_id` (hoặc có quyền theo contract), chưa quá hạn retention 30 ngày.
-     - Trả `VerifiedProposal` gồm `proposal_id`, `proposal_type`, `target_project_id`, `target_task_id`, `requester_user_id`, `item_revisions`, `context_version`, `expires_at`.
-   - Khai báo biến `AI_INBOUND_SERVICE_KEYS` theo pipeline `.env.example` → `infra/env/ai-service.env` → `src/config.py`.
-   - Rà soát cấu hình JWT staging của AI Service (`B32`): giữ `AI_JWT_ISSUER`, `AI_JWT_AUDIENCE`, `AI_IDENTITY_SERVICE_KEY` và `AI_WORK_SERVICE_AUTH_ENABLED=true` theo pipeline môi trường; URL JWKS lấy từ `Settings.identity_base_url` trong `apps/ai-service/src/config.py`; biến `AI_IDENTITY_BASE_URL` không còn được ánh xạ vào container. Giá trị runtime staging **Chưa xác minh**.
-2. **Phía `apps/work-service/`:**
-   - Triển khai `RemoteProposals` trong `apps/work-service/infrastructure/ai.py`: HTTP client gọi `POST {WORK_AI_BASE_URL}/api/ai/v1/internal/requests/{proposal_id}/verify-proposal` ngoài DB transaction, truyền `X-Service-Key: WORK_AI_SERVICE_KEY` + forwarded actor `Authorization: Bearer`, timeout chặt, ánh xạ lỗi `404/409/410/503` sang `WorkError` tiếng Việt an toàn.
-   - Giữ `WORK_AI_ADAPTER=infrastructure.ai.UnavailableProposals` làm mặc định/rollback an toàn; thêm `WORK_AI_BASE_URL`, `WORK_AI_SERVICE_KEY` vào `.env.example` → `infra/env/work-service.env` → `config/settings/base.py`.
-   - Điều chỉnh `VerifiedProposal` và `apps/tasks/services/ai_verification.py`: chấp nhận `context_version` từ AI dạng số nguyên `>= 0` hoặc chuỗi số nguyên dương (`"42" -> 42`), giữ tương thích ngược với `BacklogApplySerializer`/`SubtaskApplySerializer`, và xác minh đầy đủ việc tạo nguyên tử task/subtask + quan hệ `BLOCKS` + `source="AI_BACKLOG"` / `source="AI_DECOMPOSED"` + `ai_proposal_id` trên `POST /projects/<id>/tasks/bulk-apply-ai/` và `POST /tasks/<id>/subtasks/bulk-apply-ai/`.
-   - Giữ `POST /projects/<id>/ai-actions/apply/` ở trạng thái hoãn cho AI v2 (ghi rõ trong OpenAPI Work).
-   - Viết wire test thật AI ↔ Work (PostgreSQL riêng, HTTP thật).
+#### 5.1. AI chat — thay thế hạng mục proposal cũ
+
+**Cập nhật 05/12/2026:** hạng mục verify-proposal/bulk-apply cũ đã bị gỡ cả
+provider, consumer, Web caller và hợp đồng. Không bật lại adapter cũ. AI hiện
+có chat, REST context Work và API nội bộ xác minh plan/version/digest.
+
+**Thiết kế mục tiêu:** chốt contract Work áp dụng kế hoạch chat nguyên tử,
+kiểm quyền/version và biên nhận chống gửi trùng; sau đó nối Web chat. Chưa có
+contract apply đã triển khai để UI gọi. Nguồn chuẩn ở
+[kế hoạch chatbot](../ai-service/plans/chatbot-agent.md) và
+[bàn giao AI](ai-integration-team-handoff-guide.md#2-hướng-dẫn-cho-team-ai--chat-và-context-work).
 
 #### 5.2. Đồng bộ trạng thái xác minh tài khoản GitHub (Integration → Work, tuân thủ DG1 / ADR-004)
 - **Phía `apps/integration-service/`:**
@@ -329,7 +322,7 @@ Toàn bộ bảng thuộc `classroom_db`, dùng `user_id` dạng UUID logic theo
 ### 5.1. Quy chuẩn DB, Migration & Hợp đồng
 - Tuân thủ `supabase-postgres-best-practices` cho mọi index, partial unique constraint và query tối ưu (kiểm `assertNumQueries` cho mọi API tổng hợp ở Đợt 2–3).
 - Mọi thay đổi API/event cập nhật đồng bộ:
-  - `contracts/api/identity-service.yaml` (xuất mới từ Đợt 6), `contracts/api/classroom-service.yaml`, `contracts/api/work-service.yaml`, `contracts/api/integration-service-v1.yaml`, `contracts/api/ai-service-v1.yaml`.
+  - `contracts/api/identity-service.yaml` (xuất mới từ Đợt 6), `contracts/api/classroom-service.yaml`, `contracts/api/work-service.yaml`, `contracts/api/integration-service-v1.yaml`, `contracts/api/ai-chat-v1.yaml`.
   - `contracts/events/integration.github.account.changed.v1.json`, `contracts/events/integration.github.reference.detected.v1.json`, và cập nhật `contracts/events/classroom.group.membership.changed.v1.json` nếu mở rộng trường cho nhóm giải thể/lưu trữ.
 
 ### 5.2. Ma trận kiểm thử bắt buộc phía Backend
@@ -374,5 +367,5 @@ Mọi đợt (hoặc phase con) **có bất kỳ điểm nào liên quan đến 
 - [Nghiệp vụ & phân quyền hệ thống](business-and-permissions.md) & [Classroom README](../core-service/classroom/README.md).
 - [Identity README](../core-service/identity/README.md) & [Identity API specification](../core-service/identity/api-specification.md).
 - [Work README](../core-service/work/README.md), [Work GitHub integration](../core-service/work/github-integration.md), [Work AI context guide](../core-service/work/ai-integration.md).
-- [Integration API](../integration-service/api.md) & [AI API](../../contracts/api/ai-service-v1.yaml).
+- [Integration API](../integration-service/api.md) & [AI API](../../contracts/api/ai-chat-v1.yaml).
 - [Tích hợp API thật vào Web](../web/api-integration.md) — team Web đối chiếu & đóng dần các mã `B1–B32` sau mỗi đợt bàn giao.

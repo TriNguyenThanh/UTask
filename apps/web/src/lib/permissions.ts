@@ -92,18 +92,6 @@ export function canManageProjectSettings(ctx: ProjectPermissionContext): boolean
   return ctx.role === "leader";
 }
 
-/**
- * AI actions are leader-only AND require a configured key. When the key is
- * missing, callers should route the leader to Project Settings (CTA).
- */
-export function canBreakdownTaskWithAI(ctx: ProjectPermissionContext): boolean {
-  return ctx.role === "leader" && ctx.aiEnabled;
-}
-
-export function aiRequiresKey(ctx: ProjectPermissionContext): boolean {
-  return ctx.role === "leader" && !ctx.aiEnabled;
-}
-
 export function canUpdateTask(
   ctx: ProjectPermissionContext,
   assigneeIsMe: boolean,

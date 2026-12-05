@@ -22,10 +22,9 @@ from apps.integrations.models import TaskGitHubLink
 from apps.integrations.services.links import ingest_reference
 from apps.messaging.models import OutboxEvent
 from apps.projects.models import Project, ProjectMember, State
-from apps.tasks.models import Task, TaskRelation
+from apps.tasks.models import Task
 from apps.tasks.services.workflow import bulk_transition
 from common.errors import CoreAPIError
-from infrastructure.ai import VerifiedProposal
 from infrastructure.integration import ReferenceFact
 
 pytestmark = pytest.mark.integration
@@ -687,108 +686,3 @@ def test_us01_github_task_links_lifecycle_dedup_and_pr_merged_rule(work_btl: Wor
     assert unlinked.status_code == 200
     assert TaskGitHubLink.objects.filter(pk=link_data["id"], deleted_at__isnull=False).exists()
     assert WorkActivity.objects.filter(task_id=task["id"], field="github_links").count() >= 3
-
-
-@pytest.mark.case_id(
-    "TC_US02_005",
-    "TC_US02_006",
-    "TC_US02_008",
-    "TC_US02_009",
-    "TC_US02_010",
-    "TC_US02_011",
-)
-def test_us02_ai_backlog_bulk_apply_permissions_provenance_and_idempotency(
-    work_btl: WorkBtlBundle,
-):
-    payload = {
-        "proposal_id": "prop-btl-01",
-        "context_version": 1,
-        "expected_project_version": work_btl.project.version,
-        "tasks": [
-            {
-                "local_id": "t1",
-                "ai_revision": "r1",
-                "title": "Thiết kế DB",
-                "description_html": "<p>Tạo schema</p>",
-                "acceptance_criteria": "Đạt 3NF",
-                "priority": "HIGH",
-                "story_points": 3,
-                "dependencies": [],
-            },
-            {
-                "local_id": "t2",
-                "ai_revision": "r1",
-                "title": "Viết API",
-                "description_html": "<p>CRUD</p>",
-                "acceptance_criteria": "Trả envelope chuẩn",
-                "priority": "MEDIUM",
-                "story_points": 5,
-                "dependencies": ["t1"],
-            },
-        ],
-    }
-
-    # Regular member cannot approve backlog AI proposal -> 403 (TC_US02_008)
-    member_try = work_btl.member1_client.post(
-        f"/api/work/projects/{work_btl.project_id}/tasks/bulk-apply-ai/",
-        payload,
-        format="json",
-        **_idem(),
-    )
-    assert member_try.status_code == 403
-    assert member_try.json()["error"]["code"] == "LEADER_PERMISSION_REQUIRED"
-
-    proof = VerifiedProposal(
-        project_id=UUID(work_btl.project_id),
-        proposal_id="prop-btl-01",
-        kind="BACKLOG",
-        context_version=1,
-        item_revisions={"t1": "r1", "t2": "r1"},
-        actor_ids=frozenset({work_btl.leader.pk}),
-        expires_at=datetime.now(UTC) + timedelta(minutes=10),
-    )
-
-    apply_key = _idem()
-    with patch("apps.tasks.views.ai.verified_proof", return_value=proof):
-        applied = work_btl.leader_client.post(
-            f"/api/work/projects/{work_btl.project_id}/tasks/bulk-apply-ai/",
-            payload,
-            format="json",
-            **apply_key,
-        )
-        assert applied.status_code == 201, applied.content
-        result = applied.json()["data"]
-        assert result["created_count"] == 2
-        assert result["source"] == "AI_BACKLOG"
-        assert (
-            Task.objects.filter(
-                project_id=work_btl.project_id, source="AI_BACKLOG", ai_proposal_id="prop-btl-01"
-            ).count()
-            == 2
-        )
-        assert TaskRelation.objects.filter(relation_type="BLOCKS").count() == 1
-        assert OutboxEvent.objects.filter(event_type="work.ai_proposal.applied").exists()
-
-        # Idempotency replay with same key & payload -> no duplicates (TC_US02_010)
-        replayed = work_btl.leader_client.post(
-            f"/api/work/projects/{work_btl.project_id}/tasks/bulk-apply-ai/",
-            payload,
-            format="json",
-            **apply_key,
-        )
-        assert replayed.status_code == 201
-        assert Task.objects.filter(project_id=work_btl.project_id).count() == 2
-
-        # Conflicting modification under new key -> 422 AI_ITEM_PAYLOAD_CONFLICT (TC_US02_011)
-        conflict_payload = {
-            **payload,
-            "tasks": [{**payload["tasks"][0], "title": "Tiêu đề đã bị sửa"}],
-        }
-        conflict = work_btl.leader_client.post(
-            f"/api/work/projects/{work_btl.project_id}/tasks/bulk-apply-ai/",
-            conflict_payload,
-            format="json",
-            **_idem(),
-        )
-        assert conflict.status_code == 422
-        assert conflict.json()["error"]["code"] == "AI_ITEM_PAYLOAD_CONFLICT"

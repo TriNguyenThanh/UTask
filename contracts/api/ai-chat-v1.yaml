@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: UTask AI Chat
   version: 1.0.0
-  description: API chatbot đã triển khai phía AI với context mock trong development/test.
+  description: API chatbot dùng REST tới Core hoặc dữ liệu mẫu trong development/test.
     Đầu vào và kết quả hội thoại chỉ giữ tạm trong bộ nhớ API process; chỉ kế hoạch
     có cấu trúc được lưu ở PostgreSQL AI. Xác minh kế hoạch không phải xác nhận của
     người dùng hoặc áp dụng thay đổi Work. Adapter áp dụng kế hoạch của Work và nghiệm
@@ -1617,17 +1617,20 @@ components:
       scheme: bearer
     WorkCaller:
       type: apiKey
+      description: Khóa dùng chung AI_WORK_SERVICE_KEY; verify yêu cầu thêm Bearer
+        actor và không thay xác nhận của người dùng.
       in: header
       name: X-Service-Key
-x-context-mode: mock-development-test-only
+x-context-mode: owner-rest-or-development-fixture
 x-context-tools:
 - get_project_context
 - search_tasks
 - get_task_context
 - get_team_context
 - get_progress_context
-- get_development_context
 - list_sprints
 - get_sprint_context
 - get_comments_context
 - get_action_permissions
+x-development-only-context-tools:
+- get_development_context

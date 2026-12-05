@@ -22,9 +22,7 @@ REDACTIONS = (
 
 class AIAuthorizeInputSerializer(StrictInputSerializer):
     action = serializers.ChoiceField(choices=["ai.analyze"])
-    intent = serializers.ChoiceField(
-        choices=["backlog_generation", "task_decomposition", "risk_analysis"]
-    )
+    intent = serializers.ChoiceField(choices=["chat_context"])
 
 
 class TargetSerializer(StrictInputSerializer):
@@ -33,7 +31,69 @@ class TargetSerializer(StrictInputSerializer):
 
 
 class ContextTargetSerializer(TargetSerializer):
-    domain = serializers.ChoiceField(choices=["project", "task", "team", "progress"])
+    domain = serializers.ChoiceField(
+        choices=[
+            "project",
+            "tasks",
+            "task",
+            "team",
+            "progress",
+            "sprints",
+            "sprint",
+            "comments",
+            "permissions",
+        ]
+    )
+
+
+class ContextQuerySerializer(StrictInputSerializer):
+    task_id = serializers.UUIDField(required=False)
+    sprint_id = serializers.UUIDField(required=False)
+    state_id = serializers.UUIDField(required=False)
+    assignee_id = serializers.UUIDField(required=False)
+    search = serializers.CharField(required=False, allow_blank=True, max_length=200)
+    priority = serializers.ChoiceField(choices=["LOW", "MEDIUM", "HIGH", "URGENT"], required=False)
+    is_blocked = serializers.BooleanField(required=False)
+    due_date_from = serializers.DateField(required=False)
+    due_date_to = serializers.DateField(required=False)
+    page = serializers.IntegerField(min_value=1, max_value=1000, required=False)
+    page_size = serializers.IntegerField(min_value=1, max_value=50, required=False)
+
+    def validate(self, attrs):
+        domain = self.context["domain"]
+        allowed = {
+            "tasks": {
+                "search",
+                "state_id",
+                "assignee_id",
+                "sprint_id",
+                "priority",
+                "is_blocked",
+                "due_date_from",
+                "due_date_to",
+                "page",
+                "page_size",
+            },
+            "task": {"task_id"},
+            "sprint": {"sprint_id"},
+            "sprints": {"page", "page_size"},
+            "comments": {"task_id", "page", "page_size"},
+            "progress": {"sprint_id"},
+        }.get(domain, set())
+        if set(attrs) - allowed:
+            raise serializers.ValidationError("Tham số không phù hợp với loại dữ liệu đã chọn.")
+        if self.context["target_type"] != "project" and attrs:
+            raise serializers.ValidationError("Tham số bổ sung chỉ áp dụng khi chọn dự án.")
+        required = {"task": "task_id", "comments": "task_id", "sprint": "sprint_id"}.get(domain)
+        if self.context["target_type"] == "project" and required and required not in attrs:
+            raise serializers.ValidationError({required: "Vui lòng chọn nội dung cần đọc."})
+        if (
+            attrs.get("due_date_from")
+            and attrs.get("due_date_to")
+            and attrs["due_date_from"] > attrs["due_date_to"]
+        ):
+            raise serializers.ValidationError("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")
+        return attrs
 
 
 class AIAuthorizeResultSerializer(serializers.Serializer):
@@ -71,7 +131,22 @@ class SprintSummarySerializer(serializers.Serializer):
         )
 
 
+class WorkflowStateContextSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+    group = serializers.CharField()
+    is_default = serializers.BooleanField()
+
+
 class ProjectContextSerializer(serializers.Serializer):
+    project_id = serializers.UUIDField(required=False)
+    identifier = serializers.CharField(required=False)
+    version = serializers.IntegerField(required=False)
+    start_date = serializers.DateField(required=False, allow_null=True)
+    end_date = serializers.DateField(required=False, allow_null=True)
+    default_state_id = serializers.UUIDField(required=False, allow_null=True)
+    workflow_states = WorkflowStateContextSerializer(many=True, required=False)
+
     id = serializers.UUIDField()
     name = serializers.CharField(max_length=200)
     description = serializers.CharField(max_length=4000, allow_blank=True)
@@ -95,6 +170,14 @@ class ProjectContextSerializer(serializers.Serializer):
 
 
 class TaskContextSerializer(TaskSummarySerializer):
+    code = serializers.CharField(required=False)
+    version = serializers.IntegerField(required=False)
+    state_id = serializers.UUIDField(required=False)
+    parent_id = serializers.UUIDField(required=False, allow_null=True)
+    sprint_id = serializers.UUIDField(required=False, allow_null=True)
+    assignee_ids = serializers.ListField(child=serializers.UUIDField(), required=False)
+    is_blocked = serializers.BooleanField(required=False)
+
     project_id = serializers.UUIDField()
     description = serializers.CharField(max_length=4000, allow_blank=True)
     dependencies = serializers.ListField(child=serializers.UUIDField(), max_length=100)
@@ -113,12 +196,20 @@ class TaskContextSerializer(TaskSummarySerializer):
 
 
 class TeamMemberContextSerializer(serializers.Serializer):
+    display_name = serializers.CharField(required=False, allow_blank=True)
+    role = serializers.CharField(required=False)
+    status = serializers.CharField(required=False)
+
     user_id = serializers.UUIDField()
     capacity = serializers.FloatField(min_value=0)
     workload = serializers.FloatField(min_value=0)
 
 
 class TeamContextSerializer(serializers.Serializer):
+    project_id = serializers.UUIDField(required=False)
+    capacity_unit = serializers.CharField(required=False)
+    workload_unit = serializers.CharField(required=False)
+
     members = TeamMemberContextSerializer(many=True)
     capacity = serializers.FloatField(min_value=0)
     workload = serializers.FloatField(min_value=0)
@@ -140,6 +231,9 @@ class ProgressMetricSerializer(serializers.Serializer):
 
 
 class ProgressContextSerializer(serializers.Serializer):
+    project_id = serializers.UUIDField(required=False)
+    sprint_id = serializers.UUIDField(required=False, allow_null=True)
+
     metrics = ProgressMetricSerializer(many=True)
     blocked_tasks = TaskSummarySerializer(many=True)
     completed_tasks = serializers.IntegerField(min_value=0)
@@ -157,8 +251,71 @@ class ProgressContextSerializer(serializers.Serializer):
         )
 
 
+class SprintContextSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    project_id = serializers.UUIDField()
+    name = serializers.CharField()
+    goal = serializers.CharField(allow_blank=True)
+    status = serializers.CharField()
+    version = serializers.IntegerField()
+    start_date = serializers.DateField(allow_null=True)
+    end_date = serializers.DateField(allow_null=True)
+    task_ids = serializers.ListField(child=serializers.UUIDField())
+
+
+class CommentContextSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    project_id = serializers.UUIDField()
+    task_id = serializers.UUIDField()
+    user_id = serializers.UUIDField()
+    content = serializers.CharField(allow_blank=True)
+    mention_ids = serializers.ListField(child=serializers.UUIDField())
+    created_at = serializers.DateTimeField()
+
+
+class ContextPageSerializer(serializers.Serializer):
+    project_id = serializers.UUIDField()
+    total = serializers.IntegerField()
+    page = serializers.IntegerField()
+    page_size = serializers.IntegerField()
+    has_more = serializers.BooleanField()
+    complete = serializers.BooleanField()
+
+
+class TaskPageSerializer(ContextPageSerializer):
+    items = TaskContextSerializer(many=True)
+
+
+class SprintPageSerializer(ContextPageSerializer):
+    items = SprintContextSerializer(many=True)
+
+
+class CommentPageSerializer(ContextPageSerializer):
+    task_id = serializers.UUIDField()
+    items = CommentContextSerializer(many=True)
+
+
+class ActionPermissionsContextSerializer(serializers.Serializer):
+    project_id = serializers.UUIDField()
+    actor_id = serializers.UUIDField()
+    actions = serializers.DictField(child=serializers.BooleanField())
+    allowed_actions = serializers.ListField(child=serializers.CharField())
+
+
 class ContextDocumentSerializer(serializers.Serializer):
-    domain = serializers.ChoiceField(choices=["project", "task", "team", "progress"])
+    domain = serializers.ChoiceField(
+        choices=[
+            "project",
+            "tasks",
+            "task",
+            "team",
+            "progress",
+            "sprints",
+            "sprint",
+            "comments",
+            "permissions",
+        ]
+    )
     as_of = serializers.DateTimeField()
     status = serializers.ChoiceField(
         choices=["available", "partial", "missing", "stale", "unavailable"]
@@ -180,6 +337,7 @@ class ContextDocumentSerializer(serializers.Serializer):
                 instance["data"], context={"representation": representation}
             ).data
         )
+        data = representation.clean(data)
         document = json_value(
             super().to_representation({**instance, "data": data, "warning": None})
         )
@@ -187,12 +345,17 @@ class ContextDocumentSerializer(serializers.Serializer):
         while True:
             if representation.reasons and not stale:
                 document["status"] = "partial"
+            if stale:
+                document["warning"] = " ".join(instance.get("warnings", []))[:500] or None
             unit = (
                 "Năng lực tính bằng giờ/tuần; khối lượng còn lại tính bằng điểm ước lượng. "
                 if domain == "team"
                 else ""
             )
-            document["warning"] = (unit + " ".join(representation.reasons))[:500].strip() or None
+            if not stale:
+                document["warning"] = (unit + " ".join(representation.reasons))[
+                    :500
+                ].strip() or None
             if len(renderer.render(document)) <= MAX_CONTEXT_BYTES:
                 return document
             arrays = [
@@ -204,7 +367,14 @@ class ContextDocumentSerializer(serializers.Serializer):
                     "Dữ liệu quá lớn để phân tích. Vui lòng thu gọn nội dung.",
                     422,
                 )
+            if domain in {"tasks", "sprints", "comments"}:
+                raise CoreAPIError(
+                    "CONTEXT_TOO_LARGE", "Dữ liệu quá lớn. Vui lòng giảm số mục mỗi trang.", 422
+                )
             max(arrays, key=lambda value: len(renderer.render(value))).pop()
+            if "complete" in document["data"]:
+                document["data"]["complete"] = False
+                document["data"]["has_more"] = True
             representation.partial("Một số nội dung đã được rút gọn để giới hạn dung lượng.")
 
 
@@ -213,6 +383,11 @@ DATA_SERIALIZERS = {
     "task": TaskContextSerializer,
     "team": TeamContextSerializer,
     "progress": ProgressContextSerializer,
+    "tasks": TaskPageSerializer,
+    "sprints": SprintPageSerializer,
+    "sprint": SprintContextSerializer,
+    "comments": CommentPageSerializer,
+    "permissions": ActionPermissionsContextSerializer,
 }
 
 
@@ -235,6 +410,15 @@ class ContextRepresentation:
         if len(value) > limit:
             self.partial("Một số nội dung đã được rút gọn.")
         return value[:limit]
+
+    def clean(self, value):
+        if isinstance(value, str):
+            return self.text(value, 4000)
+        if isinstance(value, dict):
+            return {key: self.clean(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [self.clean(item) for item in self.items(value)]
+        return value
 
     def items(self, rows):
         if len(rows) > 100:

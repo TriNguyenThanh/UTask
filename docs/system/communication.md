@@ -54,19 +54,11 @@ contract từng service; các URL ví dụ trong baseline không xác nhận end
 
 Job dài có thể trả ID/status để client GET hoặc dùng SSE/WebSocket khi đã
 thiết kế kênh đó. Kafka không tự trả thêm HTTP response cho client sau `202`.
-AI v1 quy định ngưỡng chờ và polling trong
-[vòng đời request](../ai-service/request-lifecycle.md); baseline không chốt
-các ngưỡng này.
-
-AI API lưu request và ý định giao job trước khi xác nhận đã nhận job; dispatcher
-giao task qua Redis tới Celery worker của AI. Worker bàn giao kết quả qua
-completion inbox trong PostgreSQL AI; API tiếp nhận và đọc persistence để trả
-cho client.
-Không cần event Kafka về API process để cập nhật kết quả. Kênh SSE/WebSocket
-nếu được bổ sung vẫn phải cho phép client đọc lại trạng thái qua API.
-Xem [pipeline AI](../ai-service/architecture.md),
-[vòng đời request](../ai-service/request-lifecycle.md) và
-[ADR-002](adr/002-ai-request-pipeline.md).
+AI chat trả mã lượt để client đọc trạng thái hoặc stream SSE. Lượt tạm chạy
+trong process API; PostgreSQL giữ kế hoạch cấu trúc, không giữ transcript.
+Pipeline request-analysis/dispatcher/completion cũ đã gỡ, không còn cơ chế
+polling request bền vững. Xem [kiến trúc AI](../ai-service/architecture.md)
+và [vòng đời chat](../ai-service/request-lifecycle.md).
 
 ## Tin cậy và xử lý lặp
 
@@ -76,8 +68,7 @@ Job cần timeout, retry có giới hạn và kiểm soát tác động lặp. X
 [Kafka/outbox](infrastructure/kafka.md) và
 [job nền](infrastructure/background-jobs.md).
 
-Với job AI, idempotency phải áp dụng ở cả bước nhận POST và worker khi nhận lại
-task. Ghi database và gửi Redis không phải transaction chung; cần bản ghi chờ
-giao job và cơ chế phục hồi. Thông điệp không xử lý được được cách ly theo quy
-tắc dead-letter; request hết retry phải có trạng thái lỗi cuối để client không
-chờ vô hạn. Retry phát event kết quả không làm chạy lại workflow AI.
+Với chat AI hiện hành, idempotency và trạng thái lượt nằm trong RAM theo TTL;
+process dừng thì mất lượt. Kế hoạch cấu trúc được lưu riêng trong PostgreSQL.
+Không suy ra có retry, dead-letter hoặc khả năng phục hồi job bền vững từ
+pipeline cũ đã bị gỡ.

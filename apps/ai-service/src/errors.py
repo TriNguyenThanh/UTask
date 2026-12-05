@@ -28,25 +28,20 @@ def failure(code: str, status: int = 503, *, retryable: bool = False) -> Service
         "OUTPUT_VALIDATION_FAILED": "Chưa tạo được đề xuất hợp lệ. Vui lòng diễn đạt lại yêu cầu.",
         "BUDGET_EXCEEDED": "Đã hết giới hạn thực thi.",
         "WORKFLOW_TIMEOUT": "Yêu cầu vượt thời gian xử lý cho phép. Vui lòng gửi lại yêu cầu.",
-        "QUEUE_TIMEOUT": "Yêu cầu hết thời hạn chờ xử lý.",
-        "DISPATCH_FAILED": "Chưa chuyển được yêu cầu sang bước xử lý.",
         "IDEMPOTENCY_CONFLICT": "Mã gửi yêu cầu đã được dùng cho nội dung khác.",
-        "REQUEST_NOT_FOUND": "Không tìm thấy yêu cầu của bạn.",
         "INTERNAL_ERROR": "Chưa xử lý được yêu cầu. Vui lòng thử lại sau.",
     }
     return ServiceError(code, messages[code], status, retryable)
 
 
 def public_error(error: ServiceError) -> ServiceError:
-    """Giữ enum/status lỗi v1; chi tiết nội bộ được biểu diễn bằng reason."""
+    """Chuẩn hóa lỗi công khai; chi tiết nội bộ được biểu diễn bằng reason."""
     mapping = {
         "AUTH_UNAVAILABLE": ("INTERNAL_ERROR", 500),
         "CONTEXT_UNAVAILABLE": ("PROVIDER_UNAVAILABLE", 502),
         "CONTEXT_INVALID": ("INTERNAL_ERROR", 500),
         "CONTEXT_STALE": ("PROVIDER_UNAVAILABLE", 502),
         "BUDGET_EXCEEDED": ("RATE_LIMITED", 429),
-        "QUEUE_TIMEOUT": ("WORKFLOW_TIMEOUT", 504),
-        "DISPATCH_FAILED": ("PROVIDER_UNAVAILABLE", 502),
     }
     if error.code not in mapping:
         return error

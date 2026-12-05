@@ -3,12 +3,10 @@
 import io
 import json
 import logging
-from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 import pytest
-from conftest import AllowAuthorizer, FakeAuthenticator, identity_transport
+from conftest import FakeAuthenticator
 from fixtures.chat import (
     ACTOR_ID,
     PROJECT_ID,
@@ -23,9 +21,6 @@ from google.genai import types
 from httpx import ASGITransport, AsyncClient
 from pydantic import PrivateAttr, ValidationError
 
-from application.dispatch import RequestDispatcher
-from application.execution import RequestWorker
-from application.ports import Delivery, StoredRequest
 from config import Settings
 from context.chat_tools import ChatContextToolPool
 from errors import ServiceError
@@ -36,9 +31,7 @@ from infrastructure.observability import (
     ServiceJsonFormatter,
     configure_service_logging,
 )
-from infrastructure.security import JwtAuthenticator
 from main import create_app
-from models import RunningAiResponse
 from models.chat import ChatPlanOutput, CreateTaskAction, SprintTarget, TaskCreateFields
 from models.logging_context import bind_request_id, log_event
 from models.security import Principal
@@ -187,17 +180,17 @@ async def test_http_middleware_and_error_handlers_log_safe_diagnostics(
     caplog.set_level(logging.DEBUG)
 
     class MixedApplication:
-        async def get_request(self, request_id, *, principal):
+        async def get(self, request_id, principal):
             raise ValueError("token/database secret")
 
-        async def create_request(self, payload, *, principal, idempotency_key):
+        async def create(self, payload, *, principal, idempotency_key):
             raise ServiceError(
                 "PLAN_INVALID", "Kế hoạch sai.", 422, details={"reason": "test_reason"}
             )
 
     app = create_app(
         settings=Settings(_env_file=None, log_level="DEBUG"),
-        application=MixedApplication(),
+        chat_application=MixedApplication(),
         authenticator=FakeAuthenticator(),
     )
     async with AsyncClient(
@@ -207,13 +200,13 @@ async def test_http_middleware_and_error_handlers_log_safe_diagnostics(
         health = await client.get("/healthz", headers={"X-Request-ID": trace})
         assert health.status_code == 200
         bad = await client.post(
-            "/api/ai/v1/requests",
+            "/api/ai/v1/chat/turns",
             headers={"Authorization": "Bearer owner", "X-Request-ID": trace},
             json={"intent": "unknown", "input": {"secret_field": "sensitive-input"}},
         )
         assert bad.status_code == 422
         broken = await client.get(
-            f"/api/ai/v1/requests/{uuid4()}",
+            f"/api/ai/v1/chat/turns/{uuid4()}",
             headers={"Authorization": "Bearer owner", "X-Request-ID": trace},
         )
         assert broken.status_code == 500
@@ -292,74 +285,3 @@ async def test_chat_plan_rejection_and_turn_failure_log_reasons_without_client_c
     await service.close()
     await failing_service.close()
     await broken_service.close()
-
-
-async def test_worker_auth_and_dispatcher_log_diagnostics_safely(
-    payload, restore_service_logging, caplog
-):
-    caplog.set_level(logging.INFO)
-    configure_service_logging("INFO")
-    rid = uuid4()
-    now = datetime.now(UTC)
-    stored = StoredRequest(
-        rid,
-        "owner",
-        payload,
-        RunningAiResponse(
-            request_id=rid,
-            intent=payload.intent,
-            status="running",
-            output_schema_version=payload.output_schema_version,
-            created_at=now,
-        ),
-        "secret-bearer-token",
-        uuid4(),
-        now + timedelta(seconds=30),
-    )
-    repository = Mock(claim=Mock(return_value=stored), stage_completion=Mock(return_value=True))
-    executor = Mock(execute=AsyncMock(side_effect=RuntimeError("secret worker detail")))
-    worker = RequestWorker(
-        repository,
-        Mock(authenticate=AsyncMock(return_value=Principal("owner", "secret-bearer-token"))),
-        AllowAuthorizer(),
-        executor,
-    )
-    with bind_request_id(str(rid)):
-        assert await worker.execute(rid)
-
-    worker_error = _events(caplog, "worker_request_internal_error")[0]
-    assert worker_error.ai_fields["request_id"] == str(rid)
-    assert worker_error.ai_fields["exc_type"] == "RuntimeError"
-    assert worker_error.ai_fields["frames"]
-    assert "secret worker detail" not in caplog.text
-    assert "secret-bearer-token" not in caplog.text
-
-    # Auth invalid token log lý do mà không lộ token.
-    auth = JwtAuthenticator(
-        Settings(_env_file=None, jwt_issuer="utask", jwt_audience="ai", identity_service_key="k"),
-        transport=identity_transport({"keys": []}),
-    )
-    with pytest.raises(ServiceError):
-        await auth.authenticate("secret.jwt.payload")
-    auth_log = _events(caplog, "auth_failed")[0]
-    assert auth_log.ai_fields["reason"] == "jwt_verification_failed"
-    assert "secret.jwt.payload" not in caplog.text
-
-    # Dispatcher im lặng khi không có delivery, log khi giao thất bại.
-    before_count = len(_events(caplog))
-    empty_repo = Mock(expire=Mock(), deliveries=Mock(return_value=[]))
-    assert RequestDispatcher(empty_repo, Mock()).dispatch_once() == 0
-    assert len(_events(caplog)) == before_count
-
-    failed_delivery = Delivery(request_id=rid, token=uuid4(), attempts=1)
-    failing_repo = Mock(
-        expire=Mock(),
-        deliveries=Mock(return_value=[failed_delivery]),
-        delivery_failed=Mock(),
-    )
-    publisher = Mock(publish=Mock(side_effect=ConnectionError("redis://secret")))
-    assert RequestDispatcher(failing_repo, publisher).dispatch_once() == 1
-    dispatch_err = _events(caplog, "dispatch_delivery_failed")[0]
-    assert dispatch_err.ai_fields["request_id"] == str(rid)
-    assert dispatch_err.ai_fields["exc_type"] == "ConnectionError"
-    assert "redis://secret" not in caplog.text

@@ -15,7 +15,6 @@ ALLOWED_INTERNAL_IMPORTS = {
     "application": {"application", "errors", "models"},
     "workflow": {"workflow", "errors", "models"},
     "context": {"context", "workflow", "errors", "models"},
-    "jobs": {"jobs", "config", "infrastructure", "application", "errors", "models"},
     "infrastructure": {
         "infrastructure",
         "application",
@@ -63,8 +62,8 @@ def test_layer_imports_follow_dependency_direction(layer: str) -> None:
 @pytest.mark.parametrize(
     "statement",
     [
-        "from infrastructure.providers import AdkRuntime",
-        "import infrastructure.repositories",
+        "from infrastructure.chat_runtime import AdkChatRuntime",
+        "import infrastructure.chat_plans",
         "from api import router",
         "from fastapi import FastAPI",
         "from main import create_app",

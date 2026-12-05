@@ -9,7 +9,6 @@ from fixtures.chat import ChatAuthenticator, chat_payload, finish_chat
 from google.genai import types
 from httpx import ASGITransport, AsyncClient
 from jsonschema import Draft202012Validator
-from sqlalchemy import func, select
 
 from application.chat import ChatApplicationService
 from application.chat_plans import ChatPlanService
@@ -18,7 +17,7 @@ from infrastructure.chat_context_fixtures import MockChatContextAdapter
 from infrastructure.chat_execution import ChatRequestExecutor
 from infrastructure.chat_plans import ChatPlanRow, PostgresChatPlanRepository
 from infrastructure.chat_runtime import AdkChatRuntime
-from infrastructure.db.tables import RequestRow
+from infrastructure.db.tables import Base
 from main import create_app
 from scripts.export_chat_contract import SERVICE_ROOT, chat_contract
 
@@ -55,9 +54,7 @@ async def test_chat_plan_http_adk_postgres_and_contract_without_transcript_persi
     service = ChatApplicationService(
         ChatRequestExecutor(AdkChatRuntime(settings, model), gateway), gateway, plans
     )
-    app = create_app(
-        settings, application=object(), authenticator=ChatAuthenticator(), chat_application=service
-    )
+    app = create_app(settings, authenticator=ChatAuthenticator(), chat_application=service)
     payload = chat_payload().model_copy(update={"message": "Nội dung riêng tư không được lưu lại"})
     headers = {"Authorization": "Bearer chat-user", "Idempotency-Key": "pipeline-test"}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
@@ -83,5 +80,5 @@ async def test_chat_plan_http_adk_postgres_and_contract_without_transcript_persi
             assert row and row.digest == plan["digest"]
             assert payload.message not in repr(row.actions) + repr(row.snapshots)
             assert "chat-user" not in repr(row.actions)
-            assert session.scalar(select(func.count()).select_from(RequestRow)) == 0
+            assert set(Base.metadata.tables) == {"ai_chat_plan"}
     await service.close()

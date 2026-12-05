@@ -1,0 +1,251 @@
+"""HTTP transport evidence with deterministic Work responses, without live services."""
+
+import json
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+import httpx
+import pytest
+from pydantic import ValidationError
+
+from config import Settings
+from errors import ServiceError
+from infrastructure.chat_context_fixtures import CHAT_FIXTURE_PATH, MockChatContextAdapter
+from infrastructure.chat_context_http import HttpChatContextAdapter
+from models.security import Principal
+
+PROJECT = UUID("11111111-1111-4111-8111-111111111111")
+TASK = "22222222-2222-4222-8222-222222222222"
+SPRINT = "33333333-3333-4333-8333-333333333333"
+ACTOR = "00000000-0000-4000-8000-000000000001"
+KEY = "k" * 40
+PRINCIPAL = Principal(ACTOR, "private-actor-bearer")
+
+
+def settings(**kwargs):
+    return Settings(_env_file=None, environment="test", work_service_key=KEY, **kwargs)
+
+
+async def document(domain="task", **parameters):
+    mock = MockChatContextAdapter(settings(mock_test=True), fixture_path=CHAT_FIXTURE_PATH)
+    result = (await mock.fetch(domain, PRINCIPAL, PROJECT, **parameters)).model_dump(mode="json")
+    if domain in {"task", "tasks"}:
+        rows = [result["data"]] if domain == "task" else result["data"]["items"]
+        for row in rows:
+            row["deadline"] = row.pop("due_date")
+            row["estimate_points"] = row.pop("story_points")
+    return result
+
+
+def decision():
+    return {
+        "success": True,
+        "data": {
+            "target_type": "project",
+            "target_id": str(PROJECT),
+            "action": "ai.analyze",
+            "allowed": True,
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    "domain,parameters",
+    [
+        ("project", {}),
+        ("task", {"task_id": TASK}),
+        ("tasks", {"page_size": 2}),
+        ("team", {}),
+        ("progress", {}),
+        ("sprints", {}),
+        ("sprint", {"sprint_id": SPRINT}),
+        ("comments", {"task_id": TASK}),
+        ("permissions", {}),
+    ],
+)
+async def test_http_chat_reads_validate_scope_headers_and_domain(domain, parameters):
+    payload = await document(domain, **parameters)
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        assert request.headers["Authorization"] == "Bearer private-actor-bearer"
+        assert request.headers["X-Service-Key"] == KEY
+        assert request.url.path.startswith(f"/api/v1/internal/ai/targets/project/{PROJECT}/")
+        if request.method == "POST":
+            assert json.loads(request.content) == {"action": "ai.analyze", "intent": "chat_context"}
+            return httpx.Response(200, json=decision())
+        return httpx.Response(200, json=payload)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        adapter = HttpChatContextAdapter(settings(), client)
+        result = await adapter.fetch(domain, PRINCIPAL, PROJECT, **parameters)
+    assert result.data["project_id"] == str(PROJECT)
+    assert len(calls) == 2
+    if domain == "task":
+        assert result.data["due_date"] == payload["data"]["deadline"]
+        assert result.data["story_points"] == payload["data"]["estimate_points"]
+        assert "description_html" not in result.data
+
+
+@pytest.mark.parametrize(
+    "status,code,retryable",
+    [
+        (401, "TARGET_ACCESS_DENIED", False),
+        (403, "TARGET_ACCESS_DENIED", False),
+        (404, "TARGET_ACCESS_DENIED", False),
+        (429, "CONTEXT_UNAVAILABLE", True),
+        (503, "CONTEXT_UNAVAILABLE", True),
+        (422, "CONTEXT_UNAVAILABLE", False),
+        (302, "CONTEXT_UNAVAILABLE", False),
+    ],
+)
+async def test_http_failure_fails_closed_without_fixture(status, code, retryable):
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _: httpx.Response(status))
+    ) as client:
+        with pytest.raises(ServiceError) as error:
+            await HttpChatContextAdapter(settings(), client).fetch("project", PRINCIPAL, PROJECT)
+    assert error.value.code == code
+    assert error.value.retryable is retryable
+
+
+@pytest.mark.parametrize("fault", ["scope", "version", "secret", "oversize", "stale", "partial"])
+async def test_malformed_or_unusable_context_is_rejected(fault):
+    payload = await document("task", task_id=TASK)
+    if fault == "scope":
+        payload["data"]["project_id"] = TASK
+    elif fault == "version":
+        payload["data"]["version"] = True
+    elif fault == "secret":
+        payload["unexpected"] = "credential"
+    elif fault == "oversize":
+        payload["data"]["description"] = "x" * 70000
+    elif fault == "stale":
+        payload["as_of"] = (datetime.now(UTC) - timedelta(seconds=400)).isoformat()
+    elif fault == "partial":
+        payload.update(status="partial", warning=None)
+
+    def handler(request):
+        return httpx.Response(200, json=decision() if request.method == "POST" else payload)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(ServiceError) as error:
+            await HttpChatContextAdapter(settings(), client).fetch(
+                "task", PRINCIPAL, PROJECT, task_id=TASK
+            )
+    assert error.value.code == ("CONTEXT_STALE" if fault == "stale" else "CONTEXT_INVALID")
+
+
+@pytest.mark.parametrize(
+    "domain,query",
+    [
+        ("tasks", {"page_size": 51}),
+        ("task", {"task_id": TASK, "url": "http://other"}),
+        ("github_activity", {}),
+    ],
+)
+async def test_invalid_tool_parameters_never_issue_http(domain, query):
+    def handler(_):
+        pytest.fail("Invalid parameters must be rejected before HTTP")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(ServiceError):
+            await HttpChatContextAdapter(settings(), client).fetch(
+                domain, PRINCIPAL, PROJECT, **query
+            )
+
+
+async def test_timeout_is_retryable_and_no_redirect_or_fallback():
+    def handler(request):
+        raise httpx.ReadTimeout("timeout", request=request)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(ServiceError) as error:
+            await HttpChatContextAdapter(settings(), client).fetch("project", PRINCIPAL, PROJECT)
+    assert error.value.code == "CONTEXT_UNAVAILABLE" and error.value.retryable
+
+
+def test_real_chat_configuration_requires_valid_service_auth():
+    assert settings().work_service_key is not None
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, work_service_key=None)
+    assert settings(github_context_enabled=True).github_context_enabled
+
+
+@pytest.mark.parametrize("fault", ["has_more", "complete", "page", "nested_scope"])
+async def test_inconsistent_page_metadata_or_nested_scope_is_rejected(fault):
+    payload = await document("tasks", page_size=2)
+    data = payload["data"]
+    if fault == "nested_scope":
+        data["items"][0]["project_id"] = TASK
+    elif fault == "page":
+        data["page"] = 2
+    else:
+        data[fault] = not data[fault]
+
+    def handler(request):
+        return httpx.Response(200, json=decision() if request.method == "POST" else payload)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(ServiceError) as error:
+            await HttpChatContextAdapter(settings(), client).fetch(
+                "tasks", PRINCIPAL, PROJECT, page_size=2
+            )
+    assert error.value.code == "CONTEXT_INVALID"
+
+
+async def test_closed_sprint_stale_snapshot_is_rejected_before_live_shape_validation():
+    payload = {
+        "domain": "progress",
+        "as_of": datetime.now(UTC).isoformat(),
+        "status": "stale",
+        "source_version": "2:7",
+        "data": {"project_id": str(PROJECT), "sprint_id": SPRINT, "totals": {}},
+        "warning": "Dữ liệu lịch sử.",
+    }
+
+    def handler(request):
+        return httpx.Response(200, json=decision() if request.method == "POST" else payload)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(ServiceError) as error:
+            await HttpChatContextAdapter(settings(), client).fetch(
+                "progress", PRINCIPAL, PROJECT, sprint_id=SPRINT
+            )
+    assert error.value.code == "CONTEXT_STALE"
+
+
+@pytest.mark.parametrize("mock", [False, True])
+async def test_chat_bootstrap_uses_one_selected_gateway_for_execution_and_validation(mock):
+    from infrastructure.chat_bootstrap import build_chat_application
+
+    config = settings(mock_test=mock)
+    async with httpx.AsyncClient() as client:
+        application = build_chat_application(config, object(), client)
+        expected = MockChatContextAdapter if mock else HttpChatContextAdapter
+        assert isinstance(application.gateway, expected)
+        assert application.plans.gateway is application.gateway
+        await application.close()
+
+
+@pytest.mark.parametrize("mock", [False, True])
+async def test_chat_executor_only_exposes_github_tool_with_mock_context(mock):
+    from unittest.mock import Mock
+
+    from infrastructure.chat_execution import ChatRequestExecutor
+    from models.chat import ChatAnswer, ChatTurnInput
+
+    observed = []
+    config = settings(mock_test=mock, github_context_enabled=True)
+
+    class Runtime:
+        settings = config
+
+        async def run(self, payload, pool):
+            observed.extend(tool.__name__ for tool in pool.tools())
+            return ChatAnswer(kind="answer", message="Đã đọc dữ liệu được phép.")
+
+    payload = ChatTurnInput(project_id=PROJECT, session_id=PROJECT, message="Tóm tắt dự án")
+    await ChatRequestExecutor(Runtime(), Mock()).execute(payload, PRINCIPAL)
+    assert ("get_development_context" in observed) is mock

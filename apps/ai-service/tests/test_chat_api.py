@@ -1,6 +1,6 @@
 """API chat, làm rõ, kế hoạch và xác minh chỉ từ caller nội bộ."""
 
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from fixtures.chat import (
@@ -18,12 +18,12 @@ from main import create_app
 from models.chat import ChatClarification, ChatPlanOutput, ClarificationQuestion
 
 HEADERS = {"Authorization": "Bearer chat-user", "Idempotency-Key": "one"}
+WORK_SERVICE_KEY = "shared-ai-work-test-key-32-characters"
 
 
 def chat_app(service=None):
     return create_app(
-        Settings(_env_file=None, chat_verify_service_key="internal-work-test-key"),
-        application=object(),
+        Settings(_env_file=None, work_service_key=WORK_SERVICE_KEY),
         authenticator=ChatAuthenticator(),
         chat_application=service,
     )
@@ -58,7 +58,7 @@ async def test_chat_http_auth_validation_error_and_temporary_result():
     await service.close()
 
 
-async def test_clarification_does_not_create_plan_and_disabled_chat_fails_closed():
+async def test_clarification_does_not_create_plan():
     clarification = ChatClarification(
         kind="clarification",
         message="Bạn muốn sửa công việc nào?",
@@ -75,15 +75,6 @@ async def test_clarification_does_not_create_plan_and_disabled_chat_fails_closed
         result = await client.get(created.headers["Location"], headers=HEADERS)
         assert result.json()["result"]["kind"] == "clarification"
         assert not service.plans.repository._plans
-    async with AsyncClient(
-        transport=ASGITransport(app=chat_app()), base_url="http://test"
-    ) as client:
-        disabled = await client.post(
-            "/api/ai/v1/chat/turns", headers=HEADERS, json=chat_payload().model_dump(mode="json")
-        )
-        assert (
-            disabled.status_code == 503 and disabled.json()["error"]["code"] == "CHAT_UNAVAILABLE"
-        )
     await service.close()
 
 
@@ -107,13 +98,17 @@ async def test_plan_revision_and_internal_verification_never_apply_business_chan
         internal = "/api/ai/v1/internal/chat/plans/" + plan["plan_id"] + "/verify"
         denied = await client.post(internal, headers=HEADERS, json=body)
         assert denied.status_code == 403
+        wrong_key = await client.post(
+            internal, headers={**HEADERS, "X-Service-Key": "other-service-key"}, json=body
+        )
+        assert wrong_key.status_code == 403
         verified = await client.post(
-            internal, headers={**HEADERS, "X-Service-Key": "internal-work-test-key"}, json=body
+            internal, headers={**HEADERS, "X-Service-Key": WORK_SERVICE_KEY}, json=body
         )
         assert verified.status_code == 200 and verified.json()["digest"] == plan["digest"]
         tampered = await client.post(
             internal,
-            headers={**HEADERS, "X-Service-Key": "internal-work-test-key"},
+            headers={**HEADERS, "X-Service-Key": WORK_SERVICE_KEY},
             json={**body, "digest": "a" * 64},
         )
         assert tampered.status_code == 409
@@ -127,9 +122,23 @@ async def test_plan_revision_and_internal_verification_never_apply_business_chan
     await service.close()
 
 
+async def test_chat_verification_without_shared_key_fails_closed():
+    service = chat_service()
+    app = chat_app(service)
+    app.state.work_service_key = None
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post(
+            f"/api/ai/v1/internal/chat/plans/{uuid4()}/verify",
+            headers={**HEADERS, "X-Service-Key": WORK_SERVICE_KEY},
+            json={"version": 1, "digest": "a" * 64},
+        )
+    assert response.status_code == 403
+    await service.close()
+
+
 @pytest.mark.parametrize("environment", ["staging", "production"])
 def test_chat_mock_configuration_never_enables_on_deployed_environments(environment):
     from pydantic import ValidationError
 
     with pytest.raises(ValidationError):
-        Settings(_env_file=None, environment=environment, mock_test=True, chat_enabled=True)
+        Settings(_env_file=None, environment=environment, mock_test=True)

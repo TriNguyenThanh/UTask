@@ -7,10 +7,10 @@ hợp với task:
 
 - Kiến trúc và ranh giới: `architecture.md`.
 - Giao tiếp với Identity, Work và Integration: `service-integration.md`.
-- API, worker, workflow và persistence theo vòng đời request:
+- API chat, workflow và lưu kế hoạch theo vòng đời lượt:
   `request-lifecycle.md`.
 - Hiện trạng và việc bàn giao: `checkpoint.md`.
-- Contract API: `../../contracts/api/ai-service-v1.yaml` và các contract được
+- Contract API: `../../contracts/api/ai-chat-v1.yaml` và các contract được
   README dẫn tới.
 
 Đọc nguồn của service sở hữu khi thay đổi hoặc mô tả contract liên service.

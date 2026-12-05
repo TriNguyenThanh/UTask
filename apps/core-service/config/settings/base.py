@@ -552,9 +552,7 @@ except (ValueError, TypeError):
 IDENTITY_NOTIFICATION_SERVICE_KEY = os.environ.get("IDENTITY_NOTIFICATION_SERVICE_KEY", "")
 NOTIFICATION_SERVICE_TOKEN = os.environ.get("NOTIFICATION_SERVICE_TOKEN", "")
 
-WORK_AI_ADAPTER = os.environ.get("WORK_AI_ADAPTER", "infrastructure.ai.UnavailableProposals")
-WORK_AI_BASE_URL = os.environ.get("WORK_AI_BASE_URL", "http://ai-service:8000")
-WORK_AI_SERVICE_KEY = os.environ.get("WORK_AI_SERVICE_KEY", "")
+AI_WORK_SERVICE_KEY = os.environ.get("AI_WORK_SERVICE_KEY", "")
 try:
     WORK_SERVICE_KEYS = json.loads(os.environ.get("WORK_SERVICE_KEYS", "{}"))
 except (ValueError, TypeError):

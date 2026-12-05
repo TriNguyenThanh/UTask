@@ -17,14 +17,15 @@ hợp đồng mục tiêu chưa triển khai; không tạo schema giả để l�
   Xem [ADR-004](../../docs/system/adr/004-integration-github-account-ownership.md) và
   [ADR-005](../../docs/system/adr/005-integration-work-ai-contracts.md).
 
-- [`ai-service-v1.yaml`](ai-service-v1.yaml): API AI giai đoạn 1; pipeline
-  PostgreSQL/Celery/ADK đã triển khai, tích hợp domain production chưa nghiệm thu.
-  Xem [tài liệu AI Service](../../docs/ai-service/README.md).
+- [`ai-chat-v1.yaml`](ai-chat-v1.yaml): API hội thoại hiện hành; lượt tạm,
+  kế hoạch cấu trúc và xác minh nội bộ. Pipeline request-analysis cũ đã gỡ;
+  lịch sử migration và dữ liệu đã có được giữ. Xem [AI Service](../../docs/ai-service/README.md).
 - [`work-ai-context-v1.yaml`](work-ai-context-v1.yaml): contract Work nội bộ
   được [`work-service.yaml`](work-service.yaml) tham chiếu; authorization và
-  project/task/team/progress context **đã triển khai phía Work trong `apps/core-service`**, bắt buộc
-  Bearer actor và service key của đúng caller. AI consumer đã có adapter và
-  contract test; nghiệm thu runtime có phạm vi riêng trong
+  context Work đã triển khai trong source. Provider cung cấp chín
+  domain chat theo Project với intent `chat_context`; mỗi lần đọc yêu cầu
+  Bearer actor và service key `AI_WORK_SERVICE_KEY`, rồi kiểm tra quyền Work
+  hiện hành. AI có adapter REST trong source; nghiệm thu runtime có phạm vi riêng trong
   [hướng dẫn Work–AI](../../docs/core-service/work/ai-integration.md).
 
 - [`work-service.yaml`](work-service.yaml), [`classroom-service.yaml`](classroom-service.yaml), [`identity-service.yaml`](identity-service.yaml):
@@ -32,14 +33,16 @@ hợp đồng mục tiêu chưa triển khai; không tạo schema giả để l�
   (hợp nhất theo [ADR-006](../../docs/system/adr/006-consolidate-core-monolith.md)) bằng `drf-spectacular`
   (`manage.py export_api_contracts`).
 
-## API chat với context mẫu
+## API chat và context Work
 
 Hợp đồng [AI Chat v1](ai-chat-v1.yaml) được xuất từ route/model thật trong
-AI Service bằng `uv run python scripts/export_chat_contract.py`. Đây là
-backend dùng context mock trong development/test, gồm chat tạm, kế hoạch và
-xác minh nội bộ. Chưa có hợp đồng apply được Work triển khai cho các action
-chat; không coi schema này là nghiệm thu hai service. Xem
-[kết nối AI](../../docs/ai-service/service-integration.md#context-cho-chat-mock).
+AI Service bằng `uv run python scripts/export_chat_contract.py`. Backend có
+thể dùng fixture trong development/test hoặc adapter REST Work khi
+`MOCK_TEST=false`; source contract không chứng minh runtime hai service.
+Contract Work mở rộng additive endpoint context hiện có cho chín domain chat
+trong phạm vi Project. Chưa có hợp đồng apply kế hoạch chat được Work triển
+khai; không coi hai contract đọc/xác minh là nghiệm thu apply. Xem
+[kết nối AI](../../docs/ai-service/service-integration.md).
 
 ## Đối chiếu baseline và ADR-006
 

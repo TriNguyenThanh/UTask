@@ -130,7 +130,7 @@ jobs:
         working-directory: apps/core-service
         run: |
           set -euo pipefail
-          INCLUDE_MODULES="apps/integrations/services/links.py,apps/integrations/serializers/links.py,apps/integrations/views/links.py,apps/tasks/services/ai_apply.py,apps/tasks/serializers/ai.py,apps/tasks/views/ai.py,apps/tasks/services/workflow.py,apps/tasks/permissions.py,apps/tasks/serializers/tasks.py,apps/tasks/views/actions.py,apps/tasks/services/creation.py,apps/tasks/views/tasks.py,apps/groups/services/members.py,apps/groups/views/members.py,apps/courses/serializers/enrollments.py"
+          INCLUDE_MODULES="apps/integrations/services/links.py,apps/integrations/serializers/links.py,apps/integrations/views/links.py,apps/tasks/services/workflow.py,apps/tasks/permissions.py,apps/tasks/serializers/tasks.py,apps/tasks/views/actions.py,apps/tasks/services/creation.py,apps/tasks/views/tasks.py,apps/groups/services/members.py,apps/groups/views/members.py,apps/courses/serializers/enrollments.py"
           .venv/bin/coverage run --branch -m pytest -q
           .venv/bin/coverage report --fail-under=90 --include="$INCLUDE_MODULES"
           .venv/bin/coverage html -d ../../tests/reports/htmlcov --include="$INCLUDE_MODULES"
@@ -144,7 +144,7 @@ jobs:
           if-no-files-found: ignore
 
   ai-deterministic-suite:
-    name: AI service deterministic tests & eval
+    name: AI chat service tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -160,15 +160,6 @@ jobs:
           --health-cmd "pg_isready -U utask_ci -d ci"
           --health-interval 5s
           --health-timeout 5s
-          --health-retries 10
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 3s
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
@@ -190,19 +181,6 @@ jobs:
       - name: Run ai-service pytest suite
         working-directory: apps/ai-service
         run: .venv/bin/pytest
-      - name: Run deterministic AI release evaluation
-        working-directory: apps/ai-service
-        env:
-          PYTHONPATH: src
-        run: .venv/bin/python -m evaluation --mode deterministic --report-dir evaluation-reports
-      - name: Upload deterministic AI evaluation artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ai-deterministic-evaluation
-          path: apps/ai-service/evaluation-reports/
-          retention-days: 14
-          if-no-files-found: ignore
 
   gateway-api-and-e2e:
     name: API (Newman) & UI E2E (Playwright)

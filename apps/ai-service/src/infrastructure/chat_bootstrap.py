@@ -4,19 +4,28 @@ import asyncio
 import logging
 from datetime import UTC, datetime
 
+import httpx
+
 from application.chat import ChatApplicationService
 from application.chat_plans import ChatPlanService
 from config import Settings
 from models.logging_context import log_event
 
 from .chat_context_fixtures import MockChatContextAdapter
+from .chat_context_http import HttpChatContextAdapter
 from .chat_execution import ChatRequestExecutor
 from .chat_plans import PostgresChatPlanRepository
 from .chat_runtime import AdkChatRuntime
 
 
-def build_chat_application(settings: Settings, sessions) -> ChatApplicationService:
-    gateway = MockChatContextAdapter(settings)
+def build_chat_application(
+    settings: Settings, sessions, client: httpx.AsyncClient
+) -> ChatApplicationService:
+    gateway = (
+        MockChatContextAdapter(settings)
+        if settings.mock_test
+        else HttpChatContextAdapter(settings, client)
+    )
     plans = ChatPlanService(
         PostgresChatPlanRepository(sessions),
         gateway,

@@ -28,17 +28,16 @@ không được dùng để tự chấp nhận operation mà Work chưa lưu.
 - Internal path bị chặn tại gateway. Service key hoặc Bearer riêng lẻ không cấp
   quyền Project.
 
-### Xác thực AI→Work với provider đã triển khai — 22/10/2026
+### Xác thực AI→Work — cập nhật 05/12/2026
 
 Provider Work hiện yêu cầu cả Bearer actor và service key của đúng caller
-cho authorize/context; ngoại lệ key-optional của thiết kế trước triển khai
-không còn mô tả hợp đồng provider hiện tại. Work vẫn xác thực JWT/session,
+cho authorize/context. Work vẫn xác thực JWT/session,
 intent/target và quyền thành viên hoặc teacher trên từng yêu cầu.
 
-`AI_WORK_SERVICE_AUTH_ENABLED` chỉ điều khiển việc AI gửi header; đặt
-`true` và cấp `AI_WORK_SERVICE_KEY` khớp caller `ai` của Work khi tích hợp.
-Giá trị mặc định `false` ở consumer không vô hiệu kiểm key của provider.
-Integration→Work cũng giữ key riêng; không dùng key AI thay Integration.
+Mọi lời gọi AI→Work qua REST phải gửi `AI_WORK_SERVICE_KEY` dùng chung giữa AI
+và Work, cùng Bearer actor. Không có chế độ tắt service key, kể cả local.
+Nhánh mock trong development/test dùng fixture, không gọi HTTP. Integration→Work
+cũng giữ key riêng; không dùng key AI thay Integration.
 Phạm vi kiểm chứng local và giới hạn production nằm ở
 [hướng dẫn Work–AI](../../core-service/work/ai-integration.md).
 
@@ -68,7 +67,9 @@ Reference verification chỉ chạy trên connection `CONNECTED` với repositor
 generation hiện hành. Integration trả metadata allowlist; không tạo
 `TaskGitHubLink` và không đổi trạng thái Task.
 
-AI gọi REST đồng bộ để lấy `ContextDocument(domain="github_activity")`. Mỗi
+**Phía provider Integration:** REST đồng bộ cung cấp
+`ContextDocument(domain="github_activity")`. Consumer request AI cũ đã gỡ ngày
+05/12/2026; chat REST chưa có tool GitHub, chưa nghiệm thu luồng AI thật. Mỗi
 loại commits, Pull Requests và issues tối đa 20 item. Thiếu một permission tạo
 `partial`; connection cần kiểm lại tạo `stale`; chưa kết nối tạo `missing`.
 Không chuyển token, raw provider payload, Kafka offset hoặc dữ liệu hạ tầng cho

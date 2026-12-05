@@ -1,6 +1,6 @@
-export type RealService = "auth" | "classroom" | "work" | "ai" | "notifications";
+export type RealService = "auth" | "classroom" | "work" | "notifications";
 
-const REAL_SERVICES: readonly RealService[] = ["auth", "classroom", "work", "ai", "notifications"];
+const REAL_SERVICES: readonly RealService[] = ["auth", "classroom", "work", "notifications"];
 
 /**
  * Phân tích `VITE_REAL_SERVICES` (danh sách cách nhau bởi dấu phẩy).

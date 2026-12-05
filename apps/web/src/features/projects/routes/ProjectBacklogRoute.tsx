@@ -3,16 +3,13 @@ import { RealWorkspaceBoundary } from "@/features/projects/components/RealWorksp
 import {
   BookOpen,
   Bug,
-  Calculator,
   CheckCircle2,
   ChevronLeft,
   CircleDot,
   GitPullRequest,
   Plus,
-  Sparkles,
   SquareCheckBig,
   UserRound,
-  Zap,
 } from "lucide-react";
 import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -37,7 +34,6 @@ import {
   ScopedTaskList,
   TaskScopeTabs,
 } from "@/features/projects/components/RealBacklogTools";
-import { AiBacklogButton } from "@/features/projects/components/ai/AiBacklogDialog";
 import { IssueActionsMenu } from "@/features/projects/components/IssueActionsMenu";
 import { CreateSprintButton, SprintHeaderActions, SprintInsights } from "@/features/projects/components/RealSprintTools";
 import type { IssueWrites } from "@/features/projects/lib/issueWrites";
@@ -60,7 +56,6 @@ import type {
 } from "@/features/projects/types";
 import { useProjectWorkspaceContext } from "@/features/projects/routes/ProjectWorkspaceLayout";
 import {
-  aiRequiresKey,
   canCreateTask,
   canManageSprint,
   projectPermissionContext,
@@ -492,7 +487,6 @@ function BacklogView({
     aiSettings?.ai.keyConfigured ?? false,
   );
   const isLeader = permCtx.role === "leader";
-  const needsAiKey = aiRequiresKey(permCtx);
   const canCompleteSprint = canManageSprint(permCtx);
   const realCanWrite = real && !archived && !readOnly;
   const showCreateEpic = real ? realCanWrite && isLeader : canCreateTask(permCtx);
@@ -527,43 +521,6 @@ function BacklogView({
   const backlogIssues = filteredIssues.filter(
     (issue) => issue.sprintId === null,
   );
-
-  const aiAction = (label: string, icon: typeof Sparkles) => {
-    const Icon = icon;
-    if (needsAiKey) {
-      return (
-        <Button
-          asChild
-          key={label}
-          variant="outline"
-          size="sm"
-          className="h-7 gap-1 border-indigo-200 bg-indigo-50/60 px-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
-        >
-          <Link
-            to={`/projects/${projectId}/settings`}
-            title="Chưa cấu hình AI key — mở Project Settings"
-          >
-            <Icon className="size-3.5" aria-hidden />
-            {label}
-            <span className="text-[10px] font-medium text-indigo-500">
-              (cần AI key)
-            </span>
-          </Link>
-        </Button>
-      );
-    }
-    return (
-      <DisabledAction
-        key={label}
-        size="sm"
-        reason="Chưa có API cho tính năng AI này"
-        className="h-7 gap-1 border-indigo-200 bg-indigo-50/60 px-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
-      >
-        <Icon className="size-3.5" aria-hidden />
-        {label}
-      </DisabledAction>
-    );
-  };
 
   /** Chế độ thật: nút của Leader trên đầu sprint, và tiến độ/burndown cho sprint đang chạy. */
   const sprintExtras = (sprint: Sprint) =>
@@ -708,21 +665,6 @@ function BacklogView({
           {real && realCanWrite && isLeader ? (
             <div className="mb-3 flex flex-wrap gap-2">
               <CreateSprintButton projectId={projectId} />
-              <AiBacklogButton projectId={projectId} />
-            </div>
-          ) : null}
-
-          {/* Leader-only toolbar */}
-          {isLeader && !real ? (
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-100 bg-indigo-50/50 px-4 py-2.5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-indigo-700">
-                <Sparkles className="size-4" aria-hidden />
-                Trợ lý AI Scrum Copilot
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {aiAction("AI ước lượng Story Point", Calculator)}
-                {aiAction("AI đề xuất phân bổ Sprint", Zap)}
-              </div>
             </div>
           ) : null}
 

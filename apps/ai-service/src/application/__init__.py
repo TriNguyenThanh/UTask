@@ -1,3 +1,1 @@
-from .service import AiApplicationService
-
-__all__ = ["AiApplicationService"]
+"""Ứng dụng hội thoại và đề xuất kế hoạch."""

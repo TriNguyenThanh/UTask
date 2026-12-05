@@ -6,74 +6,21 @@ from conftest import identity_transport
 from dotenv import dotenv_values
 from pydantic import ValidationError
 
-from config import WORK_CONTEXT_PAIRS, Settings
-from infrastructure.context_fixtures import FixtureContextAdapter
+from config import Settings
+from infrastructure.chat_context_fixtures import MockChatContextAdapter
 from scripts.setup_mock import main, prepare_mock_environment
 
 
 @pytest.mark.parametrize("environment", ["development", "test"])
 def test_mock_mode_is_allowed_only_in_local_environments(environment):
     settings = Settings(environment=environment, mock_test=True)
-    assert isinstance(FixtureContextAdapter(settings), FixtureContextAdapter)
-    assert set(settings.authorization_urls) == {"project", "task", "sprint"}
-    assert set(settings.context_urls) == WORK_CONTEXT_PAIRS
-
-
-@pytest.mark.parametrize("environment", ["development", "staging", "production"])
-def test_default_work_routes_are_ready_without_url_environment(environment):
-    settings = Settings(environment=environment, identity_service_key="test-identity-key")
-    assert settings.identity_base_url == "http://identity-service:8000"
-    prefix = "http://work-service:8000/api/v1/internal/ai/targets/"
-    for target, template in settings.authorization_urls.items():
-        assert template.format(target_type=target, target_id="target-id") == (
-            f"{prefix}{target}/target-id/authorize"
-        )
-    for pair, template in settings.context_urls.items():
-        target, domain = pair.split(":")
-        assert template.format(target_type=target, target_id="target-id") == (
-            f"{prefix}{target}/target-id/contexts/{domain}"
-        )
-    settings.context_urls.clear()
-    assert set(Settings().context_urls) == WORK_CONTEXT_PAIRS
-
-
-@pytest.mark.parametrize("key", ["authorization_urls", "context_urls"])
-@pytest.mark.parametrize(
-    "value",
-    [
-        "invalid-json",
-        {"project": "http://user:password@work/context"},
-    ],
-)
-def test_internal_url_configuration_rejects_invalid_map_or_unsafe_url(key, value):
-    with pytest.raises(ValidationError):
-        Settings(**{key: value})
+    assert isinstance(MockChatContextAdapter(settings), MockChatContextAdapter)
 
 
 @pytest.mark.parametrize("environment", ["staging", "production", "invalid"])
 def test_mock_mode_rejects_non_local_environments(environment):
     with pytest.raises(ValidationError):
         Settings(environment=environment, mock_test=True)
-
-
-def test_mock_false_keeps_real_urls_and_rejects_fixture_adapter():
-    from config import WORK_CONTEXT_PAIRS
-
-    settings = Settings(
-        environment="production",
-        mock_test=False,
-        jwt_issuer="https://identity.utask.internal",
-        jwt_audience="utask-platform",
-        identity_service_key="test-identity-key",
-        context_urls={key: "http://work/context/{target_id}" for key in WORK_CONTEXT_PAIRS},
-        authorization_urls={
-            key: "http://work/authorize/{target_id}" for key in ("project", "task", "sprint")
-        },
-        work_service_key="test-work-key",
-    )
-    assert settings.context_urls["task:task"] == "http://work/context/{target_id}"
-    with pytest.raises(ValueError):
-        FixtureContextAdapter(settings)
 
 
 def test_environment_flags_and_secret_error_redaction(tmp_path, monkeypatch):
@@ -187,8 +134,6 @@ def test_setup_cli_uses_repo_root_and_protects_existing_keys(tmp_path, monkeypat
         {"jwt_audience": " "},
         {"identity_service_key": None},
         {"identity_service_key": " "},
-        {"authorization_urls": {}},
-        {"context_urls": {}},
     ],
 )
 def test_deployed_environments_reject_missing_auth_configuration(environment, overrides):
@@ -200,11 +145,30 @@ def test_deployed_environments_reject_missing_auth_configuration(environment, ov
 def test_deployed_environments_accept_complete_auth_configuration(environment, monkeypatch):
     monkeypatch.delenv("AI_CREDENTIAL_KEY", raising=False)
     settings = Settings(
-        environment=environment, identity_service_key="test-key", work_service_key=None
+        environment=environment,
+        identity_service_key="test-key",
+        work_service_key="valid-work-service-key-for-production-test",
     )
     assert "credential_key" not in type(settings).model_fields
     assert settings.environment == environment
     assert settings.jwt_issuer == "https://identity.utask.internal"
     assert settings.jwt_audience == "utask-platform"
     assert settings.identity_base_url == "http://identity-service:8000"
-    assert not settings.work_service_auth_enabled
+    assert settings.work_service_key is not None
+
+
+@pytest.mark.parametrize("environment", ["development", "test", "staging", "production"])
+@pytest.mark.parametrize("key", [None, "", " ", "short", "é" * 32, "x" * 4097, " " + "x" * 32])
+def test_real_context_requires_valid_shared_key_in_every_environment(environment, key):
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            environment=environment,
+            identity_service_key="test-identity-key",
+            work_service_key=key,
+        )
+
+
+def test_mock_context_does_not_require_remote_credentials():
+    config = Settings(_env_file=None, environment="test", mock_test=True, work_service_key=None)
+    assert config.work_service_key is None

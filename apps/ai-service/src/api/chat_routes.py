@@ -1,7 +1,6 @@
 """API chat; trạng thái, hủy và xác minh kế hoạch tách khỏi xác nhận áp dụng."""
 
 import asyncio
-import hmac
 import json
 import logging
 from typing import Annotated
@@ -22,7 +21,7 @@ from models.chat_transport import (
 from models.logging_context import log_event
 from models.security import Principal
 
-from .dependencies import get_principal
+from .dependencies import get_principal, require_work_service_key
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +32,15 @@ router = APIRouter(
         for code in (401, 403, 404, 409, 422, 429, 500, 502, 503, 504)
     },
 )
-work_caller_key = APIKeyHeader(name="X-Service-Key", scheme_name="WorkCaller", auto_error=False)
+work_caller_key = APIKeyHeader(
+    name="X-Service-Key",
+    scheme_name="WorkCaller",
+    auto_error=False,
+    description=(
+        "Khóa dùng chung AI_WORK_SERVICE_KEY; verify yêu cầu thêm Bearer actor "
+        "và không thay xác nhận của người dùng."
+    ),
+)
 
 
 def get_chat(request: Request):
@@ -193,13 +200,7 @@ async def verify_chat_plan(
     principal: Annotated[Principal, Depends(get_principal)],
     service_key: Annotated[str | None, Security(work_caller_key)] = None,
 ):
-    expected = request.app.state.chat_verify_service_key
-    if (
-        not expected
-        or not service_key
-        or not hmac.compare_digest(expected.encode(), service_key.encode())
-    ):
-        raise ServiceError("TARGET_ACCESS_DENIED", "Bạn không có quyền xác minh kế hoạch này.", 403)
+    require_work_service_key(request, service_key)
     plan = await service.plans.verify(plan_id, payload.version, payload.digest, principal)
     return JSONResponse(
         content=plan.public().model_dump(mode="json", exclude_unset=True),

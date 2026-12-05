@@ -111,44 +111,21 @@ Các profile AI/Integration không cần cho lệnh khởi động Identity–Cl
 
 ## Chạy riêng pipeline AI từ root
 
-Điền `AI_DB_NAME`, `AI_DATABASE_URL`, `AI_BROKER_URL`, key AI→Identity/Work và cấu hình LLM trong
-`.env` theo [hướng dẫn kết nối AI với các service](../../ai-service/service-integration.md).
-Hai URL kết nối là bắt buộc; Compose không tự chọn theo stack. Mẫu root dùng
-database AI trên `postgres:5432` và broker `redis://redis:6379/1`.
-Tên database trong URL phải khớp `AI_DB_NAME`. Local đặt rõ
-`AI_ENVIRONMENT=development`; chỉ bật `MOCK_TEST=true` khi dùng dữ liệu mẫu.
-URL map Work mặc định nằm trong `config.py`; chỉ override nếu địa chỉ Work khác.
-Password DB phải dùng được
-trong URL; nếu có ký tự đặc biệt, đặt `AI_DATABASE_URL` với password đã percent-encode.
-Từ repository root:
+AI hiện chỉ chạy API chat và PostgreSQL; không còn worker/dispatcher/broker
+AI. Điền `AI_DB_NAME`, `AI_DATABASE_URL`, key AI→Identity/Work và cấu hình LLM
+trong `.env` theo [kết nối AI](../../ai-service/service-integration.md).
+Root dùng `postgres:5432` và database khớp `AI_DB_NAME`; password có ký tự đặc
+biệt phải percent-encode trong URL. Local đặt `AI_ENVIRONMENT=development`;
+chỉ bật `MOCK_TEST=true` khi dùng fixture. URL nội bộ nằm trong `config.py`.
 
 ```sh
-docker compose up --build -d --wait --wait-timeout 120 ai-service ai-worker ai-dispatcher
+docker compose up --build -d --wait --wait-timeout 120 ai-service
 docker compose exec ai-service python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8000/healthz').status)"
-docker compose logs --tail 100 ai-service ai-worker ai-dispatcher
+docker compose logs --tail 100 ai-service
 ```
 
-Compose dùng container `postgres` chung và Redis. Entry point (script chạy trước
-lệnh chính của container) của API chạy Alembic trước Uvicorn; migration phải
-thành công thì API mới khởi động. Worker và dispatcher đợi API healthy, không
-chạy migration. Không có container `ai-migrate`. Các process AI dùng chung image;
-worker local dùng concurrency 2. API vẫn mang tên `ai-service` để Nginx định tuyến.
-Lệnh chạy riêng trên chưa khởi động Nginx và không publish cổng API; kiểm tra
-bằng `exec` như trên. Muốn truy cập API từ host, bật cấu hình Compose standalone
-của AI Service trong `apps/ai-service/compose.yaml`.
-
-AI dùng database riêng `AI_DB_NAME` (mặc định `ai_context_db`) trên container
-PostgreSQL 16 chung, dùng `POSTGRES_USER`/`POSTGRES_PASSWORD` hiện có. Script
-khởi tạo bổ sung database này nếu chưa có, không thay đổi dữ liệu các database
-khác. Broker dùng Redis chung tại DB1, request/result nằm trong database AI.
-Redis DB1 là phân vùng logic, không phải ranh giới phân quyền. API, worker và
-dispatcher dùng cùng cấu hình/credential. Không chờ Work/Integration ở mức
-Compose; khi tắt mock, REST adapter vẫn từ chối nếu domain thiếu cấu hình hoặc lỗi.
-
-Compose root và Compose riêng AI có network/volume khác nhau. Không có chuyển
-dữ liệu tự động giữa chúng; chọn môi trường cần dùng và giữ nguyên volume cũ.
-Root dùng `/healthz` cho API và Celery ping cho worker. Dispatcher hiện chỉ có
-restart policy, chưa có healthcheck; `--wait` chưa xác minh job hoàn tất hoặc LLM thật.
+Health chỉ xác nhận process; kiểm tra REST Identity/Work và LLM thật riêng.
+Các lệnh trên là hướng dẫn, không phải bằng chứng đã recreate môi trường.
 
 Không commit `.env`. Mỗi service giữ quyền sở hữu database riêng, kể cả khi
 cùng dùng một PostgreSQL server. Nếu đổi tên database sau khi volume đã được

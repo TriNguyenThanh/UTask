@@ -1,7 +1,6 @@
 """Fixture xác định; integration chỉ dùng database test riêng."""
 
 import os
-from datetime import UTC, datetime
 from uuid import uuid4
 
 import httpx
@@ -14,10 +13,8 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
+from infrastructure.chat_plans import PostgresChatPlanRepository
 from infrastructure.db.tables import Base
-from infrastructure.repositories import PostgresRequestRepository
-from models import BacklogGenerationRequest, BacklogInput
-from models.context import ContextDocument
 from models.security import Principal
 
 
@@ -27,6 +24,7 @@ def pytest_configure(config):
     # Module main được import trong collection, trước autouse fixtures.
     # Không đọc cấu hình/secret máy phát triển ngay cả ở thời điểm đó.
     Settings.model_config["env_file"] = ()
+    os.environ["AI_WORK_SERVICE_KEY"] = "test-work-key-for-isolated-unit-tests"
     get_settings.cache_clear()
 
 
@@ -36,16 +34,10 @@ def isolate_local_configuration(monkeypatch):
 
     # Test không tự nạp credential/config developer; test dotenv dùng _env_file riêng.
     monkeypatch.setitem(Settings.model_config, "env_file", ())
+    monkeypatch.setenv("AI_WORK_SERVICE_KEY", "test-work-key-for-isolated-unit-tests")
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
-
-
-@pytest.fixture
-def payload():
-    return BacklogGenerationRequest(
-        intent="backlog_generation", input=BacklogInput(description="Audit")
-    )
 
 
 @pytest.fixture
@@ -66,16 +58,11 @@ def repository():
         connection.execute(text(f'CREATE SCHEMA "{schema}"'))
     scoped = engine.execution_options(schema_translate_map={None: schema})
     Base.metadata.create_all(scoped)
-    repo = PostgresRequestRepository(sessionmaker(scoped, expire_on_commit=False))
+    repo = PostgresChatPlanRepository(sessionmaker(scoped, expire_on_commit=False))
     yield repo
     with engine.begin() as connection:
         connection.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
     engine.dispose()
-
-
-class AllowAuthorizer:
-    async def authorize(self, principal, request):
-        pass
 
 
 class FakeAuthenticator:
@@ -85,16 +72,6 @@ class FakeAuthenticator:
         if bearer not in {"owner", "other", "test-bearer"}:
             raise failure("AUTHENTICATION_REQUIRED", 401)
         return Principal("owner" if bearer == "test-bearer" else bearer, bearer)
-
-
-class FakeGateway:
-    async def fetch(self, domain, principal, request):
-        return ContextDocument(
-            domain=domain,
-            as_of=datetime.now(UTC),
-            status="available",
-            data={"id": str(request.target.id)},
-        )
 
 
 class ScriptedModel(BaseLlm):

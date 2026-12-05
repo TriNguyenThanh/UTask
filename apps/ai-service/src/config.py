@@ -16,27 +16,6 @@ MOCK_DATA_DIR = ROOT_DIR / "mock-data"
 
 WORK_TARGET_URL = "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}"
 
-DEFAULT_AUTHORIZATION_URLS: dict[str, str] = {
-    "project": f"{WORK_TARGET_URL}/authorize",
-    "task": f"{WORK_TARGET_URL}/authorize",
-    "sprint": f"{WORK_TARGET_URL}/authorize",
-}
-
-DEFAULT_CONTEXT_URLS: dict[str, str] = {
-    "project:project": f"{WORK_TARGET_URL}/contexts/project",
-    "project:team": f"{WORK_TARGET_URL}/contexts/team",
-    "project:progress": f"{WORK_TARGET_URL}/contexts/progress",
-    "task:project": f"{WORK_TARGET_URL}/contexts/project",
-    "task:task": f"{WORK_TARGET_URL}/contexts/task",
-    "task:team": f"{WORK_TARGET_URL}/contexts/team",
-    "task:progress": f"{WORK_TARGET_URL}/contexts/progress",
-    "sprint:project": f"{WORK_TARGET_URL}/contexts/project",
-    "sprint:team": f"{WORK_TARGET_URL}/contexts/team",
-    "sprint:progress": f"{WORK_TARGET_URL}/contexts/progress",
-}
-
-WORK_CONTEXT_PAIRS = frozenset(DEFAULT_CONTEXT_URLS)
-
 
 def _has_text(value: str | SecretStr | None) -> bool:
     text = value.get_secret_value() if isinstance(value, SecretStr) else value
@@ -86,16 +65,13 @@ class Settings(BaseSettings):
     # Môi trường và cờ triển khai: cấu hình qua env Compose theo từng môi trường chạy.
     environment: Literal["development", "test", "staging", "production"] = "development"
     mock_test: bool = Field(default=False, validation_alias="MOCK_TEST")
-    work_service_auth_enabled: bool = False
     github_context_enabled: bool = False
-    chat_enabled: bool = False
     log_level: Annotated[
         Literal["DEBUG", "INFO", "WARNING", "ERROR"], BeforeValidator(_normalize_log_level)
     ] = "INFO"
 
     # Kết nối hạ tầng và nhà cung cấp LLM: chỉ cấp giá trị thực qua env.
     database_url: str = "postgresql+psycopg://localhost/ai_context_db"
-    broker_url: str = "redis://localhost:6379/0"
     model: str | None = Field(default=None, min_length=1, pattern=r"^\S+$")
     llm_api_base: str | None = None
     llm_api_key: SecretStr | None = None
@@ -111,13 +87,9 @@ class Settings(BaseSettings):
     )
     identity_service_key: SecretStr | None = None
     work_service_key: SecretStr | None = None
-    integration_service_key: SecretStr | None = None
-    chat_verify_service_key: SecretStr | None = None
 
     # Đường dẫn nội bộ và dữ liệu mẫu theo bố cục Docker/repo (không mapping trong Compose env).
     identity_base_url: str = "http://identity-service:8000"
-    authorization_urls: dict[str, str] = DEFAULT_AUTHORIZATION_URLS
-    context_urls: dict[str, str] = DEFAULT_CONTEXT_URLS
     mock_data_dir: Path | None = MOCK_DATA_DIR
 
     # Định danh và chuẩn giao thức cố định.
@@ -126,9 +98,7 @@ class Settings(BaseSettings):
     jwt_algorithm: Literal["RS256"] = "RS256"
 
     # Ngân sách workflow và giới hạn tiếp nhận yêu cầu.
-    sync_timeout_seconds: float = Field(default=10, gt=0, le=10)
     workflow_timeout_seconds: float = Field(default=300, gt=0, le=300)
-    poll_interval_seconds: float = Field(default=0.1, gt=0)
     requests_per_minute: int = Field(default=5, ge=1)
     max_active_requests_per_user: int = Field(default=2, ge=1)
     max_model_calls: int = Field(default=4, ge=1)
@@ -140,17 +110,6 @@ class Settings(BaseSettings):
     http_timeout_seconds: float = Field(default=3, gt=0, le=10)
     max_context_bytes: int = Field(default=65_536, ge=1024, le=65_536)
     context_max_age_seconds: int = Field(default=300, ge=1)
-
-    # Giao job, tiếp nhận kết quả và dọn dữ liệu hết hạn.
-    completion_reconcile_seconds: float = Field(default=5, gt=0)
-    queue_timeout_seconds: float = Field(default=300, gt=0)
-    max_dispatch_attempts: int = Field(default=8, ge=1)
-    dispatch_lease_seconds: float = Field(default=10, gt=0)
-    dispatch_interval_seconds: float = Field(default=1, gt=0)
-    redelivery_seconds: float = Field(default=15, gt=0)
-    terminal_retention_days: int = Field(default=30, gt=0)
-    retention_batch_size: int = Field(default=500, gt=0, le=500)
-    retention_interval_seconds: float = Field(default=3600, gt=0)
 
     # Thời hạn dữ liệu chat và giới hạn lịch sử/xác minh kế hoạch.
     chat_input_ttl_seconds: int = Field(default=300, ge=1, le=300)
@@ -166,11 +125,15 @@ class Settings(BaseSettings):
             raise ValueError("identity_base_url trong config không hợp lệ")
         if self.mock_test and self.environment not in {"development", "test"}:
             raise ValueError("MOCK_TEST chỉ được bật trong development/test")
-        if self.chat_enabled and not self.mock_test:
-            raise ValueError("Chat hiện yêu cầu MOCK_TEST trong development/test")
-        templates = [*self.authorization_urls.values(), *self.context_urls.values()]
-        if any(not valid_internal_url(template) for template in templates):
-            raise ValueError("URL nội bộ hoặc placeholder không hợp lệ")
+        if not self.mock_test:
+            key = self.work_service_key.get_secret_value() if self.work_service_key else ""
+            if not (
+                key.isascii()
+                and key.isprintable()
+                and key.strip() == key
+                and 32 <= len(key) <= 4096
+            ):
+                raise ValueError("Dữ liệu thật yêu cầu AI_WORK_SERVICE_KEY hợp lệ")
         if self.environment in {"staging", "production"}:
             if not _has_text(self.jwt_issuer):
                 raise ValueError("AI_JWT_ISSUER là bắt buộc")
@@ -178,17 +141,6 @@ class Settings(BaseSettings):
                 raise ValueError("AI_JWT_AUDIENCE là bắt buộc")
             if not _has_text(self.identity_service_key):
                 raise ValueError("AI_IDENTITY_SERVICE_KEY là bắt buộc")
-            if self.work_service_auth_enabled and not _has_text(self.work_service_key):
-                raise ValueError("AI_WORK_SERVICE_KEY là bắt buộc")
-            if not DEFAULT_AUTHORIZATION_URLS.keys() <= self.authorization_urls.keys():
-                raise ValueError("Thiếu URL authorize cho project/task/sprint")
-            if not WORK_CONTEXT_PAIRS <= self.context_urls.keys():
-                raise ValueError("Thiếu URL context Work theo target/domain")
-            if self.github_context_enabled and (
-                not _has_text(self.context_urls.get("project:github_activity"))
-                or not _has_text(self.integration_service_key)
-            ):
-                raise ValueError("GitHub context cần URL Integration và AI_INTEGRATION_SERVICE_KEY")
         return self
 
 

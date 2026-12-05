@@ -21,6 +21,11 @@
 
 ---
 
+> **Cập nhật AI 05/12/2026:** pipeline request/proposal, Core apply, Web dialog/caller
+> cũ đã gỡ. Các biên bản AI bên dưới chỉ là lịch sử. Hiện có
+> [contract chat](../../contracts/api/ai-chat-v1.yaml); Web chatbox và Work apply
+> kế hoạch chat chưa triển khai. Không dùng cấu hình/đường dẫn AI cũ để tích hợp.
+
 ## 1. Việc Team Web có thể triển khai NGAY trên Backend hiện có (Đợt 0)
 
 Toàn bộ các mục dưới đây **đã có API ở Backend** hoặc là **lỗi/đường vòng thuần phía Web** — team Web không cần chờ Backend viết thêm API mới.
@@ -35,7 +40,7 @@ Toàn bộ các mục dưới đây **đã có API ở Backend** hoặc là **l�
 | **W4** | `apps/web/src/features/auth/components/LoginForm.tsx:75-95` có nút `<DisabledAction>` "Đăng nhập bằng GitHub". | Theo **DG1 / ADR-004** (sau khi xác nhận): **gỡ nút "Đăng nhập bằng GitHub"** trên màn hình đăng nhập; chỉ giữ Google SSO (khi bật `IDENTITY_GOOGLE_ENABLED=true`) và hướng dẫn người dùng liên kết GitHub sau đăng nhập tại `/settings/integrations`. | Identity không có GitHub SSO login (chỉ có Google login tại `POST /api/auth/oauth/google/start` & `POST /api/auth/oauth/google`) |
 | **W5** | Chip lọc `"Có Pull Request"` vẫn hiển thị trên Board/Backlog thật (`ProjectBoardRoute.tsx:51`, `ProjectBacklogRoute.tsx:417`) dù `hasPullRequest` luôn là `false` → bấm vào ra 0 task. | Ẩn hoặc vô hiệu chip lọc `"Có Pull Request"` khi chưa tích hợp dữ liệu GitHub thật (bật lại sau khi nhận bàn giao Đợt 5). | — |
 | **W6** | Sinh viên chưa có màn hình xem/trả lời phản hồi cấp dự án của giảng viên (`listProjectComments` chỉ gắn ở `RealTeamDetail.tsx` của giảng viên). | Hiển thị khối **"Phản hồi dự án / Nhận xét giảng viên"** cho sinh viên trên `/projects/:id/info` gọi `GET /api/work/projects/{id}/comments/` và `POST /api/work/comments/` (`project_id`). | `GET /api/work/projects/{id}/comments/`, `POST /api/work/comments/` (đã có sẵn) |
-| **W7** | Nút AI (`ProjectBacklogRoute.tsx:708-713`, `IssuePanelHost.tsx:105-114`) chỉ kiểm `isRealService("work")`, bỏ qua `isRealService("ai")`. | Kiểm tra thêm `isRealService("ai") || mocksEnabled` để tránh bấm nút bắn request thật sang `/api/ai/v1/requests` khi môi trường tắt cả mock lẫn `ai`. | — |
+| **W7** | Nút/dialog AI cũ đã gỡ. | Nối chat theo contract hiện hành sau khi Work apply plan được chốt. | Chưa triển khai chat Web. |
 | **W8** | `RequireProjectManagePermission.tsx:15-17` đang bỏ qua kiểm tra vai trò Leader ở chế độ Work thật. | Khi mở trang `/projects/:id/settings` thật, bắt buộc bật lại kiểm tra `shell.myRole === "LEADER"`. | — |
 | **W9** | 3 câu thông báo demo lỗi thời vẫn hiện ở chế độ thật (`TeacherCourseTeamsRoute.tsx:287-290`, `TeacherCourseOverviewRoute.tsx:131-133`, `WorkModuleNotIntegrated.tsx:21`) và JSDoc cũ ở `IssueEditForm.tsx:23`. | Cập nhật lại copy/chú thích cho đúng năng lực hiện đã nối (điều chỉnh nhóm thật, Board/Backlog thật). | — |
 
@@ -46,7 +51,7 @@ Toàn bộ các mục dưới đây **đã có API ở Backend** hoặc là **l�
 | **Work** | `POST /api/work/projects/{id}/states/`<br>`PATCH /api/work/projects/{id}/states/{sid}/`<br>`DELETE /api/work/projects/{id}/states/{sid}/?target_state_id=...` | Quản lý cột trạng thái Kanban (tạo, đổi tên/màu/thứ tự, xóa cột kèm di chuyển task sang cột đích). | Chỉ Leader, dự án chưa lưu trữ. |
 | **Work** | `GET/POST /api/work/projects/{id}/attachments/`<br>`POST .../presigned-url/`, `GET .../{aid}/download/`, `DELETE .../{aid}/` | Khối tài liệu đính kèm cấp Project tại `/projects/:id/info` (tái dùng flow upload R2 đã làm cho Task). | **Chờ xác nhận CORS R2 (`B30`)** trước khi bật trên trình duyệt production. |
 | **Work** | `GET/POST/DELETE /api/work/projects/{id}/github/repository/`<br>`GET/POST/DELETE /api/work/tasks/{id}/github-links/` + `POST .../confirm/`<br>`PATCH /api/work/projects/{id}/members/{uid}/github/` + `POST .../request-verification/` | Kết nối/ngắt repo (lấy danh sách repo từ Integration `GET /api/integrations/api/v1/github/installations/{id}/repositories` để khỏi nhập tay `github_repo_id`), gắn/gỡ/xác nhận PR/commit/branch trên `IssuePanel`, hiển thị và khai báo `github_username` trong bảng thành viên. | Yêu cầu bật cờ `WORK_GITHUB_CONNECTION_ENABLED=true`, `RemoteIntegration`, và Integration flags; `PENDING` ứng viên tự động & tab Code activity có đầy đủ sau **Đợt 5**. |
-| **AI** | `POST /api/ai/v1/requests` (`intent: "risk_analysis"`, `target: project\|sprint`) + `GET /api/ai/v1/requests/{id}` | Nút **"AI phân tích rủi ro"** (chỉ đọc, hiển thị mức rủi ro, bằng chứng và `limitations`). DTO đã có sẵn ở `lib/api/ai/dto.ts:62-78`. | Cổng hóa theo `isRealService("ai")`; phụ thuộc xử lý JWT staging `B32`. |
+| **AI** | [AI Chat](../../contracts/api/ai-chat-v1.yaml) | Chatbox Web chưa triển khai. | Cần nghiệm thu context/quyền/LLM thật và Work apply plan. |
 | **Classroom** | `PATCH /api/classroom/courses/{id}/`<br>`POST /api/classroom/courses/{id}/archive/` | Sửa và lưu trữ môn học. *(Lưu ý: `PATCH` hiện bắt gửi đủ `code` và `name` cho tới khi Đợt 1 sửa `partial=True`.)* | Teacher chỉ sửa/lưu trữ môn mình tạo; Admin mọi môn. |
 | **Classroom** | `PATCH /api/classroom/groups/{id}/` | Đổi tên nhóm (wrapper `patchGroup` đã viết sẵn ở `apps/web/src/lib/api/classroom/endpoints.ts:126`). *(Lưu ý: tính năng lưu trữ nhóm nên đợi **Đợt 2** để tự động giải phóng thành viên.)* | Leader, Giảng viên phụ trách hoặc Admin; cần `version`. |
 | **Classroom** | `POST /api/classroom/classes/{id}/teachers/assign/` | Thêm nút **Gỡ đồng giảng viên** (`status: "LEFT"`) và **Chuyển Giảng viên chính** (`role: "PRIMARY"`) trong `ClassTeachersCard.tsx` (`assignTeacher` & `useAssignTeacher` đã nhận đủ tham số). | Giảng viên phụ trách hoặc Admin; không gỡ giảng viên cuối cùng. |
@@ -112,8 +117,10 @@ Toàn bộ các mục dưới đây **đã có API ở Backend** hoặc là **l�
   - *Việc của Web:* Nối `GET/PUT /groups/{id}/topic/`, `POST .../submit/`, `POST .../review/` để bỏ ẩn `TopicSection` (`CourseTeamRoute.tsx:669-670`) và thêm màn duyệt đề tài cho giảng viên.
 
 ### Đợt 5 — AI `bulk-apply-ai` & Tab Code (GitHub Activity) *(Work Service đã triển khai local; chờ Team AI & Team Integration hoàn tất provider — xem Biên bản Đợt 5 ở Mục 4)*
-- **AI Proposal `bulk-apply-ai` (`B31`, `B32`):**
-  - *Việc của Web:* Thay `applySequentially()` trong `apps/web/src/lib/api/ai/applyProposal.ts` bằng lệnh nguyên tử `POST /api/work/projects/{id}/tasks/bulk-apply-ai/` (backlog) và `POST /api/work/tasks/{id}/subtasks/bulk-apply-ai/` (subtasks), gửi kèm `proposal_id`, `local_id`, `ai_revision` và quan hệ `BLOCKS` giữa các `local_id`. Bật `ai` trong `VITE_REAL_SERVICES` khi `B32` trên staging xong.
+- **AI chat:** hạng mục proposal/apply cũ đã gỡ. Theo
+  [kế hoạch Web chat](ai-chatbot-plan.md), chốt Work apply plan trước khi nối
+  thao tác duyệt ghi; không sử dụng lại client apply tuần tự đã xóa.
+
 - **Tab `/projects/:id/code` & Liên kết GitHub:**
   - *Việc của Web:*
     - Bật tab `code` trong `RealProjectLayout.tsx:72-76`, thay `<WorkModuleNotIntegrated module="code" />` trong `ProjectCodeRoute.tsx:902-905` bằng màn thật gọi `GET /api/work/projects/{id}/github/activity/`.
@@ -391,7 +398,7 @@ Toàn bộ các mục dưới đây **đã có API ở Backend** hoặc là **l�
 - **Yêu cầu thay đổi phía Team Web:**
   - **Chuẩn bị ngay theo OpenAPI Work:** Xây dựng client + UI cho `GET /api/work/projects/{id}/github/activity/` (Tab `/projects/:id/code` xử lý đủ 6 trạng thái `DISCONNECTED/PENDING/CONNECTED/PARTIAL/STALE/REAUTH_REQUIRED`) và chuẩn bị thay `applySequentially()` sang `bulk-apply-ai` (gửi `local_id`, `ai_revision`, `context_version`).
   - **Điều kiện bật chạy thật (`VITE_REAL_SERVICES`):** Chỉ bật cờ chạy thật cho luồng `bulk-apply-ai` và Tab Code sau khi **Team AI** hoàn tất `verify-proposal` + `B32` và **Team Integration** hoàn tất internal `/github/activity` + 2 Kafka events (`account.changed`, `reference.detected`).
-  - **Biến môi trường mới phía Work (`.env.example` → `infra/env/work-service.env`, mặc định an toàn):** `WORK_AI_ADAPTER=infrastructure.ai.UnavailableProposals` (chuyển sang `infrastructure.ai.RemoteProposals` khi Team AI sẵn sàng), `WORK_AI_BASE_URL=http://ai-service:8000`, `WORK_AI_SERVICE_KEY` (>= 32 ký tự ASCII khớp `AI_INBOUND_SERVICE_KEYS["work"]`), `WORK_GITHUB_ACTIVITY_CACHE_TTL_SECONDS=45` (và `WORK_INTEGRATION_ADAPTER=infrastructure.integration.RemoteIntegration` khi Team Integration sẵn sàng). Nhớ recreate container Work để nạp biến môi trường mới.
+  - **Cập nhật cấu hình AI 05/12/2026:** chỉ dùng `AI_WORK_SERVICE_KEY` chung AI/Core; adapter/base URL verify-proposal cũ đã gỡ. Cấu hình GitHub giữ độc lập. Recreate container khi đổi env.
 
 #### Biên bản Đợt 6 — Hoàn thiện Identity (Quản trị `SYSTEM_ADMIN`, Avatar, `POST /password-set`, Tự phục vụ 6.2.4 & Chính sách Kích hoạt DG8)
 - **Ngày bàn giao:** 2026-11-24 | **Nhánh / Commit:** `feat/backend-api-gap-waves` (`cafeea5`, `f83f7ed`)

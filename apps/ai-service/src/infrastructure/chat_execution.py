@@ -16,7 +16,9 @@ class ChatRequestExecutor:
             principal,
             payload.project_id,
             self.runtime.settings.max_context_tool_calls,
-            github_enabled=self.runtime.settings.github_context_enabled,
+            github_enabled=(
+                self.runtime.settings.github_context_enabled and self.runtime.settings.mock_test
+            ),
         )
         if payload.initial_target:
             fetch_target = (

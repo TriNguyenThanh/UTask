@@ -89,7 +89,6 @@ async def test_auth_without_configuration_fails_closed(keypair):
         {"jwt_algorithm": "ES256"},
         {"identity_base_url": "https://identity/{target_id}"},
         {"identity_base_url": "file:///etc/passwd"},
-        {"sync_timeout_seconds": 11},
         {"workflow_timeout_seconds": 0},
         {"workflow_timeout_seconds": 301},
     ],

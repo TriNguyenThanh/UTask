@@ -63,5 +63,5 @@ Work sở hữu các bảng dự án và thực thi công việc trong `core_db`
 
 ## 5. Cấu hình & Kiểm thử
 
-- **Adapter tích hợp ngoài:** `WORK_AI_ADAPTER` (mặc định `infrastructure.ai.UnavailableProposals`, bật thật bằng `RemoteProposals`) và `WORK_INTEGRATION_ADAPTER` (mặc định `infrastructure.integration.UnavailableIntegration`, bật thật bằng `RemoteIntegration` cùng `WORK_GITHUB_CONNECTION_ENABLED=true`). Xem danh mục biến đầy đủ tại [Vận hành Core Service](../operations.md).
+- **Adapter tích hợp ngoài:** `WORK_INTEGRATION_ADAPTER` (mặc định `infrastructure.integration.UnavailableIntegration`, bật thật bằng `RemoteIntegration` cùng `WORK_GITHUB_CONNECTION_ENABLED=true`). Xem danh mục biến đầy đủ tại [Vận hành Core Service](../operations.md).
 - **Kiểm thử tích hợp & hợp đồng:** [`apps/core-service/tests/integration/work/test_work_flows.py`](../../../apps/core-service/tests/integration/work/test_work_flows.py), [`apps/core-service/tests/integration/cross_domain/test_end_to_end_core_flows.py`](../../../apps/core-service/tests/integration/cross_domain/test_end_to_end_core_flows.py) và [`apps/core-service/tests/contract/test_external_team_contracts.py`](../../../apps/core-service/tests/contract/test_external_team_contracts.py).

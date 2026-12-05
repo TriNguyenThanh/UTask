@@ -189,7 +189,7 @@ backend chưa khả dụng trả HTTP 503. Route Identity nội bộ vẫn bị 
 `project_directory: .`) trỏ tới 5 tệp trong `infra/compose/staging/{infra,core,integration,notification,ai}.yml`
 (kèm `logging` rotation `json-file` 10 MB × 3 tệp và `deploy.resources.limits.memory`),
 chỉ dùng image đã phát hành và chỉ publish Nginx. Với staging 1 VPS đơn node, các worker
-(`core-worker`, `integration-worker`, `notification-worker`, `ai-worker`) nhúng Celery Beat
+(`core-worker`, `integration-worker`, `notification-worker`) nhúng Celery Beat
 (`worker -B`) và bỏ 2 container `*-migrate` dư thừa do `scripts/deploy_staging.sh` đã chạy
 `manage.py migrate --noinput` + `migrate --check` tường minh trước/sau rollout (giảm từ 20 xuống
 15 dịch vụ có thể chạy, 0 container migrate tồn dư; production đa replica bắt buộc tách Beat
@@ -529,62 +529,26 @@ Redis/Kafka bên ngoài và secrets của nền tảng production. Compose local
 
 ## Pipeline AI trong CI/CD
 
-**Một phần (cấu hình CI và deterministic evaluation có trong repository; staging thực tế chưa xác minh):** CI build/publish một image
-`ai-service`; staging dùng cùng tag SHA cho `ai-service`, `ai-worker`,
-`ai-dispatcher`. Ba process cùng profile
-`ai-service`. Nhận diện app dựa trên thư mục source; các process phụ không tạo
-thêm entry build. `ai-service` là app nội bộ, khai báo
-`x-deploy.gateway_health_path: null`; `ai-worker` và `ai-dispatcher`
-dùng chung image AI. PostgreSQL dùng container `postgres` chung.
-API không chờ Work/Integration
-tại Compose; REST adapter vẫn kiểm tra quyền/context và từ chối khi domain chưa sẵn sàng.
+**Đã triển khai trong cấu hình; staging thực tế chưa xác minh.** CI build và
+publish image `ai-service`; staging chạy một process API AI trong profile
+`ai-service`, không còn AI worker/dispatcher/Beat hoặc Redis dependency.
+`x-deploy.gateway_health_path: null` giữ AI là app không có probe gateway
+riêng. Healthcheck không nghiệm thu quyền/context hoặc LLM.
 
-AI dùng database riêng `AI_DB_NAME` (mặc định `ai_context_db`) trên cùng container
-PostgreSQL 16 và volume `postgres_data` với các service khác, không đọc database
-nghiệp vụ của service khác. Sau khi hạ tầng healthy và trước Alembic, deploy
-có AI chạy lại script khởi tạo database hiện có để tạo database còn thiếu,
-kể cả volume PostgreSQL đã tồn tại. Lỗi chuẩn bị database làm deploy dừng trước
-migration và cập nhật app. Broker dùng Redis chung DB1. Deploy chạy migration bằng
-`compose run --rm --no-deps ai-service /app/.venv/bin/alembic upgrade head`
-trước khi cập nhật runtime, tương tự bước `manage.py migrate` của Django.
-Khi API khởi động, entrypoint chạy lại Alembic trước Uvicorn; schema đã ở head
-thì không có migration mới để áp dụng. Worker/dispatcher bỏ qua migration và
-đợi API healthy trong Compose. Migration lỗi ngăn API khởi động và chặn deploy.
-Không có service/container migration riêng trong cấu hình Compose.
-`x-ci.test_env` của AI cấp
-`TEST_DATABASE_NAME=ai_test`, `TEST_DATABASE_URL`, `TEST_REDIS_URL`; workflow
-Python tạo database test theo tên được validate rồi chạy pytest. Script nhận
-diện PostgreSQL theo image của dependency; cả CI và runtime root dùng PostgreSQL 16.
+AI dùng database riêng `AI_DB_NAME` trên PostgreSQL 16 chung. Deploy chuẩn
+bị database còn thiếu rồi chạy `alembic upgrade head` trước cập nhật API;
+entrypoint API cũng chạy Alembic trước Uvicorn. Migration lỗi chặn startup.
+Giữ lịch sử migration và dữ liệu đã có, không tự chuyển dữ liệu từ volume cũ.
+Không có service migration AI riêng. `x-ci.test_env` cấp
+`TEST_DATABASE_NAME=ai_test` và `TEST_DATABASE_URL`; workflow Python chuẩn bị
+database test rồi chạy pytest. CI không còn request evaluation của pipeline cũ.
 
-`depends_on: service_healthy` với API bảo vệ thứ tự worker khi chạy Compose
-thủ công. Migration chạy tới `head`; nếu không bật AI thì không chạy bước Alembic
-cho AI. Không có chuyển dữ liệu tự động từ container AI PostgreSQL cũ hoặc
-Compose AI standalone; volume cũ phải được giữ lại để backup/chuyển dữ liệu có chủ đích.
+Cấp database URL, JWT issuer/audience, khóa AI→Identity/Work và model/base
+URL/API key theo [biến môi trường](environment.md#cấu-hình-ai-trong-compose-root).
+Staging giữ `AI_ENVIRONMENT=staging`, `MOCK_TEST=false`. AI lấy JWKS từ URL
+Identity nội bộ trong `src/config.py`; không cấu hình PEM/JWKS URL riêng.
+REST Work luôn yêu cầu service key và Bearer actor; mock chỉ dùng development/test.
 
-Trên VPS, điền password DB, JWT issuer/audience, URL Identity và key
-AI→Identity/Work, model/base URL/API key
-trong `.env` server theo
-[biến môi trường](environment.md#cấu-hình-ai-trong-compose-root). Staging mặc
-định `AI_ENVIRONMENT=staging`, `MOCK_TEST=false`; không dùng mock development
-hoặc endpoint proxy local làm cấu hình staging mặc định.
-
-AI lấy JWKS từ `Settings.identity_base_url` trong
-[`apps/ai-service/src/config.py`](../../../apps/ai-service/src/config.py), ghép
-`/.well-known/jwks.json` như Work; `AI_IDENTITY_BASE_URL` không còn được ánh xạ vào container.
-Không cấu hình PEM hay URL JWKS riêng. Giá trị cấu hình staging thực tế
-**Chưa xác minh**.
-Khi kết nối Work thật, cấu hình `AI_WORK_SERVICE_AUTH_ENABLED=true` và key
-khớp `WORK_SERVICE_KEYS.ai`; Work provider yêu cầu cả Bearer actor và service
-key. Ranh giới giao tiếp giữa AI và các service nằm trong
-[tài liệu kết nối AI](../../ai-service/service-integration.md).
-Healthcheck chỉ chứng minh process healthy, không xác minh quyền/context hoặc
-LLM end-to-end.
-
-`--wait` kiểm tra health của API, Celery ping của worker và process liveness của
-dispatcher; kiểm tra liveness chưa chứng minh dispatcher đã phát job. Probe gateway
-cuối workflow kiểm tra các path health của service đang bật; AI nội bộ không có path
-gateway để probe. CI chạy deterministic evaluation bằng doubles/fake; live evaluation
-có thể chạy thủ công, không phải bước phát hành và không cần `EVAL_AI_*` trên
-VPS. CI không xác nhận LLM thật hoặc domain production. Triển
-khai trên GitHub/VPS **Chưa xác minh**; thay đổi này không bảo đảm zero downtime
-hoặc rollback database tự động.
+Kiểm thử tự động dùng doubles/fake không chứng minh mạng service hoặc LLM
+thật. Work apply chat plan, Web chatbox và nghiệm thu VPS còn phải thực hiện
+riêng. Không suy ra zero downtime hoặc rollback database tự động.

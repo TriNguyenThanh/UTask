@@ -19,15 +19,21 @@ from apps.tasks.models import Task, TaskAssignment, TaskRelation
 from common.errors import CoreAPIError
 
 CONTEXT_DOMAINS = {
-    "project": {"project", "team", "progress"},
+    "project": {
+        "project",
+        "tasks",
+        "task",
+        "team",
+        "progress",
+        "sprints",
+        "sprint",
+        "comments",
+        "permissions",
+    },
     "task": {"project", "task", "team", "progress"},
     "sprint": {"project", "team", "progress"},
 }
-INTENT_TARGETS = {
-    "backlog_generation": {"project"},
-    "task_decomposition": {"task"},
-    "risk_analysis": {"project", "sprint"},
-}
+INTENT_TARGETS = {"chat_context": {"project"}}
 
 
 def resolve_target(target_type, target_id, project_id=None):
@@ -196,15 +202,39 @@ def progress_context(tasks, observed_at):
     }
 
 
-def read_ai_context(actor, target_type, target_id, domain):
+def read_ai_context(actor, target_type, target_id, domain, params=None):
     if domain not in CONTEXT_DOMAINS[target_type]:
         raise CoreAPIError("VALIDATION_ERROR", "Loại dữ liệu không phù hợp với nội dung đã chọn.")
+    if target_type == "project" and domain == "progress" and params and "sprint_id" in params:
+        with readable_target(actor, target_type, target_id) as (project, _):
+            sprint = Sprint.objects.filter(
+                pk=params["sprint_id"], project=project, archived_at__isnull=True
+            ).first()
+            if sprint is None:
+                raise NotFound("Không tìm thấy nội dung yêu cầu.")
+            document = read_ai_context(actor, "sprint", sprint.pk, domain)
+            document["data"].update(project_id=project.pk, sprint_id=sprint.pk)
+            return document
     with readable_target(actor, target_type, target_id) as (project, target):
+        from apps.projects.queries.chat_context import chat_context_data
+
+        params = params or {}
         warnings = []
         now = timezone.now()
         version = project.event_sequence
         tasks = project.tasks.filter(deleted_at__isnull=True, archived_at__isnull=True)
-        if domain == "project":
+        if target_type == "project" and domain in {
+            "task",
+            "sprint",
+            "comments",
+            "tasks",
+            "sprints",
+            "permissions",
+        }:
+            data = chat_context_data(actor, project, domain, params, warnings)
+            if domain in {"task", "sprint"}:
+                version = data["version"]
+        elif domain == "project":
             data = project_context(project, tasks)
         elif domain == "task":
             data = task_context(target)
@@ -232,6 +262,8 @@ def read_ai_context(actor, target_type, target_id, domain):
                 tasks = tasks.filter(pk__in=ids)
                 version = f"{target.version}:{project.event_sequence}"
             data = progress_context(tasks, now)
+        if domain in {"project", "team", "progress"}:
+            data = chat_context_data(actor, project, domain, params, warnings, base=data)
         return {
             "domain": domain,
             "data": data,

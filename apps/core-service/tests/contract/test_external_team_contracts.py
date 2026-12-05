@@ -301,7 +301,8 @@ def test_team_ai_session_status_enforces_service_key_and_live_session(settings):
 
 
 def test_team_ai_authorize_and_project_context_contracts(settings):
-    settings.WORK_SERVICE_KEYS = {"ai": [WORK_AI_KEY], "integration": [WORK_INTEGRATION_KEY]}
+    settings.AI_WORK_SERVICE_KEY = WORK_AI_KEY
+    settings.WORK_SERVICE_KEYS = {"integration": [WORK_INTEGRATION_KEY]}
     settings.INTEGRATION_WORK_SERVICE_KEYS = []
     settings.WORK_INTEGRATION_SERVICE_KEY = ""
 
@@ -317,7 +318,7 @@ def test_team_ai_authorize_and_project_context_contracts(settings):
     # Authorize enforces Bearer + AI X-Service-Key.
     no_bearer = APIClient().post(
         auth_route,
-        {"action": "ai.analyze", "intent": "backlog_generation"},
+        {"action": "ai.analyze", "intent": "chat_context"},
         format="json",
         HTTP_X_SERVICE_KEY=WORK_AI_KEY,
     )
@@ -326,7 +327,7 @@ def test_team_ai_authorize_and_project_context_contracts(settings):
 
     wrong_service_key = APIClient().post(
         auth_route,
-        {"action": "ai.analyze", "intent": "backlog_generation"},
+        {"action": "ai.analyze", "intent": "chat_context"},
         format="json",
         HTTP_AUTHORIZATION=f"Bearer {leader_access}",
         HTTP_X_SERVICE_KEY=WORK_INTEGRATION_KEY,
@@ -335,7 +336,7 @@ def test_team_ai_authorize_and_project_context_contracts(settings):
 
     authorized = APIClient().post(
         auth_route,
-        {"action": "ai.analyze", "intent": "backlog_generation"},
+        {"action": "ai.analyze", "intent": "chat_context"},
         format="json",
         HTTP_AUTHORIZATION=f"Bearer {leader_access}",
         HTTP_X_SERVICE_KEY=WORK_AI_KEY,
@@ -354,7 +355,7 @@ def test_team_ai_authorize_and_project_context_contracts(settings):
     # Outsider cannot authorize or read context.
     outsider_resp = APIClient().post(
         auth_route,
-        {"action": "ai.analyze", "intent": "backlog_generation"},
+        {"action": "ai.analyze", "intent": "chat_context"},
         format="json",
         HTTP_AUTHORIZATION=f"Bearer {outsider_access}",
         HTTP_X_SERVICE_KEY=WORK_AI_KEY,
@@ -440,7 +441,8 @@ def test_team_integration_github_oauth_mapping_lookup_and_service_key(settings):
 
 
 def test_team_integration_project_authorize_and_operation_receipt_contracts(settings):
-    settings.WORK_SERVICE_KEYS = {"ai": [WORK_AI_KEY], "integration": [WORK_INTEGRATION_KEY]}
+    settings.AI_WORK_SERVICE_KEY = WORK_AI_KEY
+    settings.WORK_SERVICE_KEYS = {"integration": [WORK_INTEGRATION_KEY]}
     settings.INTEGRATION_WORK_SERVICE_KEYS = []
     settings.WORK_INTEGRATION_SERVICE_KEY = ""
 
@@ -897,20 +899,16 @@ def test_team_notification_outbox_topics_and_producers_for_identity_and_work():
 def test_shared_infrastructure_adapter_fakes_match_runtime_contracts(settings):
     from types import SimpleNamespace
 
-    from infrastructure.ai import ai_client
     from infrastructure.integration import integration_client
     from infrastructure.storage import storage_client
-    from tests.fixtures.ai_proposals import FakeAIProposals, backlog_payload
     from tests.fixtures.integration import FakeIntegration
     from tests.fixtures.storage import InMemoryStorage
 
     settings.CORE_STORAGE_ADAPTER = "tests.fixtures.storage.InMemoryStorage"
     settings.WORK_STORAGE_ADAPTER = "tests.fixtures.storage.InMemoryStorage"
-    settings.WORK_AI_ADAPTER = "tests.fixtures.ai_proposals.FakeAIProposals"
     settings.INTEGRATION_ADAPTER = "tests.fixtures.integration.FakeIntegration"
 
     InMemoryStorage.reset()
-    FakeAIProposals.reset()
     FakeIntegration.reset()
 
     # 1. Storage adapter (attachment + avatar operations)
@@ -938,18 +936,8 @@ def test_shared_infrastructure_adapter_fakes_match_runtime_contracts(settings):
     assert st.delete_avatar(avatar_key) is True
     assert st.delete_avatar(avatar_key) is False
 
-    # 2. AI proposals adapter
     leader = _create_user()
     project, _, _ = _create_project_with_member(leader)
-    FakeAIProposals.register(project.pk, actor_ids=[leader.pk])
-    proof = ai_client().verify(
-        actor=leader,
-        project_id=project.pk,
-        proposal_id="proposal-1",
-        kind="BACKLOG",
-        bearer="dummy-token",
-    )
-    assert proof.validate(leader, project.pk, backlog_payload(project), "BACKLOG") == proof
 
     # 3. Integration adapter
     integ = integration_client()
@@ -1053,3 +1041,18 @@ def test_team_notification_email_change_outbox_matches_v1_schema(settings):
     assert decrypted["new_email"] == new_email
     assert isinstance(decrypted["token"], str)
     assert len(decrypted["token"]) >= 20
+
+
+@pytest.mark.parametrize(
+    "method,path",
+    [
+        ("post", "/api/work/projects/{project_id}/tasks/bulk-apply-ai/"),
+        ("post", "/api/work/tasks/{task_id}/subtasks/bulk-apply-ai/"),
+        ("post", "/api/work/projects/{project_id}/ai-actions/apply/"),
+        ("get", "/api/work/projects/{project_id}/ai-operations/{operation_id}/"),
+    ],
+)
+def test_removed_ai_proposal_routes_return_404(method, path):
+    path = path.format(project_id=uuid4(), task_id=uuid4(), operation_id=uuid4())
+    response = getattr(APIClient(), method)(path, secure=True)
+    assert response.status_code == 404
