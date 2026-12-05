@@ -16,16 +16,24 @@ describe("recruiting group directory", () => {
   it("loads public group and student fields without inventing student skills", async () => {
     vi.stubEnv("VITE_REAL_SERVICES", "auth,classroom");
     server.use(...createGroupFormationHandlers(buildGroupFormationFixture()));
-    renderApp(<GroupFormationDirectory classId="class-1" />);
+    renderApp(<GroupFormationDirectory classId="class-1" canJoin />);
     expect(await screen.findByText("Nhóm Alpha")).toBeInTheDocument();
     expect(await screen.findByText("Bạn An · SV001")).toBeInTheDocument();
-    expect(screen.queryByText("Kỹ năng sinh viên")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Kỹ năng:/)).not.toBeInTheDocument();
+  });
+  it("disables joining with an explanation once the class has locked grouping", async () => {
+    vi.stubEnv("VITE_REAL_SERVICES", "auth,classroom");
+    server.use(...createGroupFormationHandlers(buildGroupFormationFixture()));
+    renderApp(<GroupFormationDirectory classId="class-1" canJoin={false} />);
+    const join = await screen.findByRole("button", { name: "Xin gia nhập" });
+    expect(join).toBeDisabled();
+    expect(join).toHaveAttribute("title", expect.stringContaining("Lớp đã chốt lập nhóm"));
   });
   it("sends search and skill as server filters and filters students locally", async () => {
     vi.stubEnv("VITE_REAL_SERVICES", "auth,classroom");
     const requests: URL[] = [];
     server.use(http.get("/api/classroom/classes/class-1/open-groups/", ({ request }) => { requests.push(new URL(request.url)); return envelope([]); }), ...createGroupFormationHandlers(buildGroupFormationFixture()));
-    const user = userEvent.setup(); renderApp(<GroupFormationDirectory classId="class-1" />);
+    const user = userEvent.setup(); renderApp(<GroupFormationDirectory classId="class-1" canJoin />);
     await user.type(screen.getByLabelText("Tên nhóm hoặc ghi chú tuyển"), "Alpha");
     await user.type(screen.getByLabelText("Kỹ năng cần tuyển"), "React");
     await user.click(screen.getByRole("button", { name: "Tìm nhóm" }));
@@ -36,7 +44,7 @@ describe("recruiting group directory", () => {
   it("keeps student directory visible when recruiting groups fail", async () => {
     vi.stubEnv("VITE_REAL_SERVICES", "auth,classroom");
     server.use(http.get("/api/classroom/classes/class-1/open-groups/", () => envelopeError(403, "PERMISSION_DENIED", "internal")), ...createGroupFormationHandlers(buildGroupFormationFixture()));
-    renderApp(<GroupFormationDirectory classId="class-1" />);
+    renderApp(<GroupFormationDirectory classId="class-1" canJoin />);
     expect(await screen.findByText("Bạn An · SV001")).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Thử lại" })).toBeInTheDocument();
     expect(screen.queryByText("internal")).not.toBeInTheDocument();

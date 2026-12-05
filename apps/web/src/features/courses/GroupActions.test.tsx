@@ -221,7 +221,7 @@ describe("leave group", () => {
     await user.type(await screen.findByLabelText("Lý do"), "Đổi nhóm");
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Rời nhóm" }));
 
-    expect(await screen.findByText(/Lớp đã chốt nhóm/)).toBeInTheDocument();
+    expect(await screen.findByText("Lớp đã chốt nhóm. Hãy liên hệ giảng viên phụ trách nếu cần thay đổi.")).toBeInTheDocument();
   });
 });
 

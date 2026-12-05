@@ -20,32 +20,46 @@ const team = { teamId: "group-1", teamName: "Alpha", isLeader: true, memberCount
 describe("group membership workflows", () => {
   it("sends a join request with its message and lets its author cancel", async () => {
     vi.stubEnv("VITE_REAL_SERVICES", "auth,classroom"); const fixture = buildGroupFormationFixture(); server.use(...createGroupFormationHandlers(fixture));
-    const user = userEvent.setup(); const view = renderApp(<><GroupFormationDirectory classId="class-1" /><PendingJoinRequests classId="class-1" /></>);
+    const user = userEvent.setup(); renderApp(<><GroupFormationDirectory classId="class-1" canJoin /><PendingJoinRequests classId="class-1" /></>);
     await user.click(await screen.findByRole("button", { name: "Xin gia nhập" }));
     await user.type(screen.getByLabelText("Lời nhắn đến Trưởng nhóm"), "Em biết React"); await user.click(screen.getByRole("button", { name: "Gửi yêu cầu" }));
     await waitFor(() => expect(fixture.requests[0]?.message).toBe("Em biết React"));
     await user.click(await screen.findByRole("button", { name: "Hủy yêu cầu" }));
     await waitFor(() => expect(fixture.requests[0].status).toBe("CANCELLED"));
-    expect(view.queryClient.getQueryState(["classroom"])?.status).not.toBe("error");
+    expect(await screen.findByRole("button", { name: "Xin gia nhập" })).toBeEnabled();
   });
   it("lets a leader approve with a review note", async () => {
     vi.stubEnv("VITE_REAL_SERVICES", "auth,classroom"); const fixture = buildGroupFormationFixture({ actor: "leader", requests: [buildJoinRequest()] }); server.use(...createGroupFormationHandlers(fixture));
-    const user = userEvent.setup(); renderApp(<GroupJoinRequestInbox team={team} />);
+    const user = userEvent.setup(); renderApp(<GroupJoinRequestInbox team={team} canApprove />);
     await user.type(await screen.findByLabelText("Ghi chú phản hồi"), "Chào bạn"); await user.click(screen.getByRole("button", { name: "Duyệt gia nhập" }));
     await waitFor(() => expect(fixture.requests[0]).toMatchObject({ status: "APPROVED", review_note: "Chào bạn" }));
   });
+  it("disables approval once grouping is locked but still allows rejection", async () => {
+    vi.stubEnv("VITE_REAL_SERVICES", "auth,classroom"); server.use(...createGroupFormationHandlers(buildGroupFormationFixture({ actor: "leader", requests: [buildJoinRequest()] })));
+    renderApp(<GroupJoinRequestInbox team={team} canApprove={false} />);
+    expect(await screen.findByRole("button", { name: "Duyệt gia nhập" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Từ chối gia nhập" })).toBeEnabled();
+    expect(screen.getByText(/Lớp đã chốt lập nhóm/)).toBeInTheDocument();
+  });
+  it("tells a student whose pending request was handled elsewhere what to do next", async () => {
+    vi.stubEnv("VITE_REAL_SERVICES", "auth,classroom"); server.use(...createGroupFormationHandlers(buildGroupFormationFixture()));
+    renderApp(<PendingJoinRequests classId="class-1" />);
+    expect(await screen.findByText(/đã được xử lý/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tải lại" })).toBeInTheDocument();
+  });
   it("disables approval for full groups but still allows rejection", async () => {
     vi.stubEnv("VITE_REAL_SERVICES", "auth,classroom"); server.use(...createGroupFormationHandlers(buildGroupFormationFixture({ actor: "leader", requests: [buildJoinRequest()] })));
-    renderApp(<GroupJoinRequestInbox team={{ ...team, memberCount: 5 }} />);
+    renderApp(<GroupJoinRequestInbox team={{ ...team, memberCount: 5 }} canApprove />);
     expect(await screen.findByRole("button", { name: "Duyệt gia nhập" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Từ chối gia nhập" })).toBeEnabled();
   });
-  it("updates recruitment settings and member skills without idempotency headers", async () => {
+  it("sends an idempotency key for recruitment settings but none for the member profile", async () => {
     const seen: { path: string; key: string | null; body: unknown }[] = [];
     server.use(http.patch("/api/classroom/groups/group-1/", async ({ request }) => { seen.push({ path: "group", key: request.headers.get("Idempotency-Key"), body: await request.json() }); return envelope({}); }), http.patch("/api/classroom/groups/group-1/members/me/", async ({ request }) => { seen.push({ path: "member", key: request.headers.get("Idempotency-Key"), body: await request.json() }); return envelope({}); }));
-    await updateRecruitment(client, "group-1", { version: 2, is_recruiting: true, recruitment_note: "Tuyển", needed_skills: ["React"] });
+    await updateRecruitment(client, "group-1", { version: 2, is_recruiting: true, recruitment_note: "Tuyển", needed_skills: ["React"], idempotencyKey: "11111111-1111-4111-8111-111111111111" });
     await updateMemberProfile(client, "group-1", { skills: ["React"], responsibility: "Giao diện" });
-    expect(seen.map((item) => item.key)).toEqual([null, null]); expect(seen[1].body).toEqual({ skills: ["React"], responsibility: "Giao diện" });
+    expect(seen.map((item) => item.key)).toEqual(["11111111-1111-4111-8111-111111111111", null]);
+    expect(seen[0].body).toEqual({ version: 2, is_recruiting: true, recruitment_note: "Tuyển", needed_skills: ["React"] }); expect(seen[1].body).toEqual({ skills: ["React"], responsibility: "Giao diện" });
   });
   it("saves member skills and responsibility from the form", async () => {
     vi.stubEnv("VITE_REAL_SERVICES", "auth,classroom"); const fixture = buildGroupFormationFixture(); server.use(...createGroupFormationHandlers(fixture)); const user = userEvent.setup();
@@ -75,7 +89,7 @@ it("reuses a join request key on retry and changes it when the message changes",
     return Response.json({ success: false, message: "Không thể gửi.", data: null, meta: null, error: { code: "UNAVAILABLE", details: [] } }, { status: 503 });
   }), ...createGroupFormationHandlers(buildGroupFormationFixture()));
   const user = userEvent.setup();
-  renderApp(<GroupFormationDirectory classId="class-1" />);
+  renderApp(<GroupFormationDirectory classId="class-1" canJoin />);
   await user.click(await screen.findByRole("button", { name: "Xin gia nhập" }));
   await user.type(screen.getByLabelText("Lời nhắn đến Trưởng nhóm"), "React");
   await user.click(screen.getByRole("button", { name: "Gửi yêu cầu" }));

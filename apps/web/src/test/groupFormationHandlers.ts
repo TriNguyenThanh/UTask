@@ -55,6 +55,7 @@ export function createGroupFormationHandlers(fixture: GroupFormationFixture) {
       return envelope(item);
     }),
     http.patch(`${ROOT}/groups/:groupId/`, async ({ params, request }) => {
+      if (!request.headers.has("Idempotency-Key")) return fail("IDEMPOTENCY_KEY_REQUIRED", 400);
       if (open() || leader()) return open() ?? leader()!;
       const group = fixture.groups.find((item) => item.id === params.groupId); if (!group) return fail("RESOURCE_NOT_FOUND", 404);
       const body = await request.json() as RecruitmentInput;

@@ -13,7 +13,7 @@ import { groupFormationErrorMessage } from "@/features/courses/lib/groupFormatio
 export function FormationQueryError({ retry }: Readonly<{ retry: () => void }>) {
   return <div role="alert" className="space-y-2"><p>Không tải được dữ liệu. Vui lòng thử lại.</p><Button variant="outline" onClick={retry}>Thử lại</Button></div>;
 }
-function RecruitingGroup({ group, blocked }: Readonly<{ group: OpenGroupDto; blocked: boolean }>) {
+function RecruitingGroup({ group, blocked, canJoin }: Readonly<{ group: OpenGroupDto; blocked: boolean; canJoin: boolean }>) {
   const [message, setMessage] = useState("");
   const [editing, setEditing] = useState(false);
   const mutation = useRequestToJoin(group.id);
@@ -35,7 +35,7 @@ function RecruitingGroup({ group, blocked }: Readonly<{ group: OpenGroupDto; blo
       <Label htmlFor={`join-message-${group.id}`}>Lời nhắn đến Trưởng nhóm</Label>
       <Textarea id={`join-message-${group.id}`} maxLength={500} value={message} onChange={(event) => setMessage(event.target.value)} />
       <div className="flex gap-2"><Button disabled={mutation.isPending}>Gửi yêu cầu</Button><Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => setEditing(false)}>Đóng</Button></div>
-    </form> : <Button disabled={blocked || group.my_request_status === "PENDING"} onClick={() => setEditing(true)}>{group.my_request_status === "PENDING" ? "Đang chờ duyệt" : "Xin gia nhập"}</Button>}
+    </form> : <Button disabled={!canJoin || blocked || group.my_request_status === "PENDING"} title={canJoin ? undefined : "Lớp đã chốt lập nhóm nên chưa gia nhập được nhóm khác. Hãy liên hệ Giảng viên nếu cần đổi nhóm."} onClick={() => setEditing(true)}>{group.my_request_status === "PENDING" ? "Đang chờ duyệt" : "Xin gia nhập"}</Button>}
   </article>;
 }
 export function PendingJoinRequests({ classId }: Readonly<{ classId: string }>) {
@@ -44,6 +44,9 @@ export function PendingJoinRequests({ classId }: Readonly<{ classId: string }>) 
   const intent = useRef<{ payload: string; key: string } | null>(null);
   if (requests.isPending) return <p role="status">Đang tải yêu cầu gia nhập…</p>;
   if (requests.isError) return <FormationQueryError retry={() => void requests.refetch()} />;
+  if (requests.data.length === 0) {
+    return <EmptyState description="Yêu cầu gia nhập của bạn đã được xử lý. Hãy tải lại trang để xem nhóm hiện tại." action={<Button variant="outline" onClick={() => void requests.refetch()}>Tải lại</Button>} />;
+  }
   return <section aria-label="Yêu cầu của bạn" className="space-y-3">{requests.data.map((request) => <article key={request.id} className="space-y-3 rounded-lg border p-4">
     <h2 className="font-semibold">{request.group_name}</h2><p>Đang chờ Trưởng nhóm duyệt</p>
     <p className="text-sm">Đã gửi lúc {new Date(request.created_at).toLocaleString("vi-VN")}</p>
@@ -56,7 +59,7 @@ export function PendingJoinRequests({ classId }: Readonly<{ classId: string }>) 
     }}>Hủy yêu cầu</Button>
   </article>)}</section>;
 }
-export function GroupFormationDirectory({ classId }: Readonly<{ classId: string }>) {
+export function GroupFormationDirectory({ classId, canJoin }: Readonly<{ classId: string; canJoin: boolean }>) {
   const [search, setSearch] = useState("");
   const [skill, setSkill] = useState("");
   const [filters, setFilters] = useState({ search: "", skill: "" });
@@ -75,7 +78,7 @@ export function GroupFormationDirectory({ classId }: Readonly<{ classId: string 
         <Button type="submit">Tìm nhóm</Button>
       </form>
       {requests.isError ? <FormationQueryError retry={() => void requests.refetch()} /> : null}
-      {groups.isPending ? <p role="status">Đang tải nhóm đang tuyển…</p> : groups.isError ? <FormationQueryError retry={() => void groups.refetch()} /> : groups.data.length === 0 ? <EmptyState description="Không có nhóm đang tuyển phù hợp." /> : <div className="grid gap-3 md:grid-cols-2">{groups.data.map((group) => <RecruitingGroup key={group.id} group={group} blocked={!requests.isSuccess || requests.data.length > 0} />)}</div>}
+      {groups.isPending ? <p role="status">Đang tải nhóm đang tuyển…</p> : groups.isError ? <FormationQueryError retry={() => void groups.refetch()} /> : groups.data.length === 0 ? <EmptyState description="Không có nhóm đang tuyển phù hợp." /> : <div className="grid gap-3 md:grid-cols-2">{groups.data.map((group) => <RecruitingGroup key={group.id} group={group} canJoin={canJoin} blocked={!requests.isSuccess || requests.data.length > 0} />)}</div>}
     </section>
     <section aria-labelledby="unassigned-students-heading" className="space-y-3">
       <h2 id="unassigned-students-heading" className="text-lg font-semibold">Sinh viên chưa có nhóm</h2>

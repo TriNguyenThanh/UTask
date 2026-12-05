@@ -30,7 +30,7 @@ export function useJoinRequestAction() {
   return useGroupMutation(formation.actOnJoinRequest);
 }
 export function useRecruitmentSettings(groupId: string) {
-  return useGroupMutation((client, input: formation.RecruitmentInput) => formation.updateRecruitment(client, groupId, input));
+  return useGroupMutation((client, input: formation.RecruitmentCommand) => formation.updateRecruitment(client, groupId, input));
 }
 export function useMemberProfile(groupId: string) {
   return useGroupMutation((client, input: formation.MemberProfileInput) => formation.updateMemberProfile(client, groupId, input));

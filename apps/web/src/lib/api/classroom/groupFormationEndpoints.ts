@@ -30,6 +30,7 @@ export const topicStatus: Record<GroupTopicDto["status"], TopicStatus> = {
 export interface RecruitmentInput {
   version: number; is_recruiting: boolean; recruitment_note: string; needed_skills: string[];
 }
+export type RecruitmentCommand = RecruitmentInput & { idempotencyKey: string };
 export interface RecruitmentDetailsDto extends GroupDto {
   is_recruiting: boolean; recruitment_note: string; needed_skills: string[];
 }
@@ -74,8 +75,9 @@ export async function actOnJoinRequest(client: ApiClient, input: {
     method: "POST", body: input.action === "cancel" ? undefined : { review_note: input.review_note ?? "" }, idempotencyKey: input.idempotencyKey,
   })).data;
 }
-export async function updateRecruitment(client: ApiClient, groupId: string, input: RecruitmentInput) {
-  return (await client.requestEnvelope<GroupDto>(`${groupPath(groupId)}/`, { method: "PATCH", body: input })).data;
+export async function updateRecruitment(client: ApiClient, groupId: string, input: RecruitmentCommand) {
+  const { idempotencyKey, ...body } = input;
+  return (await client.requestEnvelope<GroupDto>(`${groupPath(groupId)}/`, { method: "PATCH", body, idempotencyKey })).data;
 }
 export async function updateMemberProfile(client: ApiClient, groupId: string, input: MemberProfileInput) {
   return (await client.requestEnvelope<MemberDto>(`${groupPath(groupId)}/members/me/`, { method: "PATCH", body: input })).data;

@@ -471,7 +471,7 @@ function TeamFormationView({ course }: Readonly<{ course: CourseDetail }>) {
 
       <DeadlineBanner course={course} />
 
-      {isRealService("classroom") ? <GroupFormationDirectory classId={course.courseId} /> : course.formation ? (
+      {isRealService("classroom") ? <GroupFormationDirectory classId={course.courseId} canJoin={course.teamFormation.selfCreateAllowed} /> : course.formation ? (
         <>
           <OpenTeamsSection openTeams={course.formation.openTeams} />
           <UnassignedClassmatesSection classmates={course.formation.unassignedClassmates} />
@@ -904,14 +904,20 @@ function TeamHubView({ course }: Readonly<{ course: CourseDetail }>) {
           >
             Rời nhóm
           </Button>
-      {isRealService("classroom") ? (
+        </div>
+      ) : null}
+
+      {commands.enabled && isRealService("classroom") ? (
         <div className="space-y-6">
-          {team.isLeader ? <><GroupRecruitmentSettings groupId={team.teamId} /><GroupJoinRequestInbox team={team} /></> : null}
+          {team.isLeader ? (
+            <>
+              <GroupRecruitmentSettings groupId={team.teamId} />
+              <GroupJoinRequestInbox team={team} canApprove={course.teamFormation.selfCreateAllowed} />
+            </>
+          ) : null}
           {user && team.members.some((member) => member.userId === user.id) ? (
             <MemberProfileSettings groupId={team.teamId} member={team.members.find((member) => member.userId === user.id)!} />
           ) : null}
-        </div>
-      ) : null}
         </div>
       ) : null}
 
