@@ -4,11 +4,392 @@ info:
   version: '1.5'
 paths:
   /api/v1/internal/ai/targets/{target_type}/{target_id}/authorize:
-    $ref: ./work-ai-context-v1.yaml#/paths/~1api~1v1~1internal~1ai~1targets~1{target_type}~1{target_id}~1authorize
+    post:
+      operationId: internal_ai_authorize
+      description: Chỉ caller nội bộ đúng endpoint. Bearer người dùng và X-Service-Key
+        cùng bắt buộc. Kiểm quyền hiện tại, không ghi dữ liệu nghiệp vụ, không lưu
+        cache. Context trực tiếp tối đa 65536 byte UTF-8, mỗi mảng tối đa 100 mục;
+        cắt dữ liệu phải báo partial/warning; số liệu tính trên toàn phạm vi. Chat
+        dùng target Project với intent chat_context; query theo từng domain, page
+        từ 1 đến 1000, page_size từ 1 đến 50 (mặc định 20). Danh sách tasks/sprints/comments
+        không cắt hàng giữa trang; vượt dung lượng trả 422 để caller giảm page_size.
+        Sprint đóng trả stale từ snapshot lịch sử, không dựng lại từ task hiện tại.
+      parameters:
+      - in: path
+        name: target_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: target_type
+        schema:
+          type: string
+          enum:
+          - project
+          - sprint
+          - task
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIAuthorizeInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AIAuthorizeInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AIAuthorizeInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+        WorkServiceKey: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIAuthorizeEnvelope'
+          description: ''
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+      x-implementation-status: implemented
+      x-utask-callers:
+      - ai
+      servers:
+      - url: http://work-service:8000
   /api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/{domain}:
-    $ref: ./work-ai-context-v1.yaml#/paths/~1api~1v1~1internal~1ai~1targets~1{target_type}~1{target_id}~1contexts~1{domain}
+    get:
+      operationId: internal_ai_context
+      description: Chỉ caller nội bộ đúng endpoint. Bearer người dùng và X-Service-Key
+        cùng bắt buộc. Kiểm quyền hiện tại, không ghi dữ liệu nghiệp vụ, không lưu
+        cache. Context trực tiếp tối đa 65536 byte UTF-8, mỗi mảng tối đa 100 mục;
+        cắt dữ liệu phải báo partial/warning; số liệu tính trên toàn phạm vi. Chat
+        dùng target Project với intent chat_context; query theo từng domain, page
+        từ 1 đến 1000, page_size từ 1 đến 50 (mặc định 20). Danh sách tasks/sprints/comments
+        không cắt hàng giữa trang; vượt dung lượng trả 422 để caller giảm page_size.
+        Sprint đóng trả stale từ snapshot lịch sử, không dựng lại từ task hiện tại.
+      parameters:
+      - in: query
+        name: assignee_id
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: domain
+        schema:
+          type: string
+          enum:
+          - comments
+          - permissions
+          - progress
+          - project
+          - sprint
+          - sprints
+          - task
+          - tasks
+          - team
+        required: true
+      - in: query
+        name: due_date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: due_date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: is_blocked
+        schema:
+          type: boolean
+      - in: query
+        name: page
+        schema:
+          type: integer
+          maximum: 1000
+          minimum: 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          maximum: 50
+          minimum: 1
+      - in: query
+        name: priority
+        schema:
+          enum:
+          - LOW
+          - MEDIUM
+          - HIGH
+          - URGENT
+          type: string
+          minLength: 1
+        description: |-
+          * `LOW` - LOW
+          * `MEDIUM` - MEDIUM
+          * `HIGH` - HIGH
+          * `URGENT` - URGENT
+      - in: query
+        name: search
+        schema:
+          type: string
+          maxLength: 200
+      - in: query
+        name: sprint_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: state_id
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: target_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: target_type
+        schema:
+          type: string
+          enum:
+          - project
+          - sprint
+          - task
+        required: true
+      - in: query
+        name: task_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+        WorkServiceKey: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContextDocument'
+          description: ''
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+      x-implementation-status: implemented
+      x-utask-callers:
+      - ai
+      servers:
+      - url: http://work-service:8000
   /api/v1/internal/integration/projects/{project_id}/authorize:
-    $ref: ./work-ai-context-v1.yaml#/paths/~1api~1v1~1internal~1integration~1projects~1{project_id}~1authorize
+    post:
+      operationId: internal_integration_github_authorize
+      description: Chỉ caller nội bộ đúng endpoint. Bearer người dùng và X-Service-Key
+        cùng bắt buộc. Kiểm quyền hiện tại, không ghi dữ liệu nghiệp vụ, không lưu
+        cache. Context trực tiếp tối đa 65536 byte UTF-8, mỗi mảng tối đa 100 mục;
+        cắt dữ liệu phải báo partial/warning; số liệu tính trên toàn phạm vi. Chat
+        dùng target Project với intent chat_context; query theo từng domain, page
+        từ 1 đến 1000, page_size từ 1 đến 50 (mặc định 20). Danh sách tasks/sprints/comments
+        không cắt hàng giữa trang; vượt dung lượng trả 422 để caller giảm page_size.
+        Sprint đóng trả stale từ snapshot lịch sử, không dựng lại từ task hiện tại.
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntegrationAuthorizeInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IntegrationAuthorizeInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IntegrationAuthorizeInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+        WorkServiceKey: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationAuthorizeEnvelope'
+          description: ''
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+      x-implementation-status: implemented
+      x-utask-callers:
+      - integration
+      servers:
+      - url: http://work-service:8000
   /api/v1/internal/integration/projects/{project_id}/github/operations/{operation_id}:
     get:
       operationId: internal_integration_github_receipt
@@ -1361,6 +1742,167 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PresignEnvelope'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+  /projects/{project_id}/chat-plans/{plan_id}/receipt/:
+    get:
+      operationId: work_project_chat_plan_receipt
+      parameters:
+      - in: path
+        name: plan_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - projects
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatPlanReceiptEnvelope'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoreErrorEnvelope'
+          description: ''
+  /projects/{project_id}/chat-plans/apply/:
+    post:
+      operationId: work_project_chat_plan_apply
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: project_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - projects
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplyChatPlanInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ApplyChatPlanInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApplyChatPlanInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplyChatPlanEnvelope'
           description: ''
         '400':
           content:
@@ -6585,6 +7127,130 @@ components:
       - created_at
       - id
       - verb
+    AppliedActionResult:
+      type: object
+      properties:
+        action_id:
+          type: string
+        type:
+          $ref: '#/components/schemas/AppliedActionResultTypeEnum'
+        resource_type:
+          $ref: '#/components/schemas/ResourceTypeEnum'
+        resource_id:
+          type: string
+          format: uuid
+        version:
+          type:
+          - integer
+          - 'null'
+        task_code:
+          type:
+          - string
+          - 'null'
+        title:
+          type:
+          - string
+          - 'null'
+      required:
+      - action_id
+      - resource_id
+      - resource_type
+      - type
+    AppliedActionResultTypeEnum:
+      enum:
+      - create_task
+      - update_task
+      - create_sprint
+      - update_sprint
+      - start_sprint
+      - complete_sprint
+      - add_comment
+      type: string
+      description: |-
+        * `create_task` - create_task
+        * `update_task` - update_task
+        * `create_sprint` - create_sprint
+        * `update_sprint` - update_sprint
+        * `start_sprint` - start_sprint
+        * `complete_sprint` - complete_sprint
+        * `add_comment` - add_comment
+    ApplyChatPlanEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          oneOf:
+          - $ref: '#/components/schemas/ApplyChatPlanResult'
+          - type: 'null'
+        meta:
+          type:
+          - object
+          - 'null'
+          additionalProperties: {}
+        error:
+          oneOf:
+          - $ref: '#/components/schemas/APIError'
+          - type: 'null'
+      required:
+      - data
+      - error
+      - message
+      - meta
+      - success
+    ApplyChatPlanInputRequest:
+      type: object
+      properties:
+        plan_id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          maximum: 100000
+          minimum: 1
+        digest:
+          type: string
+          minLength: 1
+          pattern: ^[0-9a-f]{64}$
+      required:
+      - digest
+      - plan_id
+      - version
+    ApplyChatPlanResult:
+      type: object
+      properties:
+        plan_id:
+          type: string
+          format: uuid
+        project_id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        digest:
+          type: string
+        applied_at:
+          type: string
+          format: date-time
+        board_revision:
+          type: integer
+        applied_count:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppliedActionResult'
+      required:
+      - applied_at
+      - applied_count
+      - board_revision
+      - digest
+      - plan_id
+      - project_id
+      - results
+      - version
     AssigneeDistribution:
       type: object
       properties:
@@ -6708,11 +7374,10 @@ components:
       - CONFIRMED
       - EXPIRED
       type: string
-      description: '* `PENDING` - Pending
-
+      description: |-
+        * `PENDING` - Pending
         * `CONFIRMED` - Confirmed
-
-        * `EXPIRED` - Expired'
+        * `EXPIRED` - Expired
     AttachmentsEnvelope:
       type: object
       properties:
@@ -6746,11 +7411,10 @@ components:
       - BUG
       - STORY
       type: string
-      description: '* `TASK` - TASK
-
+      description: |-
+        * `TASK` - TASK
         * `BUG` - BUG
-
-        * `STORY` - STORY'
+        * `STORY` - STORY
     Board:
       type: object
       properties:
@@ -7073,6 +7737,32 @@ components:
       - message
       - meta
       - success
+    ChatPlanReceiptEnvelope:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          oneOf:
+          - $ref: '#/components/schemas/ApplyChatPlanResult'
+          - type: 'null'
+        meta:
+          type:
+          - object
+          - 'null'
+          additionalProperties: {}
+        error:
+          oneOf:
+          - $ref: '#/components/schemas/APIError'
+          - type: 'null'
+      required:
+      - data
+      - error
+      - message
+      - meta
+      - success
     CloseResult:
       type: object
       properties:
@@ -7122,13 +7812,11 @@ components:
       - NO_RECENT_ACTIVITY
       - BEHIND_SPRINT_SCHEDULE
       type: string
-      description: '* `OVERDUE_TASKS` - OVERDUE_TASKS
-
+      description: |-
+        * `OVERDUE_TASKS` - OVERDUE_TASKS
         * `BLOCKED_TASKS` - BLOCKED_TASKS
-
         * `NO_RECENT_ACTIVITY` - NO_RECENT_ACTIVITY
-
-        * `BEHIND_SPRINT_SCHEDULE` - BEHIND_SPRINT_SCHEDULE'
+        * `BEHIND_SPRINT_SCHEDULE` - BEHIND_SPRINT_SCHEDULE
     Comment:
       type: object
       properties:
@@ -7356,19 +8044,14 @@ components:
       - text/plain
       - application/json
       type: string
-      description: '* `image/jpeg` - image/jpeg
-
+      description: |-
+        * `image/jpeg` - image/jpeg
         * `image/png` - image/png
-
         * `image/webp` - image/webp
-
         * `application/pdf` - application/pdf
-
         * `application/zip` - application/zip
-
         * `text/plain` - text/plain
-
-        * `application/json` - application/json'
+        * `application/json` - application/json
     ContextDocument:
       type: object
       properties:
@@ -7472,15 +8155,12 @@ components:
       - stale
       - unavailable
       type: string
-      description: '* `available` - available
-
+      description: |-
+        * `available` - available
         * `partial` - partial
-
         * `missing` - missing
-
         * `stale` - stale
-
-        * `unavailable` - unavailable'
+        * `unavailable` - unavailable
     CoreErrorEnvelope:
       type: object
       properties:
@@ -7938,23 +8618,16 @@ components:
       - comments
       - permissions
       type: string
-      description: '* `project` - project
-
+      description: |-
+        * `project` - project
         * `tasks` - tasks
-
         * `task` - task
-
         * `team` - team
-
         * `progress` - progress
-
         * `sprints` - sprints
-
         * `sprint` - sprint
-
         * `comments` - comments
-
-        * `permissions` - permissions'
+        * `permissions` - permissions
     Download:
       type: object
       properties:
@@ -8106,13 +8779,11 @@ components:
       - COMPLETED
       - CANCELLED
       type: string
-      description: '* `PLANNED` - Planned
-
+      description: |-
+        * `PLANNED` - Planned
         * `IN_PROGRESS` - In Progress
-
         * `COMPLETED` - Completed
-
-        * `CANCELLED` - Cancelled'
+        * `CANCELLED` - Cancelled
     EpicsEnvelope:
       type: object
       properties:
@@ -8350,17 +9021,13 @@ components:
       - STALE
       - REAUTH_REQUIRED
       type: string
-      description: '* `DISCONNECTED` - DISCONNECTED
-
+      description: |-
+        * `DISCONNECTED` - DISCONNECTED
         * `PENDING` - PENDING
-
         * `CONNECTED` - CONNECTED
-
         * `PARTIAL` - PARTIAL
-
         * `STALE` - STALE
-
-        * `REAUTH_REQUIRED` - REAUTH_REQUIRED'
+        * `REAUTH_REQUIRED` - REAUTH_REQUIRED
     GitHubBranch:
       type: object
       properties:
@@ -8446,9 +9113,9 @@ components:
       - OPEN
       - CLOSED
       type: string
-      description: '* `OPEN` - OPEN
-
-        * `CLOSED` - CLOSED'
+      description: |-
+        * `OPEN` - OPEN
+        * `CLOSED` - CLOSED
     GitHubLink:
       type: object
       properties:
@@ -8650,11 +9317,10 @@ components:
       - MERGED
       - CLOSED
       type: string
-      description: '* `OPEN` - OPEN
-
+      description: |-
+        * `OPEN` - OPEN
         * `MERGED` - MERGED
-
-        * `CLOSED` - CLOSED'
+        * `CLOSED` - CLOSED
     GitHubVerificationRequestedEnvelope:
       type: object
       properties:
@@ -8690,17 +9356,13 @@ components:
       - COMPLETED
       - CANCELLED
       type: string
-      description: '* `BACKLOG` - Backlog
-
+      description: |-
+        * `BACKLOG` - Backlog
         * `UNSTARTED` - Unstarted
-
         * `STARTED` - Started
-
         * `REVIEW` - Review
-
         * `COMPLETED` - Completed
-
-        * `CANCELLED` - Cancelled'
+        * `CANCELLED` - Cancelled
     IntegrationAuthorizeEnvelope:
       type: object
       properties:
@@ -8886,11 +9548,10 @@ components:
       - COMMIT
       - PULL_REQUEST
       type: string
-      description: '* `BRANCH` - Branch
-
+      description: |-
+        * `BRANCH` - Branch
         * `COMMIT` - Commit
-
-        * `PULL_REQUEST` - Pull Request'
+        * `PULL_REQUEST` - Pull Request
     ListMeta:
       type: object
       properties:
@@ -9032,11 +9693,10 @@ components:
       - LEFT
       - REMOVED
       type: string
-      description: '* `ACTIVE` - Active
-
+      description: |-
+        * `ACTIVE` - Active
         * `LEFT` - Left
-
-        * `REMOVED` - Removed'
+        * `REMOVED` - Removed
     MetricTotals:
       type: object
       properties:
@@ -10607,13 +11267,11 @@ components:
       - DUPLICATE
       - RELATES_TO
       type: string
-      description: '* `BLOCKS` - BLOCKS
-
+      description: |-
+        * `BLOCKS` - BLOCKS
         * `BLOCKED_BY` - BLOCKED_BY
-
         * `DUPLICATE` - DUPLICATE
-
-        * `RELATES_TO` - RELATES_TO'
+        * `RELATES_TO` - RELATES_TO
     Repository:
       type: object
       properties:
@@ -10734,6 +11392,16 @@ components:
       - project_id
       - requested_by_user_id
       - user_id
+    ResourceTypeEnum:
+      enum:
+      - task
+      - sprint
+      - comment
+      type: string
+      description: |-
+        * `task` - task
+        * `sprint` - sprint
+        * `comment` - comment
     ResponseEnvelope:
       type: object
       properties:
@@ -10765,17 +11433,17 @@ components:
       - LEADER
       - MEMBER
       type: string
-      description: '* `LEADER` - Leader
-
-        * `MEMBER` - Member'
+      description: |-
+        * `LEADER` - Leader
+        * `MEMBER` - Member
     ScopeActionEnum:
       enum:
       - ADD
       - REMOVE
       type: string
-      description: '* `ADD` - ADD
-
-        * `REMOVE` - REMOVE'
+      description: |-
+        * `ADD` - ADD
+        * `REMOVE` - REMOVE
     ScopeEnum:
       enum:
       - ACTIVE_TASKS
@@ -10880,11 +11548,10 @@ components:
       - MEDIUM
       - LOW
       type: string
-      description: '* `HIGH` - HIGH
-
+      description: |-
+        * `HIGH` - HIGH
         * `MEDIUM` - MEDIUM
-
-        * `LOW` - LOW'
+        * `LOW` - LOW
     Sprint:
       type: object
       properties:
@@ -11161,11 +11828,10 @@ components:
       - ACTIVE
       - COMPLETED
       type: string
-      description: '* `DRAFT` - Draft
-
+      description: |-
+        * `DRAFT` - Draft
         * `ACTIVE` - Active
-
-        * `COMPLETED` - Completed'
+        * `COMPLETED` - Completed
     SprintSummary:
       type: object
       properties:
@@ -11194,11 +11860,10 @@ components:
       - ACTIVE
       - COMPLETED
       type: string
-      description: '* `DRAFT` - DRAFT
-
+      description: |-
+        * `DRAFT` - DRAFT
         * `ACTIVE` - ACTIVE
-
-        * `COMPLETED` - COMPLETED'
+        * `COMPLETED` - COMPLETED
     StartSprintRequest:
       type: object
       properties:
@@ -11324,21 +11989,15 @@ components:
       - COMMENT
       - SPRINT
       type: string
-      description: '* `PROJECT` - PROJECT
-
+      description: |-
+        * `PROJECT` - PROJECT
         * `PROJECT_MEMBER` - PROJECT_MEMBER
-
         * `STATE` - STATE
-
         * `TASK` - TASK
-
         * `EPIC` - EPIC
-
         * `LABEL` - LABEL
-
         * `COMMENT` - COMMENT
-
-        * `SPRINT` - SPRINT'
+        * `SPRINT` - SPRINT
     SubtaskRequest:
       type: object
       properties:
@@ -12089,24 +12748,21 @@ components:
       - HIGH
       - URGENT
       type: string
-      description: '* `LOW` - Low
-
+      description: |-
+        * `LOW` - Low
         * `MEDIUM` - Medium
-
         * `HIGH` - High
-
-        * `URGENT` - Urgent'
+        * `URGENT` - Urgent
     WorkTaskSourceEnum:
       enum:
       - MANUAL
       - AI_BACKLOG
       - AI_DECOMPOSED
       type: string
-      description: '* `MANUAL` - Manual
-
+      description: |-
+        * `MANUAL` - Manual
         * `AI_BACKLOG` - Ai Backlog
-
-        * `AI_DECOMPOSED` - Ai Decomposed'
+        * `AI_DECOMPOSED` - Ai Decomposed
     WorkTaskTypeEnum:
       enum:
       - TASK
@@ -12114,13 +12770,11 @@ components:
       - STORY
       - SUBTASK
       type: string
-      description: '* `TASK` - Task
-
+      description: |-
+        * `TASK` - Task
         * `BUG` - Bug
-
         * `STORY` - Story
-
-        * `SUBTASK` - Subtask'
+        * `SUBTASK` - Subtask
     WorkflowStateContext:
       type: object
       properties:

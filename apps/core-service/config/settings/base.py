@@ -553,6 +553,8 @@ IDENTITY_NOTIFICATION_SERVICE_KEY = os.environ.get("IDENTITY_NOTIFICATION_SERVIC
 NOTIFICATION_SERVICE_TOKEN = os.environ.get("NOTIFICATION_SERVICE_TOKEN", "")
 
 AI_WORK_SERVICE_KEY = os.environ.get("AI_WORK_SERVICE_KEY", "")
+AI_INTERNAL_BASE_URL = "http://ai-service:8000"
+AI_CHAT_PLAN_ADAPTER = "infrastructure.ai.RemoteChatPlans"
 try:
     WORK_SERVICE_KEYS = json.loads(os.environ.get("WORK_SERVICE_KEYS", "{}"))
 except (ValueError, TypeError):

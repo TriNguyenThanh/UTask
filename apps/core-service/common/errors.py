@@ -115,6 +115,11 @@ CONSTRAINT_ERRORS: dict[str, tuple[int, str, str]] = {
         "AI_OPERATION_CONFLICT",
         "Dữ liệu xung đột với thay đổi hiện hành.",
     ),
+    "uq_task_ai_item": (
+        409,
+        "AI_OPERATION_CONFLICT",
+        "Công việc từ đề xuất AI này đã được tạo trước đó.",
+    ),
 }
 
 
