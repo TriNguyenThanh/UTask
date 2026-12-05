@@ -317,11 +317,21 @@ class ChatPlanService:
                     )
                     raise budget_error()
                 age = (datetime.now(UTC) - doc.as_of).total_seconds()
-                if doc.status != "available" or not 0 <= age <= self.max_context_age_seconds:
+                if (
+                    doc.status not in {"available", "partial"}
+                    or not 0 <= age <= self.max_context_age_seconds
+                ):
                     raise _reject_plan(
                         "CONTEXT_STALE",
                         409,
                         reason="context_stale_or_unavailable",
+                        project_id=project_id,
+                        domain=domain,
+                        context_status=doc.status,
+                    )
+                if domain != "sprints" and doc.data.get("has_more") is True:
+                    raise _reject_plan(
+                        reason="context_incomplete",
                         project_id=project_id,
                         domain=domain,
                         context_status=doc.status,

@@ -20,6 +20,7 @@ class PlanContext:
         self.allowed = True
         self.access = True
         self.as_of = datetime.now(UTC)
+        self.statuses = {}
         self.task_project = project
         self.actor_role = "LEADER"
         self.assignees = []
@@ -84,7 +85,11 @@ class PlanContext:
             data.update(
                 members=[{"user_id": self.actor, "status": "ACTIVE", "role": self.actor_role}]
             )
-        return SimpleNamespace(data=data, as_of=self.as_of, status="available")
+        return SimpleNamespace(
+            data=data,
+            as_of=self.as_of,
+            status=self.statuses.get(domain, "available"),
+        )
 
 
 @pytest.fixture
@@ -522,3 +527,48 @@ async def test_nested_subtasks_follow_core_hierarchy_contract(plans):
     grandchild = create_action("grandchild", type="SUBTASK", parent={"action_id": "child"})
     grandchild["depends_on"] = ["child"]
     await service.create([root, child, grandchild], principal, project)
+
+
+async def test_partial_context_is_accepted_while_stale_or_unavailable_reject(plans):
+    service, _, gateway, principal, project, task = plans
+    assignee = str(uuid4())
+    gateway.actor_role = "LEADER"
+    gateway.fetch_orig = gateway.fetch
+
+    async def fetch_with_member(domain, p, proj, **params):
+        doc = await gateway.fetch_orig(domain, p, proj, **params)
+        if domain == "team":
+            doc.data["members"].append({"user_id": assignee, "status": "ACTIVE", "role": "MEMBER"})
+        return doc
+
+    gateway.fetch = fetch_with_member
+    gateway.statuses = {"team": "partial", "project": "partial", "task": "partial"}
+
+    action = create_action("assign_task", assignee_ids=[assignee])
+    plan = await service.create([action], principal, project)
+    verified = await service.verify(plan.plan_id, plan.version, plan.digest, principal)
+    assert verified.plan_id == plan.plan_id
+
+    for bad_status in ("stale", "unavailable", "missing"):
+        gateway.statuses = {"team": bad_status}
+        with pytest.raises(ServiceError) as err:
+            await service.create([create_action("bad_" + bad_status)], principal, project)
+        assert err.value.code == "CONTEXT_STALE"
+
+    update = update_action(task)
+    update["fields"] = {"title": "Sửa với context partial"}
+    gateway.statuses = {"team": "partial", "task": "partial"}
+    updated = await service.create([update], principal, project)
+    assert updated.snapshots[0].before == {"title": "Ban đầu"}
+
+    async def fetch_truncated_team(domain, p, proj, **params):
+        doc = await gateway.fetch_orig(domain, p, proj, **params)
+        if domain == "team":
+            doc.data["has_more"] = True
+        return doc
+
+    gateway.fetch = fetch_truncated_team
+    gateway.statuses = {"team": "partial"}
+    with pytest.raises(ServiceError) as incomplete:
+        await service.create([create_action("truncated_team")], principal, project)
+    assert incomplete.value.code == "PLAN_INVALID"
