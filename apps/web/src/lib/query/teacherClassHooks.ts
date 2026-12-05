@@ -124,14 +124,6 @@ export function useAssignTeacher(classId: string) {
   );
 }
 
-/** Tra người dùng theo UUID để hiện tên trước khi phân công (chưa có API tra theo e-mail, B9). */
-export function useUserLookup() {
-  const client = useApiClient();
-  return useMutation({
-    mutationFn: async (userId: string) => (await usersBatch(client, [userId]))[0] ?? null,
-  });
-}
-
 /** Tìm kiếm giảng viên theo từ khóa (tối thiểu 2 ký tự, debounce 300ms ở component). */
 export function useUserSearch(q: string) {
   const client = useApiClient();

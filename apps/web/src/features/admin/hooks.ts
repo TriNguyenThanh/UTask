@@ -14,11 +14,9 @@ import {
   revokeAdminUserSession,
   revokeAllAdminUserSessions,
   listAdminAuditLogs,
-  patchAdminUser,
   type AdminUsersListParams,
   type AdminAuditLogsParams,
   type AdminCreateUserInput,
-  type AdminUserPatch,
   type Role,
 } from "@/lib/api/identity/admin";
 
@@ -57,19 +55,6 @@ export function useAdminCreateUser() {
   return useMutation({
     mutationFn: (input: AdminCreateUserInput) => createAdminUser(client, input),
     onSuccess: () => void qc.invalidateQueries({ queryKey: adminKeys.all }),
-  });
-}
-
-export function usePatchAdminUser(userId: string) {
-  const client = useApiClient();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (patch: AdminUserPatch) =>
-      patchAdminUser(client, userId, patch),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: adminKeys.user(userId) });
-      void qc.invalidateQueries({ queryKey: adminKeys.all });
-    },
   });
 }
 

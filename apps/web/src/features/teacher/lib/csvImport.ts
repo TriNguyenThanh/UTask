@@ -188,7 +188,7 @@ export function preflightImportFile(fileName: string, size: number): string | nu
     return "File trống: không có dòng nào để kiểm tra.";
   }
   if (size > MAX_IMPORT_BYTES) {
-    return `File lớn hơn ${Math.round(MAX_IMPORT_BYTES / 1024)} KB, vượt giới hạn mà giao diện đặt để không bị treo (chưa phải giới hạn của backend). Hãy chia nhỏ file.`;
+    return `File lớn hơn ${Math.round(MAX_IMPORT_BYTES / 1024)} KB, vượt giới hạn nhập một lần. Hãy chia nhỏ file rồi nhập từng phần.`;
   }
   return null;
 }
@@ -302,7 +302,7 @@ export function validateRowsFromRecords(
   if (dataRecords.length > MAX_IMPORT_ROWS) {
     return {
       ok: false,
-      problem: `File có ${dataRecords.length} dòng, vượt giới hạn ${MAX_IMPORT_ROWS} dòng mà giao diện đặt (chưa phải giới hạn của backend). Hãy chia nhỏ file.`,
+      problem: `File có ${dataRecords.length} dòng, vượt giới hạn ${MAX_IMPORT_ROWS} dòng cho một lần nhập. Hãy chia nhỏ file rồi nhập từng phần.`,
     };
   }
 

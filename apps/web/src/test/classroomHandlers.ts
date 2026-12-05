@@ -44,28 +44,6 @@ export function buildCourse(overrides: Partial<CourseDto> = {}): CourseDto {
   return { id: "course-1", code: "SE100", name: "Đồ án phần mềm", created_by_id: null, archived_at: null, ...overrides };
 }
 
-/** Tạo ClassSummaryDto từ ClassDto và CourseDto để dùng trong test endpoint tổng hợp giảng viên. */
-export function buildClassSummary(cls: ClassDto, course: CourseDto, overrides: Partial<ClassSummaryDto> = {}): ClassSummaryDto {
-  return {
-    class_id: cls.id,
-    code: cls.code,
-    name: cls.name,
-    term: cls.term,
-    status: cls.status,
-    grouping_phase: cls.grouping_phase,
-    group_min_size: cls.group_min_size,
-    group_max_size: cls.group_max_size,
-    course_summary: { id: course.id, code: course.code, name: course.name },
-    enrolled_active_count: 0,
-    active_group_count: 0,
-    students_without_team_count: 0,
-    groups_below_min_size_count: 0,
-    groups_without_project_count: 0,
-    group_ids: [],
-    ...overrides,
-  };
-}
-
 export function buildGroup(overrides: Partial<GroupDto> = {}): GroupDto {
   return {
     id: "group-1",

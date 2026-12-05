@@ -310,7 +310,7 @@ describe("Import preview (T06)", () => {
       await main.findByText("Không dùng được file này");
       const huge = new File([new Uint8Array(MAX_IMPORT_BYTES + 1)], "lon.csv", { type: "text/csv" });
       await user.upload(main.getByLabelText(/File danh sách/), huge);
-      expect(await main.findByText(/vượt giới hạn mà giao diện đặt/)).toBeInTheDocument();
+      expect(await main.findByText(/Hãy chia nhỏ file rồi nhập từng phần/)).toBeInTheDocument();
       expect(read).not.toHaveBeenCalled();
       // A normal file is still read.
       await user.upload(main.getByLabelText(/File danh sách/), csv("email\na@x.vn\n"));

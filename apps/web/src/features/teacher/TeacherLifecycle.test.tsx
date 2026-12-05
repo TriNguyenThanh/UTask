@@ -97,8 +97,8 @@ describe("giảng viên quản lý vòng đời lớp và nhóm", () => {
   });
 
   it.each([
-    [409, "VERSION_CONFLICT", "Dữ liệu đã thay đổi. Hãy xem lại dữ liệu mới rồi thử lại."],
-    [409, "CLASS_NOT_OPEN", "Lớp không còn mở. Hãy mở lại lớp trước khi thực hiện thao tác này."],
+    [409, "VERSION_CONFLICT", "Lớp học đã thay đổi, hãy xem lại dữ liệu mới rồi thử lại."],
+    [409, "CLASS_NOT_OPEN", "Lớp đã đóng, thao tác này không được phép."],
     [403, "PERMISSION_DENIED", "Bạn không có quyền thực hiện thao tác này trong lớp."],
   ])("hiện thông báo an toàn khi lưu trữ bị từ chối %s %s", async (status, code, message) => {
     record("patch", "/api/classroom/groups/g1/", () => envelopeError(status as number, code as string, "Internal service traceback"));

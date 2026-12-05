@@ -116,7 +116,7 @@ describe("CSV reading", () => {
     );
     for (const result of [big, many]) {
       expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.problem).toContain("chưa phải giới hạn của backend");
+      if (!result.ok) expect(result.problem).toContain("Hãy chia nhỏ file");
     }
   });
 
@@ -181,7 +181,7 @@ describe("XLSX reading", () => {
     const dataRows = Array.from({ length: MAX_IMPORT_ROWS + 1 }, (_, i) => [`u${i}@x.vn`]);
     const result = validateRowsFromRecords("big.xlsx", [header, ...dataRows]);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.problem).toContain("chưa phải giới hạn của backend");
+    if (!result.ok) expect(result.problem).toContain("Hãy chia nhỏ file");
   });
 });
 

@@ -155,29 +155,6 @@ export async function getAdminUser(client: ApiClient, userId: string): Promise<A
   return data;
 }
 
-export interface AdminUserPatch {
-  student_id?: string | null;
-  first_name?: string;
-  last_name?: string;
-  phone_number?: string | null;
-  bio?: string | null;
-  academic_year?: string | null;
-  faculty?: string | null;
-  timezone?: string;
-}
-
-export async function patchAdminUser(
-  client: ApiClient,
-  userId: string,
-  patch: AdminUserPatch,
-): Promise<AdminUserDetailDto> {
-  const { data } = await client.requestEnvelope<AdminUserDetailDto>(
-    `${ROOT}/users/${encodeURIComponent(userId)}`,
-    { method: "PATCH", body: patch },
-  );
-  return data;
-}
-
 export async function softDeleteAdminUser(client: ApiClient, userId: string): Promise<void> {
   await client.requestEnvelope<unknown>(`${ROOT}/users/${encodeURIComponent(userId)}`, {
     method: "DELETE",

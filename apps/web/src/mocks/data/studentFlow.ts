@@ -1,5 +1,4 @@
 import type {
-  AccountSettings,
   StudentNotification,
 } from "@/features/notifications/types";
 import type { CourseDetail, TeamMember } from "@/features/courses/types";
@@ -971,34 +970,4 @@ export function notificationsForScenario(
       target: { kind: "team-formation", courseId: "course-se330" },
     },
   ];
-}
-
-export function accountSettingsForScenario(scenario: string): AccountSettings {
-  const now = new Date();
-  const githubStatus =
-    scenario === "student-github-disconnected"
-      ? "disconnected"
-      : scenario === "student-token-expired"
-        ? "token-expired"
-        : "connected";
-  return {
-    studentId: "21120015",
-    fullName: "Nguyễn Hoàng Nam",
-    email: "nam.nh21120015@sis.edu.vn",
-    cohortClass: "K21-CNPM-02",
-    faculty: "Khoa Công nghệ Phần mềm • Trường ĐH CNTT",
-    phone: "0987 654 321",
-    updatedAt: daysFrom(now, -1, 16, 42),
-    github: {
-      status: githubStatus,
-      username: githubStatus === "disconnected" ? null : "hoangnam21",
-      profileUrl: githubStatus === "disconnected" ? null : "https://github.com/hoangnam21",
-      lastSyncedAt: githubStatus === "disconnected" ? null : minutesBefore(now, 10),
-      linkedRepositoryCount: githubStatus === "disconnected" ? 0 : 8,
-    },
-    sessions: [
-      { id: "s1", device: "Chrome — Windows 11", location: "TP.HCM, VN", lastActiveAt: minutesBefore(now, 2), current: true },
-      { id: "s2", device: "Mobile App — Android", location: "TP.HCM, VN", lastActiveAt: minutesBefore(now, 1500), current: false },
-    ],
-  };
 }

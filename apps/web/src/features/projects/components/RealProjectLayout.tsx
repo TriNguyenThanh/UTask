@@ -70,7 +70,7 @@ export function RealProjectLayout() {
 }
 
 /**
- * Các tab đã nối API Work. Mã nguồn cần Integration thật; Cài đặt chỉ dành cho Leader
+ * Các tab đã nối API Work. Mã nguồn cần Integration thật; Cài đặt chỉ dành cho Trưởng nhóm
  * (khớp với `RequireProjectManagePermission`).
  */
 function realTabs(canManage: boolean) {
@@ -139,7 +139,7 @@ function RealProjectLayoutInner({
             aria-label="Project navigation"
             className={`${segmentedTabsListClass} my-3`}
           >
-            {realTabs(shell.canEdit).map((tab) => {
+            {realTabs(shell.myRole === "LEADER").map((tab) => {
               const to = `/projects/${projectId}/${tab.id}`;
               const isActive = pathname === to;
               return (
