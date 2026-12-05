@@ -73,7 +73,7 @@ VITE_API_BASE_URL=
 | 16 | AI: nền (client, cờ `ai`, polling) và AI tách nhiệm vụ con (`task_decomposition`) | Một phần (đã smoke trình duyệt: Work thật trên staging + AI giả qua MSW; AI staging chưa dùng được, xem B32) |
 | 17 | AI: gợi ý backlog (`backlog_generation`) | Một phần (AI thật bị chặn bởi B32; smoke với AI qua MSW) |
 | 18 | AI: phân tích rủi ro (`risk_analysis`, chỉ đọc) | Hoãn, không làm theo yêu cầu (DTO `AiRiskRequest` và mock vẫn còn, không có UI) |
-| 19+ | Admin | Chưa triển khai |
+| 19+ | Admin: danh sách và chi tiết người dùng, vai trò, phiên, tạo/xóa mềm, nhật ký kiểm toán (`/admin/*`) | Một phần (đã có test với MSW; chưa smoke trên staging; xem mục Phase 2) |
 
 ## Phiên và token (Phase 1–2)
 
@@ -157,15 +157,15 @@ dữ liệu bằng `isRealService("classroom")`; lỗi không rơi về mock.
 | Màn | Nguồn thật | Ghi chú |
 |---|---|---|
 | `/courses` | `GET /classes/` + `GET /courses/` | Nhóm theo `Class.term`. `courseId` = `Class.id`; `courseCode` lấy từ `Course.code` (nối qua `Class.course`), thiếu thì dùng `Class.code`; `courseName` = `Class.name` |
-| Nhóm của tôi | `GET /classes/{id}/groups/` rồi `GET /groups/{id}/members/` từng nhóm | Không có API "nhóm của tôi": dò từng nhóm ACTIVE (tối đa 50, 5 request song song); 404 nghĩa là không phải nhóm của mình |
+| Nhóm của tôi | `GET /classes/{id}/groups/` rồi `GET /groups/{id}/members/` từng nhóm | Từ Phase 2 dùng `GET /classes/{id}/my-group/` (403 `ENROLLMENT_REQUIRED` nghĩa là không ghi danh; `data: null` nghĩa là chưa có nhóm); không còn dò từng nhóm. Dòng này ghi lại cách cũ chỉ để so sánh |
 | Giảng viên | `GET /classes/{id}/teachers/` + `POST /auth/users/batch` | ACTIVE, PRIMARY trước. Lỗi tra cứu → để trống, không làm hỏng trang |
 | Tham gia lớp | `POST /classes/join/ {code}` + `Idempotency-Key` | Khóa sinh mới mỗi lần mở hộp thoại; lỗi hiện `error.message` (mã sai, hết hạn 409…). Thành công → refetch danh sách |
 
 Giới hạn khi chạy thật (mỗi mục là dữ liệu mà API hiện không cung cấp):
 
-- Không có đề tài (`team.topic = null`): mục Đề tài ẩn.
+- Không có đề tài (`team.topic = null`): mục Đề tài hiện nút soạn đề tài từ Phase 4 (ở bản đầu mục này ẩn).
 - Không có kỹ năng/trách nhiệm: hai cột ẩn khi không ai có dữ liệu.
-- Không có trạng thái chờ duyệt, không có hạn đăng ký nhóm.
+- Trạng thái chờ duyệt lấy từ `my-join-requests?status=PENDING` (Phase 4); vẫn không có hạn đăng ký nhóm.
 - Sinh viên không đọc được danh sách ghi danh (403) và không đọc được thành
   viên nhóm khác (404): `classSize = null` (ẩn "Sĩ số lớp"), `formation = null`
   (thay hai bảng "nhóm còn chỗ" và "bạn học chưa có nhóm" bằng thông báo).
@@ -213,10 +213,10 @@ khi `classroom` là dịch vụ thật.
 
 | Màn | Nguồn | Ghi chú |
 |---|---|---|
-| Danh sách lớp | `GET /classes/`, `GET /courses/`, và với mỗi lớp `enrollments/` + `groups/` với `page_size=1&status=ACTIVE` | Chỉ lấy `total_count` nên mỗi lớp 2 request nhẹ. `Chưa có nhóm` để trống (`—`) vì cần thành viên của mọi nhóm |
+| Danh sách lớp | Từ Phase 2: `GET /teacher/classes/summary/` (đã lọc theo phân công giảng dạy). Cách cũ: `GET /classes/`, `GET /courses/` rồi mỗi lớp `enrollments/` + `groups/` | Cách cũ chỉ lấy `total_count`, mỗi lớp 2 request nhẹ. `Chưa có nhóm` để trống (`—`) vì cần thành viên của mọi nhóm |
 | Chi tiết lớp | `GET /classes/{id}/`, `enrollments/`, `groups/`, `groups/{id}/members/`, `teachers/` + `POST /users/batch` | Tải một lần rồi dùng chung cho Tổng quan, Sinh viên, Nhóm (30 giây). Thành viên các nhóm đọc theo lô 5 request |
 | Sinh viên / Nhóm | cùng dữ liệu trên | Tên, email, mã sinh viên lấy từ `profile` (B4a) |
-| Giám sát, chi tiết nhóm | Chưa có | Cần dữ liệu Work (B6/B7); trang nói rõ "chưa khả dụng", không hiện số 0 |
+| Giám sát, chi tiết nhóm | Từ Phase 2 đọc `/teacher/oversight/projects/` của Work | Trước đó trang nói rõ "chưa khả dụng", không hiện số 0 |
 
 Các số liệu thuộc Work (`teamsWithoutProject`, `teamsWithSignals`, `overdue`,
 `lastActivity`) là `null` ở chế độ thật: giao diện hiện "Chưa có dữ liệu" hoặc
@@ -232,8 +232,8 @@ hiện "Đang bật" khi `join_code_expires_at` còn hạn.
 | Sửa lớp | `PATCH /classes/{id}/ {version, name, term, starts_on, ends_on, group_min_size, group_max_size}` | Mã lớp và môn không đổi được. Form nạp lại khi `version` đổi |
 | Trạng thái | `POST /classes/{id}/state/ {version, status}` | Đóng, mở lại, lưu trữ đều hỏi xác nhận; lưu trữ không mở lại được (`CLASS_ARCHIVED`) |
 | Mã tham gia | `POST /classes/{id}/join-code/ {version, enabled}` | Mã thô hiện một lần kèm cảnh báo và nút sao chép, chỉ nằm trong state của thẻ. Thay mã hoặc tắt mã hỏi xác nhận. Hạn mặc định 7 ngày do backend đặt; giao diện chưa cho chọn hạn |
-| Chốt lập nhóm | `POST /classes/{id}/lock-grouping/ {version}` | Hộp xác nhận nêu rõ không có cách mở lại |
-| Thêm giảng viên | `POST /classes/{id}/teachers/assign/ {version, user_id, role: CO_TEACHER, status: ACTIVE}` | Nhập UUID người dùng, tra bằng `POST /users/batch` rồi hiện tên và email để xác nhận. Người được thêm phải có role `TEACHER` và tài khoản đang hoạt động (`INVALID_TEACHER` nếu không) |
+| Chốt lập nhóm | `POST /classes/{id}/lock-grouping/ {version}` | Từ Phase 4 có `unlock-grouping` (bắt buộc nhập lý do) và `force:true` khi gặp `GROUPING_PRECONDITIONS_UNMET`, nên hộp xác nhận không còn nói "không mở lại được" |
+| Thêm giảng viên | `POST /classes/{id}/teachers/assign/ {version, user_id, role: CO_TEACHER, status: ACTIVE}` | Từ Phase 2 tìm giảng viên bằng `GET /users/search` (debounce 300 ms, tối thiểu 2 ký tự). Cách cũ: nhập UUID rồi tra bằng `POST /users/batch`. Người được thêm phải có role `TEACHER` và tài khoản đang hoạt động (`INVALID_TEACHER` nếu không) |
 
 `version` = `Class.version` của lớp đang hiển thị. `VERSION_CONFLICT` hiện "Lớp
 học đã thay đổi, hãy xem lại dữ liệu mới rồi thử lại."; lỗi khác (ví dụ
@@ -242,7 +242,7 @@ Giao diện chỉ ẩn nút theo trạng thái; quyền do backend quyết đị
 
 Chưa làm trong Phase 7: sửa/lưu trữ môn học (`PATCH /courses/{id}/`,
 `POST /courses/{id}/archive/`) vì không có màn nào cần; cho giảng viên nghỉ lớp
-(`assign` với `status: LEFT`) và đổi giảng viên chính; chọn hạn của mã tham
+(`assign` với `status: LEFT`, làm ở Phase 2 mục C2.7) và đổi giảng viên chính; chọn hạn của mã tham
 gia. Các thao tác thêm/nhập/điều chỉnh sinh viên và nhóm làm ở Phase 8.
 
 Đã smoke: API thật trên staging (tạo môn, tạo lớp, sửa, xung đột phiên bản
@@ -420,7 +420,7 @@ Giới hạn:
 - Task chưa có hạn không thuộc bộ lọc Hôm nay/Tuần này/Quá hạn nên thêm tab "Chưa đặt hạn"; `MyTask.dueAt` có thể `null`. Hạn `due_date` chỉ có ngày, coi là hết ngày đó.
 - Thẻ sprint: điểm lấy từ server; "sức khỏe" (đúng tiến độ/rủi ro/trễ) là **ước lượng phía client** (quá hạn chưa xong → trễ; chậm hơn thời gian trôi trên 20 điểm % → rủi ro). Không có tên giảng viên (Work không cấp) nên ẩn dòng GVHD.
 - Giảng viên: trang nhóm có thẻ "Tiến độ dự án" (số task, % hoàn thành, quá hạn, đang bị chặn từ `dashboard`) và "Phản hồi cho nhóm" (bình luận cấp dự án). Các màn Board/Backlog đã chỉ đọc cho giảng viên từ Phase 10–13.
-- Không có ở chế độ thật: khối GitHub của Trang chủ, số PR (`openPullRequests` luôn 0, UI không hiện). Tab Code và Cài đặt dự án đã có bản thật ở mục Phase 5; tab Code vẫn hiện "chưa khả dụng" khi `work` thật mà `integrations` chưa thật.
+- Không có ở chế độ thật: khối GitHub của Trang chủ, số PR (`openPullRequests` là `null`, UI không hiện). Tab Code và Cài đặt dự án đã có bản thật ở mục Phase 5; tab Code vẫn hiện "chưa khả dụng" khi `work` thật mà `integrations` chưa thật.
 - Kiểm tra: `tsc`, test cả khi có và không có `.env.local`, build; ESLint không chạy được. Staging chỉ có dự án smoke đã lưu trữ nên fan-out Trang chủ chưa chạy với dữ liệu sống; đã kiểm `tasks?assignee_id`, `dashboard` và `comments` đọc được bằng cả hai tài khoản. Chưa smoke giao diện.
 
 ## AI Service (Phase 16–17)
@@ -470,7 +470,7 @@ Giới hạn và điều kiện cấu hình:
 | B6 | Đề tài, yêu cầu gia nhập, kỹ năng/trách nhiệm đã có hợp đồng Classroom và được nối trong Phase 3 bên dưới. Hạn đăng ký nhóm vẫn chưa có trong `ClassDto`; không dùng danh sách khoảng trống cũ làm bằng chứng API hiện tại |
 | B7 | Khoảng trống Work: xem B14–B21 |
 | B8 | Ngữ nghĩa `preferences`; giá trị `refresh` trong body đăng nhập (frontend bỏ qua) |
-| B9 | Tra cứu người dùng theo email (Phase 7 buộc phải nhập UUID để thêm giảng viên đồng phụ trách) |
+| B9 | Tra cứu người dùng theo email — đã giải quyết bằng `GET /users/search` (Phase 2); giữ lại để tra lịch sử |
 | Mới | Đăng nhập email chưa xác minh trả `VALIDATION_ERROR` "E-mail is not verified." thay vì `ACCOUNT_PENDING_ACTIVATION`; đăng ký mật khẩu nhận mọi tên miền trong khi OAuth sinh viên yêu cầu `.edu.vn` |
 | Mới | `PATCH /users/me` chỉ trả một phần hồ sơ; hành vi xoay/phát hiện tái dùng refresh token khi nhiều tab chưa xác minh |
 | B11 | Giảng viên không đưa được Trưởng nhóm duy nhất của một nhóm ra khỏi nhóm hoặc lớp: `adjust-member` và `enrollments/{id}/exit/` trả 409 `LEADER_SUCCESSOR_REQUIRED`, mà người kế nhiệm phải là thành viên cùng nhóm (nếu không có thì 404). Hiện phải xếp thêm một người vào nhóm trước. Cần cho phép giải thể/bỏ nhóm một người hoặc cho nhóm không có Leader khi nó chỉ còn một người |
@@ -482,7 +482,7 @@ Giới hạn và điều kiện cấu hình:
 | B17 | `tech_stack` là object tự do, chưa có cấu trúc hay tài liệu; frontend luôn gửi `{}` |
 | B18 | Một nhóm có nhiều dự án nhưng không có khái niệm "dự án chính"; `identifier` duy nhất toàn hệ thống dễ trùng giữa các lớp; chưa có API xóa dự án |
 | B19 | Liên kết Classroom↔Work (`GET /api/classroom/groups/{id}/projects/`) cập nhật bất đồng bộ qua Kafka; cần xác nhận consumer chạy trên staging và độ trễ tối đa. Phase 9 hỏi thẳng Work |
-| B20 | Work chưa có API "việc của tôi" xuyên dự án; Trang chủ và Sidebar gom bằng N+1 lời gọi (Phase 15), chậm khi sinh viên có nhiều dự án. Cần endpoint tổng hợp nếu số dự án lớn |
+| B20 | (Đã giải quyết bằng `/me/overview/` và `/me/tasks/` ở Phase 2) Work trước đó chưa có API "việc của tôi" xuyên dự án; Trang chủ và Sidebar gom bằng N+1 lời gọi (Phase 15), chậm khi sinh viên có nhiều dự án. Cần endpoint tổng hợp nếu số dự án lớn |
 | B21 | `GET /projects/{id}/members/` chậm (~5 giây trên staging); `ProjectMember.display_name` có thể rỗng khi `UserProjection` chưa đồng bộ, frontend tra lại qua `users/batch` |
 | B30 | Preflight `OPTIONS` từ origin web tới URL presign R2 trả 403, không có header `access-control-*`; `PUT` từ Node thì qua. Nếu bucket chưa cho origin của web (method `PUT`, header `Content-Type`) thì upload từ trình duyệt sẽ bị chặn. Cần backend/ops cấu hình CORS bucket và xác nhận trên trình duyệt; nếu không, ẩn khối đính kèm |
 | B31 | `bulk-apply-ai` của Work chưa dùng được đầu-cuối: `WORK_AI_ADAPTER` mặc định `UnavailableProposals` (luôn 503 `AI_DEPENDENCY_UNAVAILABLE`); AI Service không có endpoint verify; kết quả AI thiếu `local_id`/`ai_revision` cho từng mục và `context_version` kiểu số (hiện chỉ có `fingerprint` dạng chuỗi). Cần backend thống nhất hợp đồng verify/apply và bật adapter thật; sau đó web đổi `applyProposal.ts` sang bulk để có provenance (`source=AI_*`, `ai_proposal_id`) và tạo nguyên tử |
@@ -491,7 +491,7 @@ Giới hạn và điều kiện cấu hình:
 ## Kiểm tra đã chạy
 
 Từ `apps/web`: `tsc --noEmit`, `vitest run`, `tsc -b && vite build` đều đạt
-(53 file test). Chạy `vitest` phải không có `apps/web/.env.local`, vì file này
+(53 file test ở thời điểm đó; số liệu mới nhất ở mục Phase 5). Chạy `vitest` phải không có `apps/web/.env.local`, vì file này
 bật `VITE_REAL_SERVICES` và làm hàng chục test mock thất bại.
 
 Smoke trình duyệt thật (Chrome qua relay, staging, `VITE_REAL_SERVICES=auth,classroom`):

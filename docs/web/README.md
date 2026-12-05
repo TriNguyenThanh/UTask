@@ -38,8 +38,8 @@ Xem thêm:
 - [Kế hoạch cải thiện frontend](frontend-improvement-plan.md) — kế hoạch theo
   Audit v1.6 (Phase 1–5 đã làm trong mã; phần GitHub bật bằng cờ `integrations` và chưa chạy với backend thật, xem [api-integration.md](api-integration.md)).
 - Hướng dẫn chạy ứng dụng và tài khoản demo: `apps/web/README.md`.
-- [Luồng quản trị viên (Admin Flow)](admin-flow.md) — khu `/admin`: danh sách người dùng,
-  chi tiết tài khoản, vai trò, phiên, nhật ký kiểm toán.
+- Khu quản trị `/admin` (danh sách người dùng, chi tiết tài khoản, vai trò, phiên, nhật ký kiểm toán):
+  xem mục Phase 2 trong [api-integration.md](api-integration.md).
 ## Notification với backend thật
 
 Adapter Notification, badge, phân trang, trạng thái đọc và tùy chọn email đã
