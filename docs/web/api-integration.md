@@ -7,6 +7,20 @@ chỉ ghi hiện trạng đã có mã nguồn và kiểm thử.
 
 Mọi thay đổi tích hợp nằm trên nhánh `feat/web-real-api-integration`.
 
+## Cấu hình Web qua .env
+
+Mẫu hiện hành tại [apps/web/.env.example](../../apps/web/.env.example) dùng
+API thật của auth, classroom, work và notifications, tắt MSW, giữ
+VITE_API_BASE_URL rỗng và chuyển tiếp /api qua Vite tới gateway local
+http://localhost:8080. Copy mẫu thành apps/web/.env; đổi VITE_API_PROXY_TARGET
+nếu gateway chạy ở địa chỉ/cổng khác. UAssistant gọi chat qua cùng gateway,
+không cần mục ai trong VITE_REAL_SERVICES hoặc key ở trình duyệt.
+
+Đây là cấu hình đầu vào, chưa chứng minh các backend đang chạy. Sau khi đổi
+file, khởi động lại Vite. File .env.local và file theo mode nếu có sẽ ưu tiên
+hơn .env; biến đã export trong shell cũng có thể ghi đè. Ví dụ bên dưới dành
+cho cách thử riêng từng dịch vụ với mock, không phải cấu hình mặc định mới.
+
 ## Cách chạy với Identity thật
 
 Tạo `apps/web/.env.local` (không commit):
@@ -59,9 +73,9 @@ VITE_API_BASE_URL=
 | 14 | Work: bình luận, lịch sử hoạt động, tệp đính kèm, phản hồi của giảng viên cho dự án | Một phần (đã smoke API thật trên staging; giao diện chỉ có test thành phần; upload từ trình duyệt có thể bị CORS của R2 chặn, B30) |
 | 14 (GitHub) | Work: repository, liên kết GitHub, username GitHub, tab Code thật | Chưa triển khai (hoãn theo yêu cầu, vẫn dùng dữ liệu mock) |
 | 15 | Work: Trang chủ (My Work) và Sidebar dựng từ dự án thật, tiến độ dự án cho giảng viên | Một phần (đã kiểm API đọc trên staging; chưa smoke giao diện; xem giới hạn) |
-| 16 | AI: nền (client, cờ `ai`, polling) và AI tách nhiệm vụ con (`task_decomposition`) | Một phần (đã smoke trình duyệt: Work thật trên staging + AI giả qua MSW; AI staging chưa dùng được, xem B32) |
-| 17 | AI: gợi ý backlog (`backlog_generation`) | Một phần (AI thật bị chặn bởi B32; smoke với AI qua MSW) |
-| 18 | AI: phân tích rủi ro (`risk_analysis`, chỉ đọc) | Hoãn, không làm theo yêu cầu (DTO `AiRiskRequest` và mock vẫn còn, không có UI) |
+| 16 | AI chat: client, SSE/GET dự phòng, phiên tạm và hủy lượt | Đã triển khai trong source ngày 06/12/2026; runtime Identity/Work/LLM thật chưa xác minh (B32). Pipeline/cờ `ai` cũ đã gỡ. |
+| 17 | AI chat: panel UAssistant theo demo, câu trả lời/làm rõ/kế hoạch, revision và Áp dụng | Đã triển khai trong source; đã nối Work apply (`chat-plans/apply/` + `Idempotency-Key` + `receipt/` + invalidate cache) với test MSW và PostgreSQL (`FakeChatPlans`). Nghiệm thu xuyên container với LLM thật chưa xác minh (B32). |
+| 18 | AI: ý định phân tích rủi ro qua chat | Thiết kế mục tiêu nghiệp vụ; không có UI request-analysis riêng, chưa nghiệm thu ý định này với runtime thật. |
 | 19+ | Admin | Chưa triển khai |
 
 ## Phiên và token (Phase 1–2)
@@ -416,10 +430,32 @@ hook, mock handler và apply tuần tự của pipeline AI request cũ đã gỡ
 không còn là mục trong `VITE_REAL_SERVICES`. Giao diện thao tác Work thủ công
 vẫn dùng API nghiệp vụ hiện hành.
 
-**Chưa triển khai:** chatbox trong `apps/web` và Work apply kế hoạch chat.
-Backend có [AI Chat contract](../../contracts/api/ai-chat-v1.yaml), nhưng Web
-chưa nối các route đó. Xem [kế hoạch Web chat](ai-chatbot-plan.md). Các kết quả
-smoke của dialog cũ không chứng minh chat Web hoạt động.
+**Cập nhật 06/12/2026 — Đã triển khai trong source:** UAssistant dùng
+[host chat](../../apps/web/src/features/agent-chat/AgentChatWorkspace.tsx) tại
+[workspace thật](../../apps/web/src/features/projects/components/RealProjectLayout.tsx)
+và [workspace hiện có](../../apps/web/src/features/projects/routes/ProjectWorkspaceLayout.tsx).
+Giao diện tham chiếu [demo](demos/chatbot-agent/README.md), gồm nút mở/ẩn panel,
+history, ba dạng kết quả, hủy lượt, tải lại và sửa đề xuất. Gợi ý chỉ điền
+composer, người dùng tự gửi. [Lớp phiên](../../apps/web/src/features/agent-chat/chatSession.ts)
+theo dõi SSE rồi dùng GET dự phòng; [bản tạm](../../apps/web/src/features/agent-chat/sessionStorage.ts)
+phân tách theo tài khoản/Project trong `sessionStorage`, phục hồi cùng tab và
+dọn khi đổi tài khoản/Project hoặc kết thúc phiên.
+
+Để dùng chat với dữ liệu thật, Web dùng **VITE_REAL_SERVICES=auth,classroom,work**
+và gateway hiện hành; không thêm lại mục **ai** hoặc cờ bật chat. Dự án phải có
+UUID hợp lệ từ Work. Các ID minh họa như **project-nexus** vẫn xem được panel
+nhưng không gửi yêu cầu AI. Backend AI cần chạy cùng cấu hình tại
+[biến môi trường](../system/infrastructure/environment.md#cấu-hình-ai-trong-compose-root).
+Kiểm thử UI dùng phản hồi giả lập trong test, không tạo fallback dữ liệu mẫu
+trong giao diện khi API thật lỗi.
+
+[API client](../../apps/web/src/lib/api/chat/endpoints.ts) nối
+[AI Chat contract](../../contracts/api/ai-chat-v1.yaml). **Chưa xác minh:**
+luồng với phiên Identity, REST context Work và LLM thật; các kết quả smoke
+của dialog cũ không chứng minh chat hiện hành hoạt động.
+
+**Đã triển khai trong source (chưa xác minh xuyên container với LLM thật):**
+Work đã có endpoint xác minh/áp dụng kế hoạch chat nguyên tử (`POST /api/work/projects/{project_id}/chat-plans/apply/` và `GET .../receipt/`, xem [Work AI integration](../core-service/work/ai-integration.md) và [Work OpenAPI](../../contracts/api/work-service.yaml)). [Thẻ đề xuất](../../apps/web/src/features/agent-chat/ChatPlanCard.tsx) bật nút **Áp dụng** khi kế hoạch sạch và còn hạn, gửi `{plan_id, version, digest}` cùng `Idempotency-Key` và tự làm mới dữ liệu Workspace khi thành công hoặc `VERSION_CONFLICT`; không gọi verify nội bộ từ Web. Xem [kế hoạch Web chat](ai-chatbot-plan.md).
 
 ## Việc cần backend (tổng hợp)
 
@@ -448,10 +484,13 @@ smoke của dialog cũ không chứng minh chat Web hoạt động.
 | B20 | Work chưa có API "việc của tôi" xuyên dự án; Trang chủ và Sidebar gom bằng N+1 lời gọi (Phase 15), chậm khi sinh viên có nhiều dự án. Cần endpoint tổng hợp nếu số dự án lớn |
 | B21 | `GET /projects/{id}/members/` chậm (~5 giây trên staging); `ProjectMember.display_name` có thể rỗng khi `UserProjection` chưa đồng bộ, frontend tra lại qua `users/batch` |
 | B30 | Preflight `OPTIONS` từ origin web tới URL presign R2 trả 403, không có header `access-control-*`; `PUT` từ Node thì qua. Nếu bucket chưa cho origin của web (method `PUT`, header `Content-Type`) thì upload từ trình duyệt sẽ bị chặn. Cần backend/ops cấu hình CORS bucket và xác nhận trên trình duyệt; nếu không, ẩn khối đính kèm |
-| B31 | Pipeline proposal/bulk-apply cũ đã gỡ. Cần chốt và triển khai contract Work apply kế hoạch chat nguyên tử cùng biên nhận, rồi nối Web; hiện chưa triển khai. |
+| B31 | Đã triển khai trong source: contract Work apply kế hoạch chat nguyên tử (`chat-plans/apply/`, `receipt/`), adapter `RemoteChatPlans` xác minh với AI Service và nút **Áp dụng** trên Web (`Idempotency-Key`, làm mới cache). Còn chờ nghiệm thu runtime thật xuyên container (B32). |
 | B32 | Nghiệm thu AI chat với phiên Identity, REST context Work và LLM thật còn chưa xác minh. Cấu hình hiện hành lấy JWKS qua Identity nội bộ, không dùng hướng dẫn PEM/JWKS URL của pipeline cũ. |
 
 ## Kiểm tra đã chạy
+
+**Snapshot lịch sử của các Phase trước migration chat (không phải kết quả kiểm tra
+chat ngày 06/12/2026):**
 
 Từ `apps/web`: `tsc --noEmit`, `vitest run`, `tsc -b && vite build` đều đạt
 (53 file test). Chạy `vitest` phải không có `apps/web/.env.local`, vì file này

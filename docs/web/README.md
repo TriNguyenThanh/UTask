@@ -29,12 +29,13 @@ Xem thêm:
 - [Tích hợp API thật](api-integration.md) — cách chạy với Identity thật, hiện
   trạng từng Phase, việc cần backend.
 - [Kế hoạch chuyển trải nghiệm AI trên Web sang chat](ai-chatbot-plan.md) —
-  thiết kế mục tiêu (`Chưa triển khai`): chatbox là cửa vào duy nhất cho chức
-  năng AI; các nút AI riêng được chuyển thành gợi ý nhập chat. CRUD thủ công
-  thông thường vẫn giữ nguyên. Contract áp dụng kế hoạch của Work cần được chốt
-  trước khi nghiệm thu production.
-- [Demo chatbot độc lập](demos/chatbot-agent/README.md) — trang HTML để thử API
-  chat, tách khỏi ứng dụng Web; hướng dẫn và giới hạn kiểm chứng nằm cùng demo.
+  **Một phần**, cập nhật 06/12/2026: source đã có UAssistant theo demo, panel,
+  hội thoại, phiên tạm, SSE/GET dự phòng, hủy lượt, sửa kế hoạch và nút **Áp dụng**
+  nối tới Work (`chat-plans/apply/` và `receipt/`). Luồng xuyên container với
+  Identity, Work và LLM thật **Chưa xác minh**. CRUD thủ công vẫn giữ nguyên.
+- [Demo chatbot độc lập](demos/chatbot-agent/README.md) — nguồn tham chiếu giao diện
+  cho UAssistant; vẫn chạy riêng bằng HTML để thử API chat. Demo không phải
+  giao diện production; hướng dẫn và giới hạn kiểm chứng nằm cùng demo.
 - [Lộ trình frontend](frontend-roadmap.md) — hiện trạng backend và frontend,
   các mảng công việc, thứ tự các đợt từ mock sang tích hợp thật.
 - [Phân tích vai trò](utask-role-analysis.md) — nguồn nghiệp vụ về vai trò,

@@ -1,11 +1,20 @@
-# Demo Chatbot Agent (Hướng A — không sửa `apps/web`)
+# Demo Chatbot Agent — tham chiếu giao diện UAssistant
 
-Giao diện demo độc lập kiểm thử luồng chatbot AI Service qua Nginx Gateway (`http://localhost:8080`).
+**Cập nhật 06/12/2026:** demo HTML là nguồn tham chiếu giao diện cho UAssistant
+đã triển khai trong source `apps/web`; demo vẫn là công cụ thử nghiệm độc lập,
+không phải giao diện production. Hướng dẫn chạy riêng bên dưới được giữ lại.
 
-Mã demo nằm tại [index.html](index.html); các luồng cần đối chiếu được tổng hợp
-tại [pipelines.md](pipelines.md). Đây là công cụ thử nghiệm độc lập, chưa phải
-giao diện chatbot đã tích hợp vào `apps/web`. Luồng thật với backend và nhà
-cung cấp mô hình **Chưa xác minh** trong lần kiểm tra trước commit này.
+Mã demo nằm tại [index.html](index.html); các luồng đối chiếu được tổng hợp
+ở [pipelines.md](pipelines.md). Bản React nằm tại
+[AgentChatWorkspace](../../../../apps/web/src/features/agent-chat/AgentChatWorkspace.tsx),
+[ChatMessages](../../../../apps/web/src/features/agent-chat/ChatMessages.tsx) và
+[ChatPlanCard](../../../../apps/web/src/features/agent-chat/ChatPlanCard.tsx).
+Hiện trạng và giới hạn ở [kế hoạch Web chat](../../ai-chatbot-plan.md): luồng xuyên container
+Identity/Work/LLM thật **Chưa xác minh**; trong source đã triển khai Work verify/apply
+và nút **Áp dụng** trên thẻ kế hoạch, vẫn không hiển thị bộ xem payload kỹ thuật.
+Các điều khiển chẩn đoán/token trong demo không phải quy ước cho Web.
+
+Demo thử API AI Service qua Nginx Gateway (`http://localhost:8080`).
 
 ## 1. Điều kiện phía Backend
 

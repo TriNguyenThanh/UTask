@@ -14,8 +14,8 @@ Khi có thay đổi về đường dẫn, schema hoặc mã lỗi, cần cập n
 chỉ số. AI chỉ đọc context để tạo proposal; không được ghi Task/Project hoặc
 đọc trực tiếp Work DB. Chỉ Integration được gọi GitHub API.
 
-Provider hiện có ba endpoint: AI authorize `ai.analyze`, AI đọc context và
-Integration authorize `github.read`. Khi thay đổi endpoint hoặc dữ liệu, giữ
+Provider đọc nội bộ hiện có ba endpoint: AI authorize `ai.analyze`, AI đọc context và
+Integration authorize `github.read`. Bên cạnh đó, Work đã triển khai luồng xác minh và áp dụng kế hoạch chat AI công khai (`/api/work/projects/{project_id}/chat-plans/apply/` và `GET /receipt/`) qua adapter [`ai.py`](../../../apps/core-service/infrastructure/ai.py) (`RemoteChatPlans`, gọi `POST /api/ai/v1/internal/chat/plans/{plan_id}/verify` với `AI_WORK_SERVICE_KEY` + Bearer actor) và dịch vụ thực thi nguyên tử [`ai_plans.py`](../../../apps/core-service/apps/projects/services/ai_plans.py). Khi thay đổi endpoint hoặc dữ liệu, giữ
 thứ tự phối hợp sau: cập nhật contract; cập nhật provider/consumer; cập nhật
 contract test; cập nhật URL/key config; rồi xác minh runtime với service thật.
 Không xem source/test đơn lẻ là bằng chứng triển khai staging/production.
@@ -407,6 +407,6 @@ Checklist nghiệm thu liên service:
    đối chiếu tình trạng runtime trong [checkpoint AI](../../ai-service/checkpoint.md);
    chỉ đổi trạng thái tài liệu sang **Đã triển khai** cho phần đã có bằng chứng.
 
-Provider Work đã có; khi môi trường chưa đủ key/URL/dependency thật thì giữ
+Provider Work đọc context và Work apply chat plan (`RemoteChatPlans` + thực thi nguyên tử + biên nhận `IdempotencyRecord`) đã có trong source và test hợp đồng trên PostgreSQL (`FakeChatPlans` / mock HTTP ở adapter); khi môi trường chưa đủ key/URL/dependency thật hoặc chưa chạy nghiệm thu xuyên container với LLM thật thì giữ
 trạng thái nghiệm thu runtime là **Chưa xác minh**. Không né blocker bằng đọc
 DB Work, bỏ kiểm quyền hoặc bật fixture trong staging.
