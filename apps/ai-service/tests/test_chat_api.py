@@ -15,7 +15,14 @@ from httpx import ASGITransport, AsyncClient
 
 from config import Settings
 from main import create_app
-from models.chat import ChatClarification, ChatPlanOutput, ClarificationQuestion
+from models.chat import (
+    ChatAnswer,
+    ChatClarification,
+    ChatPlanOutput,
+    ClarificationQuestion,
+    DashboardKpiItem,
+    KpiGridVisualization,
+)
 
 HEADERS = {"Authorization": "Bearer chat-user", "Idempotency-Key": "one"}
 WORK_SERVICE_KEY = "shared-ai-work-test-key-32-characters"
@@ -187,3 +194,33 @@ def test_chat_mock_configuration_never_enables_on_deployed_environments(environm
 
     with pytest.raises(ValidationError):
         Settings(_env_file=None, environment=environment, mock_test=True)
+
+
+async def test_chat_answer_preserves_visualizations_over_http_and_sse():
+    answer = ChatAnswer(
+        kind="answer",
+        message="Tổng quan tiến độ đạt 75%.",
+        visualizations=[
+            KpiGridVisualization(
+                type="kpi_grid",
+                title="Chỉ số dự án",
+                items=[DashboardKpiItem(label="Hoàn thành", value=75, unit="%", tone="success")],
+            )
+        ],
+    )
+    service = chat_service(ChatExecutorDouble(answer))
+    async with AsyncClient(
+        transport=ASGITransport(app=chat_app(service)), base_url="http://test"
+    ) as client:
+        created = await client.post(
+            "/api/ai/v1/chat/turns", headers=HEADERS, json=chat_payload().model_dump(mode="json")
+        )
+        await finish_chat(service, next(iter(service.turns)))
+        fetched = await client.get(created.headers["Location"], headers=HEADERS)
+        result = fetched.json()["result"]
+        assert result["kind"] == "answer"
+        assert result["visualizations"][0]["type"] == "kpi_grid"
+        assert result["visualizations"][0]["items"][0]["value"] == 75
+        stream = await client.get(created.headers["Location"] + "/events", headers=HEADERS)
+        assert "kpi_grid" in stream.text
+    await service.close()

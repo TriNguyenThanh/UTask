@@ -199,6 +199,17 @@ def build_chat_instruction(payload: ChatTurnInput, now: datetime) -> str:
         "Giữ rõ đề xuất sáng tạo với dữ liệu thật; không suy diễn năng lực từ commit. "
         "Một trang kết quả hoặc dữ liệu partial không đại diện toàn Project; "
         "nêu giới hạn và dùng công cụ đọc tiến độ khi cần chỉ số tổng hợp. "
+        "Khi người dùng hỏi về thống kê, tiến độ, báo cáo, phân bố công việc, "
+        "khối lượng thành viên hoặc so sánh Sprint: đọc dữ liệu thật từ "
+        "get_progress_context, get_team_context, list_sprints hoặc search_tasks, "
+        "rồi trả kind='answer' kèm visualizations (kpi_grid, chart dạng "
+        "bar/horizontal_bar/donut/stacked_bar, hoặc table) cùng tóm tắt ở message. "
+        "Chỉ dùng số liệu thật đã đọc trong visualizations; nếu dữ liệu chỉ mới "
+        "đọc một trang (has_more=true) hoặc partial, ghi rõ phạm vi ở subtitle. "
+        "Giữ rõ đơn vị (việc, điểm, giờ/tuần, %); không gộp capacity (giờ/tuần) "
+        "và workload (điểm) vào cùng một biểu đồ chart — hãy tách biểu đồ hoặc "
+        "dùng table ghi rõ đơn vị từng cột. Ưu tiên horizontal_bar khi tên danh "
+        "mục dài hoặc có nhiều mục; chỉ dùng donut cho các phần hợp thành tổng dương. "
         "Lỗi quyền, lỗi lấy dữ liệu hoặc dữ liệu cũ không có nghĩa là không có dữ liệu. "
         "Hỏi làm rõ không phải duyệt áp dụng. Chỉ trả plan khi đủ thông tin bắt buộc; "
         "các thao tác chỉ là bản đề xuất chờ người dùng duyệt. "
@@ -242,6 +253,23 @@ def validate_chat_context(
         )
 
 
+_VISUALIZATION_EVIDENCE_DOMAINS = frozenset(
+    {"progress", "team", "tasks", "sprints", "sprint", "github_activity"}
+)
+
+
+def _validate_visualization_evidence(
+    result: ChatAnswer, documents: Mapping[str, ChatDocument]
+) -> None:
+    if not result.visualizations:
+        return
+    if not any(doc.domain in _VISUALIZATION_EVIDENCE_DOMAINS for doc in documents.values()):
+        raise ChatEvidenceRequired(
+            "Cần đọc dữ liệu thống kê (get_progress_context, get_team_context, "
+            "list_sprints hoặc search_tasks) trước khi tạo biểu đồ hoặc dashboard."
+        )
+
+
 def validate_chat_output(raw: str, documents: Mapping[str, ChatDocument]) -> ChatAgentOutput:
     """Schema nghiêm ngặt; metadata nguồn luôn do server lấy từ dữ liệu đã đọc."""
     fenced = re.fullmatch(r"```(?:json)?[ \t]*\r?\n(.*?)\r?\n```", raw.strip(), re.DOTALL)
@@ -256,6 +284,7 @@ def validate_chat_output(raw: str, documents: Mapping[str, ChatDocument]) -> Cha
                     raise ChatEvidenceRequired("Lựa chọn đối tượng phải lấy từ dữ liệu đã đọc.")
                 option.label = labels[option.value]
     if isinstance(result, ChatAnswer):
+        _validate_visualization_evidence(result, documents)
         result = ChatAnswer.model_validate(
             {
                 **result.model_dump(),

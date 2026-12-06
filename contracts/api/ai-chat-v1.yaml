@@ -683,6 +683,93 @@ components:
       - target
       - content_html
       title: AddCommentAction
+    ChartSeries:
+      properties:
+        name:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Name
+        values:
+          items:
+            type: number
+            minimum: 0.0
+          type: array
+          maxItems: 20
+          minItems: 1
+          title: Values
+        tone:
+          type: string
+          enum:
+          - primary
+          - success
+          - warning
+          - danger
+          - info
+          - muted
+          title: Tone
+          default: primary
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - values
+      title: ChartSeries
+    ChartVisualization:
+      properties:
+        type:
+          type: string
+          const: chart
+          title: Type
+        chart_kind:
+          type: string
+          enum:
+          - bar
+          - horizontal_bar
+          - donut
+          - stacked_bar
+          title: Chart Kind
+        title:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Title
+        subtitle:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Subtitle
+        unit:
+          type: string
+          maxLength: 32
+          title: Unit
+          default: ''
+        categories:
+          items:
+            type: string
+            maxLength: 80
+            minLength: 1
+          type: array
+          maxItems: 20
+          minItems: 1
+          title: Categories
+        series:
+          items:
+            $ref: '#/components/schemas/ChartSeries'
+          type: array
+          maxItems: 4
+          minItems: 1
+          title: Series
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - chart_kind
+      - title
+      - categories
+      - series
+      title: ChartVisualization
     ChatAnswer:
       properties:
         kind:
@@ -700,6 +787,21 @@ components:
           type: array
           maxItems: 100
           title: Sources
+        visualizations:
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/KpiGridVisualization'
+            - $ref: '#/components/schemas/ChartVisualization'
+            - $ref: '#/components/schemas/TableVisualization'
+            discriminator:
+              propertyName: type
+              mapping:
+                chart: '#/components/schemas/ChartVisualization'
+                kpi_grid: '#/components/schemas/KpiGridVisualization'
+                table: '#/components/schemas/TableVisualization'
+          type: array
+          maxItems: 6
+          title: Visualizations
       additionalProperties: false
       type: object
       required:
@@ -1147,6 +1249,44 @@ components:
       - type
       - fields
       title: CreateTaskAction
+    DashboardKpiItem:
+      properties:
+        label:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Label
+        value:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Value
+        unit:
+          type: string
+          maxLength: 32
+          title: Unit
+          default: ''
+        context_text:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          title: Context Text
+        tone:
+          type: string
+          enum:
+          - neutral
+          - primary
+          - success
+          - warning
+          - danger
+          title: Tone
+          default: neutral
+      additionalProperties: false
+      type: object
+      required:
+      - label
+      title: DashboardKpiItem
     InitialChatTarget:
       properties:
         type:
@@ -1165,6 +1305,37 @@ components:
       - type
       - id
       title: InitialChatTarget
+    KpiGridVisualization:
+      properties:
+        type:
+          type: string
+          const: kpi_grid
+          title: Type
+        title:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Title
+        subtitle:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Subtitle
+        items:
+          items:
+            $ref: '#/components/schemas/DashboardKpiItem'
+          type: array
+          maxItems: 8
+          minItems: 1
+          title: Items
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - title
+      - items
+      title: KpiGridVisualization
     LocalActionReference:
       properties:
         action_id:
@@ -1401,6 +1572,75 @@ components:
       - type
       - target
       title: StartSprintAction
+    TableColumn:
+      properties:
+        key:
+          type: string
+          pattern: ^[a-zA-Z][a-zA-Z0-9_]{0,31}$
+          title: Key
+        label:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Label
+        align:
+          type: string
+          enum:
+          - left
+          - right
+          title: Align
+          default: left
+      additionalProperties: false
+      type: object
+      required:
+      - key
+      - label
+      title: TableColumn
+    TableVisualization:
+      properties:
+        type:
+          type: string
+          const: table
+          title: Type
+        title:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Title
+        subtitle:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Subtitle
+        columns:
+          items:
+            $ref: '#/components/schemas/TableColumn'
+          type: array
+          maxItems: 6
+          minItems: 1
+          title: Columns
+        rows:
+          items:
+            additionalProperties:
+              anyOf:
+              - type: string
+              - type: integer
+              - type: number
+              - type: 'null'
+            type: object
+          type: array
+          maxItems: 20
+          minItems: 1
+          title: Rows
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - title
+      - columns
+      - rows
+      title: TableVisualization
     TaskCreateFields:
       properties:
         title:

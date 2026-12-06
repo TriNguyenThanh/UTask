@@ -14,6 +14,33 @@ code trong `apps/ai-service/**`, agent phải cập nhật file này trong cùng
 
 ## Đã hoàn thành
 
+### 2026-12-06 — Hỗ trợ biểu đồ và dashboard trực quan trong `ChatAnswer`
+
+- `apps/ai-service/src/models/chat.py`: mở rộng `ChatAnswer` với trường tùy chọn
+  `visualizations` (`kpi_grid`, `chart` dạng `bar`/`horizontal_bar`/`donut`/
+  `stacked_bar`, và `table`) dùng `StrictModel` (`extra="forbid"`), giới hạn
+  kích thước, kiểm tra số hữu hạn/không nhận boolean, kiểm tra khớp độ dài chuỗi
+  và tổng dương cho `donut`.
+- `apps/ai-service/src/workflow/chat.py`: cập nhật `build_chat_instruction`
+  hướng dẫn xuất `visualizations` từ công cụ thống kê và giữ rõ đơn vị; thêm
+  `_validate_visualization_evidence` bắt buộc có dữ liệu từ domain thống kê/danh
+  sách (`progress`, `team`, `tasks`, `sprints`, `sprint`, `github_activity`)
+  khi trả `visualizations`.
+- Xuất lại `contracts/api/ai-chat-v1.yaml` qua `scripts/export_chat_contract.py`;
+  cập nhật `docs/ai-service/request-lifecycle.md` và `docs/web/ai-chatbot-plan.md`.
+- Web (`apps/web/src/lib/api/chat/dto.ts`, `apps/web/src/features/agent-chat/{ChatVisualizations.tsx,ChatMessages.tsx,AgentChatWorkspace.tsx,sessionStorage.ts,chatSession.ts}`):
+  validate `visualizations`, vẽ KPI cards, biểu đồ SVG/Tailwind thuần, bảng số
+  liệu, hỗ trợ mở rộng/thu gọn khung chat (`460px` ↔ `880px`) và khôi phục
+  `visualizations` qua `sessionStorage` khi tải lại trang.
+- Kiểm tra: AI Ruff check/format đạt (`82 files already formatted`), pytest
+  **433 passed, 2 skipped** (bỏ qua 2 ca PostgreSQL riêng vì không đặt
+  `TEST_DATABASE_URL`); Web `tsc --noEmit`, `tsc -b && vite build` đạt và
+  Vitest đạt **241 passed** trong 8 file (`agent-chat`, `api/chat`,
+  `ProjectWorkspaceLayout.test.tsx`); kiểm tra YAML contract và link nội bộ
+  tài liệu đạt.
+- Còn lại: chưa nghiệm thu luồng E2E xuyên container với Identity, Work và
+  LLM thật cho câu hỏi thống kê sinh `visualizations`.
+
 ### 2026-12-06 — Phân loại nguyên nhân lỗi và giữ metadata qua HTTP, lượt chat, SSE
 
 - `src/infrastructure/context_http.py`: phân biệt actor 401, caller 403 và

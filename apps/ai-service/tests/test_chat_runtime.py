@@ -690,3 +690,194 @@ async def test_cleanup_failure_still_erases_transcript_and_attempts_both_operati
     assert all(
         not store.sessions and not store.user_state and not store.app_state for store in stores
     )
+
+
+class StatsChatPool(ChatPool):
+    async def get_progress_context(self, sprint_id: str | None = None) -> dict:
+        """Đọc số liệu tiến độ của dự án hoặc một chu kỳ làm việc."""
+        self.calls.append("progress")
+        document = ChatContextDocument(
+            domain="progress",
+            status="available",
+            as_of=datetime.now(UTC),
+            source_version="stats-v1",
+            data={
+                "project_id": str(self.project_id),
+                "sprint_id": sprint_id,
+                "completed_tasks": 3,
+                "total_tasks": 6,
+                "blocked_tasks": [],
+                "metrics": [
+                    {
+                        "name": "completion_percent",
+                        "value": 50.0,
+                        "unit": "percent",
+                        "observed_at": datetime.now(UTC).isoformat(),
+                    }
+                ],
+                "as_of": datetime.now(UTC).isoformat(),
+            },
+        )
+        self.documents[f"progress:{self.project_id}"] = document
+        return document.model_dump(mode="json")
+
+    def tools(self):
+        return [*super().tools(), self.get_progress_context]
+
+
+async def test_answer_with_visualizations_accepts_kpi_chart_and_table_after_stats_read(
+    turn, tracked_cleanup
+):
+    payload = json.dumps(
+        {
+            "kind": "answer",
+            "message": "Tiến độ hiện đạt 50% với 3/6 công việc hoàn thành.",
+            "visualizations": [
+                {
+                    "type": "kpi_grid",
+                    "title": "Tổng quan tiến độ",
+                    "subtitle": "Toàn dự án",
+                    "items": [
+                        {
+                            "label": "Hoàn thành",
+                            "value": 50,
+                            "unit": "%",
+                            "context_text": "3/6 công việc",
+                            "tone": "primary",
+                        },
+                        {"label": "Chưa có giá trị", "value": None, "tone": "neutral"},
+                    ],
+                },
+                {
+                    "type": "chart",
+                    "chart_kind": "donut",
+                    "title": "Tỷ lệ trạng thái",
+                    "unit": "việc",
+                    "categories": ["Hoàn thành", "Còn lại"],
+                    "series": [{"name": "Số việc", "values": [3, 3], "tone": "success"}],
+                },
+                {
+                    "type": "chart",
+                    "chart_kind": "stacked_bar",
+                    "title": "So sánh tiến độ Sprint",
+                    "unit": "việc",
+                    "categories": ["Sprint 1", "Sprint 2"],
+                    "series": [
+                        {"name": "Hoàn thành", "values": [3, 0], "tone": "success"},
+                        {"name": "Còn lại", "values": [2, 1], "tone": "warning"},
+                    ],
+                },
+                {
+                    "type": "table",
+                    "title": "Tải thành viên",
+                    "columns": [
+                        {"key": "member", "label": "Thành viên", "align": "left"},
+                        {"key": "workload", "label": "Khối lượng (điểm)", "align": "right"},
+                        {"key": "capacity", "label": "Năng lực (giờ/tuần)", "align": "right"},
+                    ],
+                    "rows": [{"member": "Minh", "workload": 8, "capacity": 20}],
+                },
+            ],
+        }
+    )
+    pool = StatsChatPool(turn.project_id)
+    model = ChatModel([tool_call(), tool_call("get_progress_context"), payload])
+    result = await AdkChatRuntime(Settings(_env_file=None), model).run(turn, pool)
+    assert result.kind == "answer"
+    assert len(result.visualizations) == 4
+    assert result.visualizations[0].type == "kpi_grid"
+    assert result.visualizations[1].chart_kind == "donut"
+    assert result.visualizations[3].type == "table"
+    assert {src.domain for src in result.sources} == {"project", "progress"}
+    assert "visualizations" in model._requests[0].config.system_instruction
+
+
+async def test_answer_with_visualizations_requires_statistical_tool_evidence(turn, tracked_cleanup):
+    chart_answer = json.dumps(
+        {
+            "kind": "answer",
+            "message": "Báo cáo tiến độ.",
+            "visualizations": [
+                {
+                    "type": "kpi_grid",
+                    "title": "Tổng quan",
+                    "items": [{"label": "Hoàn thành", "value": 80, "unit": "%"}],
+                }
+            ],
+        }
+    )
+    pool = StatsChatPool(turn.project_id)
+    model = ChatModel([tool_call(), chart_answer, tool_call("get_progress_context"), chart_answer])
+    result = await AdkChatRuntime(Settings(_env_file=None), model).run(turn, pool)
+    assert result.kind == "answer"
+    assert pool.calls == ["project", "progress"]
+
+    exhausted_pool = ChatPool(turn.project_id)
+    exhausted_model = ChatModel([tool_call(), chart_answer, chart_answer])
+    with pytest.raises(ServiceError) as raised:
+        await AdkChatRuntime(Settings(_env_file=None), exhausted_model).run(turn, exhausted_pool)
+    assert raised.value.code == "CONTEXT_UNAVAILABLE"
+
+
+@pytest.mark.parametrize(
+    "visualization",
+    [
+        {
+            "type": "chart",
+            "chart_kind": "bar",
+            "title": "Sai độ dài",
+            "categories": ["A", "B"],
+            "series": [{"name": "Việc", "values": [1]}],
+        },
+        {
+            "type": "chart",
+            "chart_kind": "donut",
+            "title": "Hai chuỗi",
+            "categories": ["A", "B"],
+            "series": [
+                {"name": "1", "values": [1, 2]},
+                {"name": "2", "values": [2, 1]},
+            ],
+        },
+        {
+            "type": "chart",
+            "chart_kind": "donut",
+            "title": "Tổng bằng 0",
+            "categories": ["A", "B"],
+            "series": [{"name": "Việc", "values": [0, 0]}],
+        },
+        {
+            "type": "chart",
+            "chart_kind": "bar",
+            "title": "Giá trị âm",
+            "categories": ["A"],
+            "series": [{"name": "Việc", "values": [-1]}],
+        },
+        {
+            "type": "kpi_grid",
+            "title": "Boolean thay số",
+            "items": [{"label": "Việc", "value": True}],
+        },
+        {
+            "type": "table",
+            "title": "Cột lạ",
+            "columns": [{"key": "name", "label": "Tên"}],
+            "rows": [{"unknown": "X"}],
+        },
+        {
+            "type": "kpi_grid",
+            "title": "Trường thừa",
+            "extra": "forbidden",
+            "items": [{"label": "Việc", "value": 1}],
+        },
+    ],
+)
+async def test_answer_rejects_malformed_visualizations(turn, visualization, tracked_cleanup):
+    invalid = json.dumps(
+        {"kind": "answer", "message": "Báo cáo.", "visualizations": [visualization]}
+    )
+    pool = StatsChatPool(turn.project_id)
+    model = ChatModel([tool_call(), tool_call("get_progress_context"), invalid, invalid])
+    with pytest.raises(ServiceError) as raised:
+        await AdkChatRuntime(Settings(_env_file=None), model).run(turn, pool)
+    assert raised.value.code == "OUTPUT_VALIDATION_FAILED"

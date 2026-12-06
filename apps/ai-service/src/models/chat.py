@@ -1,15 +1,18 @@
 """Giao thức chat tạm và kế hoạch có kiểu; không chứa trạng thái phê duyệt."""
 
+import math
 from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import (
     AwareDatetime,
+    BeforeValidator,
     ConfigDict,
     Field,
     StringConstraints,
     TypeAdapter,
+    field_validator,
     model_serializer,
     model_validator,
 )
@@ -20,6 +23,36 @@ Nonblank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)
 MessageText = Annotated[Nonblank, Field(max_length=64000)]
 ActionId = Annotated[str, Field(pattern=r"^[a-zA-Z][a-zA-Z0-9_-]{0,63}$")]
 Version = Annotated[int, Field(strict=True, ge=1)]
+
+
+def _reject_bool(value: object) -> object:
+    if isinstance(value, bool):
+        raise ValueError("Giá trị số không được là kiểu boolean.")
+    return value
+
+
+def _validate_table_cell(value: object) -> str | int | float | None:
+    if value is None:
+        return None
+    if isinstance(value, str):
+        if len(value) > 200:
+            raise ValueError("Giá trị ô bảng không vượt quá 200 ký tự.")
+        return value
+    if isinstance(value, bool):
+        raise ValueError("Giá trị ô bảng không nhận kiểu boolean.")
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("Giá trị số trong bảng phải hữu hạn.")
+        return value
+    raise ValueError("Giá trị ô bảng chỉ nhận chuỗi, số hoặc null.")
+
+
+ShortLabel = Annotated[Nonblank, Field(max_length=120)]
+FiniteNumber = Annotated[float, Field(allow_inf_nan=False)]
+NonnegativeFiniteNumber = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+TableCell = Annotated[str | int | float | None, BeforeValidator(_validate_table_cell)]
 
 
 class ChatMessage(StrictModel):
@@ -216,10 +249,97 @@ class ChatSource(StrictModel):
     source_version: str | None = Field(default=None, max_length=200)
 
 
+class DashboardKpiItem(StrictModel):
+    label: Annotated[Nonblank, Field(max_length=80)]
+    value: FiniteNumber | None = None
+    unit: str = Field(default="", max_length=32)
+    context_text: str | None = Field(default=None, max_length=120)
+    tone: Literal["neutral", "primary", "success", "warning", "danger"] = "neutral"
+
+    @field_validator("value", mode="before")
+    @classmethod
+    def check_value_not_bool(cls, value: object) -> object:
+        return _reject_bool(value)
+
+
+class KpiGridVisualization(StrictModel):
+    type: Literal["kpi_grid"]
+    title: ShortLabel
+    subtitle: str | None = Field(default=None, max_length=200)
+    items: list[DashboardKpiItem] = Field(min_length=1, max_length=8)
+
+
+class ChartSeries(StrictModel):
+    name: Annotated[Nonblank, Field(max_length=80)]
+    values: list[NonnegativeFiniteNumber] = Field(min_length=1, max_length=20)
+    tone: Literal["primary", "success", "warning", "danger", "info", "muted"] = "primary"
+
+    @field_validator("values", mode="before")
+    @classmethod
+    def check_values_not_bool(cls, value: object) -> object:
+        if isinstance(value, list):
+            for item in value:
+                _reject_bool(item)
+        return value
+
+
+class ChartVisualization(StrictModel):
+    type: Literal["chart"]
+    chart_kind: Literal["bar", "horizontal_bar", "donut", "stacked_bar"]
+    title: ShortLabel
+    subtitle: str | None = Field(default=None, max_length=200)
+    unit: str = Field(default="", max_length=32)
+    categories: list[Annotated[Nonblank, Field(max_length=80)]] = Field(min_length=1, max_length=20)
+    series: list[ChartSeries] = Field(min_length=1, max_length=4)
+
+    @model_validator(mode="after")
+    def validate_dimensions(self):
+        expected = len(self.categories)
+        if any(len(item.values) != expected for item in self.series):
+            raise ValueError("Số lượng giá trị trong mỗi chuỗi phải khớp danh mục.")
+        if self.chart_kind == "donut":
+            if len(self.series) != 1:
+                raise ValueError("Biểu đồ tròn chỉ nhận một chuỗi dữ liệu.")
+            if sum(self.series[0].values) <= 0:
+                raise ValueError("Biểu đồ tròn cần tổng giá trị dương.")
+        return self
+
+
+class TableColumn(StrictModel):
+    key: Annotated[str, Field(pattern=r"^[a-zA-Z][a-zA-Z0-9_]{0,31}$")]
+    label: Annotated[Nonblank, Field(max_length=64)]
+    align: Literal["left", "right"] = "left"
+
+
+class TableVisualization(StrictModel):
+    type: Literal["table"]
+    title: ShortLabel
+    subtitle: str | None = Field(default=None, max_length=200)
+    columns: list[TableColumn] = Field(min_length=1, max_length=6)
+    rows: list[dict[str, TableCell]] = Field(min_length=1, max_length=20)
+
+    @model_validator(mode="after")
+    def validate_rows(self):
+        allowed = {col.key for col in self.columns}
+        if len(allowed) != len(self.columns):
+            raise ValueError("Mã cột trong bảng phải là duy nhất.")
+        for row in self.rows:
+            if not set(row.keys()) <= allowed:
+                raise ValueError("Dòng dữ liệu chỉ được dùng cột đã khai báo.")
+        return self
+
+
+ChatVisualization = Annotated[
+    KpiGridVisualization | ChartVisualization | TableVisualization,
+    Field(discriminator="type"),
+]
+
+
 class ChatAnswer(StrictModel):
     kind: Literal["answer"]
     message: MessageText
     sources: list[ChatSource] = Field(default_factory=list, max_length=100)
+    visualizations: list[ChatVisualization] = Field(default_factory=list, max_length=6)
 
 
 class ClarificationOption(StrictModel):

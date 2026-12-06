@@ -54,7 +54,10 @@ tools. Context REST gửi Bearer actor cùng `AI_WORK_SERVICE_KEY`; Work tự ki
 quyền mỗi lần đọc. Với `MOCK_TEST=true` trong development/test, executor dùng
 fixture, không gọi REST Work. Lỗi REST không fallback sang fixture.
 
-Model trả `answer`, `clarification` hoặc `plan`. Kết quả lượt và nguồn đọc ở
+Model trả `answer`, `clarification` hoặc `plan`. Riêng `answer` có thể kèm
+`visualizations` có cấu trúc (`kpi_grid`, `chart` dạng `bar`/`horizontal_bar`/
+`donut`/`stacked_bar`, hoặc `table`) khi đã đọc dữ liệu thống kê từ domain
+tools; không cho phép HTML/SVG thô từ mô hình. Kết quả lượt và nguồn đọc ở
 RAM. Khi có plan, application kiểm tra lại hành động, quyền và phiên bản rồi
 lưu bản plan bất biến trong PostgreSQL AI. Không lưu transcript, message,
 history, prompt, raw context hoặc credential.
