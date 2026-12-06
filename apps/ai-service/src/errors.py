@@ -18,6 +18,50 @@ class ServiceError(Exception):
         return self.message
 
 
+DEFAULT_PLAN_INVALID_MESSAGE = (
+    "Kế hoạch chưa đầy đủ hoặc có dữ liệu không hợp lệ. Vui lòng xem lại."
+)
+PLAN_INVALID_REASON_MESSAGES: dict[str, str] = {
+    "active_sprint_missing_scope_change_reason": (
+        "Cần cung cấp lý do điều chỉnh phạm vi khi đưa công việc vào chu kỳ đang chạy."
+    ),
+    "clear_active_sprint_missing_scope_change_reason": (
+        "Cần cung cấp lý do điều chỉnh phạm vi khi rút công việc khỏi chu kỳ đang chạy."
+    ),
+    "scope_change_reason_without_sprint": (
+        "Chỉ nhập lý do điều chỉnh phạm vi khi có thay đổi chu kỳ của công việc."
+    ),
+    "sprint_status_not_editable": "Không thể đưa công việc vào chu kỳ đã hoàn thành.",
+    "clear_completed_sprint_not_allowed": "Không thể rút công việc khỏi chu kỳ đã hoàn thành.",
+    "direct_sprint_transfer_not_allowed": (
+        "Cần rút công việc khỏi chu kỳ hiện tại trước khi đưa sang chu kỳ khác."
+    ),
+    "sprint_switch_missing_clear_dependency": (
+        "Cần rút công việc khỏi chu kỳ hiện tại trước khi đưa sang chu kỳ mới."
+    ),
+    "completed_sprint_immutable": (
+        "Không thể chỉnh sửa hoặc thay đổi trạng thái của chu kỳ đã hoàn thành."
+    ),
+    "start_sprint_requires_draft_and_dates": (
+        "Chu kỳ cần ở trạng thái dự kiến và có đủ ngày bắt đầu, ngày kết thúc trước khi bắt đầu."
+    ),
+    "start_sprint_conflicts_with_active_sprint": (
+        "Dự án đang có một chu kỳ khác đang chạy nên chưa thể bắt đầu chu kỳ này."
+    ),
+    "complete_sprint_requires_active_status": "Chỉ có thể hoàn thành chu kỳ đang chạy.",
+    "complete_sprint_target_invalid": (
+        "Chu kỳ nhận công việc dang dở phải là một chu kỳ dự kiến khác."
+    ),
+    "active_sprint_requires_dates": ("Chu kỳ đang chạy phải giữ đủ ngày bắt đầu và ngày kết thúc."),
+    "sprint_date_range_invalid": "Ngày kết thúc của chu kỳ phải từ ngày bắt đầu trở đi.",
+}
+
+
+def plan_invalid_message(reason: str | None = None) -> str:
+    """Thông báo tiếng Việt an toàn, dễ hiểu cho từng nguyên nhân kế hoạch chưa hợp lệ."""
+    return PLAN_INVALID_REASON_MESSAGES.get(reason or "", DEFAULT_PLAN_INVALID_MESSAGE)
+
+
 def failure(code: str, status: int = 503, *, retryable: bool = False) -> ServiceError:
     messages = {
         "AUTHENTICATION_REQUIRED": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.",

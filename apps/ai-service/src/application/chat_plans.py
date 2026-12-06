@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 
-from errors import ServiceError
+from errors import ServiceError, plan_invalid_message
 from models.chat import (
     ACTIONS_ADAPTER,
     ActionSnapshot,
@@ -41,9 +41,9 @@ class ChatPlanGateway(Protocol):
     async def fetch(self, domain: str, principal: Principal, project_id: UUID, **parameters): ...
 
 
-def plan_error(code="PLAN_INVALID", status=422):
+def plan_error(code="PLAN_INVALID", status=422, *, message: str | None = None):
     messages = {
-        "PLAN_INVALID": "Kế hoạch chưa đầy đủ hoặc có dữ liệu không hợp lệ. Vui lòng xem lại.",
+        "PLAN_INVALID": plan_invalid_message(),
         "PLAN_NOT_FOUND": "Không tìm thấy kế hoạch của bạn.",
         "PLAN_EXPIRED": "Kế hoạch đã hết hạn. Vui lòng tạo kế hoạch mới.",
         "PLAN_MISMATCH": "Nội dung kế hoạch không khớp. Vui lòng xem lại bản kế hoạch.",
@@ -51,7 +51,7 @@ def plan_error(code="PLAN_INVALID", status=422):
         "TARGET_ACCESS_DENIED": "Bạn không có quyền thực hiện thao tác này.",
         "CONTEXT_STALE": "Dữ liệu đã quá cũ. Vui lòng đọc lại dữ liệu trước khi lập kế hoạch.",
     }
-    return ServiceError(code, messages[code], status)
+    return ServiceError(code, message or messages[code], status)
 
 
 def _reject_plan(
@@ -70,7 +70,11 @@ def _reject_plan(
         reason=reason,
         **fields,
     )
-    return plan_error(code, status)
+    return plan_error(
+        code,
+        status,
+        message=plan_invalid_message(reason) if code == "PLAN_INVALID" else None,
+    )
 
 
 def plan_digest(plan: StoredChatPlan) -> str:

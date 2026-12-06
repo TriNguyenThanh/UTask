@@ -14,6 +14,84 @@ code trong `apps/ai-service/**`, agent phải cập nhật file này trong cùng
 
 ## Đã hoàn thành
 
+### 2026-12-06 — Ẩn và làm sạch database ID trong kết quả chat AI
+
+- `apps/ai-service/src/workflow/chat.py`: cập nhật `build_chat_instruction`
+  phân biệt thành viên trùng tên theo vai trò (`Trưởng nhóm`, `Thành viên`) hoặc
+  số thứ tự thay cho hậu tố `user_id`, đồng thời cấm đưa UUID nội bộ vào nội dung
+  người dùng nhìn thấy; bổ sung làm sạch có xác định trong `validate_chat_output`
+  (`_resolve_team_labels`, `_display_labels`, `_sanitize_user_text`,
+  `_sanitize_visualizations`, `_sanitize_plan_output`) trong khi vẫn giữ nguyên
+  UUID tham chiếu kỹ thuật của `plan`, `options[].value` và `PatchFields.model_fields_set`.
+- Kiểm thử & Tài liệu: cập nhật/bổ sung test trong
+  `apps/ai-service/tests/test_chat_runtime.py` và
+  `docs/ai-service/request-lifecycle.md`; Ruff check & format đạt, Pytest
+  (`tests/test_chat_runtime.py`, `tests/test_chat_plans.py`,
+  `tests/test_chat_api.py`) đạt **99 passed, 1 skipped**; đã build/recreate
+  `utask-ai-service-1` (`healthy`).
+
+### 2026-12-06 — Chặn và tự sửa/làm rõ lỗi `PLAN_INVALID` (`active_sprint_missing_scope_change_reason`) trước khi tạo plan
+
+- `apps/ai-service/src/errors.py`, `apps/ai-service/src/application/chat_plans.py`:
+  bổ sung bảng thông báo tiếng Việt tự nhiên theo từng `reason` của `PLAN_INVALID`
+  (`plan_invalid_message`) không lộ tên trường/enum nội bộ.
+- `apps/ai-service/src/models/chat.py`, `contracts/api/ai-chat-v1.yaml`: bổ sung
+  mô tả schema cho `sprint` và `scope_change_reason` trên `TaskCreateFields` và
+  `TaskUpdateFields`, đồng thời xuất lại hợp đồng OpenAPI qua `scripts/export_chat_contract.py`.
+- `apps/ai-service/src/workflow/chat.py`, `apps/ai-service/src/infrastructure/chat_runtime.py`:
+  bổ sung chỉ dẫn quy tắc nghiệp vụ Task/Sprint trong `build_chat_instruction`,
+  hàm kiểm tra xác định `_validate_plan_rules` ngay trong `validate_chat_output`
+  (bao gồm `active_sprint_missing_scope_change_reason`, `clear_active_sprint_missing_scope_change_reason`,
+  `scope_change_reason_without_sprint`, chuyển chu kỳ hai bước và vòng đời chu kỳ)
+  cùng `ChatPlanValidationError` để vòng lặp sửa có giới hạn (`max_revisions`)
+  yêu cầu model tự điều chỉnh hoặc trả `clarification` (và fallback sang
+  `missing_business_clarification` khi thiếu lý do điều chỉnh phạm vi) thay vì
+  làm thất bại lượt chat bằng `422 PLAN_INVALID`.
+- Kiểm thử & Triển khai local: cập nhật `apps/ai-service/tests/{test_chat_runtime.py,test_chat_plans.py}`
+  và `docs/ai-service/request-lifecycle.md`; Ruff check & format đạt
+  (`67 files already formatted`), Pytest đạt **442 passed, 2 skipped** (bỏ qua 2
+  ca PostgreSQL riêng do không đặt `TEST_DATABASE_URL`), xuất và đối chiếu YAML
+  `contracts/api/ai-chat-v1.yaml` đạt, liên kết tài liệu và `git diff --check`
+  phạm vi AI/contracts/docs đạt; đã build/recreate `utask-ai-service-1`
+  (`healthy`, `/healthz` trả `200`). GitNexus `detect-changes --scope all` báo
+  `critical` trên 40 file worktree (118 symbol, 29 luồng), không `partial`/`truncated`.
+- Chưa xác minh: luồng E2E qua giao diện với Identity/Work/LLM thật cho tình huống
+  tạo/sửa task trong chu kỳ đang chạy (`ACTIVE`).
+
+### 2026-12-06 — Thống kê task thành viên, chế độ tìm gọn, pre-fetch project, prompt & retry provider
+
+- Core Work (`apps/core-service/apps/projects/{queries/ai_context.py,queries/chat_context.py,serializers/ai_context.py}`, `contracts/api/{work-service.yaml,work-ai-context-v1.yaml}`):
+  bổ sung 6 bộ đếm vô hướng theo thành viên (`assigned_task_count`,
+  `completed_task_count`, `in_progress_task_count`, `unstarted_task_count`,
+  `blocked_task_count`, `overdue_task_count`) trong `team_context` bằng một truy
+  vấn tổng hợp trên `TaskAssignment` theo mốc ngày `Asia/Ho_Chi_Minh`, giữ nguyên
+  định nghĩa `capacity` (`hours/week`) và `workload` (`points` trên root task
+  chưa hoàn thành); hỗ trợ tham số `include_details=false` trên `contexts/tasks`
+  để lược bỏ `description`, `acceptance_criteria` và `dependencies` khi liệt kê
+  hoặc thống kê danh sách gọn.
+- AI Context & Tools (`apps/ai-service/src/{models/chat_context.py,models/chat_context_data.py,infrastructure/chat_context_fixtures.py,context/chat_tools.py,infrastructure/chat_execution.py}`):
+  cập nhật schema `ChatTaskSearch`, `TaskData`, `MemberData`, đồng bộ fixture
+  `MockChatContextAdapter`, đặt `search_tasks(include_details=False)` mặc định gọn
+  với docstring hướng dẫn rõ ràng, và pre-fetch `project` trong
+  `ChatRequestExecutor.execute` khi ngân sách tool cho phép.
+- Runtime, Prompt & Retry (`apps/ai-service/src/{workflow/chat.py,config.py,infrastructure/providers.py,infrastructure/chat_runtime.py}`):
+  đưa `prefetched_project` có cấu trúc (không gồm prose mô tả/mục tiêu) vào JSON
+  đầu vào người dùng để giảm một vòng gọi `get_project_context`; tái cấu trúc
+  `build_chat_instruction` theo các mục rõ ràng (bảo mật, chọn tool, phân trang
+  đủ khi `has_more=true`, phân biệt thành viên trùng tên, trực quan hóa); thêm
+  `Settings.llm_max_retries` (mặc định `2`, giới hạn `0..3`) cho `build_litellm_model`
+  và đánh dấu `retryable=true` cho lỗi provider có status/code thuộc
+  `{429, 502, 503, 504}`.
+- Kiểm thử & Tài liệu:
+  - Core: `tests/contract/{test_ai_chat_context.py,test_external_team_contracts.py}`
+    và `tests/integration/cross_domain/test_core_mock_data.py` (**50 passed**,
+    trong đó `test_ai_chat_context.py` **9 passed**); Ruff check/format đạt
+    (`49 files already formatted`); `manage.py export_api_contracts --domain work --validate` đạt.
+  - AI: Ruff check/format đạt (`82 files already formatted`); pytest **438 passed,
+    2 skipped** (bỏ qua 2 ca PostgreSQL riêng vì không đặt `TEST_DATABASE_URL`).
+  - Đồng bộ `docs/ai-service/{service-integration.md,request-lifecycle.md}`,
+    `docs/core-service/work/ai-integration.md` và kiểm tra YAML/liên kết nội bộ.
+
 ### 2026-12-06 — Hỗ trợ biểu đồ và dashboard trực quan trong `ChatAnswer`
 
 - `apps/ai-service/src/models/chat.py`: mở rộng `ChatAnswer` với trường tùy chọn

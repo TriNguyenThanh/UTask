@@ -1,6 +1,7 @@
 """Adapter ADK cho một lượt chat tạm, không lưu transcript qua các lượt."""
 
 import asyncio
+import json
 import logging
 from collections.abc import Callable, Mapping
 from contextlib import aclosing, suppress
@@ -20,7 +21,7 @@ from google.genai import types
 from pydantic import PrivateAttr, ValidationError
 
 from config import Settings
-from errors import ServiceError, failure
+from errors import ServiceError, failure, plan_invalid_message
 from infrastructure.chat_observability import chat_log_privacy, ensure_chat_log_filters
 from infrastructure.providers import build_litellm_model
 from models.chat import ChatAgentOutput, ChatTurnInput
@@ -28,6 +29,7 @@ from models.logging_context import log_event, validation_locs
 from workflow.chat import (
     ChatDocument,
     ChatEvidenceRequired,
+    ChatPlanValidationError,
     build_chat_instruction,
     missing_business_clarification,
     validate_chat_context,
@@ -61,6 +63,12 @@ def _budget_error() -> ServiceError:
     return failure("BUDGET_EXCEEDED", 422)
 
 
+_TRANSIENT_PROVIDER_STATUSES = frozenset({429, 502, 503, 504})
+_TRANSIENT_PROVIDER_CODES = frozenset(
+    {"429", "502", "503", "504", "RESOURCE_EXHAUSTED", "UNAVAILABLE"}
+)
+
+
 class _SanitizedChatModel(BaseLlm):
     """Chặn lỗi chứa credential trước khi SDK ghi traceback của provider."""
 
@@ -73,6 +81,7 @@ class _SanitizedChatModel(BaseLlm):
         self._remember = remember
 
     async def generate_content_async(self, llm_request, stream=False):
+        transient_error = False
         try:
             ensure_chat_log_filters()
             async with aclosing(
@@ -80,11 +89,13 @@ class _SanitizedChatModel(BaseLlm):
             ) as responses:
                 async for response in responses:
                     if response.error_code:
+                        transient_error = str(response.error_code) in _TRANSIENT_PROVIDER_CODES
                         log_event(
                             logger,
                             logging.WARNING,
                             "chat_provider_error",
                             reason="provider_response_error",
+                            retryable=transient_error,
                         )
                         raise ValueError("Provider returned an error response")
                     for part in response.content.parts or [] if response.content else []:
@@ -101,20 +112,33 @@ class _SanitizedChatModel(BaseLlm):
                             raise ValueError("Provider called a tool outside the granted pool")
                     yield response
         except ValueError:
-            safe = ServiceError("PROVIDER_UNAVAILABLE", "Chưa tạo được phản hồi cho yêu cầu.", 502)
+            safe = ServiceError(
+                "PROVIDER_UNAVAILABLE",
+                "Chưa tạo được phản hồi cho yêu cầu.",
+                502,
+                retryable=transient_error,
+            )
             self._remember(safe)
             raise safe from None
         except Exception as exc:
             status_code = getattr(exc, "status_code", None)
+            clean_status = status_code if type(status_code) is int else None
+            is_transient = clean_status in _TRANSIENT_PROVIDER_STATUSES
             log_event(
                 logger,
                 logging.WARNING,
                 "chat_provider_error",
                 reason="provider_exception",
                 exc_type=type(exc).__name__,
-                status_code=status_code if type(status_code) is int else None,
+                status_code=clean_status,
+                retryable=is_transient,
             )
-            safe = ServiceError("PROVIDER_UNAVAILABLE", "Chưa tạo được phản hồi cho yêu cầu.", 502)
+            safe = ServiceError(
+                "PROVIDER_UNAVAILABLE",
+                "Chưa tạo được phản hồi cho yêu cầu.",
+                502,
+                retryable=is_transient,
+            )
             self._remember(safe)
             raise safe from None
 
@@ -260,7 +284,27 @@ class AdkChatRuntime:
                 )
                 runner = Runner(app_name="utask_chat", agent=agent, session_service=sessions)
                 # Lịch sử client là JSON dữ liệu, không được đưa thành role system/model.
-                prompt = payload.model_dump_json()
+                turn_payload = payload.model_dump(mode="json")
+                prefetched_project = next(
+                    (doc for doc in pool.documents.values() if doc.domain == "project"),
+                    None,
+                )
+                if prefetched_project is not None and isinstance(prefetched_project.data, dict):
+                    project_data = prefetched_project.data
+                    turn_payload["prefetched_project"] = {
+                        key: project_data[key]
+                        for key in (
+                            "id",
+                            "identifier",
+                            "name",
+                            "start_date",
+                            "end_date",
+                            "default_state_id",
+                            "workflow_states",
+                        )
+                        if key in project_data
+                    }
+                prompt = json.dumps(turn_payload, ensure_ascii=False)
                 log_event(
                     logger,
                     logging.INFO,
@@ -348,6 +392,39 @@ class AdkChatRuntime:
                             + " Hãy dùng công cụ đọc dữ liệu cần thiết. Nếu còn thiếu thông tin "
                             "nghiệp vụ từ người dùng, trả câu hỏi làm rõ, không bịa dữ liệu."
                         )
+                    except ChatPlanValidationError as error:
+                        retrying = attempt < settings.max_revisions
+                        log_event(
+                            logger,
+                            logging.WARNING,
+                            "chat_output_validation_failed",
+                            project_id=payload.project_id,
+                            attempt=attempt,
+                            retrying=retrying,
+                            exc_type=type(error).__name__,
+                            reason=error.reason,
+                            fields=error.fields or None,
+                        )
+                        if not retrying:
+                            clarification = missing_business_clarification(error)
+                            if clarification is not None:
+                                log_event(
+                                    logger,
+                                    logging.INFO,
+                                    "chat_runtime_clarification_fallback",
+                                    project_id=payload.project_id,
+                                    attempt=attempt,
+                                    reason=error.reason,
+                                    model_calls=model_calls,
+                                    tool_calls=tool_calls,
+                                    output_tokens=output_tokens,
+                                    duration_ms=round((monotonic() - started) * 1000, 2),
+                                )
+                                return clarification
+                            raise ServiceError(
+                                "PLAN_INVALID", plan_invalid_message(error.reason), 422
+                            ) from None
+                        prompt = error.revision_instruction
                     except (ValidationError, ValueError) as error:
                         retrying = attempt < settings.max_revisions
                         log_event(

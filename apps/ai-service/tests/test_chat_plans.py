@@ -402,8 +402,13 @@ async def test_sprint_scope_requires_reason_and_valid_membership(plans):
     with pytest.raises(ServiceError):
         await service.create([action], principal, project)
     sprint["status"] = "ACTIVE"
-    with pytest.raises(ServiceError):
+    with pytest.raises(ServiceError) as missing_add_reason:
         await service.create([action], principal, project)
+    assert missing_add_reason.value.code == "PLAN_INVALID"
+    assert missing_add_reason.value.status_code == 422
+    assert "lý do" in missing_add_reason.value.message.lower()
+    assert "scope_change_reason" not in missing_add_reason.value.message
+    assert "ACTIVE" not in missing_add_reason.value.message
     action["fields"]["scope_change_reason"] = "Điều chỉnh kế hoạch tuần"
     plan = await service.create([action], principal, project)
     assert plan.snapshots[0].before["sprint"] is None
@@ -412,8 +417,13 @@ async def test_sprint_scope_requires_reason_and_valid_membership(plans):
         await service.create([action], principal, project)
     gateway.sprint_id = sprint["id"]
     action["fields"] = {"sprint": None}
-    with pytest.raises(ServiceError):
+    with pytest.raises(ServiceError) as missing_clear_reason:
         await service.create([action], principal, project)
+    assert missing_clear_reason.value.code == "PLAN_INVALID"
+    assert missing_clear_reason.value.status_code == 422
+    assert "rút" in missing_clear_reason.value.message.lower()
+    assert "scope_change_reason" not in missing_clear_reason.value.message
+    assert "ACTIVE" not in missing_clear_reason.value.message
     action["fields"]["scope_change_reason"] = "Trả về danh sách chờ"
     plan = await service.create([action], principal, project)
     assert plan.snapshots[0].before["sprint"] == sprint["id"]

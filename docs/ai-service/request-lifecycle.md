@@ -49,18 +49,35 @@ dung khác trả `409`. Khi chấp nhận, API thường trả `202` cùng `Loca
 lượt đã hoàn tất khi đọc lại idempotent, response có thể trả `200`.
 
 Executor được tạo bằng `asyncio.create_task()` trong process API. Nó xác minh
-lại quyền Project, tải đối tượng ban đầu nếu có, gọi ADK runtime và domain
-tools. Context REST gửi Bearer actor cùng `AI_WORK_SERVICE_KEY`; Work tự kiểm
-quyền mỗi lần đọc. Với `MOCK_TEST=true` trong development/test, executor dùng
-fixture, không gọi REST Work. Lỗi REST không fallback sang fixture.
+lại quyền Project, pre-fetch ngữ cảnh `project` (khi ngân sách tool cho phép) và
+đối tượng `initial_target` nếu có, rồi gọi ADK runtime cùng domain tools.
+Khi `project` đã được pre-fetch, runtime truyền thông tin dự án cấu trúc và
+`workflow_states` trong JSON đầu vào `prefetched_project` (tách khỏi system
+instruction) để giảm một vòng gọi mô hình; provider LLM dùng retry có giới hạn
+(`Settings.llm_max_retries`, mặc định `2`) cho lỗi tạm thời và đánh dấu
+`retryable=true` khi mã trạng thái provider thuộc `{429, 502, 503, 504}`. Context
+REST gửi Bearer actor cùng `AI_WORK_SERVICE_KEY`; Work tự kiểm quyền mỗi lần đọc.
+Với `MOCK_TEST=true` trong development/test, executor dùng fixture, không gọi REST
+Work. Lỗi REST không fallback sang fixture.
 
 Model trả `answer`, `clarification` hoặc `plan`. Riêng `answer` có thể kèm
 `visualizations` có cấu trúc (`kpi_grid`, `chart` dạng `bar`/`horizontal_bar`/
 `donut`/`stacked_bar`, hoặc `table`) khi đã đọc dữ liệu thống kê từ domain
-tools; không cho phép HTML/SVG thô từ mô hình. Kết quả lượt và nguồn đọc ở
-RAM. Khi có plan, application kiểm tra lại hành động, quyền và phiên bản rồi
-lưu bản plan bất biến trong PostgreSQL AI. Không lưu transcript, message,
-history, prompt, raw context hoặc credential.
+tools; không cho phép HTML/SVG thô từ mô hình. Khi model đề xuất `plan`,
+workflow kiểm tra thêm các quy tắc nghiệp vụ xác định (như yêu cầu lý do điều
+chỉnh phạm vi `scope_change_reason` cho chu kỳ đang chạy, tách hai bước khi
+chuyển chu kỳ và điều kiện vòng đời chu kỳ) ngay trong vòng lặp sửa có giới hạn
+(`Settings.max_revisions`) để model tự chỉnh sửa hoặc chuyển sang
+`clarification` nếu thiếu dữ kiện người dùng trước khi lưu plan. Trước khi trả về
+client, lớp kiểm tra đầu ra (`validate_chat_output`) làm sạch có xác định để
+thay thế/gỡ bỏ UUID cơ sở dữ liệu khỏi văn bản người dùng nhìn thấy (`message`,
+`visualizations`, `questions[].question` và các trường mô tả trong `plan`), đồng
+thời phân biệt thành viên trùng tên theo vai trò hoặc số thứ tự thay cho hậu tố
+`user_id`, trong khi vẫn giữ nguyên các UUID tham chiếu kỹ thuật trong schema
+`plan` và `options[].value`. Kết quả lượt
+và nguồn đọc ở RAM. Khi có plan, application kiểm tra lại hành động, quyền và
+phiên bản rồi lưu bản plan bất biến trong PostgreSQL AI. Không lưu transcript,
+message, history, prompt, raw context hoặc credential.
 
 ## Đọc trạng thái, SSE và hủy
 

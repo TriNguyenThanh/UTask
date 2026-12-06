@@ -338,6 +338,54 @@ async def test_provider_failure_does_not_expose_secret_or_claim_retryable(
     assert "credential-secret" not in str(error.value) + caplog.text
 
 
+async def test_transient_provider_status_marks_error_retryable(turn, tracked_cleanup):
+    class Transient503Error(RuntimeError):
+        status_code = 503
+
+    with pytest.raises(ServiceError) as error:
+        await AdkChatRuntime(
+            Settings(_env_file=None), ChatModel([Transient503Error("upstream overloaded")])
+        ).run(turn, ChatPool(turn.project_id))
+    assert error.value.code == "PROVIDER_UNAVAILABLE" and error.value.retryable
+
+
+async def test_prefetched_project_context_is_embedded_in_user_payload_only(turn, tracked_cleanup):
+    pool = StatsChatPool(turn.project_id)
+    pool.documents[f"project:{turn.project_id}"] = ChatContextDocument(
+        domain="project",
+        status="available",
+        as_of=datetime.now(UTC),
+        source_version="prefetched-v1",
+        data={
+            "id": str(turn.project_id),
+            "project_id": str(turn.project_id),
+            "identifier": "UTASK",
+            "name": "UTask",
+            "description": "Untrusted prose",
+            "goals": "Untrusted goals",
+            "workflow_states": [{"id": STATE_ID, "name": "Chờ xử lý"}],
+        },
+    )
+    model = ChatModel([tool_call("get_team_context"), ANSWER])
+    result = await AdkChatRuntime(Settings(_env_file=None), model).run(turn, pool)
+    assert result.kind == "answer"
+    assert pool.calls == ["team"]
+    first_prompt = json.loads(model._requests[0].contents[0].parts[0].text)
+    assert first_prompt["prefetched_project"]["identifier"] == "UTASK"
+    assert "description" not in first_prompt["prefetched_project"]
+    assert "Untrusted prose" not in model._requests[0].config.system_instruction
+
+
+def test_chat_instruction_includes_structured_routing_pagination_and_disambiguation(turn):
+    instruction = build_chat_instruction(turn, datetime(2026, 12, 1, 18, 30, tzinfo=UTC))
+    assert "prefetched_project" in instruction
+    assert "include_details=false" in instruction
+    assert "has_more=true" in instruction
+    assert "Trưởng nhóm" in instruction
+    assert "Nam (7777)" not in instruction
+    assert "Tuyệt đối không đưa UUID" in instruction
+
+
 async def test_tool_permission_failure_is_preserved_and_not_converted_to_no_data(
     turn, tracked_cleanup
 ):
@@ -881,3 +929,637 @@ async def test_answer_rejects_malformed_visualizations(turn, visualization, trac
     with pytest.raises(ServiceError) as raised:
         await AdkChatRuntime(Settings(_env_file=None), model).run(turn, pool)
     assert raised.value.code == "OUTPUT_VALIDATION_FAILED"
+
+
+class SprintPlanChatPool(ChatPool):
+    def __init__(self, project_id, *, sprints=None, tasks=None):
+        super().__init__(project_id)
+        self.sprints = sprints or []
+        self.tasks = tasks or []
+
+    async def list_sprints(self, page: int = 1, page_size: int = 20) -> dict:
+        """Liệt kê chu kỳ làm việc có phân trang trong dự án."""
+        self.calls.append("sprints")
+        document = ChatContextDocument(
+            domain="sprints",
+            status="available",
+            as_of=datetime.now(UTC),
+            data={
+                "project_id": str(self.project_id),
+                "items": [{"project_id": str(self.project_id), **row} for row in self.sprints],
+                "total": len(self.sprints),
+                "page": page,
+                "page_size": page_size,
+                "has_more": False,
+                "complete": True,
+            },
+        )
+        self.documents[f"sprints:{page}"] = document
+        return document.model_dump(mode="json")
+
+    async def get_sprint_context(self, sprint_id: str) -> dict:
+        """Đọc chi tiết một chu kỳ làm việc."""
+        self.calls.append("sprint")
+        row = next(item for item in self.sprints if item["id"] == sprint_id)
+        document = ChatContextDocument(
+            domain="sprint",
+            status="available",
+            as_of=datetime.now(UTC),
+            data={"project_id": str(self.project_id), **row},
+        )
+        self.documents[f"sprint:{sprint_id}"] = document
+        return document.model_dump(mode="json")
+
+    async def get_task_context(self, task_id: str) -> dict:
+        """Đọc chi tiết một công việc."""
+        self.calls.append("task")
+        row = next(item for item in self.tasks if item["id"] == task_id)
+        document = ChatContextDocument(
+            domain="task",
+            status="available",
+            as_of=datetime.now(UTC),
+            data={"project_id": str(self.project_id), **row},
+        )
+        self.documents[f"task:{task_id}"] = document
+        return document.model_dump(mode="json")
+
+    async def get_action_permissions(self) -> dict:
+        """Đọc quyền theo thao tác của người dùng hiện tại."""
+        self.calls.append("permissions")
+        document = ChatContextDocument(
+            domain="permissions",
+            status="available",
+            as_of=datetime.now(UTC),
+            data={
+                "project_id": str(self.project_id),
+                "actions": {
+                    "create_task": True,
+                    "update_task": True,
+                    "create_sprint": True,
+                    "update_sprint": True,
+                    "start_sprint": True,
+                    "complete_sprint": True,
+                    "add_comment": True,
+                },
+            },
+        )
+        self.documents[f"permissions:{self.project_id}"] = document
+        return document.model_dump(mode="json")
+
+    def tools(self):
+        return [
+            *super().tools(),
+            self.list_sprints,
+            self.get_sprint_context,
+            self.get_task_context,
+        ]
+
+
+def test_chat_instruction_includes_active_sprint_scope_change_rules(turn):
+    instruction = build_chat_instruction(turn, datetime(2026, 12, 1, 18, 30, tzinfo=UTC))
+    assert "scope_change_reason" in instruction
+    assert "ACTIVE" in instruction
+    assert "COMPLETED" in instruction
+    assert "depends_on" in instruction
+    assert "không tự bịa" in instruction
+
+
+async def test_active_sprint_missing_scope_change_reason_triggers_revision_or_clarification(
+    turn, tracked_cleanup
+):
+    active_sprint_id = str(uuid4())
+    sprints = [
+        {
+            "id": active_sprint_id,
+            "name": "Sprint 1",
+            "status": "ACTIVE",
+            "version": 4,
+            "start_date": "2026-12-01",
+            "end_date": "2026-12-14",
+        }
+    ]
+    missing_reason_plan = json.dumps(
+        {
+            "kind": "plan",
+            "message": "Đề xuất tạo công việc họp nhóm.",
+            "actions": [
+                {
+                    "type": "create_task",
+                    "action_id": "create_meeting_task_1",
+                    "fields": {
+                        "title": "Họp nhóm",
+                        "sprint": {
+                            "kind": "sprint",
+                            "sprint_id": active_sprint_id,
+                            "version": 4,
+                        },
+                    },
+                }
+            ],
+        }
+    )
+
+    # Ca 1: Lần đầu thiếu scope_change_reason -> runtime yêu cầu sửa -> lần 2 trả clarification.
+    pool = SprintPlanChatPool(turn.project_id, sprints=sprints)
+    clarify = json.dumps(
+        {
+            "kind": "clarification",
+            "message": "Chu kỳ hiện tại đang chạy.",
+            "questions": [
+                {"question": "Bạn vui lòng cho biết lý do bổ sung công việc vào chu kỳ đang chạy?"}
+            ],
+        }
+    )
+    model = ChatModel(
+        [
+            tool_call(),
+            tool_call("list_sprints"),
+            tool_call("get_action_permissions"),
+            missing_reason_plan,
+            clarify,
+        ]
+    )
+    result = await AdkChatRuntime(
+        Settings(_env_file=None, max_revisions=1, max_model_calls=8), model
+    ).run(turn, pool)
+    assert result.kind == "clarification"
+    assert len(model._requests) == 5
+    assert "scope_change_reason" in model._requests[4].contents[-1].parts[0].text
+
+    # Ca 2: Lần 2 bổ sung scope_change_reason do người dùng cung cấp -> trả plan hợp lệ.
+    valid_plan = json.dumps(
+        {
+            "kind": "plan",
+            "message": "Đề xuất tạo công việc họp nhóm vào Sprint 1.",
+            "actions": [
+                {
+                    "type": "create_task",
+                    "action_id": "create_meeting_task_1",
+                    "fields": {
+                        "title": "Họp nhóm",
+                        "sprint": {
+                            "kind": "sprint",
+                            "sprint_id": active_sprint_id,
+                            "version": 4,
+                        },
+                        "scope_change_reason": "Họp xử lý sự cố phát sinh theo yêu cầu nhóm",
+                    },
+                }
+            ],
+        }
+    )
+    model_with_fix = ChatModel(
+        [
+            tool_call(),
+            tool_call("list_sprints"),
+            tool_call("get_action_permissions"),
+            missing_reason_plan,
+            valid_plan,
+        ]
+    )
+    fixed = await AdkChatRuntime(
+        Settings(_env_file=None, max_revisions=1, max_model_calls=8), model_with_fix
+    ).run(turn, SprintPlanChatPool(turn.project_id, sprints=sprints))
+    assert fixed.kind == "plan"
+    assert fixed.actions[0].fields.scope_change_reason
+
+    # Ca 3: Hết lượt sửa vẫn thiếu -> chuyển sang clarification tự nhiên, không lộ tên trường.
+    exhausted_model = ChatModel(
+        [
+            tool_call(),
+            tool_call("list_sprints"),
+            tool_call("get_action_permissions"),
+            missing_reason_plan,
+            missing_reason_plan,
+        ]
+    )
+    fallback = await AdkChatRuntime(
+        Settings(_env_file=None, max_revisions=1, max_model_calls=8), exhausted_model
+    ).run(turn, SprintPlanChatPool(turn.project_id, sprints=sprints))
+    assert fallback.kind == "clarification"
+    question = fallback.questions[0].question
+    assert "chu kỳ" in question.lower()
+    assert "scope_change_reason" not in question
+    assert "ACTIVE" not in question
+
+
+async def test_clear_active_sprint_missing_scope_change_reason_requires_sprint_read_and_reason(
+    turn, tracked_cleanup
+):
+    from workflow.chat import ChatPlanValidationError
+
+    active_sprint_id = str(uuid4())
+    task_id = str(uuid4())
+    pool = SprintPlanChatPool(
+        turn.project_id,
+        sprints=[
+            {
+                "id": active_sprint_id,
+                "name": "Sprint 1",
+                "status": "ACTIVE",
+                "version": 4,
+                "start_date": "2026-12-01",
+                "end_date": "2026-12-14",
+            }
+        ],
+        tasks=[
+            {
+                "id": task_id,
+                "version": 2,
+                "title": "Việc trong sprint",
+                "sprint_id": active_sprint_id,
+            }
+        ],
+    )
+    await pool.get_project_context()
+    await pool.get_action_permissions()
+    await pool.get_task_context(task_id)
+
+    clear_without_reason = json.dumps(
+        {
+            "kind": "plan",
+            "message": "Rút công việc khỏi sprint.",
+            "actions": [
+                {
+                    "type": "update_task",
+                    "action_id": "clear_sprint",
+                    "target": {"kind": "task", "task_id": task_id, "version": 2},
+                    "fields": {"sprint": None},
+                }
+            ],
+        }
+    )
+    with pytest.raises(ChatEvidenceRequired):
+        validate_chat_output(clear_without_reason, pool.documents)
+
+    await pool.get_sprint_context(active_sprint_id)
+    with pytest.raises(ChatPlanValidationError) as err:
+        validate_chat_output(clear_without_reason, pool.documents)
+    assert err.value.reason == "clear_active_sprint_missing_scope_change_reason"
+
+    result = await AdkChatRuntime(
+        Settings(_env_file=None, max_revisions=0), ChatModel([clear_without_reason])
+    ).run(turn, pool)
+    assert result.kind == "clarification"
+    assert "rút" in result.questions[0].question.lower()
+    assert "scope_change_reason" not in result.questions[0].question
+
+
+async def test_plan_business_rule_errors_caught_before_plan_service(turn, tracked_cleanup):
+    from workflow.chat import ChatPlanValidationError
+
+    active_id, draft_id, completed_id = str(uuid4()), str(uuid4()), str(uuid4())
+    task_id = str(uuid4())
+    pool = SprintPlanChatPool(
+        turn.project_id,
+        sprints=[
+            {
+                "id": completed_id,
+                "name": "Sprint 0",
+                "status": "COMPLETED",
+                "version": 2,
+                "start_date": "2026-11-01",
+                "end_date": "2026-11-14",
+            },
+            {
+                "id": active_id,
+                "name": "Sprint 1",
+                "status": "ACTIVE",
+                "version": 3,
+                "start_date": "2026-12-01",
+                "end_date": "2026-12-14",
+            },
+            {
+                "id": draft_id,
+                "name": "Sprint 2",
+                "status": "DRAFT",
+                "version": 1,
+                "start_date": "2026-12-15",
+                "end_date": "2026-12-28",
+            },
+        ],
+        tasks=[
+            {
+                "id": task_id,
+                "version": 2,
+                "title": "Việc hiện tại",
+                "sprint_id": active_id,
+            }
+        ],
+    )
+    await pool.get_project_context()
+    await pool.get_action_permissions()
+    await pool.list_sprints()
+    await pool.get_task_context(task_id)
+
+    invalid_cases = [
+        (
+            "scope_change_reason_without_sprint",
+            [
+                {
+                    "type": "create_task",
+                    "action_id": "t1",
+                    "fields": {"title": "Việc mới", "scope_change_reason": "Thừa lý do"},
+                }
+            ],
+        ),
+        (
+            "sprint_status_not_editable",
+            [
+                {
+                    "type": "create_task",
+                    "action_id": "t1",
+                    "fields": {
+                        "title": "Việc mới",
+                        "sprint": {"kind": "sprint", "sprint_id": completed_id, "version": 2},
+                    },
+                }
+            ],
+        ),
+        (
+            "direct_sprint_transfer_not_allowed",
+            [
+                {
+                    "type": "update_task",
+                    "action_id": "u1",
+                    "target": {"kind": "task", "task_id": task_id, "version": 2},
+                    "fields": {"sprint": {"kind": "sprint", "sprint_id": draft_id, "version": 1}},
+                }
+            ],
+        ),
+        (
+            "same_target_requires_dependency",
+            [
+                {
+                    "type": "update_task",
+                    "action_id": "u1",
+                    "target": {"kind": "task", "task_id": task_id, "version": 2},
+                    "fields": {"title": "Tên 1"},
+                },
+                {
+                    "type": "update_task",
+                    "action_id": "u2",
+                    "target": {"kind": "task", "task_id": task_id, "version": 2},
+                    "fields": {"title": "Tên 2"},
+                },
+            ],
+        ),
+        (
+            "completed_sprint_immutable",
+            [
+                {
+                    "type": "update_sprint",
+                    "action_id": "s1",
+                    "target": {"kind": "sprint", "sprint_id": completed_id, "version": 2},
+                    "fields": {"name": "Sửa sprint đóng"},
+                }
+            ],
+        ),
+        (
+            "start_sprint_conflicts_with_active_sprint",
+            [
+                {
+                    "type": "start_sprint",
+                    "action_id": "s1",
+                    "target": {"kind": "sprint", "sprint_id": draft_id, "version": 1},
+                }
+            ],
+        ),
+        (
+            "complete_sprint_target_invalid",
+            [
+                {
+                    "type": "complete_sprint",
+                    "action_id": "c1",
+                    "target": {"kind": "sprint", "sprint_id": active_id, "version": 3},
+                    "unfinished_tasks": "move",
+                    "target_sprint": {"kind": "sprint", "sprint_id": active_id, "version": 3},
+                }
+            ],
+        ),
+    ]
+    for expected_reason, actions in invalid_cases:
+        raw = json.dumps({"kind": "plan", "message": "Đề xuất.", "actions": actions})
+        with pytest.raises(ChatPlanValidationError) as err:
+            validate_chat_output(raw, pool.documents)
+        assert err.value.reason == expected_reason
+
+    # Chuyển 2 bước có depends_on và lý do rời sprint đang chạy phải hợp lệ.
+    valid_two_step = json.dumps(
+        {
+            "kind": "plan",
+            "message": "Chuyển việc sang Sprint 2.",
+            "actions": [
+                {
+                    "type": "update_task",
+                    "action_id": "clear_s1",
+                    "target": {"kind": "task", "task_id": task_id, "version": 2},
+                    "fields": {
+                        "sprint": None,
+                        "scope_change_reason": "Chuyển sang chu kỳ sau do chưa kịp hoàn thành",
+                    },
+                },
+                {
+                    "type": "update_task",
+                    "action_id": "add_s2",
+                    "depends_on": ["clear_s1"],
+                    "target": {"kind": "task", "task_id": task_id, "version": 2},
+                    "fields": {"sprint": {"kind": "sprint", "sprint_id": draft_id, "version": 1}},
+                },
+            ],
+        }
+    )
+    assert validate_chat_output(valid_two_step, pool.documents).kind == "plan"
+
+    # Lỗi không thể hỏi làm rõ khi hết lượt sửa trả PLAN_INVALID tiếng Việt tự nhiên.
+    bad_completed = json.dumps(
+        {
+            "kind": "plan",
+            "message": "Đưa việc vào sprint đã đóng.",
+            "actions": invalid_cases[1][1],
+        }
+    )
+    with pytest.raises(ServiceError) as raised:
+        await AdkChatRuntime(
+            Settings(_env_file=None, max_revisions=0), ChatModel([bad_completed])
+        ).run(turn, pool)
+    assert raised.value.code == "PLAN_INVALID"
+    assert raised.value.status_code == 422
+    assert "hoàn thành" in raised.value.message
+    assert "COMPLETED" not in raised.value.message
+
+
+async def test_answer_and_visualizations_strip_and_replace_database_uuids(plan_evidence):
+    documents, task_id, member_id, sprint_id = plan_evidence
+    unknown_id = str(uuid4())
+    raw = json.dumps(
+        {
+            "kind": "answer",
+            "message": (
+                f"Công việc ({task_id}) của Nam (user_id: {member_id}) đang ở "
+                f"trạng thái {STATE_ID} trong {sprint_id}, mã lạ {unknown_id}."
+            ),
+            "visualizations": [
+                {
+                    "type": "kpi_grid",
+                    "title": f"Tiến độ {sprint_id}",
+                    "items": [
+                        {
+                            "label": f"Người phụ trách {member_id}",
+                            "value": 3,
+                            "unit": "việc",
+                            "context_text": f"Theo {sprint_id}",
+                        }
+                    ],
+                },
+                {
+                    "type": "chart",
+                    "chart_kind": "bar",
+                    "title": f"Phân bố {sprint_id}",
+                    "categories": [f"Nam ({member_id[:8]})", unknown_id],
+                    "series": [{"name": f"Chuỗi {STATE_ID}", "values": [2, 1]}],
+                },
+                {
+                    "type": "table",
+                    "title": f"Chi tiết {task_id}",
+                    "columns": [{"key": "name", "label": f"Mục ({STATE_ID})"}],
+                    "rows": [{"name": f"{task_id} - {unknown_id}"}],
+                },
+            ],
+        }
+    )
+
+    result = validate_chat_output(raw, documents)
+
+    assert result.kind == "answer"
+    serialized = json.dumps(result.model_dump(mode="json"), ensure_ascii=False)
+    for forbidden in (task_id, member_id, sprint_id, STATE_ID, unknown_id, member_id[:8]):
+        assert forbidden not in serialized
+    assert "Công việc đã đọc" in result.message
+    assert "Chu kỳ đã đọc" in result.message
+    assert "Chờ xử lý" in result.message
+    assert "đối tượng liên quan" in result.message
+    assert result.visualizations[0].title == "Tiến độ Chu kỳ đã đọc"
+    assert result.visualizations[1].categories[0] == "Nam"
+    assert result.visualizations[2].rows[0]["name"] == "Công việc đã đọc - đối tượng liên quan"
+
+
+async def test_clarification_disambiguates_duplicate_member_names_without_user_id(turn):
+    pool = ChatPool(turn.project_id)
+    await pool.get_project_context()
+    leader_id, member_a_id, member_b_id = str(uuid4()), str(uuid4()), str(uuid4())
+    pool.documents["team"] = ChatContextDocument(
+        domain="team",
+        as_of=datetime.now(UTC),
+        status="available",
+        data={
+            "project_id": str(turn.project_id),
+            "members": [
+                {
+                    "user_id": leader_id,
+                    "display_name": "Nam",
+                    "role": "LEADER",
+                    "status": "ACTIVE",
+                },
+                {
+                    "user_id": member_a_id,
+                    "display_name": "Nam",
+                    "role": "MEMBER",
+                    "status": "ACTIVE",
+                },
+                {
+                    "user_id": member_b_id,
+                    "display_name": "Nam",
+                    "role": "MEMBER",
+                    "status": "ACTIVE",
+                },
+            ],
+        },
+    )
+    raw = json.dumps(
+        {
+            "kind": "clarification",
+            "message": (
+                f"Có nhiều thành viên trùng tên:\n  - Nam ({leader_id})\n"
+                f"  - Đồng nghiệp ({member_a_id}) năm (2026)."
+            ),
+            "questions": [
+                {
+                    "question": f"Bạn muốn giao việc cho thành viên nào thay cho {member_b_id}?",
+                    "options": [
+                        {"value": leader_id, "label": "Tự bịa 1"},
+                        {"value": member_a_id, "label": "Tự bịa 2"},
+                        {"value": member_b_id, "label": "Tự bịa 3"},
+                    ],
+                }
+            ],
+        }
+    )
+
+    result = validate_chat_output(raw, pool.documents)
+
+    assert result.kind == "clarification"
+    assert "  - Nam (Trưởng nhóm)" in result.message
+    assert "  - Đồng nghiệp (Nam (Thành viên #1)) năm (2026)." in result.message
+    labels = [option.label for option in result.questions[0].options]
+    assert labels == ["Nam (Trưởng nhóm)", "Nam (Thành viên #1)", "Nam (Thành viên #2)"]
+    for forbidden in (leader_id, member_a_id, member_b_id, leader_id[:6]):
+        assert forbidden not in result.message
+        assert forbidden not in result.questions[0].question
+        assert all(forbidden not in label for label in labels)
+
+
+async def test_plan_output_sanitizes_uuids_from_message_and_prose_fields_while_keeping_action_ids(
+    plan_evidence,
+):
+    documents, task_id, member_id, sprint_id = plan_evidence
+    raw = json.dumps(
+        {
+            "kind": "plan",
+            "message": f"Đề xuất tạo mới và cập nhật {task_id} trong {sprint_id} cho {member_id}.",
+            "actions": [
+                {
+                    "action_id": "create_1",
+                    "type": "create_task",
+                    "fields": {
+                        "title": f"Theo dõi {sprint_id}",
+                        "description_html": f"<p>Chi tiết liên quan {task_id} của {member_id}.</p>",
+                        "acceptance_criteria": f"Đạt trạng thái {STATE_ID}.",
+                        "type": "TASK",
+                        "priority": "MEDIUM",
+                        "state_id": STATE_ID,
+                        "assignee_ids": [member_id],
+                    },
+                },
+                {
+                    "action_id": "update_1",
+                    "type": "update_task",
+                    "target": {"task_id": task_id, "version": 3},
+                    "fields": {
+                        "title": f"Cập nhật cùng {sprint_id}",
+                        "sprint": {"sprint_id": sprint_id, "version": 2},
+                        "scope_change_reason": f"Bổ sung vào {sprint_id} theo yêu cầu.",
+                    },
+                },
+            ],
+        }
+    )
+
+    result = validate_chat_output(raw, documents)
+
+    assert result.kind == "plan"
+    for forbidden in (task_id, member_id, sprint_id, STATE_ID):
+        assert forbidden not in result.message
+        assert forbidden not in result.actions[0].fields.title
+        assert forbidden not in result.actions[0].fields.description_html
+        assert forbidden not in result.actions[0].fields.acceptance_criteria
+        assert forbidden not in result.actions[1].fields.title
+        assert forbidden not in result.actions[1].fields.scope_change_reason
+    assert "Chu kỳ đã đọc" in result.actions[0].fields.title
+    assert str(result.actions[0].fields.state_id) == STATE_ID
+    assert [str(item) for item in result.actions[0].fields.assignee_ids] == [member_id]
+    assert str(result.actions[1].target.task_id) == task_id
+    assert str(result.actions[1].fields.sprint.sprint_id) == sprint_id
+    # PatchFields preserves only fields that were explicitly set.
+    dumped_update = result.actions[1].fields.model_dump(mode="json")
+    assert set(dumped_update.keys()) == {"title", "sprint", "scope_change_reason"}

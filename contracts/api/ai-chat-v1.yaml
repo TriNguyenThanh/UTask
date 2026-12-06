@@ -1714,10 +1714,14 @@ components:
           - $ref: '#/components/schemas/LocalActionReference'
           - type: 'null'
           title: Sprint
+          description: Chu kỳ làm việc cần gắn (chỉ đặt khi người dùng yêu cầu; không
+            gắn chu kỳ đã hoàn thành).
         scope_change_reason:
           type: string
           maxLength: 4000
           title: Scope Change Reason
+          description: Lý do điều chỉnh phạm vi; bắt buộc khác rỗng khi gắn vào chu
+            kỳ đang chạy (ACTIVE), để trống khi không gắn chu kỳ.
           default: ''
       additionalProperties: false
       type: object
@@ -1810,12 +1814,16 @@ components:
           - $ref: '#/components/schemas/LocalActionReference'
           - type: 'null'
           title: Sprint
+          description: Chu kỳ làm việc đích (DRAFT/ACTIVE) hoặc null để gỡ khỏi chu
+            kỳ hiện tại; đổi giữa hai chu kỳ cần tách hai bước.
         scope_change_reason:
           anyOf:
           - type: string
             maxLength: 4000
           - type: 'null'
           title: Scope Change Reason
+          description: Lý do điều chỉnh phạm vi; bắt buộc khác rỗng khi thêm vào hoặc
+            gỡ khỏi chu kỳ đang chạy (ACTIVE), chỉ điền khi có thay đổi trường sprint.
       additionalProperties: false
       type: object
       title: TaskUpdateFields

@@ -109,8 +109,21 @@ class TaskCreateFields(StrictModel):
     state_id: UUID | None = None
     assignee_ids: list[UUID] = Field(default_factory=list, max_length=100)
     parent: TaskReference | None = None
-    sprint: SprintReference | None = None
-    scope_change_reason: str = Field(default="", max_length=4000)
+    sprint: SprintReference | None = Field(
+        default=None,
+        description=(
+            "Chu kỳ làm việc cần gắn (chỉ đặt khi người dùng yêu cầu; "
+            "không gắn chu kỳ đã hoàn thành)."
+        ),
+    )
+    scope_change_reason: str = Field(
+        default="",
+        max_length=4000,
+        description=(
+            "Lý do điều chỉnh phạm vi; bắt buộc khác rỗng khi gắn vào chu kỳ đang chạy (ACTIVE), "
+            "để trống khi không gắn chu kỳ."
+        ),
+    )
 
     @model_validator(mode="after")
     def validate_parent(self):
@@ -135,8 +148,21 @@ class TaskUpdateFields(PatchFields):
     due_date: date | None = None
     state_id: UUID | None = None
     assignee_ids: list[UUID] | None = Field(default=None, max_length=100)
-    sprint: SprintReference | None = None
-    scope_change_reason: str | None = Field(default=None, max_length=4000)
+    sprint: SprintReference | None = Field(
+        default=None,
+        description=(
+            "Chu kỳ làm việc đích (DRAFT/ACTIVE) hoặc null để gỡ khỏi chu kỳ hiện tại; "
+            "đổi giữa hai chu kỳ cần tách hai bước."
+        ),
+    )
+    scope_change_reason: str | None = Field(
+        default=None,
+        max_length=4000,
+        description=(
+            "Lý do điều chỉnh phạm vi; bắt buộc khác rỗng khi thêm vào hoặc gỡ khỏi chu kỳ "
+            "đang chạy (ACTIVE), chỉ điền khi có thay đổi trường sprint."
+        ),
+    )
 
     @model_validator(mode="after")
     def validate_changes(self):
