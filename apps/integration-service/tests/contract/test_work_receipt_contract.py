@@ -100,7 +100,7 @@ def test_receipt_contract_is_internal_implemented_and_service_key_only(contract)
     }
     for status in ("400", "403", "404", "503"):
         assert responses[status]["content"]["application/json"]["schema"] == {
-            "$ref": "#/components/schemas/WorkErrorEnvelope"
+            "$ref": "#/components/schemas/CoreErrorEnvelope"
         }
 
 

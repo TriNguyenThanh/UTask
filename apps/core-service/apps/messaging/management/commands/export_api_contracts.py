@@ -7,6 +7,8 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from drf_spectacular.settings import patched_settings
 
+from config.api_documentation import WORK_API_SERVERS
+
 DOMAIN_CONTRACTS = {
     "identity": {
         "urlconf": "config.urls_domains.identity",
@@ -60,7 +62,10 @@ class Command(BaseCommand):
         for domain in domains:
             spec = DOMAIN_CONTRACTS[domain]
             target = output_dir / spec["filename"]
-            with patched_settings({"TITLE": spec["title"], "VERSION": spec["version"]}):
+            settings = {"TITLE": spec["title"], "VERSION": spec["version"]}
+            if domain == "work":
+                settings["SERVERS"] = WORK_API_SERVERS
+            with patched_settings(settings):
                 call_command(
                     "spectacular",
                     urlconf=spec["urlconf"],
