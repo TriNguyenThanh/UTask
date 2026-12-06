@@ -22,7 +22,58 @@ export interface CurrentUserDto {
   faculty: string | null;
   timezone: string;
   preferences: Record<string, unknown>;
+  /** `false` với tài khoản chỉ đăng nhập bằng nhà cung cấp ngoài (Google) và chưa đặt mật khẩu. */
+  has_usable_password: boolean;
+  /** Nhà cung cấp đăng nhập ngoài đã liên kết, ví dụ `"google"`. */
+  linked_providers: string[];
   created_at: string;
+}
+
+/** `POST /password-set`: đặt mật khẩu lần đầu cho tài khoản chưa có mật khẩu. */
+export interface PasswordSetDto {
+  new_password1: string;
+  new_password2: string;
+}
+
+/** `current_password` bắt buộc khi tài khoản đã có mật khẩu, và bị từ chối khi chưa có. */
+export interface EmailChangeRequestDto {
+  new_email: string;
+  current_password?: string;
+}
+
+export interface EmailChangeRequestDataDto {
+  new_email: string;
+  expires_in: number;
+}
+
+export interface SelfDeleteAccountDto {
+  current_password?: string;
+  reason?: string;
+}
+
+export interface AvatarPresignDto {
+  file_name: string;
+  content_type: string;
+  file_size: number;
+}
+
+export interface AvatarPresignDataDto {
+  upload_url: string;
+  public_url: string;
+  file_key: string;
+  expires_in: number;
+}
+
+/** `POST /oauth/google/start`: địa chỉ Google để chuyển hướng người dùng đến. */
+export interface OAuthStartDataDto {
+  authorization_url: string;
+  expires_in: number;
+}
+
+export interface GoogleLoginDto {
+  code: string;
+  state: string;
+  redirect_uri: string;
 }
 
 /** Phiên đăng nhập của một thiết bị (`Device` trong spec). */

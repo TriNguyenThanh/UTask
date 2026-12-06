@@ -20,10 +20,12 @@ import { ApiError } from "@/lib/api/errors";
 import {
   getMe,
   login as loginRequest,
+  loginWithGoogle as loginWithGoogleRequest,
   logout as logoutRequest,
   logoutAll as logoutAllRequest,
   refresh as refreshRequest,
 } from "@/lib/api/identity/endpoints";
+import type { GoogleLoginDto } from "@/lib/api/identity/dto";
 import { jwtExpiry } from "@/lib/api/jwt";
 
 /** Làm mới access token sớm hơn hạn này để request đang bay không gặp token hết hạn. */
@@ -41,6 +43,8 @@ interface AuthContextValue {
   user: AuthUser | null;
   accessToken: string | null;
   login(payload: LoginPayload): Promise<AuthUser>;
+  /** Hoàn tất đăng nhập Google sau khi Google chuyển người dùng về với `code` và `state`. */
+  loginWithGoogle(payload: GoogleLoginDto): Promise<AuthUser>;
   /** `revoked: false` khi chưa thu hồi được phiên trên máy chủ; phiên cục bộ luôn bị xóa. */
   logout(): Promise<{ revoked: boolean }>;
   /** Đăng xuất mọi thiết bị; trả số phiên đã thu hồi. Phiên cục bộ luôn bị xóa. */
@@ -191,20 +195,28 @@ export function AuthProvider({
     return () => clearTimeout(timer);
   }, [accessToken, clearSession, refreshAccessToken]);
 
-  const login = useCallback(async (payload: LoginPayload) => {
-    const { accessToken, user } = await loginRequest(unauthenticatedClient, {
-      ...payload,
-      deviceName: deviceName(),
-    });
+  const startSession = useCallback((next: AuthSession) => {
     // A new sign-in starts from an empty cache so nothing fetched for a
     // previous account (or while anonymous) can be shown to this one.
     queryClient.clear();
     setSignedOut(false);
-    setSession({ accessToken, user });
+    setSession(next);
     setStatus("authenticated");
-    publishSession({ accessToken, user });
-    return user;
-  }, [queryClient, unauthenticatedClient]);
+    publishSession(next);
+    return next.user;
+  }, [queryClient]);
+
+  const login = useCallback(async (payload: LoginPayload) => {
+    return startSession(await loginRequest(unauthenticatedClient, {
+      ...payload,
+      deviceName: deviceName(),
+    }));
+  }, [startSession, unauthenticatedClient]);
+
+  const loginWithGoogle = useCallback(
+    async (payload: GoogleLoginDto) => startSession(await loginWithGoogleRequest(unauthenticatedClient, payload)),
+    [startSession, unauthenticatedClient],
+  );
 
   const logout = useCallback(async () => {
     let revoked = false;
@@ -272,13 +284,14 @@ export function AuthProvider({
     user: session?.user ?? null,
     accessToken: session?.accessToken ?? null,
     login,
+    loginWithGoogle,
     logout,
     logoutAll,
     refreshAccessToken,
     setUser,
     handleUnauthorized,
     signedOut,
-  }), [handleUnauthorized, login, logout, logoutAll, refreshAccessToken, session, setUser, signedOut, status]);
+  }), [handleUnauthorized, login, loginWithGoogle, logout, logoutAll, refreshAccessToken, session, setUser, signedOut, status]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

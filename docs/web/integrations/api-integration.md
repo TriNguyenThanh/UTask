@@ -1,9 +1,12 @@
 # Tích hợp API thật vào Web (Identity trước)
 
-**Trạng thái: Một phần.** Đã nối Identity Service (đăng nhập, phiên, hồ sơ,
-đổi mật khẩu, thiết bị) và phần đọc của Classroom cho sinh viên. Work và các màn còn lại vẫn chạy trên MSW.
+**Trạng thái: Một phần.** Đã nối Identity, Classroom, Work và AI (`VITE_REAL_SERVICES`
+nhận `auth,classroom,work,ai`). Thông báo và Integration (GitHub) có mã nhưng mặc định tắt cờ.
 Kế hoạch gốc theo từng Phase nằm trong lịch sử làm việc của đội; tài liệu này
 chỉ ghi hiện trạng đã có mã nguồn và kiểm thử.
+
+Đối chiếu với bàn giao Backend (Đợt 1–6 và ADR-006): xem mục
+[Đối chiếu bàn giao Backend](#đối-chiếu-bàn-giao-backend-rà-soát-2026-12-06).
 
 Mọi thay đổi tích hợp nằm trên nhánh `feat/web-real-api-integration`.
 
@@ -56,7 +59,7 @@ VITE_API_BASE_URL=
 | 0 | Proxy dev, client envelope, cờ `VITE_REAL_SERVICES`, cầu nối persona, helper idempotency/phân trang | Đã triển khai |
 | 1 | Đăng nhập, đăng xuất (thu hồi phiên hiện tại), `GET /users/me` | Đã triển khai |
 | 2 | Khôi phục phiên khi tải lại, tự làm mới access token, CSRF | Đã triển khai |
-| 3 | Hồ sơ, đổi mật khẩu, danh sách thiết bị, đăng xuất mọi thiết bị | Đã triển khai (đã smoke trình duyệt, trừ đổi mật khẩu thành công và đăng xuất mọi thiết bị) |
+| 3 | Hồ sơ, đổi mật khẩu, danh sách thiết bị, đăng xuất mọi thiết bị, đặt mật khẩu lần đầu, đổi email, vô hiệu hóa tài khoản, ảnh đại diện, đăng nhập/hủy liên kết Google | Một phần (đã smoke trình duyệt hồ sơ và thiết bị, trừ đổi mật khẩu thành công và đăng xuất mọi thiết bị; các luồng mới của Đợt A chỉ kiểm bằng MSW + test đơn vị, chưa smoke backend thật; Google và avatar cần cờ `IDENTITY_GOOGLE_ENABLED` / `IDENTITY_AVATAR_ENABLED`; email đổi địa chỉ chưa có đường gửi mã — xem BE-6) |
 | 4 | Đăng ký, kích hoạt, quên/đặt lại mật khẩu | Đã triển khai ở mức form + request (đã smoke trình duyệt kích hoạt link sai và quên mật khẩu; end-to-end email chưa xác minh, chờ B3; chưa submit đăng ký thật) |
 | 5 | Classroom phía sinh viên: danh sách lớp, chi tiết lớp/nhóm của tôi, tham gia lớp bằng mã | Một phần (đã smoke trình duyệt trên staging; xem giới hạn) |
 | 6 | Classroom: sinh viên tạo nhóm, vào nhóm bằng mã, cấp/tắt mã mời, rời nhóm, chuyển Trưởng nhóm, loại thành viên | Đã triển khai (đã smoke trình duyệt: tạo nhóm, bật mã mời, chuyển Trưởng nhóm, rời nhóm; chưa smoke giao diện vào nhóm bằng mã và loại thành viên) |
@@ -70,9 +73,9 @@ VITE_API_BASE_URL=
 | 14 | Work: bình luận, lịch sử hoạt động, tệp đính kèm, phản hồi của giảng viên cho dự án | Một phần (đã smoke API thật trên staging; giao diện chỉ có test thành phần; upload từ trình duyệt có thể bị CORS của R2 chặn, B30) |
 | 14 (GitHub) | Work + Integration: tài khoản GitHub, chọn repository cho dự án, tab Code thật, xác nhận/gỡ liên kết GitHub của task | Một phần (mã và test đã có, bật bằng cờ `integrations`; chưa chạy với Integration thật, xem mục Phase 5) |
 | 15 | Work: Trang chủ (My Work) và Sidebar dựng từ dự án thật, tiến độ dự án cho giảng viên | Một phần (đã kiểm API đọc trên staging; chưa smoke giao diện; xem giới hạn) |
-| 16 | AI: nền (client, cờ `ai`, polling) và AI tách nhiệm vụ con (`task_decomposition`) | Một phần (đã smoke trình duyệt: Work thật trên staging + AI giả qua MSW; AI staging chưa dùng được, xem B32) |
-| 17 | AI: gợi ý backlog (`backlog_generation`) | Một phần (AI thật bị chặn bởi B32; smoke với AI qua MSW) |
-| 18 | AI: phân tích rủi ro (`risk_analysis`, chỉ đọc) | Hoãn, không làm theo yêu cầu (DTO `AiRiskRequest` và mock vẫn còn, không có UI) |
+| 16 | AI: nền (client, cờ `ai`, polling) và AI tách nhiệm vụ con (`task_decomposition`) | Một phần (smoke trình duyệt với AI giả qua MSW; AI thật đã chạy được trên local ngày 2026-12-06, chưa smoke trình duyệt và chưa xác minh trên staging) |
+| 17 | AI: gợi ý backlog (`backlog_generation`) | Một phần (đã gọi được AI thật qua gateway local ngày 2026-12-06, trả `succeeded`; giao diện mới smoke với AI qua MSW) |
+| 18 | AI: phân tích rủi ro (`risk_analysis`, chỉ đọc) | Chưa triển khai (DTO `AiRiskRequest` và mock đã có, không có giao diện; hợp đồng AI đã nhận intent này) |
 | 19+ | Admin: danh sách và chi tiết người dùng, vai trò, phiên, tạo/xóa mềm, nhật ký kiểm toán (`/admin/*`) | Một phần (đã có test với MSW; chưa smoke trên staging; xem mục Phase 2) |
 
 ## Phiên và token (Phase 1–2)
@@ -106,7 +109,14 @@ mock cũ (`routes/SettingsProfileRoute.tsx`, `SettingsSecurityRoute.tsx`).
   tên đăng nhập. MSSV có thể cập nhật, được chuẩn hóa chữ hoa và phải chưa gán cho
   tài khoản khác. Sửa được: họ, tên, SĐT, khóa, khoa, giới thiệu, múi giờ.
   `PATCH /users/me` chỉ gửi trường đã đổi (trường tùy chọn để trống gửi
-  `null`), sau đó đọc lại `GET /users/me` vì backend chỉ trả một phần hồ sơ.
+  `null`). Máy chủ trả nguyên schema `CurrentUser` (`contracts/api/identity-service.yaml`)
+  nên `usePatchMe` ghi thẳng vào cache và phiên, không đọc lại `GET /users/me`.
+  Từ Đợt A hồ sơ còn có: **ảnh đại diện** (`IdentityAvatarField`: kiểm tra JPEG/PNG/WebP ≤ 5 MB
+  ở phía client, rồi `POST …/avatar/presigned-url` → `PUT` thẳng lên kho lưu trữ → `POST …/avatar/confirm`;
+  xóa bằng `DELETE …/avatar`; hình hiện ở hồ sơ và ở khung tài khoản cạnh thanh bên) và **đổi email**
+  (`IdentityEmailChangeSection`: `POST …/email-change/request`, rồi nhập mã xác minh gửi `POST …/email-change/confirm`).
+  Backend chỉ bật các đường dẫn ảnh khi `IDENTITY_AVATAR_ENABLED=true`; khi tắt, các đường dẫn trả 404 và web
+  báo "chưa được bật" thay vì ẩn nút theo môi trường. Mã đổi email phải nhập tay vì chưa có link trong email (BE-6).
   `VALIDATION_ERROR` hiện theo từng trường. Không cập nhật lạc quan. Trường
   "lớp sinh hoạt" không có ở Identity nên bị bỏ ở chế độ thật.
 - **Thiết bị** (`IdentitySecurityPage`): `GET /sessions` hiển thị tên thiết
@@ -114,6 +124,18 @@ mock cũ (`routes/SettingsProfileRoute.tsx`, `SettingsSecurityRoute.tsx`).
   API không cung cấp). Thu hồi thiết bị khác bằng `DELETE`; lỗi hiện toast,
   danh sách không đổi. Thiết bị hiện tại không có nút thu hồi, dùng nút
   "Đăng xuất".
+- **Bảo mật — tài khoản** (`IdentityAccountSections`): tài khoản `has_usable_password=false` thấy form
+  **Đặt mật khẩu** (`POST /password-set`) thay cho form đổi mật khẩu; thành công thì backend thu hồi mọi phiên
+  nên web kết thúc phiên cục bộ và chuyển `/login`, như đổi mật khẩu. Tài khoản có `linked_providers` chứa
+  `"google"` thấy mục **Tài khoản liên kết** với nút hủy liên kết (`DELETE /oauth/google`), bị khóa cho tới khi
+  có mật khẩu (backend cũng từ chối bằng `CANNOT_UNLINK_ONLY_AUTH_METHOD`). Mục **Vô hiệu hóa tài khoản**
+  (`DELETE /users/me`) hỏi mật khẩu hiện tại nếu tài khoản có mật khẩu; tài khoản Google-only phải đã đăng nhập
+  trong 15 phút gần nhất (`RECENT_LOGIN_REQUIRED`, backend trả thông báo tiếng Việt). Thành công thì phiên cục bộ bị xóa.
+- **Đăng nhập Google**: nút "Tiếp tục với Google" ở `LoginForm` gọi `POST /oauth/google/start` với
+  `redirect_uri = <origin web>/auth/google/callback`, nhớ `returnTo` trong `sessionStorage`, rồi chuyển hướng tới Google.
+  Route công khai `/auth/google/callback` đọc `code`, `state` (hoặc `error`) và gọi `POST /oauth/google` đúng một lần
+  (`code` dùng một lần). **`redirect_uri` phải khớp chính xác `IDENTITY_GOOGLE_CALLBACK_URI` của backend và URI đã đăng ký ở
+  Google**, nếu không backend trả 400. Backend tắt tính năng thì `start` trả 404 và web báo "chưa được bật".
 - **Đổi mật khẩu**: `POST /password-change`. Thành công: backend thu hồi mọi
   phiên nên frontend xóa phiên cục bộ rồi chuyển `/login` kèm thông báo (router
   state `notice`). Sai mật khẩu cũ hiện lỗi ở ô tương ứng; lỗi không thuộc
@@ -240,8 +262,10 @@ học đã thay đổi, hãy xem lại dữ liệu mới rồi thử lại."; l�
 `PERMISSION_DENIED` khi không phải giảng viên của lớp) giữ lời của server.
 Giao diện chỉ ẩn nút theo trạng thái; quyền do backend quyết định.
 
-Chưa làm trong Phase 7: sửa/lưu trữ môn học (`PATCH /courses/{id}/`,
-`POST /courses/{id}/archive/`) vì không có màn nào cần; cho giảng viên nghỉ lớp
+Chưa làm trong Phase 7: sửa/lưu trữ/mở lại môn học (`PATCH /courses/{id}/`,
+`POST /courses/{id}/archive/`, `POST /courses/{id}/unarchive/` — cả ba đã có trong
+`contracts/api/classroom-service.yaml` từ Đợt 1, web mới chỉ gọi `POST /courses/`);
+cho giảng viên nghỉ lớp
 (`assign` với `status: LEFT`, làm ở Phase 2 mục C2.7) và đổi giảng viên chính; chọn hạn của mã tham
 gia. Các thao tác thêm/nhập/điều chỉnh sinh viên và nhóm làm ở Phase 8.
 
@@ -357,7 +381,7 @@ Giới hạn đã biết:
 
 Trạng thái: **Một phần**. Mã: `lib/api/work/endpoints.tasks.ts` (`createTask`, `createSubtask`, `patchTask`, `transitionTask`, `blockTask`, `unblockTask`, `listTaskOrderInState`), hook `lib/query/workWriteHooks.ts`, `features/projects/lib/transitionNeighbours.ts`.
 
-- Quyền: Leader ghi mọi task; thành viên chỉ task được giao cho mình và **chỉ sửa mô tả** (backend `require_member_fields(.., {"description_html"})`: gửi `title` hoặc `acceptance_criteria` bị 403 `LEADER_PERMISSION_REQUIRED`, nên hai ô đó chỉ đọc); giảng viên và dự án lưu trữ không có nút ghi. Backend chưa chặn thành viên thường tạo nhãn (`metadata.py`), UI chỉ cho Leader.
+- Quyền: Leader ghi mọi task; giảng viên và dự án lưu trữ không có nút ghi. Backend chưa chặn thành viên thường tạo nhãn (`metadata.py`), UI chỉ cho Leader. **Lệch hợp đồng:** từ Đợt 1 backend cho người được giao sửa cả ba trường `title`, `description_html`, `acceptance_criteria` (`apps/core-service/apps/tasks/services/mutations.py:77`), nhưng web vẫn khóa hai ô `title` và `acceptance_criteria` (`features/projects/lib/issueForm.ts:92-110`).
 - `Idempotency-Key` chỉ ở tạo issue và tạo nhiệm vụ con; PATCH, transition, block, unblock không gửi. Block/unblock là `PATCH`.
 - Đổi cột: server tính vị trí trên **cột đầy đủ** (gồm nhiệm vụ con và task ngoài sprint đang chạy), nên neighbor không lấy từ cột Board đang hiện. Client gọi `GET tasks?state_id=&fields=id,sort_order` rồi `planNeighbours` chọn hàng xóm liền kề; chuyển cột từ menu thì xếp cuối cột.
 - Cập nhật lạc quan, hoàn tác và tải lại khi lỗi. Thành công chỉ ghi `version` và `sort_order` thật, không tải lại workspace.
@@ -458,6 +482,63 @@ Giới hạn và điều kiện cấu hình:
 - Giả định chưa kiểm với backend thật: `expected_connection_generation` lấy từ `connection_generation` của repository (không phải `command_generation`); chưa có Integration staging để xác nhận.
 - Tab Code, tài khoản GitHub và chọn repository vẫn cần Integration chạy thật mới dùng được; cờ `integrations` mặc định tắt.
 
+## Đối chiếu bàn giao Backend (rà soát 2026-12-06)
+
+Nguồn đối chiếu: [biên bản bàn giao Backend](../handoff/backend-api-handoff-guide.md)
+(Đợt 0–7 và mục hợp nhất Core theo ADR-006), ba tệp
+`contracts/api/{identity,classroom,work}-service.yaml`, `contracts/api/ai-service-v1.yaml`,
+mã `apps/core-service`, `apps/ai-service` và `apps/web/src`.
+
+Phạm vi đã kiểm: đọc hợp đồng OpenAPI và tìm lời gọi tương ứng trong `apps/web/src`.
+**Chưa xác minh** bằng chạy thật trên trình duyệt hoặc staging, trừ các mục ghi rõ ngày smoke.
+
+Hợp nhất Core (ADR-006) **không đòi web sửa gì**: tiền tố `/api/auth/`, `/api/classroom/`,
+`/api/work/`, cookie `refresh_token` và envelope 5 khóa giữ nguyên. Hai mã lỗi được đồng nhất
+(`TOKEN_REVOKED` cho 401 đã thu hồi, `RATE_LIMIT_EXCEEDED` cho 429) đều đã có trong
+`features/auth/errorMessages.ts` và `lib/api/client.ts`.
+
+### A. Backend đã bàn giao và web đã nối
+
+| Đợt | Nội dung | Bằng chứng phía web |
+|---|---|---|
+| 0 (W1) | CSRF qua `GET /api/auth/csrf` | `lib/api/csrf.ts:3` |
+| 0 (W2) | Đăng xuất bằng một lệnh `POST /logout` | `lib/api/identity/endpoints.ts:63`, `features/auth/AuthProvider.tsx:209` |
+| 0 (W3, W4) | Liên kết GitHub cá nhân thuộc Integration; bỏ nút đăng nhập GitHub | `lib/config/services.ts` có `integrations`; `LoginForm.tsx` không còn nút |
+| 0 (W7, W8) | Nút AI kiểm cờ `ai`; chặn vào Cài đặt dự án nếu không phải Leader | `services.ts: isAiAvailable`, `RequireProjectManagePermission.tsx` |
+| 1 | `409 CLASS_NOT_OPEN`, `PATCH /courses` từng phần (mức hợp đồng) | `lib/api/classroom/`, thông báo nghiệp vụ riêng cho `CLASS_NOT_OPEN` |
+| 2 | `my-group`, `reactivate`, `unlock-grouping`, `force: true`, `users/search` | mục Phase 2 và Phase 3 ở trên |
+| 3 | `me/overview`, `me/tasks`, `teacher/oversight/projects`, `classes/summary`, `/kanban/`, `activities`, `is_teacher_feedback` | mục Phase 2 và Phase 5 ở trên |
+| 4 | `open-groups`, `unassigned-students`, `join-requests`, `members/me`, đề tài nhóm | mục Phase 3 ở trên |
+| 6 | Khu quản trị `/admin/*` và nhật ký kiểm toán | `lib/api/identity/admin.ts`, `features/admin/` |
+
+### B. Backend đã sẵn sàng nhưng web **chưa nối** (được phép làm ngay)
+
+| # | API đã có trong hợp đồng/mã backend | Hiện trạng web | Điều kiện bật |
+|---|---|---|---|
+| FE-1 | `PATCH /api/auth/users/me` trả đủ `CurrentUser` (Đợt 1) | Đã nối (Đợt A): `usePatchMe` không còn gọi `getMe` | không |
+| FE-2 | `PATCH /api/work/tasks/{id}/` cho người được giao sửa `title`, `acceptance_criteria` (Đợt 1, `apps/core-service/apps/tasks/services/mutations.py:77`) | hai ô vẫn chỉ đọc (`features/projects/lib/issueForm.ts:92-110`) | không |
+| FE-3 | `POST /api/auth/users/me/avatar/presigned-url`, `.../confirm`, `DELETE /api/auth/users/me/avatar` (`apps/core-service/apps/accounts/urls.py:84-101`) | Đã nối (Đợt A, MSW + test; chưa smoke backend thật): `lib/api/identity/endpoints.ts`, `IdentityAvatarField` | `IDENTITY_AVATAR_ENABLED=true` và CORS R2 (B30) |
+| FE-4 | `POST /api/auth/oauth/google/start`, `POST/DELETE /api/auth/oauth/google` (`apps/core-service/apps/authentication/urls.py:71-81`) | Đã nối (Đợt A, MSW + test; chưa smoke backend thật): `LoginForm`, `GoogleCallbackRoute`, `IdentityAccountSections` | `IDENTITY_GOOGLE_ENABLED=true`, `IDENTITY_GOOGLE_CALLBACK_URI` khớp `<origin web>/auth/google/callback` |
+| FE-5 | `POST /api/auth/password-set`, `linked_providers`, `has_usable_password` (Đợt 6) | Đã nối (Đợt A, MSW + test; chưa smoke backend thật) | không |
+| FE-6 | `POST /api/auth/users/me/email-change/{request,confirm}`, `DELETE /api/auth/users/me` (Đợt 6) | Đã nối (Đợt A, MSW + test; chưa smoke backend thật); xác nhận đổi email nhập mã bằng tay | BE-6 cho email đổi địa chỉ |
+| FE-7 | Đính kèm cấp dự án `GET/POST /api/work/projects/{id}/attachments/` + presign/download/delete (`contracts/api/work-service.yaml:1214-1532`) | web chỉ có đính kèm cấp task | B30 |
+| FE-8 | `PATCH /api/work/projects/{id}/members/{uid}/github/` và `.../request-verification/` (`work-service.yaml:3115-3201`) | không có lời gọi nào | `WORK_GITHUB_CONNECTION_ENABLED=true` |
+| FE-9 | AI `intent: "risk_analysis"` trên `POST /api/ai/v1/requests` | chỉ có DTO và mock, không có giao diện | cờ `ai` |
+| FE-10 | `PATCH /api/classroom/courses/{id}/`, `archive/`, `unarchive/` (`classroom-service.yaml:2069-2296`) | web chỉ gọi `POST /courses/` | không |
+| FE-11 | Tab Code, chọn repository, liên kết GitHub của task (Đợt 5 phần Work) | mã đã có, mới test với MSW | `WORK_GITHUB_CONNECTION_ENABLED=true` + Integration chạy thật |
+| FE-12 | Thông báo: `contracts/api/notification-service-v1.yaml` và tuyến `/api/notifications/` trong `infra/nginx/nginx.conf:144` | web đã có nhánh `isRealService("notifications")` | cần notification-service chạy; bản local 2026-12-06 trả 503 (DEF-T4-01) |
+
+### C. Backend **chưa bàn giao** — không dựng giao diện
+
+| # | Nội dung | Bằng chứng thiếu |
+|---|---|---|
+| BE-1 | Áp dụng đề xuất AI hàng loạt (`bulk-apply-ai`) | AI Service không có `verify-proposal`; xem B31 |
+| BE-2 | Khóa AI riêng của dự án (BYOK) | không có endpoint; xem B14 |
+| BE-3 | Đợt 7 Work: `PATCH /tasks/{id}/parent/`, `POST /projects/{id}/tasks/bulk/`, `GET /projects/{id}/velocity/`, `GET /sprints/{id}/snapshot/`, `DELETE /projects/{id}/`, `GET /search/`, export, checklist, watchers, worklogs | không có path nào trong `contracts/api/work-service.yaml` |
+| BE-4 | Đợt 7 Classroom P2: điểm danh, điểm số/rubric, thông báo lớp, tài liệu môn | không có path nào trong `contracts/api/classroom-service.yaml` |
+| BE-5 | Hạn đăng ký nhóm (`formation_deadline`) trong `ClassDto` | xem B6 |
+| BE-6 | Email chứa mã xác minh đổi email | `identity.email_change.requested` được core-service phát (`apps/core-service/apps/accounts/services/self_service.py:145`) nhưng notification-service chỉ nhận `identity.activation.requested` và `identity.password_reset.requested` (`apps/notification-service/notifications/services.py:21-22`), và `identity_content` (`mail.py:57-79`) không có nhánh cho mã đổi email. Chưa xác minh bằng chạy thực tế; theo mã nguồn thì người dùng không nhận được mã, và chưa có định dạng link web để mở |
+
 ## Việc cần backend (tổng hợp)
 
 | Mã | Nội dung |
@@ -472,11 +553,11 @@ Giới hạn và điều kiện cấu hình:
 | B8 | Ngữ nghĩa `preferences`; giá trị `refresh` trong body đăng nhập (frontend bỏ qua) |
 | B9 | Tra cứu người dùng theo email — đã giải quyết bằng `GET /users/search` (Phase 2); giữ lại để tra lịch sử |
 | Mới | Đăng nhập email chưa xác minh trả `VALIDATION_ERROR` "E-mail is not verified." thay vì `ACCOUNT_PENDING_ACTIVATION`; đăng ký mật khẩu nhận mọi tên miền trong khi OAuth sinh viên yêu cầu `.edu.vn` |
-| Mới | `PATCH /users/me` chỉ trả một phần hồ sơ; hành vi xoay/phát hiện tái dùng refresh token khi nhiều tab chưa xác minh |
+| Mới | (Đã giải quyết ở Đợt 1 và đã nối ở Đợt A) `PATCH /users/me` trả đủ `CurrentUser`, web không còn gọi thừa `getMe`. Chưa xác minh: hành vi xoay/phát hiện tái dùng refresh token khi nhiều tab |
 | B11 | Giảng viên không đưa được Trưởng nhóm duy nhất của một nhóm ra khỏi nhóm hoặc lớp: `adjust-member` và `enrollments/{id}/exit/` trả 409 `LEADER_SUCCESSOR_REQUIRED`, mà người kế nhiệm phải là thành viên cùng nhóm (nếu không có thì 404). Hiện phải xếp thêm một người vào nhóm trước. Cần cho phép giải thể/bỏ nhóm một người hoặc cho nhóm không có Leader khi nó chỉ còn một người |
 | B12 | Đã có `POST /classes/{id}/enrollments/{eid}/reactivate/` kèm lý do để khôi phục ghi danh; không khôi phục tư cách thành viên nhóm cũ. Giao diện bổ sung ở Phase 3 bên dưới |
 | B13 | Lịch sử lớp/nhóm chỉ lấy trang đầu (50 dòng mới nhất); chưa có cách lọc theo loại sự kiện hay người làm. `Activity.changes` (B4f) chưa có hợp đồng nên giao diện chỉ hiện việc gì, ai, lúc nào |
-| B14 | Work không có API cấu hình AI key (BYOK) → tab Cài đặt ở chế độ thật không nối được |
+| B14 | Work không có API cấu hình AI key (BYOK) → tab Cài đặt ở chế độ thật không nối được. Rà soát 2026-12-06: `apps/core-service` vẫn không có endpoint nào cho khóa AI của dự án |
 | B15 | `Project` thiếu tên môn/lớp/nhóm và tóm tắt sprint/tiến độ; đề nghị nhúng `class {code,name}`, `group {name}`, `active_sprint {name,end_date,done_points,total_points}` để bỏ N+1 (danh sách dự án hiện gọi thêm `getClass`, `listClassGroups`, `members` cho từng dự án) |
 | B16 | STUDENT gọi `GET /projects/?classroom_group_id=` bị 403; đề nghị cho thành viên lọc nhóm của chính mình. Frontend tải hết rồi lọc phía client |
 | B17 | `tech_stack` là object tự do, chưa có cấu trúc hay tài liệu; frontend luôn gửi `{}` |
@@ -485,8 +566,15 @@ Giới hạn và điều kiện cấu hình:
 | B20 | (Đã giải quyết bằng `/me/overview/` và `/me/tasks/` ở Phase 2) Work trước đó chưa có API "việc của tôi" xuyên dự án; Trang chủ và Sidebar gom bằng N+1 lời gọi (Phase 15), chậm khi sinh viên có nhiều dự án. Cần endpoint tổng hợp nếu số dự án lớn |
 | B21 | `GET /projects/{id}/members/` chậm (~5 giây trên staging); `ProjectMember.display_name` có thể rỗng khi `UserProjection` chưa đồng bộ, frontend tra lại qua `users/batch` |
 | B30 | Preflight `OPTIONS` từ origin web tới URL presign R2 trả 403, không có header `access-control-*`; `PUT` từ Node thì qua. Nếu bucket chưa cho origin của web (method `PUT`, header `Content-Type`) thì upload từ trình duyệt sẽ bị chặn. Cần backend/ops cấu hình CORS bucket và xác nhận trên trình duyệt; nếu không, ẩn khối đính kèm |
-| B31 | `bulk-apply-ai` của Work chưa dùng được đầu-cuối: `WORK_AI_ADAPTER` mặc định `UnavailableProposals` (luôn 503 `AI_DEPENDENCY_UNAVAILABLE`); AI Service không có endpoint verify; kết quả AI thiếu `local_id`/`ai_revision` cho từng mục và `context_version` kiểu số (hiện chỉ có `fingerprint` dạng chuỗi). Cần backend thống nhất hợp đồng verify/apply và bật adapter thật; sau đó web đổi `applyProposal.ts` sang bulk để có provenance (`source=AI_*`, `ai_proposal_id`) và tạo nguyên tử |
-| B32 | AI staging chưa nhận access token Identity: `GET /api/ai/v1/requests/<id>` với access token thật trả 500 `INTERNAL_ERROR` (`details.reason=AUTH_UNAVAILABLE`, "Chưa thể xác minh identity.") ngày 2026-10-21 (token rác nay trả 401), nghĩa là AI chưa có issuer hoặc khóa xác minh khớp Identity. Nguyên nhân trong [docker-compose.staging.yml](../../docker-compose.staging.yml): `AI_JWT_ISSUER` mặc định rỗng, `AI_JWT_AUDIENCE` mặc định `utask-ai` (Identity phát `aud=utask-platform`, `iss=https://identity.utask.internal`), `AI_JWT_PUBLIC_KEY`/`AI_JWT_JWKS_URL` rỗng; POST còn cần `AI_CREDENTIAL_KEY`. Backend đặt trong `.env` staging: `AI_JWT_ISSUER=https://identity.utask.internal`, `AI_JWT_AUDIENCE=utask-platform`, `AI_JWT_PUBLIC_KEY` = PEM từ `/api/auth/.well-known/jwks.json`, `AI_CREDENTIAL_KEY` = khóa Fernet. Không dùng `AI_JWT_JWKS_URL`: JWKS và token Identity không có `kid`, `PyJWKClient` bỏ khóa thiếu `kid` nên mọi token bị 401. Sau đó bật `ai` trong `VITE_REAL_SERVICES` để smoke thật |
+| B31 | `bulk-apply-ai` của Work chưa dùng được đầu-cuối. Rà soát 2026-12-06: Work đã có adapter thật `RemoteProposals` gọi `POST /api/ai/v1/internal/requests/{id}/verify-proposal` (`apps/core-service/infrastructure/ai.py:175-230`), nhưng **AI Service không có route đó** (`apps/ai-service/src/api/routes.py` chỉ có `/healthz`, `POST /api/ai/v1/requests`, `GET /api/ai/v1/requests/{id}`) và `contracts/api/ai-service-v1.yaml` cũng chỉ khai báo 2 path. `WORK_AI_ADAPTER` mặc định vẫn là `UnavailableProposals` (503). Kết quả AI vẫn thiếu `local_id`/`ai_revision` cho từng mục, chỉ có `fingerprint` chuỗi (`apps/ai-service/src/models/responses.py:24`). Vẫn chặn; web giữ `applyProposal.ts` tạo tuần tự |
+| B32 | AI staging chưa nhận access token Identity: `GET /api/ai/v1/requests/<id>` với access token thật trả 500 `INTERNAL_ERROR` (`details.reason=AUTH_UNAVAILABLE`, "Chưa thể xác minh identity.") ngày 2026-10-21 (token rác nay trả 401), nghĩa là AI chưa có issuer hoặc khóa xác minh khớp Identity. Nguyên nhân trong [docker-compose.staging.yml](../../../docker-compose.staging.yml): `AI_JWT_ISSUER` mặc định rỗng, `AI_JWT_AUDIENCE` mặc định `utask-ai` (Identity phát `aud=utask-platform`, `iss=https://identity.utask.internal`), `AI_JWT_PUBLIC_KEY`/`AI_JWT_JWKS_URL` rỗng; POST còn cần `AI_CREDENTIAL_KEY`. Backend đặt trong `.env` staging: `AI_JWT_ISSUER=https://identity.utask.internal`, `AI_JWT_AUDIENCE=utask-platform`, `AI_JWT_PUBLIC_KEY` = PEM từ `/api/auth/.well-known/jwks.json`, `AI_CREDENTIAL_KEY` = khóa Fernet. Không dùng `AI_JWT_JWKS_URL`: JWKS và token Identity không có `kid`, `PyJWKClient` bỏ khóa thiếu `kid` nên mọi token bị 401. Sau đó bật `ai` trong `VITE_REAL_SERVICES` để smoke thật |
+
+Cập nhật B32 (local, 2026-12-06): trên máy local, AI Service chạy cùng gateway
+`http://localhost:8080` đã nhận access token Identity thật. `POST /api/ai/v1/requests`
+với `intent: backlog_generation` do tài khoản Leader gửi trả `200` kèm `status: succeeded`
+và 2 mục đề xuất (nhà cung cấp Gemini qua LiteLLM). Cấu hình nằm trong `.env` local, không
+phải `infra/env/*.env`. **Chưa xác minh trên staging** và chưa smoke từ trình duyệt;
+`task_decomposition` và `risk_analysis` chưa thử với AI thật.
 
 ## Kiểm tra đã chạy
 

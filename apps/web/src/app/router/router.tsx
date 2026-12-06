@@ -21,6 +21,11 @@ export const appRoutes: RouteObject[] = [
     errorElement: <RouteError />,
   },
   {
+    path: "/auth/google/callback",
+    lazy: () => import("@/features/auth/routes/GoogleCallbackRoute"),
+    errorElement: <RouteError />,
+  },
+  {
     path: "/auth/reset",
     lazy: () => import("@/features/auth/routes/ResetPasswordRoute"),
     errorElement: <RouteError />,

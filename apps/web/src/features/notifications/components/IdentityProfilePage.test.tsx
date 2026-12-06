@@ -1,7 +1,8 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse, type HttpHandler } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildPatch, formFromUser, IdentityProfilePage } from "@/features/notifications/components/IdentityProfilePage";
 import { buildMockAuthUser } from "@/mocks/data/authUsers";
@@ -9,6 +10,9 @@ import { createMemoryRepository } from "@/mocks/data/storage";
 import { createAuthHandlers } from "@/mocks/handlers/auth";
 import { server } from "@/mocks/server";
 import { leaderTestSession, renderApp } from "@/test/render";
+
+// Toast của sonner nằm trong store toàn cục nên còn sót sang test kế tiếp nếu không tắt.
+afterEach(() => toast.dismiss());
 
 /** Handler auth mock bị bỏ khi `auth` là service thật, nên cài lại tại đây; `overrides` được ưu tiên. */
 function setup(...overrides: HttpHandler[]) {
@@ -32,10 +36,17 @@ describe("IdentityProfilePage", () => {
   it("sends only the changed fields, then shows the server's saved profile", async () => {
     let body: unknown;
     const user = userEvent.setup();
+    let reads = 0;
+    const envelope = (data: unknown) =>
+      HttpResponse.json({ success: true, message: "OK", data, meta: null, error: null });
     setup(
+      http.get("/api/auth/users/me", () => {
+        reads += 1;
+        return envelope(leaderTestSession.user);
+      }),
       http.patch("/api/auth/users/me", async ({ request }) => {
         body = await request.json();
-        return HttpResponse.json({ success: true, message: "OK", data: {}, meta: null, error: null });
+        return envelope({ ...leaderTestSession.user, ...(body as object), student_id: "SV-001" });
       }),
     );
 
@@ -47,6 +58,9 @@ describe("IdentityProfilePage", () => {
 
     expect(await screen.findByText("Đã lưu thông tin hồ sơ")).toBeInTheDocument();
     expect(body).toEqual({ phone_number: "0901234567", student_id: "SV-001" });
+    // PATCH đã trả hồ sơ đầy đủ nên không đọc lại.
+    expect(reads).toBe(1);
+    expect(screen.getByLabelText("Số điện thoại")).toHaveValue("0901234567");
   });
 
   it("keeps the saved value after a refetch (persisted by the server)", async () => {

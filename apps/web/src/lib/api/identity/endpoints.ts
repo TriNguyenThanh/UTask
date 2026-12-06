@@ -1,16 +1,25 @@
 import type { ApiClient } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/errors";
 import type {
+  AvatarPresignDataDto,
+  AvatarPresignDto,
   CurrentUserDto,
+  EmailChangeRequestDataDto,
+  EmailChangeRequestDto,
+  GoogleLoginDto,
   LoginDataDto,
   LogoutAllDataDto,
   ActivateDto,
+  OAuthStartDataDto,
   PasswordResetConfirmDto,
+  PasswordSetDto,
   RegisterDataDto,
   RegisterDto,
   PasswordChangeDto,
   ProfilePatchDto,
   PublicUserDto,
   RefreshDataDto,
+  SelfDeleteAccountDto,
   SessionDto,
   UserSearchDto,
 } from "@/lib/api/identity/dto";
@@ -77,9 +86,10 @@ export async function logoutAll(client: ApiClient, csrfToken: string | null) {
   return data.revoked_sessions_count;
 }
 
-/** Backend chỉ trả một phần hồ sơ sau khi sửa, nên gọi `getMe` để lấy bản đầy đủ. */
+/** Backend trả hồ sơ đầy đủ sau khi sửa. */
 export async function patchMe(client: ApiClient, body: ProfilePatchDto) {
-  await client.requestEnvelope<unknown>(`${ROOT}/users/me`, { method: "PATCH", body });
+  const { data } = await client.requestEnvelope<CurrentUserDto>(`${ROOT}/users/me`, { method: "PATCH", body });
+  return data;
 }
 
 /** Thành công thì mọi phiên của tài khoản bị thu hồi. */
@@ -140,4 +150,98 @@ export async function searchUsers(client: ApiClient, params: UserSearchParams): 
     `${ROOT}/users/search?${search.toString()}`,
   );
   return data.users;
+}
+
+/** Đặt mật khẩu lần đầu cho tài khoản đăng nhập bằng Google. Backend từ chối khi tài khoản đã có mật khẩu. */
+export async function setPassword(client: ApiClient, body: PasswordSetDto) {
+  await client.requestEnvelope<null>(`${ROOT}/password-set`, { method: "POST", body });
+}
+
+export async function requestEmailChange(client: ApiClient, body: EmailChangeRequestDto) {
+  const { data } = await client.requestEnvelope<EmailChangeRequestDataDto>(`${ROOT}/users/me/email-change/request`, {
+    method: "POST",
+    body,
+  });
+  return data;
+}
+
+/** Trả hồ sơ đầy đủ với email mới. */
+export async function confirmEmailChange(client: ApiClient, token: string) {
+  const { data } = await client.requestEnvelope<CurrentUserDto>(`${ROOT}/users/me/email-change/confirm`, {
+    method: "POST",
+    body: { token },
+  });
+  return data;
+}
+
+/** Vô hiệu hóa tài khoản của chính mình; backend xóa cookie phiên trong cùng phản hồi. */
+export async function deleteMyAccount(client: ApiClient, body: SelfDeleteAccountDto) {
+  await client.requestEnvelope<unknown>(`${ROOT}/users/me`, { method: "DELETE", body });
+}
+
+/** Chỉ có khi backend bật `IDENTITY_AVATAR_ENABLED`; khi tắt, các đường dẫn này trả 404. */
+export async function presignAvatar(client: ApiClient, body: AvatarPresignDto) {
+  const { data } = await client.requestEnvelope<AvatarPresignDataDto>(`${ROOT}/users/me/avatar/presigned-url`, {
+    method: "POST",
+    body,
+  });
+  return data;
+}
+
+/** `PUT` thẳng lên kho lưu trữ (không qua `ApiClient`, không gửi token). Lỗi mạng/CORS → `ApiError` status 0. */
+export async function uploadAvatarToStorage(
+  presign: Pick<AvatarPresignDataDto, "upload_url">,
+  file: Blob,
+  fetchImpl: typeof fetch = fetch,
+) {
+  let response: Response;
+  try {
+    response = await fetchImpl(presign.upload_url, {
+      method: "PUT",
+      headers: { "Content-Type": file.type },
+      body: file,
+    });
+  } catch {
+    throw new ApiError({ status: 0, message: "Không tải được ảnh lên. Hãy thử lại." });
+  }
+  if (!response.ok) {
+    throw new ApiError({
+      status: response.status,
+      code: "STORAGE_REJECTED",
+      message: "Không tải được ảnh lên. Hãy chọn lại ảnh và thử lại.",
+    });
+  }
+}
+
+/** Trả địa chỉ ảnh đã lưu. */
+export async function confirmAvatar(client: ApiClient, fileKey: string) {
+  const { data } = await client.requestEnvelope<{ avatar_url: string }>(`${ROOT}/users/me/avatar/confirm`, {
+    method: "POST",
+    body: { file_key: fileKey },
+  });
+  return data.avatar_url;
+}
+
+export async function deleteAvatar(client: ApiClient) {
+  await client.requestEnvelope<unknown>(`${ROOT}/users/me/avatar`, { method: "DELETE" });
+}
+
+/** Chỉ có khi backend bật `IDENTITY_GOOGLE_ENABLED`; khi tắt, các đường dẫn này trả 404. `redirectUri` phải khớp cấu hình backend. */
+export async function startGoogleOAuth(client: ApiClient, redirectUri: string) {
+  const { data } = await client.requestEnvelope<OAuthStartDataDto>(`${ROOT}/oauth/google/start`, {
+    method: "POST",
+    body: { redirect_uri: redirectUri },
+  });
+  return data.authorization_url;
+}
+
+/** Cookie ngữ cảnh OAuth do `start` đặt (HttpOnly) tự đính kèm; `state` phải đúng với lần `start`. */
+export async function loginWithGoogle(client: ApiClient, body: GoogleLoginDto) {
+  const { data } = await client.requestEnvelope<LoginDataDto>(`${ROOT}/oauth/google`, { method: "POST", body });
+  return { accessToken: data.access, user: data.user };
+}
+
+/** Hủy liên kết Google; backend từ chối khi đó là cách đăng nhập duy nhất. */
+export async function unlinkGoogle(client: ApiClient) {
+  await client.requestEnvelope<unknown>(`${ROOT}/oauth/google`, { method: "DELETE" });
 }

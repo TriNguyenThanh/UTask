@@ -80,8 +80,12 @@ function UserSummary({
           aria-label={collapsed ? (user?.display_name ?? "Tài khoản") : undefined}
           className="flex min-h-11 short:min-h-9 w-full items-center gap-3 rounded-lg px-1 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-subtle text-xs font-bold text-primary">
-            {user?.display_name.slice(0, 1).toUpperCase()}
+          <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-primary-subtle text-xs font-bold text-primary">
+            {user?.avatar_url ? (
+              <img src={user.avatar_url} alt="" className="size-full object-cover" />
+            ) : (
+              user?.display_name.slice(0, 1).toUpperCase()
+            )}
           </span>
           <span
             className={cn(

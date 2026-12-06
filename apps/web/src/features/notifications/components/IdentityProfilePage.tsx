@@ -8,8 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { FieldError } from "@/features/notifications/components/FieldError";
+import { IdentityAvatarField } from "@/features/notifications/components/IdentityAvatarField";
+import { IdentityEmailChangeSection } from "@/features/notifications/components/IdentityEmailChangeSection";
 import { SettingsHeader } from "@/features/notifications/components/SettingsHeader";
-import { initialsOf, ProfileSkeleton } from "@/features/notifications/components/SettingsProfilePage";
+import { ProfileSkeleton } from "@/features/notifications/components/SettingsProfilePage";
 import { ApiError } from "@/lib/api/errors";
 import type { CurrentUserDto, ProfilePatchDto } from "@/lib/api/identity/dto";
 import { useMe, usePatchMe } from "@/lib/query/identityHooks";
@@ -128,21 +130,11 @@ export function IdentityProfilePage() {
               Thông tin tài khoản
             </h2>
             <p className="text-sm text-muted-foreground">
-              Email và tên đăng nhập chỉ đọc. MSSV tự khai được chuẩn hóa chữ hoa và không được trùng.
+              Email và tên đăng nhập chỉ đọc; đổi email ở mục bên dưới. MSSV tự khai được chuẩn hóa chữ hoa và không được trùng.
             </p>
           </header>
 
-          <div className="flex flex-col items-start gap-5 border-y py-4 short:py-2 sm:flex-row sm:items-center">
-            <div
-              className="flex size-16 short:size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-xl font-bold text-primary"
-              aria-hidden
-            >
-              {initialsOf(user.display_name || `${user.last_name} ${user.first_name}`)}
-            </div>
-            <p className="flex-1 text-sm text-muted-foreground">
-              Ảnh đại diện sử dụng chữ cái đầu họ và tên. Tải ảnh sẽ khả dụng khi backend hỗ trợ.
-            </p>
-          </div>
+          <IdentityAvatarField user={user} />
 
           <form className="grid grid-cols-1 gap-x-8 gap-y-6 short:gap-y-3 md:grid-cols-2" onSubmit={handleSubmit}>
             <div className="space-y-1.5">
@@ -275,6 +267,8 @@ export function IdentityProfilePage() {
               </div>
             </div>
           </form>
+
+          <IdentityEmailChangeSection user={user} />
         </section>
       )}
     </div>
