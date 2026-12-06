@@ -14,6 +14,664 @@ code trong `apps/ai-service/**`, agent phải cập nhật file này trong cùng
 
 ## Đã hoàn thành
 
+### 2026-12-07 — Sửa cấu hình SonarQube và xử lý 4 lỗi chặn Quality Gate PR #92
+
+- `apps/ai-service/src/application/chat.py`: bổ sung `raise` trong nhánh
+  `except asyncio.CancelledError` của `ChatApplicationService._execute` để
+  bảo toàn lan truyền hủy tác vụ coroutine (`python:S7497`), giữ nguyên cập nhật
+  `turn.response.updated_at` trong `finally`.
+- `apps/ai-service/tests/test_chat_application.py`: bổ sung kiểm tra
+  `running_task.cancelled()` trong `test_cancel_running_turn_prevents_plan_and_releases_session`.
+- `apps/ai-service/src/config.py`: giữ nguyên giá trị runtime
+  `WORK_TARGET_URL` dùng HTTP nội bộ trong Docker (`work-service:8000`) và gắn
+  chú thích `# NOSONAR` kèm lý do rõ ràng cho rule `python:S5332`.
+- Ngoài phạm vi `ai-service`: sửa `sonar.projectKey` thành
+  `TriNguyenThanh_UTask-project-manager-for-education` trong
+  `sonar-project.properties` và `docs/system/infrastructure/ci-cd.md`, liên kết
+  `.sonar-config.json` cục bộ, gắn `# NOSONAR` cho `DEFAULT_PASSWORD` ở
+  `mock-data/seed_core.py` (`python:S2068`), và thêm `<label class="sr-only">`
+  cho `#messageInput` ở `docs/web/demos/chatbot-agent/index.html`
+  (`Web:InputWithoutLabelCheck`).
+- Kiểm tra:
+  - AI Service (chạy với `UV_PROJECT_ENVIRONMENT=/tmp/utask-ai-venv` do `.venv`
+    hiện có thuộc `root` và trỏ Python container): `uv run ruff check .` đạt,
+    `uv run ruff format --check .` đạt (`82 files already formatted`),
+    `uv run pytest` đạt **445 passed, 2 skipped** (bỏ qua 2 ca PostgreSQL riêng
+    do không đặt `TEST_DATABASE_URL`), xác minh runtime `WORK_TARGET_URL` đạt.
+  - Khác: `scripts/tests/test_sonarqube_config.py` (**9 tests OK**),
+    `python3 -m py_compile mock-data/seed_core.py` đạt, `sonar analyze secrets`
+    trên 6 file sửa đạt (0 secret), `node .gitnexus/run.cjs detect-changes --scope all`
+    (risk `low`, 7 files, 9 symbols).
+- Chưa xác minh: kết quả phân tích lại PR #92 trên SonarCloud sau khi push
+  commit mới; chưa chạy lại `test_core_mock_data.py` với PostgreSQL test DB.
+
+### 2026-12-06 — Ẩn và làm sạch database ID trong kết quả chat AI
+
+- `apps/ai-service/src/workflow/chat.py`: cập nhật `build_chat_instruction`
+  phân biệt thành viên trùng tên theo vai trò (`Trưởng nhóm`, `Thành viên`) hoặc
+  số thứ tự thay cho hậu tố `user_id`, đồng thời cấm đưa UUID nội bộ vào nội dung
+  người dùng nhìn thấy; bổ sung làm sạch có xác định trong `validate_chat_output`
+  (`_resolve_team_labels`, `_display_labels`, `_sanitize_user_text`,
+  `_sanitize_visualizations`, `_sanitize_plan_output`) trong khi vẫn giữ nguyên
+  UUID tham chiếu kỹ thuật của `plan`, `options[].value` và `PatchFields.model_fields_set`.
+- Kiểm thử & Tài liệu: cập nhật/bổ sung test trong
+  `apps/ai-service/tests/test_chat_runtime.py` và
+  `docs/ai-service/request-lifecycle.md`; Ruff check & format đạt, Pytest
+  (`tests/test_chat_runtime.py`, `tests/test_chat_plans.py`,
+  `tests/test_chat_api.py`) đạt **99 passed, 1 skipped**; đã build/recreate
+  `utask-ai-service-1` (`healthy`).
+
+### 2026-12-06 — Chặn và tự sửa/làm rõ lỗi `PLAN_INVALID` (`active_sprint_missing_scope_change_reason`) trước khi tạo plan
+
+- `apps/ai-service/src/errors.py`, `apps/ai-service/src/application/chat_plans.py`:
+  bổ sung bảng thông báo tiếng Việt tự nhiên theo từng `reason` của `PLAN_INVALID`
+  (`plan_invalid_message`) không lộ tên trường/enum nội bộ.
+- `apps/ai-service/src/models/chat.py`, `contracts/api/ai-chat-v1.yaml`: bổ sung
+  mô tả schema cho `sprint` và `scope_change_reason` trên `TaskCreateFields` và
+  `TaskUpdateFields`, đồng thời xuất lại hợp đồng OpenAPI qua `scripts/export_chat_contract.py`.
+- `apps/ai-service/src/workflow/chat.py`, `apps/ai-service/src/infrastructure/chat_runtime.py`:
+  bổ sung chỉ dẫn quy tắc nghiệp vụ Task/Sprint trong `build_chat_instruction`,
+  hàm kiểm tra xác định `_validate_plan_rules` ngay trong `validate_chat_output`
+  (bao gồm `active_sprint_missing_scope_change_reason`, `clear_active_sprint_missing_scope_change_reason`,
+  `scope_change_reason_without_sprint`, chuyển chu kỳ hai bước và vòng đời chu kỳ)
+  cùng `ChatPlanValidationError` để vòng lặp sửa có giới hạn (`max_revisions`)
+  yêu cầu model tự điều chỉnh hoặc trả `clarification` (và fallback sang
+  `missing_business_clarification` khi thiếu lý do điều chỉnh phạm vi) thay vì
+  làm thất bại lượt chat bằng `422 PLAN_INVALID`.
+- Kiểm thử & Triển khai local: cập nhật `apps/ai-service/tests/{test_chat_runtime.py,test_chat_plans.py}`
+  và `docs/ai-service/request-lifecycle.md`; Ruff check & format đạt
+  (`67 files already formatted`), Pytest đạt **442 passed, 2 skipped** (bỏ qua 2
+  ca PostgreSQL riêng do không đặt `TEST_DATABASE_URL`), xuất và đối chiếu YAML
+  `contracts/api/ai-chat-v1.yaml` đạt, liên kết tài liệu và `git diff --check`
+  phạm vi AI/contracts/docs đạt; đã build/recreate `utask-ai-service-1`
+  (`healthy`, `/healthz` trả `200`). GitNexus `detect-changes --scope all` báo
+  `critical` trên 40 file worktree (118 symbol, 29 luồng), không `partial`/`truncated`.
+- Chưa xác minh: luồng E2E qua giao diện với Identity/Work/LLM thật cho tình huống
+  tạo/sửa task trong chu kỳ đang chạy (`ACTIVE`).
+
+### 2026-12-06 — Thống kê task thành viên, chế độ tìm gọn, pre-fetch project, prompt & retry provider
+
+- Core Work (`apps/core-service/apps/projects/{queries/ai_context.py,queries/chat_context.py,serializers/ai_context.py}`, `contracts/api/{work-service.yaml,work-ai-context-v1.yaml}`):
+  bổ sung 6 bộ đếm vô hướng theo thành viên (`assigned_task_count`,
+  `completed_task_count`, `in_progress_task_count`, `unstarted_task_count`,
+  `blocked_task_count`, `overdue_task_count`) trong `team_context` bằng một truy
+  vấn tổng hợp trên `TaskAssignment` theo mốc ngày `Asia/Ho_Chi_Minh`, giữ nguyên
+  định nghĩa `capacity` (`hours/week`) và `workload` (`points` trên root task
+  chưa hoàn thành); hỗ trợ tham số `include_details=false` trên `contexts/tasks`
+  để lược bỏ `description`, `acceptance_criteria` và `dependencies` khi liệt kê
+  hoặc thống kê danh sách gọn.
+- AI Context & Tools (`apps/ai-service/src/{models/chat_context.py,models/chat_context_data.py,infrastructure/chat_context_fixtures.py,context/chat_tools.py,infrastructure/chat_execution.py}`):
+  cập nhật schema `ChatTaskSearch`, `TaskData`, `MemberData`, đồng bộ fixture
+  `MockChatContextAdapter`, đặt `search_tasks(include_details=False)` mặc định gọn
+  với docstring hướng dẫn rõ ràng, và pre-fetch `project` trong
+  `ChatRequestExecutor.execute` khi ngân sách tool cho phép.
+- Runtime, Prompt & Retry (`apps/ai-service/src/{workflow/chat.py,config.py,infrastructure/providers.py,infrastructure/chat_runtime.py}`):
+  đưa `prefetched_project` có cấu trúc (không gồm prose mô tả/mục tiêu) vào JSON
+  đầu vào người dùng để giảm một vòng gọi `get_project_context`; tái cấu trúc
+  `build_chat_instruction` theo các mục rõ ràng (bảo mật, chọn tool, phân trang
+  đủ khi `has_more=true`, phân biệt thành viên trùng tên, trực quan hóa); thêm
+  `Settings.llm_max_retries` (mặc định `2`, giới hạn `0..3`) cho `build_litellm_model`
+  và đánh dấu `retryable=true` cho lỗi provider có status/code thuộc
+  `{429, 502, 503, 504}`.
+- Kiểm thử & Tài liệu:
+  - Core: `tests/contract/{test_ai_chat_context.py,test_external_team_contracts.py}`
+    và `tests/integration/cross_domain/test_core_mock_data.py` (**50 passed**,
+    trong đó `test_ai_chat_context.py` **9 passed**); Ruff check/format đạt
+    (`49 files already formatted`); `manage.py export_api_contracts --domain work --validate` đạt.
+  - AI: Ruff check/format đạt (`82 files already formatted`); pytest **438 passed,
+    2 skipped** (bỏ qua 2 ca PostgreSQL riêng vì không đặt `TEST_DATABASE_URL`).
+  - Đồng bộ `docs/ai-service/{service-integration.md,request-lifecycle.md}`,
+    `docs/core-service/work/ai-integration.md` và kiểm tra YAML/liên kết nội bộ.
+
+### 2026-12-06 — Hỗ trợ biểu đồ và dashboard trực quan trong `ChatAnswer`
+
+- `apps/ai-service/src/models/chat.py`: mở rộng `ChatAnswer` với trường tùy chọn
+  `visualizations` (`kpi_grid`, `chart` dạng `bar`/`horizontal_bar`/`donut`/
+  `stacked_bar`, và `table`) dùng `StrictModel` (`extra="forbid"`), giới hạn
+  kích thước, kiểm tra số hữu hạn/không nhận boolean, kiểm tra khớp độ dài chuỗi
+  và tổng dương cho `donut`.
+- `apps/ai-service/src/workflow/chat.py`: cập nhật `build_chat_instruction`
+  hướng dẫn xuất `visualizations` từ công cụ thống kê và giữ rõ đơn vị; thêm
+  `_validate_visualization_evidence` bắt buộc có dữ liệu từ domain thống kê/danh
+  sách (`progress`, `team`, `tasks`, `sprints`, `sprint`, `github_activity`)
+  khi trả `visualizations`.
+- Xuất lại `contracts/api/ai-chat-v1.yaml` qua `scripts/export_chat_contract.py`;
+  cập nhật `docs/ai-service/request-lifecycle.md` và `docs/web/ai-chatbot-plan.md`.
+- Web (`apps/web/src/lib/api/chat/dto.ts`, `apps/web/src/features/agent-chat/{ChatVisualizations.tsx,ChatMessages.tsx,AgentChatWorkspace.tsx,sessionStorage.ts,chatSession.ts}`):
+  validate `visualizations`, vẽ KPI cards, biểu đồ SVG/Tailwind thuần, bảng số
+  liệu, hỗ trợ mở rộng/thu gọn khung chat (`460px` ↔ `880px`) và khôi phục
+  `visualizations` qua `sessionStorage` khi tải lại trang.
+- Kiểm tra: AI Ruff check/format đạt (`82 files already formatted`), pytest
+  **433 passed, 2 skipped** (bỏ qua 2 ca PostgreSQL riêng vì không đặt
+  `TEST_DATABASE_URL`); Web `tsc --noEmit`, `tsc -b && vite build` đạt và
+  Vitest đạt **241 passed** trong 8 file (`agent-chat`, `api/chat`,
+  `ProjectWorkspaceLayout.test.tsx`); kiểm tra YAML contract và link nội bộ
+  tài liệu đạt.
+- Còn lại: chưa nghiệm thu luồng E2E xuyên container với Identity, Work và
+  LLM thật cho câu hỏi thống kê sinh `visualizations`.
+
+### 2026-12-06 — Phân loại nguyên nhân lỗi và giữ metadata qua HTTP, lượt chat, SSE
+
+- `src/infrastructure/context_http.py`: phân biệt actor 401, caller 403 và
+  target 404 theo hợp đồng Work; body thành công quá lớn giữ
+  `CONTEXT_TOO_LARGE`/422. Chỉ timeout/kết nối và Work 429/503 được xác định
+  là có thể thử lại; giữ giới hạn đọc lỗi 422 và ngữ nghĩa hủy tác vụ.
+- `src/api/dependencies.py`, `src/errors.py`: lỗi khóa xác minh nội bộ dùng
+  `SERVICE_AUTHENTICATION_FAILED`, không quy lỗi cho phiên người dùng.
+- `src/api/exception_handlers.py`, `src/api/chat_routes.py`,
+  `src/application/chat.py`, `src/models/chat_transport.py`: dùng chung
+  payload lỗi công khai; lượt và SSE giữ status, details, retryable, request ID;
+  HTTP error giữ năm trường tương thích hiện có.
+- `tests/test_chat_context_http.py`, `tests/test_chat_errors.py`: tái hiện
+  lỗi trước sửa, kiểm tra phân loại, metadata GET/SSE và khóa nội bộ.
+- Xuất lại `contracts/api/ai-chat-v1.yaml` từ `scripts/export_chat_contract.py`;
+  cập nhật `docs/ai-service/{request-lifecycle,service-integration}.md` cùng
+  tài liệu Core/Web liên quan. Giữ nguyên thay đổi quota đang có trong worktree.
+- Kiểm tra: AI **423 passed, 2 skipped** (PostgreSQL chưa cấu hình), Ruff
+  check/format đạt. Kiểm thử HTTP dùng ASGI và Work giả lập; chưa nghiệm thu
+  provider, dữ liệu PostgreSQL hoặc luồng liên service thật.
+- Kiểm tra phối hợp: Core `tests/unit/common` **78 passed**; Web **343 passed**
+  trong 15 file liên quan chat/auth, TypeScript và production build đạt.
+  YAML/local references của bốn hợp đồng, link nội bộ Markdown và file tài
+  liệu rỗng trong phạm vi liên quan đã kiểm tra; không có migration mới.
+
+### 2026-12-06 — Nâng trần cứng quota chat AI, đồng bộ contract và Web client
+
+- `apps/ai-service/src/config.py`: nới các trần kiểm tra trên `Settings`
+  (`workflow_timeout_seconds` và `chat_input_ttl_seconds` `<= 3600`,
+  `chat_turn_retention_seconds` `<= 86400`, `max_revisions` `<= 10`,
+  `max_context_bytes` `<= 10_485_760`, `chat_max_history_messages` `<= 200`,
+  `chat_max_history_characters` `<= 500_000`, `chat_validation_max_context_calls` `<= 500`).
+- `apps/ai-service/src/models/chat.py`: tăng `MessageText` `max_length` từ `16000`
+  lên `64000` và `ChatTurnInput.history` `max_length` từ `40` lên `200`; xuất lại
+  `contracts/api/ai-chat-v1.yaml` qua `scripts/export_chat_contract.py`.
+- `.env`, `.env.example` và `infra/env/ai-service.env`: bổ sung ánh xạ
+  `AI_CHAT_INPUT_TTL_SECONDS` và nâng mặc định hội thoại dài (`600` giây timeout/TTL,
+  `30` req/min, `4` active, `20` model calls, `25` tool calls, `32000` output tokens,
+  `2` revisions, `1048576` context bytes, `100` tin / `200000` ký tự history,
+  `100` validation calls).
+- Web (`apps/web/src/lib/api/chat/dto.ts`, `apps/web/src/features/agent-chat/chatSession.ts`,
+  `sessionStorage.ts`, `AgentChatWorkspace.tsx`) đồng bộ giới hạn client lên `64000`
+  ký tự mỗi tin, `100` tin / `200000` ký tự history, `200` entries / `1_000_000` ký tự
+  trong `sessionStorage`.
+- Cập nhật test & docs: `apps/ai-service/tests/{test_security.py,test_environment_modes.py,test_chat_plans.py}`,
+  `scripts/tests/test_ai_compose.py`, `apps/web/src/features/agent-chat/{chatSession.test.ts,sessionStorage.test.ts}`,
+  `docs/system/infrastructure/environment.md`, `docs/ai-service/{service-integration.md,request-lifecycle.md}`,
+  `docs/web/ai-chatbot-plan.md`.
+- Kiểm tra: Ruff check/format AI đạt (`64 files already formatted`),
+  AI pytest **417 passed, 2 skipped** (`TEST_DATABASE_URL` không đặt),
+  Web `tsc --noEmit`, `tsc -b && vite build` đạt và Vitest liên quan chat/auth
+  **176 passed** trong 6 file; `test_ai_compose.py` (**6 tests OK**) và
+  `docker compose config` (dev & staging) đạt; 4 file docs không thiếu link nội bộ;
+  đã build/recreate `utask-ai-service-1` (`/healthz` 200, container xác nhận đủ
+  giá trị cấu hình và `history_schema_max=200`).
+- Chưa xác minh luồng chat end-to-end với LLM thật qua UI và chưa chạy toàn bộ
+  suite Web ngoài 6 file chat/auth liên quan.
+
+### 2026-12-06 — Đưa các cấu hình quota/limit chat AI ra `.env` và mapping Compose
+
+- Cập nhật `.env.example`, `.env`, `infra/env/ai-service.env` và
+  `apps/ai-service/src/config.py` để đưa 11 biến hạn mức/quota chat AI ra môi trường
+  (`AI_WORKFLOW_TIMEOUT_SECONDS`, `AI_REQUESTS_PER_MINUTE`,
+  `AI_MAX_ACTIVE_REQUESTS_PER_USER`, `AI_MAX_MODEL_CALLS`,
+  `AI_MAX_CONTEXT_TOOL_CALLS`, `AI_MAX_OUTPUT_TOKENS`, `AI_MAX_REVISIONS`,
+  `AI_MAX_CONTEXT_BYTES`, `AI_CHAT_MAX_HISTORY_MESSAGES`,
+  `AI_CHAT_MAX_HISTORY_CHARACTERS`, `AI_CHAT_VALIDATION_MAX_CONTEXT_CALLS`).
+- Giữ fallback mặc định trong `Settings` (`src/config.py`) để bảo toàn hợp đồng unit test
+  cô lập; nới giới hạn kiểm tra trên `max_context_bytes` (`le=65_536` → `le=1_048_576`)
+  và đặt mặc định thực tế hơn trong `.env.example`/`.env`/`infra/env/ai-service.env`
+  (`10` model calls, `15` tool calls, `16000` output tokens, `262144` bytes context,
+  `20` req/min, `3` active req/user, `32000` history chars, `50` validation calls).
+- Cập nhật tài liệu `docs/system/infrastructure/environment.md`,
+  `docs/ai-service/service-integration.md`, `docs/ai-service/request-lifecycle.md`;
+  bổ sung kiểm thử ở `apps/ai-service/tests/test_environment_modes.py` và
+  `scripts/tests/test_ai_compose.py`.
+- Kiểm tra: Ruff check/format AI đạt (`64 files already formatted`),
+  AI pytest **416 passed, 2 skipped** (bỏ qua 2 ca PostgreSQL riêng vì không đặt
+  `TEST_DATABASE_URL`), `scripts/tests` **182 passed**, kiểm tra liên kết nội bộ
+  ở 3 tài liệu thay đổi đạt (`missing=0`), `docker compose config` (dev & staging) đạt,
+  đã build/recreate `utask-ai-service-1` local (`/healthz` trả `200`, container xác nhận
+  nạp đủ 11 giá trị quota từ `.env`).
+- Chưa xác minh luồng chat end-to-end với LLM thật qua UI sau khi tăng quota.
+
+### 2026-12-06 — Giữ mã lỗi công khai đúng nguyên nhân
+
+- `src/errors.py` giữ mã gốc khi chuẩn hóa: `BUDGET_EXCEEDED`/422,
+  `CONTEXT_STALE`/409, `CONTEXT_UNAVAILABLE` và `AUTH_UNAVAILABLE`/503,
+  `CONTEXT_INVALID`/502. Giữ `details.reason` để tương thích caller cũ;
+  ngân sách luôn `retryable=false`, không đổi giới hạn thực thi.
+- `src/infrastructure/chat_runtime.py` dùng cùng thông báo ngân sách hướng
+  dẫn thu gọn/chia nhỏ yêu cầu. `src/application/chat.py` tách nguyên nhân
+  tần suất và số lượt đang chạy; chỉ giới hạn có thời gian chờ xác định mới
+  kèm `Retry-After`.
+- Web phân biệt mã ngân sách/tần suất/context/kiểm chứng phiên và tắt gửi lại
+  nguyên yêu cầu khi hết ngân sách, kể cả phản hồi 429 cũ. `AUTH_UNAVAILABLE`
+  không xóa hội thoại như lỗi hết phiên đã xác nhận.
+- Core giữ `BUDGET_EXCEEDED`/422 khi xác minh kế hoạch thay vì đổi thành
+  `VALIDATION_ERROR`; hỗ trợ cả mã mới và `RATE_LIMITED`/429 cũ có reason
+  ngân sách. Review đã tái hiện verify đọc lại dữ liệu có thể hết ngân sách;
+  không dựa vào nhận định audit ban đầu rằng verify không có nhánh này.
+- Cập nhật hợp đồng AI/Work từ bộ xuất hiện có, tài liệu AI/Work/Web và test.
+  AI có 14 hồi quy đỏ trước sửa; Core có 3 ca adapter đỏ trước sửa.
+- Kiểm tra: AI **415 passed, 2 skipped** (PostgreSQL riêng chưa cấu hình),
+  Web liên quan **185 passed** trong 7 file, Core adapter **17 passed**;
+  Ruff/định dạng AI và các file Core thay đổi đạt, TypeScript/build Web đạt,
+  xuất/validate hợp đồng Work đạt.
+- Đã build/recreate AI và Core local; cả hai `/healthz` trả 200. Kiểm trực
+  tiếp trong container AI xác nhận `BUDGET_EXCEEDED`, HTTP 422 và không thử lại.
+  Đã kiểm tra 58 liên kết nội bộ ở bốn tài liệu thay đổi, không có đích thiếu
+  hoặc file rỗng; `git diff --check` đạt.
+- GitNexus sau khi dựng lại toàn bộ chỉ mục nhận diện 35 symbol và 9 luồng
+  bị ảnh hưởng, không `partial`/`truncated`; rủi ro HIGH ở lớp chuẩn hóa lỗi
+  dùng chung đã được kiểm tra cùng HTTP, GET/SSE và caller Core.
+- Chưa nghiệm thu luồng xuyên service với Identity và LLM thật; test HTTP,
+  ADK có script trả lời và adapter dùng phản hồi giả lập.
+
+### 2026-12-06 — Chặn context thiếu và giữ lỗi dữ liệu quá lớn
+
+- Phạm vi: Đợt 1–2 của
+  `docs/ai-service/plans/2026-12-06-chat-context-and-error-handling-fix-plan.md`,
+  chọn phương án A giữ ánh xạ `public_error`; Đợt 3–4 chưa thực hiện.
+- `src/context/chat_tools.py` từ chối `missing` trước khi ghi bằng chứng.
+  `src/infrastructure/context_http.py` đọc body lỗi 422 tối đa
+  `min(max_context_bytes, 16.384)` byte, chỉ nhận mã `CONTEXT_TOO_LARGE`, giữ
+  HTTP 422 và `retryable=false`, dùng thông báo tiếng Việt cố định. Body
+  không nhận diện được hoặc lỗi đọc vẫn là `CONTEXT_UNAVAILABLE` không thử lại.
+- Bổ sung kiểm thử trong `tests/test_chat_context.py`,
+  `tests/test_chat_context_http.py`, `tests/test_chat_api.py`: context thiếu,
+  authorize/read 422, body sai/rỗng/quá lớn, lỗi đọc, giới hạn byte và phản hồi
+  HTTP công khai. Đã thấy 5 ca hồi quy thất bại trước sửa, sau sửa đều đạt.
+  Review phát hiện timeout tổng khi đọc body 422 làm mất tính không thử lại;
+  thêm dấu chẩn đoán trên chính lỗi hủy để tool pool nhận diện timeout này,
+  giữ nguyên việc hủy từ người dùng. Ca timeout hồi quy đã thất bại trước sửa.
+- Cập nhật `scripts/export_chat_contract.py`, `contracts/api/ai-chat-v1.yaml`,
+  tài liệu kết nối/vòng đời chat; Web dùng thông báo đã lọc cho session/thẻ
+  kế hoạch và ánh xạ lỗi quyền SSE trong cùng đợt.
+- Kiểm tra AI: **400 passed, 2 skipped** (cần `TEST_DATABASE_URL` cho PostgreSQL);
+  Ruff check/format đạt. Không thay schema, dependency, cấu hình môi trường
+  hoặc ánh xạ công khai `AUTH_UNAVAILABLE`/`CONTEXT_STALE`.
+- Kiểm tra liên quan Web: **135 passed** trong 7 file; TypeScript và build
+  Vite đạt. Đã kiểm tra 34 liên kết nội bộ của ba tài liệu thay đổi, không có
+  đích thiếu hoặc file rỗng; `git diff --check` đạt. GitNexus nhận diện đủ
+  44 symbol/6 luồng chat, không `partial`/`truncated`; mức rủi ro tổng HIGH.
+- Bộ Web đầy đủ: chạy song song có 45 failed/1211 passed; chạy một worker
+  có **1255 passed, 1 failed** tại `TeacherWorkspace.test.tsx:146`
+  (mở dự án từ màn hình nhóm/giám sát). Cùng ca này cũng thất bại khi chạy
+  riêng trên bản HEAD chưa sửa trong thư mục đối chiếu; không sửa lỗi ngoài
+  phạm vi chat và không báo toàn bộ Web đã đạt.
+- Đã build/recreate riêng container AI có thay đổi; `/healthz` trả 200 và
+  container healthy. Core không đổi source/cấu hình nên giữ nguyên container.
+- Chưa xác minh luồng Web ↔ Identity ↔ AI ↔ Work với LLM thật và staging;
+  kiểm thử HTTP dùng phản hồi giả lập, không thay nghiệm thu liên service.
+
+### 2026-12-05 — Loại bỏ pipeline request AI cũ
+
+- AI chỉ công bố hội thoại/plan; bỏ POST/GET requests, verify-proposal, request
+  application/repository/completion, job Celery/dispatcher, evaluation request
+  cũ, model/request/result và fixture chỉ dùng cho đường đã bỏ.
+- Giữ LLM builder, xác thực Identity/caller Work, transport REST có giới hạn,
+  các kiểu context dùng chung, chat runtime/application và kho kế hoạch.
+  Bootstrap tạo pool/session PostgreSQL trực tiếp; không tạo request repository.
+- Chỉ còn metadata bảng `ai_chat_plan` ở runtime. Giữ nguyên lịch sử Alembic
+  0001–0005 và dữ liệu đã có; không thêm DROP migration hay xóa database.
+- Compose standalone chỉ API/PostgreSQL; loại broker, worker, dispatcher và
+  beat của pipeline cũ. Bỏ dependency Celery và cập nhật lock bằng uv.
+- Kiểm tra cuối: 381 passed trên PostgreSQL test riêng `ai_test`, không skip;
+  1 cảnh báo ADK thử nghiệm; Ruff đạt. Test HTTP xác minh ba route
+  cũ trả 404, test schema bảo toàn chuỗi migration và metadata chat.
+- Những ghi nhận pipeline request/worker/evaluation trong các mục lịch sử
+  dưới đây mô tả trạng thái trước thay đổi này; không phải runtime hiện hành.
+  Chưa nghiệm thu PostgreSQL/container/staging thật của bản thay đổi.
+
+### 2026-12-05 — Khởi tạo hội thoại mặc định
+
+- Bỏ cờ bật/tắt hội thoại khỏi Settings và điều kiện composition tại `main.py`.
+  Khi không truyền ứng dụng chat riêng, luôn dựng chat cùng repository và
+  HTTP client hiện có, kể cả đường request v1 đang tắt hoặc được inject riêng.
+- Giữ các điều kiện xác thực dữ liệu thật và mock development/test. Chat thật
+  chỉ cung cấp chín tool Work; GitHub tool chỉ xuất hiện trong mock được bật
+  rõ. Cấu hình và adapter Integration của pipeline v1 tiếp tục hoạt động.
+- Cập nhật tests lifecycle để kiểm startup production với request v1 bật/tắt
+  và application v1 inject; kiểm tool GitHub theo nguồn context. Ghi nhận
+  cờ hội thoại trong các mục lịch sử đã được thay thế bằng startup mặc định.
+- Kiểm tra tĩnh Ruff đạt; các kiểm thử liên quan và bộ AI đầy đủ được chạy
+  lại sau thay đổi. Chưa nghiệm thu startup/container ở staging thực tế.
+
+### 2026-12-05 — Bắt buộc xác thực giữa AI và Work
+
+- Bỏ cờ cho phép tắt xác thực service khỏi Settings, fixture và evaluation.
+  `context_http.py` luôn gửi Bearer actor cùng `X-Service-Key` cho Work và
+  Integration, không còn tham số bỏ qua key trong transport.
+- Cấu hình dữ liệu thật yêu cầu key ASCII hợp lệ 32–4096 ký tự, không khoảng
+  trắng ở hai đầu; thiếu, trắng, ngắn hoặc sai định dạng dừng trước khi gọi
+  HTTP. Mock vẫn chỉ dùng trong development/test và có thể không có key thật.
+- `proposal_context_enabled` dựa trên chế độ dữ liệu thật và key đã kiểm tra.
+  Ghi nhận yêu cầu bật cờ xác thực trong các mục lịch sử trước đây đã được
+  thay thế bằng quy tắc bắt buộc này.
+- Cập nhật consumer contract tests để luôn kiểm cả Bearer và key, thêm ca
+  cấu hình sai trên bốn môi trường; test inbound lỗi key dùng mock local.
+  Bộ kiểm tra liên quan đạt 265 passed; Ruff đạt. Kiểm tra thêm các ca cấu
+  hình mới tại `tests/test_environment_modes.py`; chưa nghiệm thu staging.
+
+### 2026-12-05 — Context hội thoại qua REST Core
+
+- Thêm `src/infrastructure/chat_context_http.py` và `src/models/chat_context_data.py`:
+  đọc chín miền Work qua route target Project, luôn gửi Bearer actor cùng service
+  key; kiểm tra kiểu dữ liệu, phạm vi lồng nhau, phân trang, thời điểm, giới hạn
+  byte và lỗi nguồn. Ánh xạ deadline/estimate_points sang due_date/story_points.
+- `chat_bootstrap.py`, `main.py` dùng chung HTTP client của vòng đời ứng dụng;
+  chọn fixture khi bật mock, chọn REST khi tắt mock. `config.py` yêu cầu cờ xác
+  thực Work và key hợp lệ cho chat thật; chưa hỗ trợ GitHub trong chat thật.
+- Kiểm tra bằng HTTP mock và unit: 179 passed, 2 skipped trong bộ context,
+  environment modes, chat API/pipeline/plans và Work context contract. Hai test
+  cần PostgreSQL riêng bị skip; chưa chạy LLM/Gateway/staging thật.
+- Đối chiếu 12 response Core thật do test provider xuất tại runtime với adapter
+  qua HTTP transport giả lập: cả chín miền và trang bổ sung đều hợp lệ. Không
+  coi phép đối chiếu payload này là nghiệm thu mạng liên service.
+- Ruff check và format cho các file thay đổi đạt. Test bootstrap bổ sung xác
+  minh dùng cùng gateway cho execution và validation; xem test_chat_context_http.py.
+
+### 2026-12-05 — Một khóa chung cho liên kết AI và Work
+
+- Dùng duy nhất `AI_WORK_SERVICE_KEY` trong `.env` root cho cả hai chiều
+  AI↔Work, gồm context, xác minh proposal và xác minh kế hoạch chat. AI/Core
+  nhận cùng giá trị qua mapping riêng; bỏ các biến key chiều ngược và map
+  inbound khỏi cấu hình hiện tại. Key của Integration không đổi.
+- AI dùng chung bước kiểm tra key cho hai API verify; vẫn yêu cầu Bearer
+  actor, phiên và quyền như trước. Core lấy key AI trực tiếp từ cùng biến,
+  không lấy credential AI từ map caller Integration. Các ghi nhận ngày cũ
+  bên dưới mô tả thiết kế tại thời điểm đó, không phải cấu hình cần dùng nữa.
+- Đồng bộ `.env.example`/`.env` còn 138 biến; giữ nguyên giá trị key chung
+  đã có và các secret ngoài phạm vi. Cập nhật settings, adapter, dependencies,
+  routes, Compose mapping, contract và các tài liệu cấu hình liên quan.
+- Kiểm tra: 166 test AI đạt (HTTP/API, context contract, cấu hình và HTTP TCP
+  với adapter Work thật; Identity/repository là doubles), 44 test Core đạt
+  (unit và external-team contracts với PostgreSQL), 10 test Compose đạt.
+  Ruff check/format và đối chiếu bản xuất OpenAPI chat đạt; hai image build đạt.
+  Test dùng môi trường uv tách biệt, không đổi dependency/lockfile của repo.
+- Chưa nghiệm thu luồng chat đọc dữ liệu thật, Work áp dụng kế hoạch chat,
+  LLM hoặc staging. GitNexus vẫn báo CRITICAL trên worktree gồm nhiều thay đổi
+  từ trước, có cạnh/ID không khớp source; không dùng kết quả đó để thay kiểm
+  thử các đường xác thực đã sửa. Không commit tự động.
+
+### 2026-12-04 — Xác minh nguồn gốc đề xuất backlog/subtask cho Work
+
+- Trạng thái: Đã triển khai trong source, contract, cấu hình và kiểm thử cô
+  lập. Chưa nghiệm thu Identity/context Work/LLM thật hoặc staging.
+- API nội bộ `POST /api/ai/v1/internal/requests/{request_id}/verify-proposal`
+  kiểm tra khóa caller Work trước JWT/session, chủ yêu cầu, loại/đích đề xuất,
+  Project/công việc cha, phiên bản nguồn, ID/revision item và hạn lưu. Trả
+  đúng tám trường tương thích `RemoteProposals`, `Cache-Control: no-store`;
+  lỗi xác thực/phụ thuộc/dữ liệu trả message tiếng Việt an toàn.
+- Tạo backlog/subtask mới bắt buộc target và context REST Work đã xác thực;
+  cấu hình mock, tắt xác thực hoặc thiếu khóa Work bị chặn trước model.
+  Đọc trước context chính, kiểm ID/Project/phiên bản số nguyên 64 bit, tái sử
+  dụng snapshot trong lượt và tính các lần đọc vào ngân sách tool. Python
+  sinh `local_id`, chuẩn hóa dependency và băm SHA-256 `ai_revision` sau
+  validation; lưu `proposal` metadata trong response JSONB/completion sẵn có.
+- Bổ sung `StoredRequest.terminal_at` từ cột hiện có, tính hạn xác minh từ
+  thời điểm terminal cộng retention 30 ngày; không cần migration. GET lịch
+  sử vẫn đọc được, nhưng thiếu bằng chứng nguồn gốc không được cấp proof.
+- Cấu hình mới `AI_INBOUND_SERVICE_KEYS` là map secret, mặc định `{}`, qua
+  `.env.example` và `infra/env/ai-service.env`; khóa `work` khớp
+  `WORK_AI_SERVICE_KEY`, riêng với chiều AI→Work và xác minh kế hoạch chat.
+  Không thay `.env` thật hoặc cấu hình container đang phục vụ người dùng.
+- File chính: `src/{models,application}/proposals.py`, HTTP dependencies/routes,
+  application service/ports, context tools, runtime/provider, repository,
+  config/main, result/response models và workflow instructions. Cập nhật
+  contract AI v1, tài liệu tích hợp/vòng đời/checkpoint, bàn giao và baseline
+  liên quan; các fixture dùng chung của test nằm trong `tests/fixtures/`.
+- Kiểm tra: toàn bộ AI suite **825 passed, 0 skipped**, một cảnh báo schema
+  tool thử nghiệm ADK; PostgreSQL 16 và Redis 7/Celery trên container test
+  riêng. HTTP wire dùng `RemoteProposals` thật và TCP; Identity HTTP/model
+  dùng doubles. Có kiểm tra completion→đọc lại, sửa JSON trong DB, lịch sử,
+  giới hạn context, lỗi xác thực và schema request/response.
+- Evaluation deterministic **30/30 đạt**; Ruff check/format **139 file đạt**;
+  **10 test cấu hình Compose đạt**, gồm mapping khóa mới ở local/staging/
+  standalone. Docker image `utask/ai-service:proposal-verification` build đạt;
+  container test migration/API: health `200`, thiếu key `403`, thiếu Bearer
+  `401`, OpenAPI thể hiện hai cơ chế xác thực bắt buộc đồng thời.
+- Môi trường kiểm tra: uv với dependency/lock hiện có tại
+  `/tmp/utask-ai-proposal-venv` vì `.venv` repo trỏ interpreter không còn tồn
+  tại và không có quyền sửa; wire test bổ sung Django/DRF qua `uv run --with`
+  theo constraints Core, không sửa dependency hoặc lockfile.
+- GitNexus pre-edit báo `Settings` CRITICAL; một số model/function UNKNOWN
+  hoặc không tìm thấy đã đối chiếu source/call sites. Kiểm tra graph không
+  thay thế nghiệm thu nghiệp vụ, context/provider thật hoặc triển khai.
+- Kiểm tra tài liệu: 10 liên kết nội bộ mới/cập nhật có đích tồn tại, các
+  tài liệu liên quan không rỗng; `git diff --check` đạt. Graph sau sửa báo
+  CRITICAL (44 symbol, 39 file tracked; không partial/truncated), nhưng có ID
+  symbol lỗi và luồng không khớp source. Kết quả này không bao phủ đầy đủ file
+  mới chưa theo dõi; source và test của chúng đã được kiểm tra riêng.
+
+### 2026-12-04 — Triển khai structured JSON logging và metadata chẩn đoán cho AI Service
+
+- Trạng thái: Đã triển khai trong source, cấu hình env/mapping Compose, kiểm
+  thử đơn vị/Compose, tài liệu liên quan và kiểm tra runtime container
+  (`ai-service`, `ai-worker`, `ai-dispatcher`); các test tích hợp cần
+  `TEST_DATABASE_URL` và luồng gọi LLM/Work/Integration thật end-to-end chưa
+  xác minh ở bước này.
+- Bổ sung `LOG_FIELD_ALLOWLIST`, `log_event(...)`, `traceback_frames(...)`,
+  `validation_locs(...)` trong `src/models/logging_context.py` để mọi layer
+  (`api`, `application`, `workflow`, `context`, `infrastructure`, `jobs`) phát
+  log metadata nhất quán (tự gắn `request_id` từ `ContextVar`) mà không lộ
+  secret, Bearer token, chuỗi ngoại lệ thô, prompt, history, context nguồn hay
+  raw provider output.
+- Mở rộng `src/infrastructure/observability.py` với `ServiceJsonFormatter` và
+  `configure_service_logging(level)` gắn handler JSON idempotent trên root
+  logger cho cả API (`src/main.py`), Celery/Beat worker (`src/jobs/celery_app.py`)
+  và dispatcher (`src/jobs/dispatcher.py`), giữ nguyên contract
+  `ContextJsonFormatter` / `ai_context_fetch` và bộ lọc `chat_log_privacy()`.
+- Thêm `Settings.log_level` (`DEBUG`/`INFO`/`WARNING`/`ERROR`, mặc định `INFO`)
+  tại `src/config.py`, ánh xạ `AI_LOG_LEVEL=${AI_LOG_LEVEL:-INFO}` trong
+  `infra/env/ai-service.env` và `AI_LOG_LEVEL=INFO` trong `.env.example`.
+- Gắn log sự kiện và mã chẩn đoán tại `src/api/middleware.py`,
+  `src/api/exception_handlers.py`, `src/api/chat_routes.py`,
+  `src/application/chat.py`, `src/application/chat_plans.py` (`_reject_plan`
+  ghi rõ `reason`, `action_id`, `action_type`, `fields` cho `PLAN_INVALID`),
+  `src/context/chat_tools.py`, `src/infrastructure/chat_runtime.py`,
+  `src/infrastructure/chat_bootstrap.py`, `src/application/service.py`,
+  `src/application/execution.py`, `src/application/dispatch.py`,
+  `src/workflow/bounded.py`, `src/infrastructure/providers.py` và
+  `src/infrastructure/security.py`.
+- File kiểm thử & tài liệu: `tests/test_observability.py`,
+  `scripts/tests/test_ai_compose.py`, `docs/system/infrastructure/environment.md`,
+  `docs/ai-service/service-integration.md`, `docs/ai-service/request-lifecycle.md`
+  và log này.
+- Kiểm tra:
+  - `tests/test_observability.py`: **9 passed**; toàn bộ unit suite AI Service:
+    **686 passed, 68 skipped** (68 integration test bỏ qua do không đặt
+    `TEST_DATABASE_URL`), 1 cảnh báo `JSON_SCHEMA_FOR_FUNC_DECL` từ ADK.
+  - `ruff check .` và `ruff format --check .` (127 file): đạt.
+  - `scripts/tests/test_ai_compose.py`: **10 passed** (xác nhận `AI_LOG_LEVEL`
+    mặc định và override đi tới đủ process AI trong Compose local/staging/standalone).
+  - Liên kết nội bộ trong 3 tài liệu đã sửa và `git diff --check`: đạt.
+  - Rebuild image & recreate container (`docker compose --profile ai-service up -d --build --force-recreate ai-service ai-worker ai-dispatcher`):
+    `ai-service` và `ai-worker` trạng thái `healthy`, `ai-dispatcher` `Up`;
+    gọi `POST /api/ai/v1/chat/turns` không token trả `401` và log JSON có
+    `request_id`, `http_service_error` (`AUTHENTICATION_REQUIRED`) và
+    `http_request_completed`; `ai-worker` (`celery.beat` / `celery.apps.worker`)
+    phát log JSON chuẩn.
+
+### 2026-12-03 — Sắp xếp, tinh gọn cấu hình AI Service cho Docker
+
+- Trạng thái: Đã triển khai trong source, kiểm thử và tài liệu liên quan;
+  chưa build lại Docker image hoặc xác minh runtime Docker/LLM thật.
+- Tinh gọn `src/config.py`: bỏ `settings_customise_sources` (cùng import
+  `EnvSettingsSource`, `PydanticBaseSettingsSource`) do runtime chạy qua
+  Docker Compose với whitelist `infra/env/ai-service.env`; gom tính `ROOT_DIR`
+  và `MOCK_DATA_DIR` theo bố cục monorepo/container (`env_file` chỉ bật khi
+  nằm trong `apps/`); liệt kê rõ `DEFAULT_AUTHORIZATION_URLS`,
+  `DEFAULT_CONTEXT_URLS` và `WORK_CONTEXT_PAIRS` dạng danh sách tường minh
+  thay cho `lambda` hoặc hàm factory lồng nhau; chuẩn hóa
+  `jwt_algorithm: Literal["RS256"]` và helper `_has_text` trong
+  `safe_configuration`; sắp xếp lại các nhóm field trong `Settings`.
+- Cập nhật test `tests/test_env_location.py` (kiểm tra `mock_data_dir` và
+  `env_file` theo bố cục checkout vs container) và
+  `tests/test_environment_modes.py` (bỏ test ghi đè biến env URL cũ, giữ kiểm
+  tra mặc định `identity_base_url`, `authorization_urls`, `context_urls`).
+- Đồng bộ ghi chú cấu hình trong `docs/ai-service/service-integration.md`,
+  `docs/system/infrastructure/environment.md`,
+  `docs/core-service/work/ai-integration.md`,
+  `docs/system/ai-integration-team-handoff-guide.md`,
+  `docs/system/backend-web-gap-implementation-plan.md` và
+  `docs/system/infrastructure/ci-cd.md`.
+- Kiểm tra: chạy `ruff check .`, `ruff format --check .`, full `pytest`
+  `apps/ai-service` (test tích hợp cần PostgreSQL/Redis thật tiếp tục skip),
+  `scripts/tests/test_ai_compose.py`, `scripts/tests/test_staging_deployment.py`,
+  kiểm tra liên kết nội bộ tài liệu, `git diff --check` và GitNexus
+  `detect-changes`. Dùng venv `/tmp/utask-ai-mock-config-check` cùng thư viện
+  đã cài trong `.venv` của service.
+
+### 2026-12-03 — Quản lý đường dẫn dữ liệu mẫu AI trong config
+
+- Trạng thái: Đã triển khai trong source, cấu hình và kiểm thử; chưa xác minh
+  runtime Docker hoặc LLM thật.
+- `src/config.py` quản lý `Settings.mock_data_dir` như cấu hình ổn định: dùng
+  `mock-data/` tại root trên host và `/app/mock-data` trong image. Nguồn settings
+  bỏ qua `AI_MOCK_DATA_DIR` trong process environment và dotenv. Unit test có
+  thể chỉ định fixture tối thiểu trực tiếp; đường dẫn không tự bật chế độ mock.
+- Bỏ biến khỏi `.env.example`, `infra/env/ai-service.env` và `.env.development`
+  local; giữ nguyên các giá trị còn lại. `.env` và `.env.staging` không chứa biến
+  này nên không thay đổi. Thêm mount chỉ đọc cho các process AI standalone;
+  giữ giới hạn chỉ dùng mock trong development/test.
+- File: `src/config.py`, `compose.yaml`, ba test env/context/chat, test AI
+  Compose ở root, mẫu/mapping env, `docs/ai-service/service-integration.md`,
+  `docs/system/infrastructure/environment.md`, `mock-data/README.md` và log này.
+- Kiểm tra: AI suite **685 passed, 68 skipped**, một cảnh báo tính năng thử
+  nghiệm ADK; các test cần PostgreSQL/Redis thật chưa chạy. **96 test** Compose
+  và mô phỏng deploy đạt. Ruff check/format năm file Python đạt. Render ba
+  topology xác nhận mọi process AI có một mount mock-data chỉ đọc và không nhận
+  biến cũ; staging với đầu vào kiểm tra vẫn tắt mock. **41 link tương đối** đạt,
+  tài liệu không rỗng, không còn hướng dẫn gán biến cũ; `git diff --check` đạt.
+- Dùng venv uv tại `/tmp/utask-ai-mock-config-check` với package có sẵn của AI
+  qua đường dẫn chỉ đọc; không đổi dependency hoặc interpreter của repo.
+- GitNexus impact báo **CRITICAL** cho Settings và một số test, **HIGH** cho
+  tài liệu môi trường; UNKNOWN được đối chiếu source và nơi gọi. Một số kết quả
+  symbol/flow không khớp source, nên không dùng graph làm bằng chứng runtime.
+- Chưa build/deploy/recreate container hay gọi provider thật; cần build lại
+  image AI khi áp dụng thay đổi cấu hình nguồn.
+
+### 2026-12-03 — Quản lý URL nội bộ AI tại config
+
+- Trạng thái: Đã triển khai trong source/config/test và tài liệu; runtime thật
+  chưa xác minh. Tiếp nối việc tách env theo quyết định của người dùng.
+- `src/config.py` quản lý `identity_base_url`, `authorization_urls`,
+  `context_urls`; nguồn settings bỏ qua ba biến env URL cũ trước bước giải
+  mã JSON, cả khi đọc `.env` trên host. Constructor trực tiếp vẫn được
+  validation cho fixture adapter; URL mặc định và contract REST giữ nguyên.
+- Bỏ `AI_IDENTITY_BASE_URL`, `AI_AUTHORIZATION_URLS`, `AI_CONTEXT_URLS` khỏi
+  `.env.example`, `infra/env/ai-service.env` và `.env` local. Đối chiếu xác
+  nhận không thay giá trị nào khác hoặc credential/quyền file. Hai map local
+  vốn là `{}`; sau khi bỏ chúng, AI dùng các map Work có sẵn trong config.
+  Tổ hợp staging/mock không hợp lệ đã ghi ở mục trước vẫn được giữ nguyên.
+- Thay test env override bằng test bỏ qua URL env cũ, gồm map JSON lỗi, và
+  test URL/map Python không hợp lệ. Cập nhật hai bộ test Compose/deploy, tài
+  liệu AI, Work, Integration, environment, CI/CD và bàn giao liên quan.
+- Kiểm tra: full AI suite **678 passed, 68 skipped**, một cảnh báo ADK thử
+  nghiệm; PostgreSQL/Redis integration chưa chạy. **67 test** AI Compose và
+  staging deployment đạt, gồm render ba topology. Ruff toàn AI (126 file)
+  và hai file test script đạt. Format toàn AI, test AI Compose và vùng sửa
+  trong test staging đạt; ba vùng format có sẵn ngoài phạm vi trong test
+  staging chưa thay đổi. **152 link tương đối** trong tám tài liệu đạt,
+  không có file/đích liên quan rỗng; rà soát tham chiếu URL env cũ chỉ còn
+  ghi chú chuyển đổi/lịch sử. `git diff --check` đạt.
+- Dùng lại venv uv kiểm tra tại `/tmp/utask-ai-config-check` như mục trước;
+  không đổi dependency. GitNexus impact Settings **CRITICAL**, 18 phụ thuộc
+  trực tiếp; test impact UNKNOWN đã đối chiếu source/discovery. Query graph
+  trả một số flow không khớp source; detect changes toàn worktree báo
+  **CRITICAL** gồm cả docs có sẵn, không coi graph là bằng chứng runtime.
+- Chưa build/deploy/recreate container hoặc gọi Identity/Work/Integration/LLM
+  thật. Khi áp dụng URL config mới trong Docker cần build lại image.
+
+### 2026-12-03 — Tách cấu hình ổn định khỏi env triển khai
+
+- Trạng thái: Đã triển khai trong source, mẫu env, mapping và `.env` local;
+  chưa xác minh runtime thật.
+- Gom nhóm `src/config.py`: biến triển khai/credential/URL và cấu hình ổn
+  định (timeout, ngân sách, giới hạn, lịch job/retention, TTL chat, provider,
+  RS256). Đối chiếu AST xác nhận đủ 49 field giữ nguyên định nghĩa/mặc định.
+- Rút gọn `.env.example`, `infra/env/ai-service.env`; bỏ ba mapping không có
+  consumer AI: `DATASETS_DIR`, `WORK_SERVICE_URL`, `INTEGRATION_SERVICE_URL`.
+  Model, kết nối, key, issuer/audience, map URL và các cờ vẫn qua env. Script
+  `scripts/setup_mock.py` không thêm lại thuật toán JWT vào env.
+- Dọn tám biến thừa trong `.env` local: năm giá trị trùng mặc định và ba
+  biến không được dùng. Giữ nguyên credential, các giá trị còn lại và quyền
+  file. `.env` vẫn là file không theo dõi trong Git. File vốn có tổ hợp
+  `AI_ENVIRONMENT=staging`, `MOCK_TEST=true` bị validator từ chối; không đổi
+  chế độ chạy trong task dọn cấu hình. So sánh Settings trước/sau dưới cùng
+  chế độ development hợp lệ cho kết quả giống nhau.
+- Cập nhật test env/Compose, `docs/ai-service/service-integration.md`, bảng
+  cấu hình chat trong `request-lifecycle.md` và tài liệu môi trường chung;
+  giữ các chỉnh sửa tài liệu có sẵn trong worktree.
+- Kiểm tra: full AI suite **674 passed, 68 skipped**, một cảnh báo tính năng
+  thử nghiệm ADK; các test tích hợp cần PostgreSQL/Redis chưa chạy.
+  **187 tests** của `scripts/tests` đạt, gồm 10 test AI Compose với ba
+  topology local/staging/standalone. Ruff check/format toàn AI (126 file) và
+  file test Compose đạt; 41 link nội bộ đạt, không có docs AI rỗng hoặc
+  tham chiếu cấu hình env cũ ngoài ghi chú chuyển đổi/lịch sử; diff check đạt.
+- Môi trường kiểm tra: `.venv` repo trỏ interpreter không tồn tại; tạo venv
+  bằng uv tại `/tmp/utask-ai-config-check`, xuất requirements từ lockfile.
+  PyPI timeout và cache thiếu package, nên dùng thư viện đã cài trong `.venv`
+  repo qua đường dẫn chỉ đọc; không sửa dependency hoặc `.venv` repo.
+- GitNexus: re-index trước sửa; impact Settings **CRITICAL**, 18 phụ thuộc
+  trực tiếp. Impact một số function/test trả UNKNOWN; đối chiếu source và
+  discovery bằng tìm tên. Detect changes toàn worktree báo **CRITICAL**,
+  gồm cả thay đổi tài liệu có sẵn; một số liên kết/flow graph không khớp
+  phạm vi source, không xem kết quả này là chứng minh không có regression.
+- Chưa build/deploy/recreate container hoặc gọi LLM thật. Trước chạy staging,
+  cần đặt mock tắt và kiểm tra key/kết nối của môi trường đích.
+
+### 2026-12-02 — Backend chat tạm và context nghiệp vụ mẫu
+
+- Trạng thái: Đã triển khai backend AI với context mock; không nghiệm thu
+  toàn bộ plan chatbot hoặc thao tác ghi Work.
+- Source: `src/models/chat*.py`, `context/chat_tools.py`, `workflow/chat.py`,
+  `application/chat*.py`, `infrastructure/chat*.py`, `fixtures/chat.json`,
+  `api/chat_routes.py`, `main.py`, `config.py`, migration `0005_chat_plans` và
+  đăng ký metadata. Giữ ba intent/API v1; cập nhật message lỗi tiếng Việt.
+- Chat trả answer/clarification/plan; owner/session/Project, idempotency tạm,
+  admission, TTL, hủy, SSE và shutdown fencing. Đầu vào không đi vào
+  PostgreSQL/Celery. Dọn ADK session; telemetry không thu nội dung; filter
+  log SDK/provider chỉ tác động task chat và task con.
+- Đủ mười domain tools đã quy ước, phân trang/phiên bản/quyền, kiểm tra ID,
+  số lần gọi, tổng byte và freshness; toàn bộ context chat hiện là fixture.
+  Không đọc database service khác, gọi GitHub hoặc fallback từ REST thật.
+- Kế hoạch có bảy loại action, snapshot trước/sau và source versions; bản
+  sửa bất biến, digest, kiểm tra lại quyền/nghiệp vụ, giới hạn bước xác minh,
+  lưu PostgreSQL và cleanup hết hạn theo lô. Verify không phải duyệt/apply.
+- Contract `contracts/api/ai-chat-v1.yaml` xuất từ route/model bằng
+  `scripts/export_chat_contract.py`; kiểm tra đồng bộ schema/HTTP. Biến mới
+  cập nhật `.env.example` và `infra/env/ai-service.env`; không sửa secret/env
+  thật. Chat/mock tắt mặc định ở mapping staging, chỉ mở development/test.
+- Kiểm tra: locked uv sync trong `/tmp/utask-ai-chat-venv` vì `.venv` cũ có
+  symlink Python hỏng/quyền ghi thiếu; không sửa/xóa môi trường đó. Full suite
+  **742 passed, 0 skipped** với PostgreSQL 17/Redis 7 riêng, migration/schema
+  drift, Celery thật, HTTP/ADK Runner với model giả. Ruff check/format đạt;
+  một cảnh báo experimental schema tool của SDK. Test collection không đọc
+  dotenv developer, test conflict kiểm tra mã lỗi thay vì chuỗi message.
+  Sau dọn kho giả vào `tests/fixtures/` và bỏ vòng cleanup trùng, 152 test
+  chat/lifecycle/kiến trúc đạt; 10 test cấu hình AI Compose cũng đạt.
+- Docker image `utask/ai-service:chat-backend` build đạt; container test chạy
+  migration/API, health 200, chat không có xác thực trả 401. Ba Compose
+  local/staging/standalone `config --quiet` đạt. Không deploy/recreate stack
+  người dùng, không gọi LLM trả phí.
+- GitNexus: impact Settings/provider/tool dùng chung báo HIGH/CRITICAL đã
+  cảnh báo trước sửa; source mới tách v1. Rebuild index và detect_changes
+  tracked diff cuối báo MEDIUM, 36 symbol/2 flow (`Evaluate → Failure`,
+  `Fetch → Failure`), không partial/truncated. Diff không chứa file untracked;
+  inventory, context graph, full test/build bổ sung kiểm chứng file mới.
+  Analyzer cảnh báo giới hạn tìm flow/call graph; không coi graph là bằng
+  chứng đã bao phủ toàn bộ hành vi.
+- Tài liệu: cập nhật bốn tài liệu chuẩn, README điều hướng, hợp đồng và mô
+  tả pipeline môi trường. Checkpoint phân biệt backend mock và việc còn lại.
+  Kiểm tra 104 liên kết nội bộ trong 9 file đạt, không có file liên quan rỗng
+  ngoài package initializer hợp lệ; `git diff --check` đạt.
+- Chưa xác minh: LLM thật/chất lượng ngôn ngữ, quyền/context/apply liên
+  service, frontend/gateway SSE và staging. Work apply/receipt cùng adapter
+  verify chat và REST context mở rộng còn thuộc bước tiếp theo. Route verify
+  v1 cũ chưa được thay thế bằng verify chat. Không commit tự động.
+
 ### 2026-11-24 — Một file ánh xạ riêng cho AI trong infra
 
 - Chỉ giữ `infra/env/ai-service.env` cho process AI; xóa
@@ -177,7 +835,7 @@ code trong `apps/ai-service/**`, agent phải cập nhật file này trong cùng
 - `tests/test_work_context_contract.py` kiểm cả Bearer và caller key trên ba
   operation nội bộ, trạng thái `implemented` và không còn ngoại lệ key-optional.
   Không đổi permission provider hoặc mặc định cấu hình gửi key của AI.
-- Đồng bộ `docs/ai-service/code-map.md`: nối Work phải bật gửi service key;
+- Đồng bộ tài liệu AI Service: nối Work phải bật gửi service key;
   source/test mock không thay bằng chứng phân quyền runtime.
 - Đã tái hiện assertion cũ thất bại; toàn module contract Work đạt sau sửa.
   Deterministic evaluation đạt **30 ca**, tạo được JSON/JUnit report; Ruff
@@ -965,17 +1623,14 @@ Chưa có.
 
 ## Sẽ làm
 
-- Dọn `AI_CREDENTIAL_KEY` khỏi root Compose, `.env.example`, test hạ tầng và
-  tài liệu hệ thống trong phạm vi hạ tầng; AI runtime đã bỏ qua biến cũ.
-- Xác minh issuer và JWKS của Identity production.
-- Nghiệm thu REST quyền/context với Work provider triển khai theo contract
-  đã chốt và Integration thật; consumer/mock test không thay E2E.
-- Chạy evaluation LLM/model thật, quota/concurrency và cost budget production.
-- Nghiệm thu retention 30 ngày trên volume thật, theo dõi backlog cleanup và
-  vận hành dead-letter trước production.
-- Nếu cần projection Kafka, đối chiếu/version hoặc mapping contract context
-  cũ với Work trước khi thêm consumer; không mặc định dùng schema cũ.
-- Kiểm tra auth/gateway bằng fixture staging và chạy live release gate/model pin.
+- Nghiệm thu chat với phiên Identity, REST Work và LLM thật; test mock không
+  thay nghiệm thu mạng liên service, gateway hoặc staging.
+- Chốt và triển khai Work apply plan/version/digest nguyên tử cùng biên nhận.
+- Nối chatbox Web và xác nhận kế hoạch sau khi contract Work được chốt.
+- Kiểm tra quota, concurrency, timeout, TTL RAM và dọn kế hoạch trên môi
+  trường vận hành; không suy từ worker/retention request cũ đã gỡ.
+- Nếu cần queue bền vững hoặc projection Kafka cho chat, chốt use case và
+  contract riêng trước khi triển khai.
 
 ## Mẫu mục log
 

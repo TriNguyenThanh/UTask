@@ -164,3 +164,18 @@ def finish_receipt(
     receipt.response_body = build_envelope(data, message)
     receipt.save(update_fields=["status", "response_status", "response_body", "scope_id"])
     return replay_response(receipt)
+
+
+def lookup_ai_receipt(ai_proposal_id: str, ai_item_id: str) -> IdempotencyRecord | None:
+    return IdempotencyRecord.objects.filter(
+        ai_proposal_id=ai_proposal_id,
+        ai_item_id=ai_item_id,
+        status=IdempotencyStatus.COMPLETED,
+    ).first()
+
+
+def bind_ai_receipt(receipt: IdempotencyRecord, ai_proposal_id: str, ai_item_id: str) -> None:
+    receipt.ai_proposal_id = ai_proposal_id
+    receipt.ai_item_id = ai_item_id
+    receipt.expires_at = None
+    receipt.save(update_fields=["ai_proposal_id", "ai_item_id", "expires_at"])

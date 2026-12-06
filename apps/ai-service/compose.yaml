@@ -4,6 +4,8 @@ x-ai: &ai
   image: utask/ai-service:local
   env_file:
     - ../../infra/env/ai-service.env
+  volumes:
+    - ../../mock-data:/app/mock-data:ro
   extra_hosts:
     - host.docker.internal:host-gateway
   init: true
@@ -20,14 +22,6 @@ services:
       timeout: 3s
       retries: 20
 
-  broker:
-    image: redis:7-alpine
-    healthcheck:
-      test: [CMD, redis-cli, ping]
-      interval: 3s
-      timeout: 3s
-      retries: 20
-
   api:
     <<: *ai
     ports:
@@ -35,46 +29,12 @@ services:
     depends_on:
       database:
         condition: service_healthy
-      broker:
-        condition: service_healthy
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz', timeout=2)"]
       interval: 10s
       timeout: 3s
       retries: 3
 
-  worker:
-    <<: *ai
-    command: [celery, -A, jobs.celery_app:celery_app, worker, --loglevel=INFO, "--concurrency=${AI_WORKER_CONCURRENCY:-2}"]
-    depends_on:
-      api:
-        condition: service_healthy
-      broker:
-        condition: service_healthy
-
-  dispatcher:
-    <<: *ai
-    command: [python, -m, jobs.dispatcher]
-    depends_on:
-      api:
-        condition: service_healthy
-      broker:
-        condition: service_healthy
-
-  beat:
-    <<: *ai
-    command: [celery, -A, jobs.celery_app:celery_app, beat, --loglevel=INFO, --schedule=/tmp/ai-beat-schedule, --pidfile=/tmp/ai-beat.pid]
-    depends_on:
-      api:
-        condition: service_healthy
-      broker:
-        condition: service_healthy
-    healthcheck:
-      test: [CMD, python, -c, "import os; from pathlib import Path; os.kill(int(Path('/tmp/ai-beat.pid').read_text()), 0)"]
-      interval: 15s
-      timeout: 5s
-      retries: 6
-      start_period: 15s
 
 volumes:
   ai-database:

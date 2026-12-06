@@ -1,4 +1,4 @@
-"""External AI Service proposal verification adapter (Work → AI)."""
+"""External AI Service chat plan verification adapter (Work → AI)."""
 
 import json
 import logging
@@ -16,28 +16,46 @@ from django.utils.dateparse import parse_datetime
 from django.utils.module_loading import import_string
 
 from common.errors import CoreAPIError
+from common.permissions import valid_service_keys
 
 logger = logging.getLogger("core.ai")
 
-MAX_VERIFY_RESPONSE_BYTES = 262_144
-PROPOSAL_ID_PATTERN = re.compile(r"^(?!\.{1,2}$)[A-Za-z0-9._:-]{1,100}$")
-VERIFIED_PROPOSAL_FIELDS = frozenset(
+MAX_VERIFY_RESPONSE_BYTES = 1_048_576
+MAX_ERROR_RESPONSE_BYTES = 8_192
+DIGEST_PATTERN = re.compile(r"^[0-9a-f]{64}$")
+ACTION_ID_PATTERN = re.compile(r"^[a-zA-Z][a-zA-Z0-9_-]{0,63}$")
+SUPPORTED_ACTION_TYPES = frozenset(
     {
-        "proposal_id",
-        "proposal_type",
+        "create_task",
+        "update_task",
+        "create_sprint",
+        "update_sprint",
+        "start_sprint",
+        "complete_sprint",
+        "add_comment",
+    }
+)
+PUBLIC_PLAN_FIELDS = frozenset(
+    {
+        "plan_id",
         "project_id",
-        "parent_task_id",
-        "context_version",
-        "item_revisions",
-        "actor_ids",
+        "version",
+        "digest",
+        "actions",
+        "snapshots",
+        "source_versions",
+        "parent_plan_id",
+        "created_at",
         "expires_at",
     }
 )
-MAX_BIGINT = (2**63) - 1
+REQUIRED_PLAN_FIELDS = frozenset(
+    {"plan_id", "project_id", "version", "digest", "actions", "created_at", "expires_at"}
+)
 
 
 def _ai_unavailable(reason):
-    logger.warning("AI proposal verification unavailable: %s", reason)
+    logger.warning("AI chat plan verification unavailable: %s", reason)
     return CoreAPIError(
         "AI_DEPENDENCY_UNAVAILABLE",
         "Dịch vụ trí tuệ nhân tạo hiện không khả dụng.",
@@ -45,126 +63,177 @@ def _ai_unavailable(reason):
     )
 
 
-def _parse_context_version(value):
-    if type(value) is int and 0 <= value <= MAX_BIGINT:
-        return value
-    if isinstance(value, str) and value.isascii() and value.isdecimal():
-        parsed = int(value)
-        if 0 <= parsed <= MAX_BIGINT:
-            return parsed
-    raise ValueError("Invalid context_version")
+def _parse_aware_datetime(value, field_name):
+    parsed = parse_datetime(str(value))
+    if parsed is None or not timezone.is_aware(parsed):
+        raise ValueError(f"Invalid aware datetime for {field_name}")
+    return parsed
 
 
-def verified_proposal_from_data(data):
+def _validate_actions(raw_actions):
+    if not isinstance(raw_actions, list) or not 1 <= len(raw_actions) <= 100:
+        raise ValueError("Invalid actions collection")
+    seen_ids = set()
+    dependencies = {}
+    cleaned = []
+    for item in raw_actions:
+        if not isinstance(item, dict):
+            raise ValueError("Action entry must be an object")
+        action_id = item.get("action_id")
+        action_type = item.get("type")
+        if (
+            not isinstance(action_id, str)
+            or not ACTION_ID_PATTERN.fullmatch(action_id)
+            or action_id in seen_ids
+            or action_type not in SUPPORTED_ACTION_TYPES
+        ):
+            raise ValueError("Invalid or duplicate action entry")
+        seen_ids.add(action_id)
+        deps = item.get("depends_on", [])
+        if (
+            not isinstance(deps, list)
+            or len(deps) > 100
+            or any(not isinstance(dep, str) or not ACTION_ID_PATTERN.fullmatch(dep) for dep in deps)
+        ):
+            raise ValueError("Invalid action depends_on list")
+        dependencies[action_id] = list(deps)
+        cleaned.append(item)
+
+    visiting = set()
+    visited = set()
+
+    def visit(node):
+        if node in visited:
+            return
+        if node in visiting:
+            raise ValueError("Action dependency cycle detected")
+        visiting.add(node)
+        for dep in dependencies.get(node, ()):
+            if dep not in dependencies:
+                raise ValueError("Unknown action dependency")
+            visit(dep)
+        visiting.remove(node)
+        visited.add(node)
+
+    for action_id in dependencies:
+        visit(action_id)
+    return tuple(cleaned)
+
+
+def _validate_source_versions(raw_sources):
+    if raw_sources is None:
+        return ()
+    if not isinstance(raw_sources, list) or len(raw_sources) > 500:
+        raise ValueError("Invalid source_versions collection")
+    cleaned = []
+    for entry in raw_sources:
+        if not isinstance(entry, dict) or set(entry) != {"domain", "id", "version"}:
+            raise ValueError("Invalid source_version item")
+        domain = entry["domain"]
+        version = entry["version"]
+        if domain not in {"project", "task", "sprint"} or type(version) is not int or version < 1:
+            raise ValueError("Invalid source_version domain or version")
+        cleaned.append(
+            {
+                "domain": domain,
+                "id": str(UUID(str(entry["id"]))),
+                "version": version,
+            }
+        )
+    return tuple(cleaned)
+
+
+def _validate_snapshots(raw_snapshots):
+    if raw_snapshots is None:
+        return ()
+    if not isinstance(raw_snapshots, list) or len(raw_snapshots) > 100:
+        raise ValueError("Invalid snapshots collection")
+    cleaned = []
+    for item in raw_snapshots:
+        if not isinstance(item, dict) or set(item) != {"action_id", "before", "after"}:
+            raise ValueError("Invalid snapshot item")
+        action_id = item["action_id"]
+        if (
+            not isinstance(action_id, str)
+            or not ACTION_ID_PATTERN.fullmatch(action_id)
+            or not isinstance(item["before"], dict)
+            or not isinstance(item["after"], dict)
+        ):
+            raise ValueError("Invalid snapshot contents")
+        cleaned.append(item)
+    return tuple(cleaned)
+
+
+@dataclass(frozen=True)
+class VerifiedChatPlan:
+    plan_id: UUID
+    project_id: UUID
+    version: int
+    digest: str
+    actions: tuple[dict, ...]
+    snapshots: tuple[dict, ...]
+    source_versions: tuple[dict, ...]
+    parent_plan_id: UUID | None
+    created_at: datetime
+    expires_at: datetime
+
+    def snapshot_after(self, action_id: str) -> dict | None:
+        """Return changed-field `after` mapping from plan snapshots when available."""
+        for item in self.snapshots:
+            if item.get("action_id") == action_id:
+                after = item.get("after")
+                return after if isinstance(after, dict) else None
+        return None
+
+
+def verified_chat_plan_from_data(data):
+    """Parse and structurally validate a PublicChatPlan payload from AI Service."""
     try:
-        if not isinstance(data, dict) or set(data) != VERIFIED_PROPOSAL_FIELDS:
-            raise ValueError("Unexpected verified proposal fields")
-        proposal_id = data["proposal_id"]
-        proposal_type = data["proposal_type"]
         if (
-            not isinstance(proposal_id, str)
-            or not PROPOSAL_ID_PATTERN.fullmatch(proposal_id)
-            or proposal_type not in {"BACKLOG", "SUBTASK"}
+            not isinstance(data, dict)
+            or not REQUIRED_PLAN_FIELDS <= set(data) <= PUBLIC_PLAN_FIELDS
         ):
-            raise ValueError("Invalid proposal identity or type")
+            raise ValueError("Unexpected verified chat plan keys")
+        plan_id = UUID(str(data["plan_id"]))
         project_id = UUID(str(data["project_id"]))
-        raw_parent = data["parent_task_id"]
-        parent_id = UUID(str(raw_parent)) if raw_parent is not None else None
-        if (proposal_type == "BACKLOG" and parent_id is not None) or (
-            proposal_type == "SUBTASK" and parent_id is None
-        ):
-            raise ValueError("Parent task mismatch for proposal type")
-        context_version = _parse_context_version(data["context_version"])
-        raw_revisions = data["item_revisions"]
+        version = data["version"]
+        digest = data["digest"]
         if (
-            not isinstance(raw_revisions, dict)
-            or not raw_revisions
-            or len(raw_revisions) > 200
-            or any(
-                not isinstance(k, str)
-                or not k.strip()
-                or not 1 <= len(k) <= 100
-                or not isinstance(v, str)
-                or not v.strip()
-                or not 1 <= len(v) <= 100
-                for k, v in raw_revisions.items()
-            )
+            type(version) is not int
+            or version < 1
+            or not isinstance(digest, str)
+            or not DIGEST_PATTERN.fullmatch(digest)
         ):
-            raise ValueError("Invalid item_revisions")
-        raw_actors = data["actor_ids"]
-        if not isinstance(raw_actors, list) or not raw_actors or len(raw_actors) > 100:
-            raise ValueError("Invalid actor_ids")
-        actor_ids = frozenset(UUID(str(item)) for item in raw_actors)
-        expires_at = parse_datetime(str(data["expires_at"]))
-        if expires_at is None or not timezone.is_aware(expires_at):
-            raise ValueError("Invalid expires_at")
-        return VerifiedProposal(
+            raise ValueError("Invalid plan version or digest")
+        raw_parent = data.get("parent_plan_id")
+        parent_plan_id = UUID(str(raw_parent)) if raw_parent is not None else None
+        created_at = _parse_aware_datetime(data["created_at"], "created_at")
+        expires_at = _parse_aware_datetime(data["expires_at"], "expires_at")
+        if expires_at <= created_at:
+            raise ValueError("Plan expires_at must follow created_at")
+        actions = _validate_actions(data["actions"])
+        snapshots = _validate_snapshots(data.get("snapshots"))
+        source_versions = _validate_source_versions(data.get("source_versions"))
+        return VerifiedChatPlan(
+            plan_id=plan_id,
             project_id=project_id,
-            proposal_id=proposal_id,
-            kind=proposal_type,
-            context_version=context_version,
-            item_revisions=dict(raw_revisions),
-            actor_ids=actor_ids,
+            version=version,
+            digest=digest,
+            actions=actions,
+            snapshots=snapshots,
+            source_versions=source_versions,
+            parent_plan_id=parent_plan_id,
+            created_at=created_at,
             expires_at=expires_at,
-            parent_id=parent_id,
         )
     except (ValueError, TypeError, KeyError, AttributeError) as exc:
         raise _ai_unavailable(type(exc).__name__) from None
 
 
-@dataclass(frozen=True)
-class VerifiedProposal:
-    project_id: UUID
-    proposal_id: str
-    kind: str
-    context_version: int
-    item_revisions: dict[str, str]
-    actor_ids: frozenset[UUID]
-    expires_at: datetime
-    parent_id: UUID | None = None
-    target_task_ids: frozenset[UUID] = frozenset()
+class UnavailableChatPlans:
+    """Fail-closed adapter used when AI verification is disabled."""
 
-    def validate(self, actor, project_id, payload, kind, *, parent_id=None, item_field="tasks"):
-        if (
-            not isinstance(self.expires_at, datetime)
-            or not timezone.is_aware(self.expires_at)
-            or self.project_id != project_id
-            or self.proposal_id != payload["proposal_id"]
-            or self.kind != kind
-            or self.parent_id != parent_id
-            or self.context_version != payload["context_version"]
-            or actor.id not in self.actor_ids
-            or self.expires_at <= timezone.now()
-        ):
-            raise CoreAPIError(
-                "AI_PROVENANCE_INVALID",
-                "Đề xuất không khớp với người thực hiện, phạm vi hoặc phiên bản hiện tại.",
-                status_code=422,
-            )
-        items = (
-            payload[item_field]
-            if item_field in payload
-            else [{"local_id": payload["item_id"], "ai_revision": payload["ai_revision"]}]
-        )
-        if any(self.item_revisions.get(item["local_id"]) != item["ai_revision"] for item in items):
-            raise CoreAPIError(
-                "AI_PROVENANCE_INVALID",
-                "Nội dung đề xuất chưa được xác minh tính hợp lệ.",
-                status_code=422,
-            )
-        if kind == "ACTION" and any(
-            action["task_id"] not in self.target_task_ids for action in payload["actions"]
-        ):
-            raise CoreAPIError(
-                "AI_PROVENANCE_INVALID",
-                "Hành động mục tiêu không nằm trong danh sách đề xuất đã xác thực.",
-                status_code=422,
-            )
-        return self
-
-
-class UnavailableProposals:
-    def verify(self, *, actor, project_id, proposal_id, kind, parent_id=None, bearer=None):
+    def verify(self, *, project_id, plan_id, version, digest, bearer=None, trace_id=None):
         raise CoreAPIError(
             "AI_DEPENDENCY_UNAVAILABLE",
             "Dịch vụ trí tuệ nhân tạo hiện không khả dụng.",
@@ -172,27 +241,30 @@ class UnavailableProposals:
         )
 
 
-class RemoteProposals:
-    """HTTP boundary for verifying AI proposals via AI Service internal contract."""
+class RemoteChatPlans:
+    """HTTP boundary for verifying AI chat plans via AI Service internal contract."""
 
     accepts_bearer = True
 
-    def verify(self, *, actor, project_id, proposal_id, kind, parent_id=None, bearer=None):
-        if kind not in {"BACKLOG", "SUBTASK"}:
+    def verify(self, *, project_id, plan_id, version, digest, bearer=None, trace_id=None):
+        project_uuid = UUID(str(project_id))
+        plan_uuid = UUID(str(plan_id))
+        if (
+            type(version) is not int
+            or version < 1
+            or not isinstance(digest, str)
+            or not DIGEST_PATTERN.fullmatch(digest)
+        ):
             raise CoreAPIError(
-                "AI_PROVENANCE_INVALID",
-                "Loại đề xuất AI này chưa được hỗ trợ áp dụng tự động.",
+                "VALIDATION_ERROR",
+                "Thông tin xác minh kế hoạch không hợp lệ.",
                 status_code=422,
             )
-        if not isinstance(proposal_id, str) or not PROPOSAL_ID_PATTERN.fullmatch(proposal_id):
-            raise CoreAPIError(
-                "AI_PROVENANCE_INVALID",
-                "Mã đề xuất AI không đúng định dạng hợp lệ.",
-                status_code=422,
-            )
-        base = getattr(settings, "WORK_AI_BASE_URL", "")
-        key = getattr(settings, "WORK_AI_SERVICE_KEY", "")
+
+        base = getattr(settings, "AI_INTERNAL_BASE_URL", "")
+        raw_key = getattr(settings, "AI_WORK_SERVICE_KEY", "")
         token = self._clean_bearer(bearer)
+
         try:
             url = urlparse(base)
             if (
@@ -204,37 +276,30 @@ class RemoteProposals:
                 or url.query
                 or url.fragment
                 or any(char.isspace() for char in base)
-                or not isinstance(key, str)
-                or not key.isascii()
-                or not key.isprintable()
-                or key.strip() != key
-                or not 32 <= len(key) <= 4096
+                or not valid_service_keys([raw_key])
                 or connection.in_atomic_block
             ):
                 raise ValueError("Invalid AI adapter configuration or transaction state")
             _ = url.port
             headers = {
-                "X-Service-Key": key,
+                "X-Service-Key": raw_key,
                 "Authorization": "Bearer " + token,
                 "Accept": "application/json",
             }
-            path = f"/api/ai/v1/internal/requests/{quote(proposal_id, safe='')}/verify-proposal"
-            body = {
-                "proposal_type": kind,
-                "project_id": str(project_id),
-                "parent_task_id": str(parent_id) if parent_id is not None else None,
-            }
+            if isinstance(trace_id, str) and trace_id.strip():
+                headers["X-Trace-Id"] = trace_id.strip()[:100]
+            path = f"/api/ai/v1/internal/chat/plans/{quote(str(plan_uuid), safe='')}/verify"
             with requests.request(
                 "POST",
                 base.rstrip("/") + path,
                 headers=headers,
-                json=body,
+                json={"version": version, "digest": digest},
                 timeout=getattr(settings, "BACKEND_HTTP_TIMEOUT", (2, 5)),
                 allow_redirects=False,
                 stream=True,
             ) as reply:
                 if reply.status_code != 200:
-                    self._raise_http_error(reply.status_code)
+                    self._raise_http_error(reply)
                 raw = bytearray()
                 for chunk in reply.iter_content(4096):
                     raw.extend(chunk)
@@ -252,20 +317,31 @@ class RemoteProposals:
             RecursionError,
         ) as exc:
             raise _ai_unavailable(type(exc).__name__) from None
-        proof = verified_proposal_from_data(payload)
+
+        proof = verified_chat_plan_from_data(payload)
         if (
-            proof.proposal_id != proposal_id
-            or proof.kind != kind
-            or proof.project_id != UUID(str(project_id))
-            or proof.parent_id != (UUID(str(parent_id)) if parent_id is not None else None)
+            proof.plan_id != plan_uuid
+            or proof.project_id != project_uuid
+            or proof.version != version
+            or proof.digest != digest
         ):
-            raise _ai_unavailable("Verified proposal binding mismatch")
+            raise _ai_unavailable("Verified chat plan binding mismatch")
+        if proof.expires_at <= timezone.now():
+            raise CoreAPIError(
+                "PLAN_EXPIRED",
+                "Kế hoạch đã hết hạn. Vui lòng tạo lại đề xuất mới.",
+                status_code=409,
+            )
         return proof
 
     @staticmethod
     def _clean_bearer(bearer):
-        if not isinstance(bearer, str):
-            raise _ai_unavailable("Missing actor bearer")
+        if not isinstance(bearer, str) or not bearer.strip():
+            raise CoreAPIError(
+                "AUTHENTICATION_REQUIRED",
+                "Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.",
+                status_code=401,
+            )
         parts = bearer.strip().split()
         if len(parts) == 2 and parts[0].lower() == "bearer":
             token = parts[1]
@@ -283,30 +359,154 @@ class RemoteProposals:
         return token
 
     @staticmethod
-    def _raise_http_error(status):
+    def _read_remote_error_codes(reply):
+        """Read bounded machine metadata; never expose upstream message/details."""
+        try:
+            raw = bytearray()
+            for chunk in reply.iter_content(2048):
+                raw.extend(chunk)
+                if len(raw) > MAX_ERROR_RESPONSE_BYTES:
+                    return None, {}
+            body = json.loads(raw) if raw else {}
+            error = body.get("error") if isinstance(body, dict) else None
+            if not isinstance(error, dict):
+                return None, {}
+            code = error.get("code") if isinstance(error.get("code"), str) else None
+            details = error.get("details")
+            reason = error.get("reason")
+            if reason is None and isinstance(details, dict):
+                reason = details.get("reason")
+            metadata = {}
+            if isinstance(reason, str) and re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", reason):
+                metadata["reason"] = reason
+            if type(error.get("retryable")) is bool:
+                metadata["retryable"] = error["retryable"]
+            request_id = error.get("request_id")
+            if isinstance(request_id, str) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", request_id):
+                metadata["request_id"] = request_id
+            retry_after = getattr(reply, "headers", {}).get("Retry-After")
+            if (
+                metadata.get("retryable") is True
+                and isinstance(retry_after, str)
+                and re.fullmatch(r"[0-9]{1,10}", retry_after)
+                and 0 < int(retry_after) <= 2_147_483_647
+            ):
+                metadata["retry_after"] = int(retry_after)
+            return code, metadata
+        except (requests.RequestException, ValueError, TypeError, AttributeError, RecursionError):
+            return None, {}
+
+    @classmethod
+    def _raise_http_error(cls, reply):
+        status = reply.status_code
+        remote_code, metadata = cls._read_remote_error_codes(reply)
+        remote_reason = metadata.get("reason")
+        if remote_code == "RATE_LIMITED" and remote_reason == "BUDGET_EXCEEDED":
+            remote_code = "BUDGET_EXCEEDED"
+        if remote_code == "CONTEXT_STALE" or (
+            remote_reason == "CONTEXT_STALE"
+            and remote_code in {None, "PROVIDER_UNAVAILABLE", "CONTEXT_UNAVAILABLE"}
+        ):
+            remote_code = "VERSION_CONFLICT"
         mapping = {
-            401: (
-                "AUTHENTICATION_REQUIRED",
-                "Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.",
+            "BUDGET_EXCEEDED": (
+                422,
+                "BUDGET_EXCEEDED",
+                "Kế hoạch vượt giới hạn kiểm tra. Vui lòng chia thành kế hoạch nhỏ hơn.",
             ),
-            403: ("AI_PROVENANCE_INVALID", "Bạn không có quyền áp dụng đề xuất AI này."),
-            404: ("AI_PROPOSAL_NOT_FOUND", "Không tìm thấy đề xuất AI được yêu cầu."),
-            409: (
-                "AI_PROVENANCE_INVALID",
-                "Đề xuất AI chưa hoàn tất hoặc không khớp phạm vi dự án và công việc.",
+            "VERSION_CONFLICT": (
+                409,
+                "VERSION_CONFLICT",
+                "Dữ liệu dự án đã thay đổi so với lúc lập kế hoạch. "
+                "Vui lòng làm mới và tạo lại đề xuất.",
             ),
-            410: (
-                "AI_PROPOSAL_EXPIRED",
-                "Đề xuất AI đã hết hạn lưu trữ. Vui lòng tạo đề xuất mới.",
+            "CONTEXT_TOO_LARGE": (
+                422,
+                "CONTEXT_TOO_LARGE",
+                "Dữ liệu cần kiểm tra quá lớn. Vui lòng thu gọn phạm vi kế hoạch.",
             ),
+            "CONTEXT_INVALID": (
+                502,
+                "CONTEXT_INVALID",
+                "Chưa xác minh được dữ liệu dự án. Vui lòng tải lại dự án và kiểm tra kế hoạch.",
+            ),
+            "CONTEXT_UNAVAILABLE": (
+                503,
+                "CONTEXT_UNAVAILABLE",
+                "Chưa lấy được dữ liệu dự án để kiểm tra kế hoạch. Vui lòng kiểm tra lại sau.",
+            ),
+            "AUTH_UNAVAILABLE": (
+                503,
+                "AUTH_UNAVAILABLE",
+                "Chưa xác minh được phiên đăng nhập. Vui lòng kiểm tra lại sau.",
+            ),
+            "PLAN_INVALID": (
+                422,
+                "PLAN_INVALID",
+                "Kế hoạch chưa hợp lệ. Vui lòng điều chỉnh hoặc tạo lại đề xuất.",
+            ),
+            "WORKFLOW_TIMEOUT": (
+                504,
+                "WORKFLOW_TIMEOUT",
+                "Quá trình kiểm tra kế hoạch đã vượt thời gian cho phép. "
+                "Vui lòng kiểm tra lại sau.",
+            ),
+            "SERVICE_AUTHENTICATION_FAILED": (
+                503,
+                "AI_DEPENDENCY_UNAVAILABLE",
+                "Chưa thể kiểm tra kế hoạch lúc này. Vui lòng liên hệ hỗ trợ nếu lỗi tiếp diễn.",
+            ),
+            "PLAN_EXPIRED": (
+                409,
+                "PLAN_EXPIRED",
+                "Kế hoạch đã hết hạn. Vui lòng tạo lại đề xuất mới.",
+            ),
+            "PLAN_MISMATCH": (
+                409,
+                "PLAN_MISMATCH",
+                "Thông tin hoặc phiên bản kế hoạch không khớp với bản đã xác nhận.",
+            ),
+            "PLAN_NOT_FOUND": (404, "PLAN_NOT_FOUND", "Không tìm thấy kế hoạch được yêu cầu."),
         }
-        if status in mapping:
-            code, message = mapping[status]
-            raise CoreAPIError(code, message, status_code=status)
-        raise _ai_unavailable(f"HTTP {status}")
+        if remote_code in {
+            "SERVICE_AUTHENTICATION_FAILED",
+            "BUDGET_EXCEEDED",
+            "CONTEXT_TOO_LARGE",
+        }:
+            metadata["retryable"] = False
+            metadata.pop("retry_after", None)
+        if remote_code in mapping:
+            public_status, code, message = mapping[remote_code]
+        elif remote_code in {"INVALID_INPUT", "VALIDATION_ERROR"} and status == 422:
+            public_status, code, message = (
+                422,
+                "VALIDATION_ERROR",
+                ("Thông tin xác minh kế hoạch không hợp lệ. Vui lòng kiểm tra lại kế hoạch."),
+            )
+        elif status == 410:
+            public_status, code, message = mapping["PLAN_EXPIRED"]
+        elif status == 401:
+            public_status, code, message = (
+                401,
+                "AUTHENTICATION_REQUIRED",
+                ("Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại."),
+            )
+        elif status == 403:
+            public_status, code, message = (
+                403,
+                "INSUFFICIENT_PERMISSION",
+                ("Bạn không có quyền xác minh hoặc áp dụng kế hoạch này."),
+            )
+        else:
+            public_status, code, message = (
+                503,
+                "AI_DEPENDENCY_UNAVAILABLE",
+                ("Chưa thể kiểm tra kế hoạch lúc này. Vui lòng kiểm tra lại sau."),
+            )
+        raise CoreAPIError(code, message, status_code=public_status, **metadata)
 
 
-def ai_client():
+def ai_chat_client():
     return import_string(
-        getattr(settings, "WORK_AI_ADAPTER", "infrastructure.ai.UnavailableProposals")
+        getattr(settings, "AI_CHAT_PLAN_ADAPTER", "infrastructure.ai.UnavailableChatPlans")
     )()

@@ -79,24 +79,35 @@ def test_auth_checks_signature_algorithm_session_and_revocation():
         actor, _ = auth.authenticate(factory.get("/", HTTP_AUTHORIZATION="Bearer " + token))
         assert str(actor.id) == claims["sub"]
         client.return_value.session_active.return_value = False
+        request = factory.get("/", HTTP_AUTHORIZATION="Bearer " + token)
         with pytest.raises(AuthenticationFailed):
-            auth.authenticate(factory.get("/", HTTP_AUTHORIZATION="Bearer " + token))
+            auth.authenticate(request)
+        client.return_value.reset_mock()
+        other_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        forged = jwt.encode(claims, other_key, algorithm="RS256")
+        request = factory.get("/", HTTP_AUTHORIZATION="Bearer " + forged)
+        with pytest.raises(AuthenticationFailed):
+            auth.authenticate(request)
+        client.return_value.session_active.assert_not_called()
         client.return_value.reset_mock()
         bad = jwt.encode(claims, "test-hmac-key-with-at-least-32-bytes", algorithm="HS256")
+        request = factory.get("/", HTTP_AUTHORIZATION="Bearer " + bad)
         with pytest.raises(AuthenticationFailed):
-            auth.authenticate(factory.get("/", HTTP_AUTHORIZATION="Bearer " + bad))
+            auth.authenticate(request)
         client.return_value.jwks.assert_not_called()
+    request = factory.get("/", HTTP_AUTHORIZATION="Basic abc")
     with pytest.raises(AuthenticationFailed):
-        auth.authenticate(factory.get("/", HTTP_AUTHORIZATION="Basic abc"))
+        auth.authenticate(request)
 
 
 @pytest.mark.parametrize("body", [{}, {"keys": [1]}, {"keys": None}])
 def test_identity_jwks_fail_closed(body):
+    identity_client = clients.IdentityClient()
     with (
         patch("notifications.clients.request_json", return_value=body),
         pytest.raises(clients.DependencyUnavailable),
     ):
-        clients.IdentityClient().jwks()
+        identity_client.jwks()
 
 
 @override_settings(IDENTITY_NOTIFICATION_SERVICE_KEY="test-key")
@@ -106,11 +117,12 @@ def test_session_contract():
         return_value={"success": True, "data": {"active": True}},
     ):
         assert clients.IdentityClient().session_active("t")
+    identity_client = clients.IdentityClient()
     with (
         patch("notifications.clients.request_json", return_value={"active": True}),
         pytest.raises(clients.DependencyUnavailable),
     ):
-        clients.IdentityClient().session_active("t")
+        identity_client.session_active("t")
 
 
 @override_settings(NOTIFICATION_SERVICE_TOKEN="test-token")
@@ -185,7 +197,8 @@ def test_replay_requires_explicit_unknown_confirmation():
         call_command("replay_notifications", str(row.pk), email=True)
     call_command("replay_notifications", str(row.pk), email=True, confirm_unknown=True)
     row.refresh_from_db()
-    assert row.status == "pending" and row.attempts == 0
+    assert row.status == "pending"
+    assert row.attempts == 0
     with pytest.raises(CommandError):
         call_command("replay_notifications", str(row.pk), email=True)
     Inbox.objects.filter(pk=row.inbox_id).update(status="failed", attempts=5)
@@ -273,7 +286,8 @@ def test_inbox_multi_recipient_failure_rolls_back_earlier_recipient():
     assert not Notification.objects.exists()
     assert not EmailDelivery.objects.exists()
     row.refresh_from_db()
-    assert row.status == "pending" and row.attempts == 1
+    assert row.status == "pending"
+    assert row.attempts == 1
 
 
 def test_failed_redacted_inbox_never_enters_feed_or_unread_count():

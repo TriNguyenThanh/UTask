@@ -8,7 +8,6 @@ Bộ kiểm thử sử dụng **Playwright (Chromium thật)** theo mô hình **
 - [login_page.py](pages/login_page.py): Màn hình `/login` (đăng nhập sai & đăng nhập hợp lệ).
 - [course_team_page.py](pages/course_team_page.py): Màn hình `/courses/:classId/team` (nhập mã mời nhóm `US-05`).
 - [project_board_page.py](pages/project_board_page.py): Màn hình `/projects/:projectId/board` (tạo issue `US-04`, đánh dấu/bỏ đánh dấu bị chặn + cảnh báo đỏ `US-03`).
-- [project_backlog_page.py](pages/project_backlog_page.py): Màn hình `/projects/:projectId/backlog` (đề xuất backlog AI có chọn lọc `US-02`).
 - [issue_panel_page.py](pages/issue_panel_page.py): Modal chi tiết công việc (lý do bị chặn, khối GitHub Development `US-01`).
 
 ## Cài đặt trên máy sạch
@@ -40,4 +39,5 @@ powershell -ExecutionPolicy Bypass -File tests/e2e/run_e2e_tests.ps1 -Headed
 
 - File báo cáo HTML kèm ảnh chụp tự động xuất tại `tests/reports/e2e/e2e-summary.html` và thư mục ảnh `tests/reports/e2e/screenshots/`.
 - Ca kiểm thử `test_us01_issue_panel_displays_github_links_real_mode` được đánh dấu `@pytest.mark.xfail(strict=True)` để ghi nhận lỗi thật **BUG-01** ở [workspaceAdapters.ts](../../apps/web/src/lib/api/work/workspaceAdapters.ts): hàm `toIssueDetail` đang gán cứng `gitLinks: []` dù database đã có liên kết Pull Request `#42` được xác nhận.
-- Trong `test_us02_ai_backlog_cancel_and_selective_confirm`, riêng request `POST /api/ai/v1/requests` được chặn trả kết quả gợi ý mẫu để không tiêu tốn token LLM trả phí; thao tác **Xác nhận tạo việc** vẫn gọi API backend thật để ghi vào cơ sở dữ liệu.
+
+Luồng dialog backlog AI cũ đã gỡ. Bộ E2E hiện không nghiệm thu chatbox hoặc Work apply kế hoạch chat.

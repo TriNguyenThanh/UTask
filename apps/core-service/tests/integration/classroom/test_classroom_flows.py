@@ -1151,8 +1151,9 @@ def test_composite_deferrable_fk_rejects_cross_class_group_member_at_commit(tran
     # Attempting to insert GroupMember referencing Enrollment from a DIFFERENT ClassSection
     # passes the INSERT statement (DEFERRABLE INITIALLY DEFERRED) and fails at COMMIT!
     inserted_before_commit = False
+    atomic_context = transaction.atomic()
     with pytest.raises(IntegrityError) as exc_info:
-        with transaction.atomic():
+        with atomic_context:
             GroupMember.objects.create(
                 class_section=class_a,
                 group=group_a,
@@ -1169,8 +1170,9 @@ def test_composite_deferrable_fk_rejects_cross_class_group_member_at_commit(tran
 
     # Mirror check: referencing StudyGroup from Class A with Class B fails at COMMIT on group FK.
     inserted_group_fk = False
+    atomic_context = transaction.atomic()
     with pytest.raises(IntegrityError) as grp_exc:
-        with transaction.atomic():
+        with atomic_context:
             GroupMember.objects.create(
                 class_section=class_b,
                 group=group_a,

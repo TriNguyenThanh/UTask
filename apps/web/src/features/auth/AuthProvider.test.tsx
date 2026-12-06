@@ -372,3 +372,15 @@ describe("AuthProvider.signedOut", () => {
     expect(result.current.signedOut).toBe(false);
   });
 });
+
+describe("AuthProvider chat privacy", () => {
+  it("clears tab conversations on expiry even when a project panel is not mounted", () => {
+    sessionStorage.setItem("utask.agent-chat.user.project", "private conversation");
+    sessionStorage.setItem("unrelated-tab-value", "keep");
+    const { result } = setup(leaderTestSession);
+    act(() => result.current.handleUnauthorized());
+    expect(sessionStorage.getItem("utask.agent-chat.user.project")).toBeNull();
+    expect(sessionStorage.getItem("unrelated-tab-value")).toBe("keep");
+    sessionStorage.removeItem("unrelated-tab-value");
+  });
+});

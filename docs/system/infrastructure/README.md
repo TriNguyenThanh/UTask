@@ -14,7 +14,7 @@ Tách lựa chọn công nghệ trong baseline khỏi cấu hình runtime đã x
 - [Job nền và Celery worker](background-jobs.md)
 - [Lưu trữ file và Cloudflare R2](storage.md)
 - [CI/CD](ci-cd.md)
-- [Cấu hình và triển khai AI cùng các service liên quan](../../ai-service/deployment-and-service-integration.md)
+- [Giao tiếp AI với các service](../../ai-service/service-integration.md)
 
 Tài liệu cơ sở dữ liệu nằm trong [quyền sở hữu dữ liệu](../data-ownership.md).
 Không suy luận các service đã kết nối Kafka/Redis chỉ vì hạ tầng được cấu hình.

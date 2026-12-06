@@ -2,61 +2,16 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
-from uuid import uuid4
 
 import pytest
 from pages import (
     CourseTeamPage,
     IssuePanelPage,
     LoginPage,
-    ProjectBacklogPage,
     ProjectBoardPage,
 )
-from playwright.sync_api import Browser, Route
-
-
-def _ai_stub_payload() -> dict:
-    """Build deterministic AiResponseDto<AiBacklogResultDto> without hitting paid LLM."""
-    return {
-        "request_id": str(uuid4()),
-        "intent": "backlog_generation",
-        "output_schema_version": "backlog_generation.v1",
-        "created_at": "2026-11-29T14:00:00Z",
-        "status": "succeeded",
-        "completed_at": "2026-11-29T14:00:01Z",
-        "context": {
-            "as_of": "2026-11-29T14:00:00Z",
-            "sources": [{"domain": "project", "status": "available"}],
-            "fingerprint": "e2e-deterministic-fp",
-        },
-        "result": {
-            "items": [
-                {
-                    "type": "task",
-                    "title": "Đề xuất AI gốc #1",
-                    "description": "Thiết kế endpoint đăng nhập và kiểm tra phân quyền.",
-                    "priority": "high",
-                    "estimate_points": 5,
-                    "dependencies": [],
-                    "acceptance_criteria": ["Trả access token hợp lệ"],
-                    "rationale": "Cần có xác thực người dùng trước.",
-                },
-                {
-                    "type": "task",
-                    "title": "Đề xuất AI bị bỏ chọn #2",
-                    "description": "Hạng mục mẫu dùng để kiểm chứng bỏ chọn không tạo.",
-                    "priority": "low",
-                    "estimate_points": 2,
-                    "dependencies": [],
-                    "acceptance_criteria": ["Không tạo nếu bỏ tích"],
-                    "rationale": "Kiểm thử chọn lọc trên UI.",
-                },
-            ],
-            "warnings": [],
-        },
-    }
+from playwright.sync_api import Browser
 
 
 def test_login_invalid_then_valid_leader(
@@ -201,75 +156,6 @@ def test_us03_block_validation_red_badge_xss_and_unblock(
         leader_board.expect_card_blocked(task_key, blocked=False)
     finally:
         leader_context.close()
-
-
-@pytest.mark.case_id("TC_US02_015")
-def test_us02_ai_backlog_cancel_and_selective_confirm(
-    page,
-    browser: Browser,
-    vite_base_url: str,
-    e2e_fixtures: dict[str, str],
-    screenshot_dir: Path,
-) -> None:
-    """US-02 (AC-02,05,07,08): Member không thấy nút AI; Leader hủy không tạo, chọn lọc tạo thật."""
-    member_context = browser.new_context(viewport={"width": 1440, "height": 900})
-    try:
-        member_tab = member_context.new_page()
-        member_tab.set_default_timeout(15_000)
-        member_login = LoginPage(member_tab, vite_base_url, screenshot_dir)
-        member_login.open()
-        member_login.login(e2e_fixtures["member1_email"], e2e_fixtures["password"])
-        member_login.expect_logged_in()
-
-        member_backlog = ProjectBacklogPage(member_tab, vite_base_url, screenshot_dir)
-        member_backlog.open(e2e_fixtures["project_id"])
-        member_backlog.expect_ai_button_visible(False)
-    finally:
-        member_context.close()
-
-    def _fulfill_ai(route: Route) -> None:
-        if route.request.method == "POST":
-            route.fulfill(
-                status=200,
-                content_type="application/json",
-                body=json.dumps(_ai_stub_payload(), ensure_ascii=False),
-            )
-            return
-        route.continue_()
-
-    page.route("**/api/ai/v1/requests*", _fulfill_ai)
-
-    login = LoginPage(page, vite_base_url, screenshot_dir)
-    login.open()
-    login.login(e2e_fixtures["leader_email"], e2e_fixtures["password"])
-    login.expect_logged_in()
-
-    backlog = ProjectBacklogPage(page, vite_base_url, screenshot_dir)
-    backlog.open(e2e_fixtures["project_id"])
-    backlog.expect_ai_button_visible(True)
-
-    # First run: generate then Cancel -> zero tasks created in official backlog.
-    backlog.open_ai_backlog_dialog()
-    backlog.generate_ai_proposals()
-    backlog.cancel_ai_proposals()
-    backlog.expect_issue_title_visible("Đề xuất AI gốc #1", visible=False)
-    backlog.expect_issue_title_visible("Đề xuất AI bị bỏ chọn #2", visible=False)
-
-    # Second run: uncheck item 2, edit item 1, confirm -> real POST creates only item 1.
-    edited_title = f"Task AI đã duyệt ({e2e_fixtures['tag']})"
-    backlog.open_ai_backlog_dialog()
-    backlog.generate_ai_proposals()
-    backlog.toggle_proposal(2)
-    backlog.edit_proposal_title(1, edited_title)
-    backlog.confirm_selected_proposals(expected_count=1)
-
-    backlog.expect_issue_title_visible(edited_title, visible=True)
-    backlog.expect_issue_title_visible("Đề xuất AI bị bỏ chọn #2", visible=False)
-    backlog.save_screenshot("us02_ai_selective_backlog.png")
-
-    page.reload(wait_until="domcontentloaded")
-    backlog.expect_issue_title_visible(edited_title, visible=True)
-    backlog.expect_issue_title_visible("Đề xuất AI bị bỏ chọn #2", visible=False)
 
 
 @pytest.mark.case_id("TC_US01_015")

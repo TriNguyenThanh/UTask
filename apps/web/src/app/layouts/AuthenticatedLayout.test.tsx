@@ -35,6 +35,9 @@ describe("AuthenticatedLayout sidebar", () => {
     renderAppRoutes("/my-work", leaderTestSession);
     const pin = await screen.findByRole("button", { name: "Bỏ ghim thanh điều hướng" });
     expect(pin).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByRole("link", { name: "UTask — Trang chủ" }).querySelector('img[src="/UTask.png"]'),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Thu gọn/ })).not.toBeInTheDocument();
     expect(courseListShell()).toHaveAttribute("aria-hidden", "false");
   });

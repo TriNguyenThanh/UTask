@@ -54,7 +54,7 @@ Requests run through a bounded workflow with strict schema validation, execution
 
 > **Human-in-the-loop:** AI only produces structured proposals. Applying confirmed changes is always performed by the owning domain service after validating permissions and business rules.
 
-See the [AI Service documentation](docs/ai-service/README.md) for architecture, configuration, and API details.
+See the [AI Service documentation](docs/ai-service/README.md) for architecture, service connections, and request processing.
 
 ---
 
@@ -116,7 +116,13 @@ UTask/
 ├── contracts/
 │   ├── api/                   # OpenAPI specifications
 │   └── events/                # Kafka JSON event schemas
-├── datasets/                  # AI evaluation datasets
+├── mock-data/                 # Core seed data, AI mock fixtures, and JSON examples
+│   ├── domain.json            # Runtime AI context mock data
+│   ├── chat.json              # Runtime AI chat mock data
+│   ├── projects/              # Project examples
+│   ├── tasks/                 # Task examples
+│   ├── github/                # GitHub activity examples
+│   └── evaluations/           # Evaluation input and expected-output examples
 ├── docs/
 │   ├── core-service/          # Core Service architecture, domains, and operations
 │   ├── system/                # Platform architecture, data ownership, ADRs, and infra
@@ -153,7 +159,7 @@ Detailed engineering documentation is maintained in Vietnamese under [`docs/`](d
 | [Web Application](apps/web/README.md)                                         | Frontend setup, scripts, and development commands          |
 | [Integration Service](docs/integration-service/README.md)                     | GitHub App integration, webhooks, and repository linking   |
 | [Notification Service](docs/notification-service/README.md)                   | Event consumers, in-app notifications, and email delivery  |
-| [AI Service](docs/ai-service/README.md)                                       | Agent workflows, context boundaries, and configuration     |
+| [AI Service](docs/ai-service/README.md)                                       | Architecture, integrations, and request lifecycle          |
 | [Local Development & Infra](docs/system/infrastructure/local-development.md)  | Environment pipeline, Docker Compose, Kafka, R2, and CI/CD |
 | [Architecture Decisions](docs/system/adr/README.md)                           | Architecture Decision Records (ADRs)                       |
 

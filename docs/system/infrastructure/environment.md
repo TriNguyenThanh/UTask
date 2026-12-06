@@ -7,8 +7,37 @@ một mẫu [.env.example](../../../.env.example). Mỗi máy có `.env` riêng,
 - `database.env`: thông tin PostgreSQL dùng chung (`POSTGRES_*`).
 - `django.env`: cấu hình dùng chung cho các dịch vụ Django.
 - `postgres.env`: tên database do script khởi tạo sử dụng (`CORE_DB_NAME`, `INTEGRATION_DB_NAME`, `NOTIFICATION_DB_NAME`, `AI_DB_NAME`).
-- `core-service.env`: cấu hình thống nhất cho **Core Modular Monolith** (`apps/core-service`, hợp nhất Identity, Classroom và Work theo [ADR-006](../adr/006-consolidate-core-monolith.md)), gồm `CORE_DB_NAME`, `CORE_DJANGO_SECRET_KEY`, `CORE_REDIS_URL`, cấu hình JWT/OAuth/proxy của Identity, `CLASSROOM_ACCESS_CODE_HMAC_KEY`, lưu trữ R2 hợp nhất (`CORE_STORAGE_ADAPTER`, `CORE_R2_*` có fallback tương thích ngược sang `WORK_R2_*`/`IDENTITY_R2_*`), Kafka đối ngoại (`utask.identity.events`, `utask.work.events`, `utask.work.integration.dlq`) và adapter AI/Integration.
+- `core-service.env`: cấu hình thống nhất cho **Core Modular Monolith** (`apps/core-service`, hợp nhất Identity, Classroom và Work theo [ADR-006](../adr/006-consolidate-core-monolith.md)), gồm `CORE_DB_NAME`, `CORE_DJANGO_SECRET_KEY`, `CORE_REDIS_URL`, cấu hình JWT/OAuth/proxy của Identity, `CLASSROOM_ACCESS_CODE_HMAC_KEY`, lưu trữ R2 hợp nhất (`CORE_STORAGE_ADAPTER`, `CORE_R2_*` có fallback tương thích ngược sang `WORK_R2_*`/`IDENTITY_R2_*`), Kafka đối ngoại (`utask.identity.events`, `utask.work.events`, `utask.work.integration.dlq`) và adapter Integration.
 - `<service>.env`: cấu hình riêng của từng service ngoài (`ai-service.env`, `integration-service.env`, `notification-service.env`).
+
+## Quy tắc chọn `.env` hay cấu hình trong mã nguồn
+
+Chỉ tạo biến môi trường khi giá trị cần được cung cấp hoặc thay đổi theo máy,
+môi trường, nhà cung cấp hay lần triển khai mà không sửa mã nguồn. Không đưa một
+giá trị vào `.env` chỉ vì muốn nó “có thể cấu hình”; mỗi biến env là một đầu vào
+triển khai cần được duy trì qua mẫu, ánh xạ và đúng nơi tiêu thụ.
+
+| Đặt ở đâu | Dùng cho |
+| --- | --- |
+| `.env` | Bí mật như mật khẩu, token, khóa ký/mã hóa và API key. Không ghi giá trị thật vào `.env.example`. |
+| `.env` | Thông tin phụ thuộc hạ tầng, môi trường hoặc hạn mức vận hành cần chỉnh theo triển khai, như URL database/broker, địa chỉ API nhà cung cấp, model, tên database cần tạo, cổng host, chế độ chạy, cờ bật/tắt tính năng và các quota/limit của AI Service (`AI_MAX_*`, `AI_REQUESTS_PER_MINUTE`, `AI_WORKFLOW_TIMEOUT_SECONDS`, `AI_CHAT_*`). |
+| `config.py` / `settings.py` | Hành vi ổn định và giá trị fallback mặc định: thuật toán, chính sách, thời gian chờ HTTP nội bộ, độ mới dữ liệu, thời gian tồn tại (TTL) và thời gian lưu dữ liệu mặc định. |
+| `config.py` / `settings.py` | Địa chỉ nội bộ ổn định theo cách bố trí service và contract, như URL Identity/Work trong Compose. Không đưa URL vào `.env` chỉ vì nó có dạng URL. |
+
+Khi phân vân, hỏi: **giá trị này có khác giữa các môi trường hoặc cần được người
+vận hành đổi độc lập với bản build không?** Nếu có lý do triển khai cụ thể, dùng
+`.env`; nếu không, giữ giá trị mặc định trong config của service. Với URL, phân
+biệt địa chỉ do hạ tầng/nhà cung cấp cấp với hostname nội bộ đã cố định trong
+cách bố trí service. Ví dụ, AI giữ `AI_DATABASE_URL`, model và
+địa chỉ API LLM trong `.env`; URL Identity và URL target Work
+nằm trong `apps/ai-service/src/config.py`.
+
+Khi thêm một biến env, cập nhật `.env.example` bằng giá trị an toàn hoặc để trống,
+`infra/env/<service>.env` và mapping Compose tới đúng nơi sử dụng, như Compose
+hoặc process của service. Nếu ứng dụng đọc biến, cấu hình ứng dụng phải đọc và
+kiểm tra giá trị đó. Chỉ thêm phần cần thiết cho luồng chạy thực tế; không tạo biến env
+song song với mặc định config nếu không có nhu cầu triển khai rõ ràng. Biến cấu
+hình nằm trong mã nguồn không cần thêm vào `.env.example` hay mapping.
 
 Phần miền Work trong `core-service` kết nối Integration có URL, key hai chiều, cờ
 nhận lệnh và consumer riêng trong `infra/env/core-service.env`, cùng nguồn `.env`
@@ -16,6 +45,35 @@ như các biến khác. Mặc định adapter unavailable và cờ tắt; cách 
 profile và recreate process Core nằm tại
 [hướng dẫn Work GitHub](../../core-service/work/github-integration.md#cấu-hình-và-khởi-động).
 Không cần thêm giá trị cố định vào Compose hoặc sửa nghiệp vụ service khác.
+
+### Đồng bộ mẫu và file cục bộ
+
+`.env.example` và `.env` dùng cùng danh sách biến, thứ tự và chú thích theo
+bảy nhóm dịch vụ. File mẫu giữ mặc định an toàn/placeholder; file `.env` giữ
+giá trị của máy đang chạy. Khi đồng bộ, giữ nguyên giá trị đã điền, bổ sung biến
+còn thiếu từ mẫu và kiểm tra biến chỉ có ở một phía. Không sao chép secret từ
+`.env` sang file mẫu và không thay mật khẩu PostgreSQL của volume hiện có chỉ
+để khớp mẫu. Biến có đủ trong file chưa chứng minh dịch vụ đã kết nối thật.
+
+### Điều kiện cho luồng dữ liệu thật và chat
+
+Kiểm tra theo luồng sử dụng thay vì buộc điền mọi ô trống trong mẫu:
+
+| Phạm vi | Điều kiện cấu hình và phần triển khai cần có |
+| --- | --- |
+| Dữ liệu nghiệp vụ | Core kết nối đúng PostgreSQL qua mapping `database.env`/`core-service.env`, đã migration và có User/Project/ProjectMember/Task cùng quyền phù hợp. PostgreSQL có dữ liệu không tự làm agent đọc được dữ liệu đó. |
+| Phiên đăng nhập và Web | File khóa RSA tồn tại, issuer/audience khớp, Core và gateway đang chạy; Web dùng các service thật qua cấu hình build của Web. Root `.env` không tự thay `VITE_REAL_SERVICES` của Web. |
+| Chat với dữ liệu Work thật | Chat routes luôn được khởi tạo; `MOCK_TEST=false` chọn adapter REST, còn mock chỉ dành cho development/test và dùng fixture không gọi HTTP. Mọi request AI→Work qua REST đều cần Bearer actor cùng `AI_WORK_SERVICE_KEY` hợp lệ, không có chế độ tắt key. Work kiểm quyền trên target Project và từng lần đọc. Runtime AI↔Work **Chưa xác minh**; Work apply kế hoạch chat **Chưa triển khai** theo [kế hoạch chatbot](../../ai-service/plans/chatbot-agent.md). Lỗi REST không fallback sang fixture; AI không trỏ `AI_DATABASE_URL` vào `core_db`. |
+| Xác thực AI | `AI_IDENTITY_SERVICE_KEY` khớp `IDENTITY_SERVICE_KEYS.ai`; `AI_WORK_SERVICE_KEY` là khóa chung được ánh xạ vào AI và Core cho cả AI→Work lẫn Work→AI. Các giá trị `change-me` chỉ là mẫu, cần thay bằng cùng một secret ở hai phía khi triển khai. Bearer actor và quyền Work vẫn được kiểm tra riêng. |
+| GitHub và chat | Chat REST chưa có tool GitHub. `AI_GITHUB_CONTEXT_ENABLED` chỉ gắn tool dữ liệu mẫu trong development/test khi `MOCK_TEST=true`. |
+| Xác minh kế hoạch chat | AI có API nội bộ xác minh plan/version/digest, yêu cầu `AI_WORK_SERVICE_KEY` và Bearer actor. Work apply kế hoạch chat **Chưa triển khai**; endpoint apply proposal cũ đã gỡ. |
+| GitHub, nếu dùng | Tích hợp Work–GitHub tiếp tục độc lập theo [hướng dẫn Work–GitHub](../../core-service/work/github-integration.md). Chat REST hiện không đọc GitHub. |
+| Thông báo/email, nếu dùng | Bật riêng nhận Identity, nhận Work và gửi email; ghép token/key theo [runbook Notification](../../notification-service/operations.md), map key mã hóa mail theo `IDENTITY_MAIL_KEY_ID` và cung cấp SMTP. Những giá trị này không phải điều kiện để đọc Task từ PostgreSQL trong chat. |
+
+Kiểm riêng phần cấu hình thiếu, phần source chưa triển khai, container đang
+dừng và kết nối chưa nghiệm thu. Compose render thành công chỉ xác nhận nội
+suy cấu hình. Sau khi đổi env của process đang chạy, tạo lại đúng container để
+nạp giá trị; không xóa volume để áp dụng cấu hình.
 
 ## Web gọi API và CORS
 
@@ -127,40 +185,12 @@ Các biến kết nối đi qua `.env` → `infra/env/core-service.env` → Comp
 `env_file` → settings → client gửi/nhận và gửi thông điệp lỗi. Profile chỉ chọn
 container cần chạy, không thay đổi nội dung sự kiện.
 
-AI Service dùng `.env` root làm nguồn giá trị runtime, gồm cả secret; tạo file
-này theo [mẫu root](../../../.env.example), không đưa giá trị thật vào Git.
-`infra/env/ai-service.env` là mapping chung cho các process AI trong Compose:
-nó ánh xạ biến thường lẫn placeholder secret `${TEN_BIEN:-}` vào container,
-không phải nơi lưu giá trị runtime riêng. Mọi process AI dùng mapping này.
-Mapping mặc định `AI_ENVIRONMENT=staging`, `MOCK_TEST=false` và yêu cầu
-`AI_DATABASE_URL` cùng `AI_BROKER_URL` từ `.env` root hoặc process environment;
-nó không tự tạo URL theo topology. `.env.example` chủ động khai báo
-`AI_ENVIRONMENT=development`, `MOCK_TEST=true` và URL database/broker của stack
-root local. Staging phải đặt rõ `AI_ENVIRONMENT=staging`, `MOCK_TEST=false` cùng
-URL staging. PostgreSQL standalone nhận riêng
-[`database.env`](../../../infra/env/database.env).
-Compose nội suy mapping từ `.env` root; vì vậy giá trị đã khai báo trong `.env`
-thay mặc định mapping. Python chạy trên host cũng cần URL DB/broker dùng địa chỉ
-truy cập được từ host, không dùng DNS nội bộ Docker.
-
-`AI_WORKER_CONCURRENCY` chỉ nội suy tham số `--concurrency` của worker Compose
-(mặc định 2), còn `AI_HTTP_PORT` chỉ nội suy cổng host standalone; cả hai không
-được truyền vào environment runtime. Giá trị runtime thực tế trên máy staging
-chưa được xác minh. Dữ liệu mẫu được đọc ngay tại adapter; không cần
-server/mock microservice hay launcher riêng. Compose root dùng chung container
-`postgres` cho mọi service, AI nhận database riêng qua `AI_DB_NAME` (mặc định
-`ai_context_db`), cùng `POSTGRES_USER`/`POSTGRES_PASSWORD` như các service còn
-lại. `AI_DB_NAME` dùng để bootstrap database AI trong PostgreSQL root và phải
-khớp database trong `AI_DATABASE_URL`; khi đổi tên phải cập nhật cả hai. URL
-trong `.env.example` trỏ tới `postgres:5432` và Redis DB1 cho stack root.
-Standalone cần cấu hình `AI_DATABASE_URL` trỏ `database:5432/<POSTGRES_DB>`
-và `AI_BROKER_URL=redis://broker:6379/0`; password phải percent-encode trong
-URL, còn `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` cấp cho PostgreSQL
-standalone qua `infra/env/database.env`. Khi dùng volume cũ, giữ nguyên các giá
-trị PostgreSQL đã khởi tạo. CI/CD tiếp tục dùng
-`infra/env/*.env`, không upload `.env` root. Xem
-[cấu hình AI](../../ai-service/README.md#cấu-hình) và
-[mock data](../../ai-service/mock-data.md).
+AI Service đọc secret và đầu vào triển khai từ `.env` root qua
+`infra/env/ai-service.env` → Compose `env_file` → `Settings`.
+Chi tiết nằm ở [cấu hình AI trong Compose root](#cấu-hình-ai-trong-compose-root)
+và [kết nối AI](../../ai-service/service-integration.md). Không còn broker,
+worker, dispatcher hoặc cờ bật pipeline request cũ. Chat luôn được khởi tạo;
+REST luôn cần Bearer actor và service key. Work apply kế hoạch chat chưa triển khai.
 
 Không ghi bí mật thật vào các tệp được theo dõi trong Git. Tạo `.env` cục bộ
 theo mẫu repository rồi kiểm tra cấu hình Compose:
@@ -215,7 +245,7 @@ yêu cầu database và user/credential riêng cho từng service. Script khởi
 hiện chỉ tạo database, chưa tạo role hoặc giới hạn quyền theo service; đây là
 khoảng trống triển khai, không phải lựa chọn bảo mật production.
 
-AI đã có Celery broker qua Redis; Kafka client và R2 tùy service vẫn là
+AI chat chạy trong process API; Kafka client và R2 tùy service vẫn là
 công nghệ mục tiêu theo baseline; biến môi trường của từng adapter chỉ được liệt kê như đã có sau khi kiểm tra mã
 triển khai. Không xem URL service trong file env là bằng chứng client đã gọi
 service đó. Xem [job nền](background-jobs.md), [Kafka](kafka.md) và
@@ -241,8 +271,7 @@ trong `.env` VPS. `.env.example` khai báo `development`/`true` cho local;
 không giữ hai giá trị đó khi sao chép mẫu sang staging. Nếu hai biến trống
 hoặc chưa khai báo, Compose staging dùng mặc định `staging`/`false`, còn
 Compose local dùng `development`/`true`. Giá trị đã điền trong `.env` hoặc
-export ở shell được ưu tiên hơn mặc định; cả API, worker và dispatcher nhận
-cùng cấu hình. Đã kiểm tra nội suy Compose, chưa xác minh deploy thật.
+export ở shell được ưu tiên hơn mặc định; API nhận cấu hình qua mapping chung. Đã kiểm tra nội suy Compose, chưa xác minh deploy thật.
 
 Workflow đọc `.env` này nhưng không upload hoặc ghi đè nó. Secrets GitHub như khóa SSH
 và token GHCR phục vụ triển khai; chúng không tự trở thành biến của ứng dụng.
@@ -277,8 +306,7 @@ Bốn biến lưu trữ Cloudflare R2 hợp nhất là `CORE_R2_ENDPOINT`, `CORE
 động fallback sang `WORK_R2_*` và `IDENTITY_R2_*` nếu tệp `.env` cũ còn dùng tên
 trước [ADR-006](../adr/006-consolidate-core-monolith.md). `CORE_STORAGE_ADAPTER`
 mặc định là `infrastructure.storage.R2Storage` (fallback `WORK_STORAGE_ADAPTER`).
-`WORK_AI_ADAPTER` và `WORK_INTEGRATION_ADAPTER` mặc định vẫn là
-`infrastructure.ai.UnavailableProposals` và
+`WORK_INTEGRATION_ADAPTER` mặc định là
 `infrastructure.integration.UnavailableIntegration`: thêm mapping không tự nối
 service thật. Kiểm propagation với env test riêng không thay nghiệm thu R2/provider.
 
@@ -328,8 +356,8 @@ với `KEY_PREFIX="core"`), cần `CLASSROOM_ACCESS_CODE_HMAC_KEY` cho mã lớp
 và chỉ giữ 2 topic Kafka outbound đối ngoại (`IDENTITY_KAFKA_TOPIC=utask.identity.events`,
 `WORK_KAFKA_TOPIC=utask.work.events`) cùng 1 consumer inbound
 (`WORK_INTEGRATION_KAFKA_GROUP`, `WORK_INTEGRATION_DLQ_TOPIC=utask.work.integration.dlq`).
-`IDENTITY_SERVICE_KEYS` và `WORK_SERVICE_KEYS` tiếp tục lưu các khóa cho service
-ngoài (`ai`, `integration`, `notification`).
+`IDENTITY_SERVICE_KEYS` tiếp tục lưu khóa cho service ngoài (`ai`,
+`notification`); `WORK_SERVICE_KEYS` chỉ lưu khóa caller `integration`.
 
 Image prefix/tag và khóa RSA Identity là các đầu vào của staging Compose.
 Workflow cấp image app/worker theo digest qua `staging-images.json`;
@@ -357,103 +385,47 @@ chuyển dữ liệu. Không xóa volume để áp dụng biến môi trường.
 
 ## Cấu hình AI trong Compose root
 
-`.env` root giữ giá trị local/staging của AI, gồm cả secret; mapping chung ở
-`infra/env/ai-service.env` ánh xạ biến runtime chung và placeholder secret vào
-mọi process AI trong Compose. Mọi stack AI chỉ dùng mapping chung này;
-PostgreSQL standalone dùng thêm `database.env`. Mapping mặc định
-`AI_ENVIRONMENT=staging`, `MOCK_TEST=false` và yêu cầu
-`AI_DATABASE_URL` cùng `AI_BROKER_URL` từ `.env` root hoặc process environment.
-`.env.example` đặt rõ `AI_ENVIRONMENT=development`, `MOCK_TEST=true` và URL
-database/broker root local. Khi triển khai staging, phải cấu hình
-`AI_ENVIRONMENT=staging`, `MOCK_TEST=false` cùng URL database/broker staging.
-Giá trị có sẵn trong `.env` được Compose ưu tiên khi nội suy mapping. Runtime
-staging chưa được xác minh. `AI_WORKER_CONCURRENCY` chỉ nội suy tham số worker
-(mặc định 2), còn `AI_HTTP_PORT` chỉ nội suy cổng host standalone; hai giá trị
-không vào environment runtime.
+**Đã triển khai trong cấu hình/source; runtime staging chưa xác minh.** AI chỉ
+có API chat, dùng PostgreSQL riêng để lưu kế hoạch cấu trúc. Không còn broker,
+Celery worker, dispatcher hoặc completion listener của pipeline request cũ.
 
-Root Compose chỉ có một container PostgreSQL 16 (`postgres`), với các database
-riêng cho từng service. AI dùng `AI_DB_NAME=ai_context_db`; tên này được truyền
-qua `infra/env/postgres.env` cho script khởi tạo database. Không còn container
-`ai-postgres` trong Compose local/staging. PostgreSQL standalone dùng chung
-`POSTGRES_USER`, `POSTGRES_PASSWORD` và `POSTGRES_DB` từ `.env` root qua
-`infra/env/database.env`; khi volume đã có dữ liệu, các giá trị này phải giữ
-khớp với cấu hình đã dùng để khởi tạo.
+Luồng cấu hình là `.env` root → `infra/env/ai-service.env` → `env_file` trong
+`infra/compose/ai.yml` hoặc `infra/compose/staging/ai.yml` →
+[`Settings`](../../../apps/ai-service/src/config.py). Standalone dùng cùng
+mapping và thêm `infra/env/database.env` cho PostgreSQL. Không đưa toàn bộ
+`.env` vào container. `AI_HTTP_PORT` chỉ nội suy cổng host của standalone.
 
-`AI_DATABASE_URL` và `AI_BROKER_URL` là bắt buộc; mapping không tự dựng URL
-theo topology. `.env.example` khai báo URL root local với PostgreSQL chung tại
-`postgres:5432/${AI_DB_NAME}` và Redis DB1. Tên database phải trùng
-`AI_DB_NAME` dùng để bootstrap; khi đổi tên phải cập nhật URL. Password có ký tự
-đặc biệt phải percent-encode trong URL. Standalone cần URL PostgreSQL tới
-`database:5432/<POSTGRES_DB>` với user/password khớp `POSTGRES_USER` và
-`POSTGRES_PASSWORD`, cùng URL Redis `redis://broker:6379/0`.
-Python chạy trên host cần URL dùng
-địa chỉ host truy cập được, không dùng hostname nội bộ Docker.
-AI xác minh JWT như Work:
-RS256, issuer mặc định `https://identity.utask.internal`, audience mặc định
-`utask-platform`. Host Settings đọc `.env` root; container nhận các giá trị
-qua mapping Compose. Nếu không có `AI_JWT_ISSUER`/`AI_JWT_AUDIENCE`, Settings
-có thể dùng alias `IDENTITY_JWT_ISSUER`/`IDENTITY_JWT_AUDIENCE`; biến process
-được ưu tiên hơn file. AI luôn lấy JWKS từ `AI_IDENTITY_BASE_URL` cộng
-`/.well-known/jwks.json`; không nhận PEM hoặc URL JWKS riêng.
+| Đầu vào trong `.env` | Cách sử dụng |
+| --- | --- |
+| `AI_ENVIRONMENT`, `MOCK_TEST` | Mapping mặc định `staging`/`false`. Mẫu local đặt rõ `development`/`true`; mock chỉ dùng development/test. |
+| `AI_DB_NAME`, `AI_DATABASE_URL` | Root bootstrap database `ai_context_db` trên `postgres:5432`; URL phải trỏ đúng database đó. Standalone dùng `database:5432/<POSTGRES_DB>`. Chạy Python trên host dùng địa chỉ host truy cập được. Password đặc biệt phải percent-encode trong URL. |
+| `AI_JWT_ISSUER`, `AI_JWT_AUDIENCE` | Mặc định `https://identity.utask.internal` / `utask-platform`, có alias Identity. AI xác minh RS256 và lấy JWKS từ URL Identity nội bộ, không nhận PEM/JWKS URL riêng. |
+| `AI_IDENTITY_SERVICE_KEY` | Khớp `IDENTITY_SERVICE_KEYS.ai`, dùng kiểm tra phiên tại Identity. |
+| `AI_WORK_SERVICE_KEY` | Cùng secret ở AI và Core qua hai mapping, 32–4096 ký tự ASCII có thể in, không có khoảng trắng ở đầu/cuối. Mọi REST AI→Work và verify plan Work→AI đều cần key cùng Bearer actor; không có cờ tắt xác thực. |
+| `AI_MODEL`, `AI_LLM_API_BASE`, `AI_LLM_API_KEY` | Model, endpoint và credential nhà cung cấp LLM. Không dùng proxy development làm cấu hình staging mặc định. |
+| `AI_LOG_LEVEL`, `AI_GITHUB_CONTEXT_ENABLED` | Mức log và tool GitHub minh họa; chat REST chưa đọc GitHub, cờ GitHub chỉ gắn tool mock. |
+| `AI_WORKFLOW_TIMEOUT_SECONDS`, `AI_CHAT_INPUT_TTL_SECONDS`, `AI_REQUESTS_PER_MINUTE`, `AI_MAX_ACTIVE_REQUESTS_PER_USER`, `AI_MAX_MODEL_CALLS`, `AI_MAX_CONTEXT_TOOL_CALLS`, `AI_MAX_OUTPUT_TOKENS`, `AI_MAX_REVISIONS`, `AI_MAX_CONTEXT_BYTES`, `AI_CHAT_MAX_HISTORY_MESSAGES`, `AI_CHAT_MAX_HISTORY_CHARACTERS`, `AI_CHAT_VALIDATION_MAX_CONTEXT_CALLS` | Ngân sách thực thi mỗi lượt chat (timeout/TTL đến `3600` giây), giới hạn tần suất/số lượt đồng thời theo user, dung lượng context tích lũy tối đa (đến `10_485_760` byte) và giới hạn lịch sử (đến `200` tin / `500_000` ký tự) cùng xác minh kế hoạch (đến `500` lần gọi). Mapping `infra/env/ai-service.env` đặt sẵn giá trị mặc định cho hội thoại dài; `src/config.py` giữ giá trị fallback khi chạy trực tiếp ngoài Compose. |
 
-Cấu hình xác thực trong `.env` trên server staging:
+URL Identity và `WORK_TARGET_URL` nằm trong `src/config.py`; hostname
+`identity-service`/`work-service` là network alias của Core theo
+[ADR-006](../adr/006-consolidate-core-monolith.md). Đổi các URL nội bộ cần sửa
+config và build image. Thời gian chờ HTTP (`http_timeout_seconds`), độ mới
+context (`context_max_age_seconds`) và các TTL phiên/lượt/plan tiếp tục nằm
+trong `src/config.py`. Sau khi sửa các biến quota AI trong `.env`, cần tạo lại
+container `ai-service` để nạp giá trị mới.
 
-```dotenv
-AI_ENVIRONMENT=staging
-MOCK_TEST=false
-AI_DATABASE_URL=<URL PostgreSQL của môi trường staging>
-AI_BROKER_URL=<URL Redis của môi trường staging>
-AI_JWT_ISSUER=https://identity.utask.internal
-AI_JWT_AUDIENCE=utask-platform
-AI_IDENTITY_BASE_URL=http://identity-service:8000
-AI_IDENTITY_SERVICE_KEY=<secret khớp IDENTITY_SERVICE_KEYS.ai>
-AI_WORK_SERVICE_AUTH_ENABLED=true
-AI_WORK_SERVICE_KEY=<secret khớp WORK_SERVICE_KEYS.ai>
-```
+`MOCK_TEST=false` chọn REST Work; lỗi quyền hoặc HTTP không fallback sang
+fixture. Work kiểm quyền theo dữ liệu hiện hành mỗi lần authorize/context.
+Gateway chặn `/api/ai/v1/internal`; verify plan chỉ đi mạng nội bộ và không
+đồng nghĩa áp dụng dữ liệu. Web chatbox và Work apply plan **Chưa triển khai**.
 
-Hai map URL Work mặc định nằm trong `apps/ai-service/src/config.py`, dùng
-`work-service:8000` (và `AI_IDENTITY_BASE_URL` mặc định `http://identity-service:8000`);
-cả hai tên host đều trỏ về `core-service:8000` nhờ Docker network aliases theo
-[ADR-006](../adr/006-consolidate-core-monolith.md). Chỉ đặt `AI_AUTHORIZATION_URLS`/`AI_CONTEXT_URLS` khi cần
-override toàn bộ map; giá trị rỗng dùng mặc định, JSON `{}` ghi đè thành map
-rỗng và sẽ bị từ chối ở staging/production. Xóa hai biến khỏi `.env` cũ nếu
-muốn dùng mặc định mới. Mapping chung trong `infra/env/ai-service.env` chuyển
-hai override này cho root local, staging và standalone.
-
-Identity giữ khóa RSA và công bố JWKS. Qua gateway, đường dẫn công khai là
-`/api/auth/.well-known/jwks.json`; AI dùng URL nội bộ phía trên. AI kiểm tra
-phiên tại Identity bằng service key riêng; không tự tạo secret hoặc ghi đè
-`.env` server.
-
-Work provider hiện có source/config/test và bắt buộc cả Bearer actor lẫn service
-key caller `ai`. Vì vậy tích hợp thật phải bật
-`AI_WORK_SERVICE_AUTH_ENABLED=true`; key phải khớp `WORK_SERVICE_KEYS.ai`.
-Work vẫn tự kiểm tra quyền domain mỗi lần authorize/context; cờ này không tắt
-JWT, kiểm tra session Identity hoặc kiểm tra quyền.
-
-Settings của AI từ chối khởi động staging/production khi thiếu issuer,
-audience, key AI→Identity hoặc URL authorize/context bắt buộc. API, worker và
-dispatcher dùng chung environment (trên staging 1 VPS, `ai-worker` nhúng Beat
-qua cờ `-B`; production đa replica cần tách Beat singleton riêng). Compose vẫn render được khi
-không bật AI mà thiếu secret; khi bật AI phải điền đủ trước khi chạy
-migration/khởi động. Kiểm thử mock và render Compose không thay thế kiểm
-tra phiên Identity hoặc quyền domain thật. Bảng URL/key và thứ tự rollout nằm
-trong [hướng dẫn cấu hình, triển khai AI](../../ai-service/deployment-and-service-integration.md).
-
-LLM cần model/base URL/key và REST adapter cần URL quyền/context thật. Xem [cấu hình AI](../../ai-service/README.md#cấu-hình).
-Đừng dùng endpoint proxy development trong staging nếu chưa chủ động cấu hình.
-Các biến `EVAL_AI_*` và `EVAL_EXPECTED_MODEL` trong mẫu root chỉ dành cho
-evaluation live thủ công tùy chọn; deploy staging không đọc hoặc yêu cầu chúng.
-Xem [hướng dẫn evaluation AI](../../ai-service/production-readiness.md#evaluation-và-gate-phát-hành).
-
-Không truyền toàn bộ `.env` chung vào container. Đổi password `.env` không tự
-thay password role đã lưu trong volume PostgreSQL. Redis DB1 là broker AI;
-Redis DB0 dành cấu hình Identity. Compose hiện tại không khai báo hoặc mount
-volume `ai_database`; database AI nằm trong `postgres_data` chung với database
-riêng `ai_context_db`. Volume `ai_database` có thể còn sót từ Compose cũ và
-việc bỏ khai báo không tự xóa volume đó. Nếu AI từng có dữ liệu trong volume
-cũ hoặc stack standalone, giữ để kiểm tra/backup; không chạy `down -v`. Muốn
-dùng dữ liệu cũ thì cần xuất và khôi phục có chủ đích vào database đích.
+Root dùng PostgreSQL 16 chung container và volume `postgres_data`, AI có
+DB riêng; standalone có PostgreSQL riêng. Lịch sử Alembic và dữ liệu request
+cũ được giữ, không DROP hoặc tự di chuyển dữ liệu. Giữ credential khớp volume
+đã khởi tạo; đổi `.env` không đổi mật khẩu role. Không chạy `down -v` để áp
+cấu hình. Sau khi đổi env, tạo lại container đúng service; restart không nạp
+lại Compose environment. Xem [CI/CD](ci-cd.md) và
+[kết nối AI](../../ai-service/service-integration.md).
 
 ## Notification Service
 

@@ -701,20 +701,17 @@ cần kiểm tra lại trước khi lập kế hoạch chi tiết.
   - `Idempotency-Key` bắt buộc ở các lệnh tạo.
 - **Chặn (snapshot 17/10, trước ADR-006)**:
   - Trước ADR-006, Classroom adapter mặc định `UnavailableClassroom` (dev dùng `LocalClassroom` + `apps/work-service/dev_data/classroom.json`, đã gỡ bỏ sau khi Classroom và Work hợp nhất vào `apps/core-service`).
-  - GitHub và AI adapter mặc định trả 503 (`infra/env/core-service.env`, trước ADR-006 là `infra/env/work-service.env`).
+  - GitHub adapter mặc định trả 503; adapter AI proposal cũ đã gỡ (`infra/env/core-service.env`, trước ADR-006 là `infra/env/work-service.env`).
 - **Test**: 29 unit, 218 integration, 27 contract, 2 external (snapshot 17/10).
 - **Tài liệu hiện hành**: xem [apps/core-service/README.md](../../apps/core-service/README.md) (thay cho `apps/work-service/README.md` trước ADR-006).
 
 ### A.2 AI
 
-- Route `POST /api/ai/v1/requests` (bắt buộc `Idempotency-Key`; 202 kèm `Location`) và
-  `GET /api/ai/v1/requests/{id}` ([routes.py](../../apps/ai-service/src/api/routes.py)).
-- Gateway cắt `/api/ai/` nên gọi từ trình duyệt bị 404.
-- Issuer/audience `utask-local-mock`/`utask-ai` khác Identity
-  ([ai-service.env](../../infra/env/ai-service.env)).
-- Lỗi dạng `{"error": {...}}` riêng; context URL để trống.
-- Hợp đồng [ai-service-v1.yaml](../../contracts/api/ai-service-v1.yaml)
-  (`partially-implemented`); tài liệu [docs/ai-service/api.md](../ai-service/api.md).
+Cập nhật 05/12/2026: AI có API chat theo
+[contract chat](../../contracts/api/ai-chat-v1.yaml) và context REST Work.
+Request-analysis/verify-proposal, Core apply và Web caller cũ đã gỡ.
+Web chatbox và Work apply chat plan **Chưa triển khai**; runtime service/LLM
+thật **Chưa xác minh**. Xem [kế hoạch Web chat](ai-chatbot-plan.md).
 
 ### A.3 Classroom, Integration, Notification
 

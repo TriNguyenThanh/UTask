@@ -6,6 +6,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from apps.activities.urls import classroom_urlpatterns as classroom_activity_urlpatterns
 from common.views import healthz
+from config.api_documentation import WORK_API_SERVERS
 
 urlpatterns = [
     # Container & Nginx gateway health probes
@@ -68,7 +69,11 @@ urlpatterns = [
         "api/work/openapi/",
         SpectacularAPIView.as_view(
             urlconf="config.urls_domains.work",
-            custom_settings={"TITLE": "UTask Work API", "VERSION": "1.5"},
+            custom_settings={
+                "TITLE": "UTask Work API",
+                "VERSION": "1.5",
+                "SERVERS": WORK_API_SERVERS,
+            },
             authentication_classes=[],
             permission_classes=[],
         ),

@@ -7,7 +7,7 @@
 | `core_db` | Core Service (`apps/core-service`: Identity, Classroom, Work) | User, profile, global role, phiên/token metadata; môn học, lớp, Group/GroupMember, liên kết nhóm–project; Project/ProjectMember, backlog, Sprint, Task, Comment, Workflow, Activity và tiến độ |
 | `integration_db` | Integration (`apps/integration-service`) | GitHub user/link/consent/credential, GitHub App, repository, webhook và dữ liệu GitHub đã chuẩn hóa |
 | `notification_db` | Notification (`apps/notification-service`) | Notification, người nhận, trạng thái gửi, template/tùy chọn khi được chọn |
-| `ai_context_db` | AI (`apps/ai-service`) | Yêu cầu, idempotency, trạng thái job, kết quả phân tích/đề xuất và context khi cần |
+| `ai_context_db` | AI (`apps/ai-service`) | Kế hoạch chat có cấu trúc; dữ liệu request cũ giữ lại theo lịch sử migration |
 
 Tên database không chứng minh mọi migration trên staging đã được áp dụng.
 `identity_db`, `classroom_db`, `work_db` là tên database riêng trước khi hợp nhất
@@ -39,18 +39,10 @@ snapshot/projection ở AI, dữ liệu đó phục vụ phân tích và audit, 
 thế dữ liệu nguồn hay bằng chứng phân quyền. Chỉ số tiến độ được Work tính
 bằng quy tắc; AI có thể giải thích nhưng không quyết định giá trị nguồn.
 
-Schema job, result, context và retention chi tiết nằm tại
-[ERD AI](../ai-service/erd.md); chưa có migration hoặc database client.
-Không coi toàn bộ các bảng projection cũ là bắt buộc nếu internal API đã đáp
-ứng use case.
-
-Trong [pipeline AI đã chốt](../ai-service/architecture.md), API và Celery
-worker thuộc cùng AI Service nên dùng chung PostgreSQL của AI qua repository.
-Persistence AI giữ request, idempotency, ý định giao job, trạng thái và kết
-quả; Redis là broker, không thay thế bản ghi bền vững. Worker lưu kết quả,
-API kiểm tra ownership và đọc lại cho client. Outbox event kết quả chỉ thêm
-khi có contract; projection context vẫn tùy use case. Schema giao job,
-phục hồi worker và dead-letter cần thiết kế trước migration.
+AI sở hữu kế hoạch chat có cấu trúc trong PostgreSQL riêng; trạng thái và kết
+quả lượt chỉ ở RAM, không lưu transcript. Pipeline request cũ đã gỡ khỏi
+runtime; các bảng và dữ liệu cũ cùng lịch sử Alembic vẫn được giữ. AI không
+đọc database Work hoặc Integration. Xem [vòng đời chat](../ai-service/request-lifecycle.md).
 
 ## Hiện trạng hạ tầng
 

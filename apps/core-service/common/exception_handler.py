@@ -233,6 +233,35 @@ def core_exception_handler(exc: Exception, context: dict[str, Any]) -> Response:
         )
 
     request = context.get("request")
+    error = {"code": code, "details": details if isinstance(details, list) else []}
+    if isinstance(exc, CoreAPIError):
+        metadata = {
+            key: value
+            for key in ("reason", "retryable", "request_id")
+            if (value := getattr(exc, key)) is not None
+        }
+        if metadata:
+            request_headers = getattr(request, "headers", {})
+            request_id = next(
+                (
+                    value.strip()[:128]
+                    for value in (
+                        getattr(request, "trace_id", None),
+                        request_headers.get("X-Trace-Id"),
+                        request_headers.get("X-Request-ID"),
+                        metadata.get("request_id"),
+                    )
+                    if isinstance(value, str)
+                    and value.strip()
+                    and all(32 < ord(char) < 127 for char in value)
+                ),
+                None,
+            )
+            if request_id is not None:
+                metadata["request_id"] = request_id
+            error.update(metadata)
+        if exc.retryable is True and type(exc.retry_after) is int and exc.retry_after > 0:
+            headers["Retry-After"] = str(exc.retry_after)
     diagnostic = ""
     if status_code >= 500:
         cause: BaseException | None = exc
@@ -261,7 +290,7 @@ def core_exception_handler(exc: Exception, context: dict[str, Any]) -> Response:
             None,
             message,
             success=False,
-            error={"code": code, "details": details if isinstance(details, list) else []},
+            error=error,
         ),
         status=status_code,
         headers=headers,

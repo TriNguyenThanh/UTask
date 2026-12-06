@@ -246,7 +246,7 @@ jobs:
           target="${STAGING_USER}@${STAGING_HOST}"
           printf '%s\n' "$STAGING_WORKDIR" | ssh "$target" '
             IFS= read -r workdir
-            mkdir -p -- "$workdir/infra/compose/staging" "$workdir/infra/postgres" "$workdir/infra/nginx" "$workdir/infra/env" "$workdir/datasets" "$workdir/scripts"
+            mkdir -p -- "$workdir/infra/compose/staging" "$workdir/infra/postgres" "$workdir/infra/nginx" "$workdir/infra/env" "$workdir/mock-data" "$workdir/scripts"
           '
           scp docker-compose.staging.yml "$target:${STAGING_WORKDIR}/docker-compose.staging.yml"
           scp infra/compose/staging/*.yml "$target:${STAGING_WORKDIR}/infra/compose/staging/"
@@ -257,8 +257,8 @@ jobs:
           scp infra/postgres/init-databases.sh "$target:${STAGING_WORKDIR}/infra/postgres/init-databases.sh"
           scp infra/nginx/nginx.conf "$target:${STAGING_WORKDIR}/infra/nginx/nginx.deployment.conf"
           scp scripts/deploy_staging.sh "$target:${STAGING_WORKDIR}/scripts/deploy_staging.sh"
-          if [[ -d datasets ]]; then
-            scp -r datasets/. "$target:${STAGING_WORKDIR}/datasets/"
+          if [[ -d mock-data ]]; then
+            scp -r mock-data/. "$target:${STAGING_WORKDIR}/mock-data/"
           fi
 
       - name: Deploy tested release

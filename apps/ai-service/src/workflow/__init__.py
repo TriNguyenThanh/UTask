@@ -1,3 +1,1 @@
-from .bounded import ProposalWorkflow
-
-__all__ = ["ProposalWorkflow"]
+"""Workflow hội thoại và kiểm tra đề xuất."""

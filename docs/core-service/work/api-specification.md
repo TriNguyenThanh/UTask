@@ -109,7 +109,7 @@ Không giữ DB transaction nghiệp vụ khi chờ Kafka, R2 hoặc REST servic
 
 ### 1.5. Xử lý lặp an toàn bằng durable receipt
 
-Operation lookup/replay sau auth/scope hiện hành nhưng **trước** kiểm expected_version cho mutation mới. Body hash là semantic command + target + revision + edited payload, không chứa Idempotency-Key/actor (actor đã là HTTP scope). Một row authoritative có operation_id NOT NULL UNIQUE. AI action single-item có ai_proposal_id/ai_item_id đủ cặp và UNIQUE cặp trên mọi actor/key; cùng payload trả operation cũ có quyền, payload khác conflict, không tạo row thứ hai cho retry. Bulk Task items vẫn có unique Task provenance, không nhét mảng item IDs vào cột single-item receipt.
+Operation lookup/replay sau auth/scope hiện hành nhưng **trước** kiểm expected_version cho mutation mới. Body hash là semantic command + target + revision + edited payload, không chứa Idempotency-Key/actor (actor đã là HTTP scope). Một row authoritative có operation_id NOT NULL UNIQUE. Các cột và unique constraint nguồn gốc AI được giữ theo lịch sử migration; endpoint apply/tra operation AI cũ đã gỡ. Work apply kế hoạch chat chưa triển khai, không suy cơ chế ghi hiện hành từ các cột lưu dữ liệu cũ.
 `Idempotency-Key` bắt buộc với tạo Project/Task/Subtask, AI bulk apply, thay scope Sprint, start/close Sprint và confirm GitHub link/upload. Không có key trả `400 IDEMPOTENCY_KEY_REQUIRED`.
 
 Scope unique là `(user_id, http_method, endpoint_path, idempotency_key)`, route chuẩn hóa gồm resource ID. Hash từ body chuẩn hóa; cùng scope/key nhưng body khác trả `422 IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_PAYLOAD`.
@@ -1848,138 +1848,36 @@ Rule signal Work là dữ kiện cho nhóm AI phân tích Risk/Workload; report 
 
 ---
 
-## 7. NHÓM 5: GIAO TIẾP TRỢ LÝ AI (HUMAN-IN-THE-LOOP - EPIC 5)
+## 7. NHÓM 5: GIAO TIẾP TRỢ LÝ AI
 
-### 7.1. User gọi AI API; Work chỉ cấp context và áp dụng
-User yêu cầu phân tích/đề xuất và xem kết quả qua **AI API**, không Work facade tạo job AI. Nội bộ request/context/results/AIDB là trách nhiệm nhóm AI. Không thêm Work route `/ai/backlog-proposals/` hay `/ai/subtask-proposals/` để tự sở hữu AI request.
+**Cập nhật 05/12/2026:** pipeline request/proposal và các endpoint Work áp
+dụng backlog/subtask/action hoặc tra operation của pipeline đó đã gỡ. Không
+sử dụng các URL apply cũ. Lịch sử migration, dữ liệu và cột nguồn gốc AI trên
+Task vẫn được giữ; đây không phải bằng chứng còn API apply hoạt động.
 
-Work phát facts tối thiểu/version/tombstone qua outbox/Kafka. Context thiếu có thể xin snapshot theo job bất đồng bộ với request/proposal reference, actor scope, source version/deadline; chỉ đọc Work DB, không agent REST/DB context và không Kafka sync RPC từng field. Source khác do owner khác cấp.
+### 7.1. Context Work cho chat — Đã triển khai trong source
 
-Work cần contract từ nhóm AI: proposal/run/item ref, approved revision/hash, project/parent/action binding, source versions và verifier provenance. Không thiết kế bảng AI trong tài liệu Work; chưa có contract/provider source thì ghi dependency Chưa xác minh, không tự tin client source=AI. Xem [ranh giới giao tiếp Work–AI](../../system/communication.md).
+Context Layer của AI gọi REST nội bộ tới Work, gửi Bearer actor cùng
+`AI_WORK_SERVICE_KEY`. Work kiểm quyền đọc hiện hành ở mỗi lần authorize và
+đọc context; không dùng Kafka để hỏi đáp đồng bộ hoặc cho AI đọc `core_db`.
+Authorize chỉ nhận intent `chat_context` trên target Project. Chín domain,
+query/filter, giới hạn và lỗi nằm trong [Work AI context](ai-integration.md)
+và [contract chuẩn](../../../contracts/api/work-ai-context-v1.yaml).
 
-User xem/sửa draft bên AI chưa làm đổi Work. User bấm apply gọi Work bằng actor token; Work kiểm lại permission/version/whitelist rồi commit, trả/publish bằng chứng. AI chỉ đánh APPLIED sau Work commit; lost response/event dùng receipt lookup/replay. Các API bulk apply 7.2/7.3 giữ phạm vi Work hiện có.
+### 7.2. Xác minh kế hoạch chat — Một phần
 
----
+AI có API nội bộ xác minh plan/version/digest theo
+[AI Chat contract](../../../contracts/api/ai-chat-v1.yaml). Xác minh không
+phải người dùng duyệt và không ghi dữ liệu Work. **Chưa triển khai:** caller
+và lệnh Work áp dụng toàn bộ kế hoạch chat, biên nhận và UI chat tương ứng.
 
-### 7.2. Phê duyệt Áp dụng Bản nháp Backlog từ AI (Bulk Apply)
+### 7.3. Áp dụng kế hoạch — Thiết kế mục tiêu
 
-Work Task lưu scalar ai_proposal_id/ai_local_id/ai_revision, không ai_metadata JSONB; namespace/semantics opaque và verifier cần nhóm AI đồng ý. Không nhận source=AI do client tự khai như bằng chứng.
-Work tự tính và giữ ai_payload_hash SHA-256 bất biến cho từng item được duyệt, để replay qua batch/key khác không phải so với Task đang được sửa. Hash bao gồm semantic project/parent/action/revision/edited content/dependency refs chuẩn hóa, loại actor/key/server-generated ID/version. Unique project/proposal/local giữ identity; hash giữ bằng chứng cùng nội dung được duyệt. Trong batch mới, item cũ hash trùng dùng ID cũ, hash khác rollback toàn bộ; counter chỉ cấp cho item mới. Không tạo Task/Activity/Outbox lần nữa cho item đã tồn tại. Receipt key cũ replay response gốc theo 1.5.
-* **Phương thức & Đường dẫn:** `POST /projects/{project_id}/tasks/bulk-apply-ai/`
-* **Mô tả & Căn cứ:** Leader xem xét đề xuất nháp của AI trên Modal, chỉnh sửa và bấm duyệt để tạo hàng loạt task có `source = 'AI_BACKLOG'` (US-5.4, Sequence 6, BFD 5.4 - Human-in-the-loop).
-* **Phân quyền DRF:** `IsProjectLeader` ONLY.
-* **Request Body:**
-  ```json
-  {
-    "proposal_id": "proposal_ai_01",
-    "context_version": 42,
-    "expected_project_version": 3,
-    "tasks": [
-      {
-        "local_id": "draft_1",
-        "title": "Cấu hình hạ tầng",
-        "description_html": "<p>PostgreSQL, Kafka KRaft, Redis</p>",
-        "acceptance_criteria": "Stack khởi động và health checks đạt",
-        "priority": "HIGH",
-        "story_points": 5,
-        "type": "TASK",
-        "dependencies": []
-      },
-      {
-        "local_id": "draft_2",
-        "title": "Viết hợp đồng API",
-        "description_html": "<p>Xuất OpenAPI từ source thật</p>",
-        "acceptance_criteria": "OpenAPI khớp API đã triển khai",
-        "priority": "MEDIUM",
-        "story_points": 3,
-        "type": "TASK",
-        "dependencies": [
-          "draft_1"
-        ]
-      }
-    ]
-  }
-  ```
-* **Success Response (`HTTP 201 Created`):**
-  ```json
-  {
-    "success": true,
-    "message": "Đã phê duyệt và khởi tạo hàng loạt 2 công việc từ đề xuất AI",
-    "data": {
-      "created_count": 2,
-      "source": "AI_BACKLOG",
-      "task_codes": ["UT-15", "UT-16"]
-    },
-    "meta": null,
-    "error": null
-  }
-  ```
-* **Block allocation của UTask:** Trong transaction chung với durable receipt, một UPDATE projects.current_task_sequence cấp N mã, bulk-create Task/Assignment/Label/Relation/Activity/Outbox rồi lưu response receipt. Counter update đã khóa row; không trộn advisory UUID64/hashtext. Sanitize/default/completion logic được xử lý trước bulk vì bulk_create bỏ save/signals. N task vẫn cần O(N) ghi; hiệu năng phải benchmark.
-* **Dữ liệu apply:** proposal_id, context_version, expected_project_version, các item có local_id, ai_revision (map revision đã duyệt) và acceptance_criteria; dependencies tham chiếu local_id được map sang UUID rồi validate cùng project/DAG dưới graph lock. Không để schema mất acceptance criteria hoặc dependency.
-* **Áp dụng một lần:** Ngoài replay cùng Idempotency-Key, unique `(project_id, ai_proposal_id, ai_local_id)` trên Task (map từ proposal_id/local_id request) cho item AI đã apply ngăn tạo trùng khi user gửi lại proposal bằng key mới. Work chỉ giữ provenance/operation ref nhỏ; schema/report/prompt/runtime thuộc nhóm AI, ngoài phạm vi Work.
-
----
-
-### 7.3. Phê duyệt Áp dụng Bản nháp Sub-tasks từ AI
-
-Whitelist và giới hạn Member giống 5.8; ví dụ dưới đây dành Member, không có trường điều phối. Leader mới được bổ sung story_points/due_date/assignee_ids theo quyền. Body có proposal_id/context_version/expected_parent_version, item có local_id/acceptance_criteria/dependencies như ví dụ. Apply không thay state/estimate parent, không tự assign người khác; stale version hoặc mất quyền bị từ chối. Item replay bằng key mới vẫn có unique proposal provenance như 7.2.
-
-* **Phương thức & Đường dẫn:** `POST /tasks/{parent_task_id}/subtasks/bulk-apply-ai/`
-* **Mô tả & Căn cứ:** Member/Leader phê duyệt danh sách việc con do AI chia nhỏ (US-5.5, Sequence 7, BFD 5.4). Gán `source = 'AI_DECOMPOSED'` và `parent_id = parent_task_id`. Áp dụng cơ chế Block Allocation tương tự để bảo đảm hiệu năng.
-* **Phân quyền DRF:** `IsTaskAssigneeOrLeader`.
-* **Request Body:**
-  ```json
-  {
-    "proposal_id": "proposal_ai_02",
-    "context_version": 42,
-    "expected_parent_version": 2,
-    "subtasks": [
-      {
-        "local_id": "child_1",
-        "title": "Viết test response",
-        "description_html": "<p>Kiểm response thành công và lỗi</p>",
-        "acceptance_criteria": "Có test cho các trường hợp được giao",
-        "dependencies": []
-      },
-      {
-        "local_id": "child_2",
-        "title": "Bổ sung tài liệu thao tác",
-        "description_html": "<p>Mô tả đầu vào và kết quả</p>",
-        "acceptance_criteria": "Tài liệu khớp hành vi API",
-        "dependencies": [
-          "child_1"
-        ]
-      }
-    ]
-  }
-  ```
-* **Success Response (`HTTP 201 Created`):**
-  ```json
-  {
-    "success": true,
-    "message": "Đã phê duyệt và khởi tạo 2 việc con từ AI",
-    "data": {
-      "parent_task_id": "task_uuid_14",
-      "created_count": 2,
-      "source": "AI_DECOMPOSED",
-      "created_subtask_ids": ["task_uuid_sub_01", "task_uuid_sub_02"]
-    },
-    "meta": null,
-    "error": null
-  }
-  ```
-
----
-
-### 7.4. Action từ phân tích rủi ro/workload (P1, đề xuất)
-Report thuộc AIDB nhóm AI. Work không thêm bảng ProjectRiskAnalysis; chỉ thực thi action đã user duyệt như deadline/priority/assignment theo command/permission hiện có. Teacher xem risk không được sửa Task/Sprint; không nhận generic patch arbitrary field.
-
-Thiết kế receipt Work có thể thêm ai_proposal_id/ai_item_id logical và operation_id để unique một operation/proposal-item, lưu approved payload hash/affected IDs/versions trong response. Client đổi key hoặc actor khác bấm cùng item không tạo mutation thứ hai. Retention operation identity phải phủ thời gian proposal còn apply, khác cache HTTP replay 24h. Chưa có migration/endpoint action, cần contract phía AI trước implementation.
-
-### 7.5. Kết quả apply và đối soát với nhóm AI
-Work commit mutation+Activity+receipt+outbox kết quả trong cùng transaction. Event mục tiêu `work.ai_proposal.applied` chứa project/actor, proposal/run/item refs, operation_id, approved revision/hash, affected IDs/versions và committed_at; tên/schema cần nhóm AI thống nhất.
-
-Nhóm AI quản lý trạng thái phía mình. Work cung cấp receipt/replay/operation-status contract có quyền backend, không REST context cho agent. Response/event mất sau commit thì tra operation, không chạy mutation mới để đoán. Failed attempt không hạ một operation đã commit; Work rollback không có success evidence. Xem [giao tiếp giữa các service](../../system/communication.md).
+Chốt contract Work trước khi nối UI ghi: kiểm actor/quyền, ràng buộc Project,
+phiên bản dữ liệu và nội dung đã duyệt; thực thi nguyên tử qua service nghiệp
+vụ, chống gửi trùng và trả biên nhận. Không dùng chuỗi CRUD từng mục từ Web
+làm đường thay thế. Chưa công bố URL/schema/event mới khi chưa triển khai.
+Xem [kế hoạch chatbot](../../ai-service/plans/chatbot-agent.md).
 
 ---
 

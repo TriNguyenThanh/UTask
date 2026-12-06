@@ -1,0 +1,43 @@
+{
+  "project": {
+    "id": "11111111-1111-4111-8111-111111111111",
+    "project_id": "11111111-1111-4111-8111-111111111111",
+    "identifier": "UTASK", "name": "Cổng quản lý bài tập nhóm",
+    "description": "Sinh viên lập nhóm, chia công việc và theo dõi tiến độ.",
+    "goals": "Quản lý công việc theo chu kỳ và theo dõi tiến độ bằng quy tắc.",
+    "version": 7, "start_date": "2026-12-01", "end_date": "2026-12-31",
+    "default_state_id": "aaaaaaaa-0000-4000-8000-000000000001",
+    "workflow_states": [
+      {"id":"aaaaaaaa-0000-4000-8000-000000000001","name":"Chờ xử lý","group":"BACKLOG","is_default":true},
+      {"id":"aaaaaaaa-0000-4000-8000-000000000002","name":"Sẵn sàng","group":"UNSTARTED","is_default":false},
+      {"id":"aaaaaaaa-0000-4000-8000-000000000003","name":"Đang làm","group":"STARTED","is_default":false},
+      {"id":"aaaaaaaa-0000-4000-8000-000000000004","name":"Đang kiểm tra","group":"REVIEW","is_default":false},
+      {"id":"aaaaaaaa-0000-4000-8000-000000000005","name":"Hoàn thành","group":"COMPLETED","is_default":false},
+      {"id":"aaaaaaaa-0000-4000-8000-000000000006","name":"Đã hủy","group":"CANCELLED","is_default":false}
+    ]
+  },
+  "members": [
+    {"user_id":"00000000-0000-4000-8000-000000000001","display_name":"Minh","role":"LEADER","status":"ACTIVE","capacity":24,"workload":0},
+    {"user_id":"77777777-7777-4777-8777-777777777777","display_name":"Nam","role":"MEMBER","status":"ACTIVE","capacity":8,"workload":8},
+    {"user_id":"88888888-8888-4888-8888-888888888888","display_name":"Nam","role":"MEMBER","status":"ACTIVE","capacity":8,"workload":3},
+    {"user_id":"99999999-9999-4999-8999-999999999999","display_name":"Linh","role":"MEMBER","status":"ACTIVE","capacity":5,"workload":0}
+  ],
+  "tasks": [
+    {"id":"22222222-2222-4222-8222-222222222222","code":"UTASK-1","sequence_id":1,"title":"Xây dựng API quản lý task","description":"Kiểm tra thành viên và dữ liệu nhập tại Work.","description_html":"<p>Kiểm tra thành viên và dữ liệu nhập tại Work.</p>","acceptance_criteria":"Thành viên hợp lệ được thao tác; dữ liệu sai bị từ chối.","state_id":"aaaaaaaa-0000-4000-8000-000000000003","status":"STARTED","priority":"HIGH","due_date":"2026-12-10","story_points":8,"type":"TASK","is_blocked":false,"blocked_reason":null,"parent_id":null,"assignee_ids":["77777777-7777-4777-8777-777777777777"],"dependencies":["44444444-4444-4444-8444-444444444444"],"sprint_id":"33333333-3333-4333-8333-333333333333","version":3},
+    {"id":"44444444-4444-4444-8444-444444444444","code":"UTASK-2","sequence_id":2,"title":"Chốt schema và migration Task","description":"Chốt dữ liệu và cách kiểm tra công việc.","description_html":"<p>Chốt dữ liệu và cách kiểm tra công việc.</p>","acceptance_criteria":"Các trường bắt buộc và trạng thái được thống nhất.","state_id":"aaaaaaaa-0000-4000-8000-000000000002","status":"UNSTARTED","priority":"HIGH","due_date":"2026-12-08","story_points":3,"type":"TASK","is_blocked":true,"blocked_reason":"Cần chốt cách lưu dữ liệu.","parent_id":null,"assignee_ids":["88888888-8888-4888-8888-888888888888"],"dependencies":[],"sprint_id":"33333333-3333-4333-8333-333333333333","version":2},
+    {"id":"55555555-5555-4555-8555-555555555555","code":"UTASK-3","sequence_id":3,"title":"Thiết kế màn hình task","description":"Thiết kế màn hình danh sách công việc.","description_html":"<p>Thiết kế màn hình danh sách công việc.</p>","acceptance_criteria":"Hiển thị mã và người phụ trách.","state_id":"aaaaaaaa-0000-4000-8000-000000000005","status":"COMPLETED","priority":"MEDIUM","due_date":"2026-12-05","story_points":3,"type":"TASK","is_blocked":false,"blocked_reason":null,"parent_id":null,"assignee_ids":["99999999-9999-4999-8999-999999999999"],"dependencies":[],"sprint_id":"33333333-3333-4333-8333-333333333333","version":4},
+    {"id":"66666666-6666-4666-8666-666666666666","code":"UTASK-4","sequence_id":4,"title":"Khởi tạo ứng dụng","description":"Chuẩn bị ứng dụng ban đầu.","description_html":"<p>Chuẩn bị ứng dụng ban đầu.</p>","acceptance_criteria":"Ứng dụng chạy được ở môi trường phát triển.","state_id":"aaaaaaaa-0000-4000-8000-000000000005","status":"COMPLETED","priority":"LOW","due_date":"2026-12-01","story_points":2,"type":"TASK","is_blocked":false,"blocked_reason":null,"parent_id":null,"assignee_ids":["99999999-9999-4999-8999-999999999999"],"dependencies":[],"sprint_id":null,"version":2}
+  ],
+  "sprints": [
+    {"id":"33333333-3333-4333-8333-333333333333","name":"Sprint 1","goal":"Hoàn thiện luồng quản lý công việc","status":"ACTIVE","start_date":"2026-12-01","end_date":"2026-12-14","version":2,"task_ids":["22222222-2222-4222-8222-222222222222","44444444-4444-4444-8444-444444444444","55555555-5555-4555-8555-555555555555"]}
+  ],
+  "comments": [
+    {"id":"bbbbbbbb-0000-4000-8000-000000000001","task_id":"22222222-2222-4222-8222-222222222222","user_id":"77777777-7777-4777-8777-777777777777","content":"Cần chốt dữ liệu trước khi hoàn thiện API.","mention_ids":["88888888-8888-4888-8888-888888888888"],"created_at":"2026-12-01T01:00:00Z","updated_at":"2026-12-01T01:00:00Z"},
+    {"id":"bbbbbbbb-0000-4000-8000-000000000002","task_id":"22222222-2222-4222-8222-222222222222","user_id":"88888888-8888-4888-8888-888888888888","content":"Sẽ trao đổi các trường bắt buộc trong buổi họp nhóm.","mention_ids":[],"created_at":"2026-12-01T02:00:00Z","updated_at":"2026-12-01T02:00:00Z"}
+  ],
+  "permissions": {
+    "LEADER":{"create_task":true,"update_task":true,"create_sprint":true,"update_sprint":true,"start_sprint":true,"complete_sprint":true,"add_comment":true},
+    "MEMBER":{"create_task":false,"update_task":false,"create_sprint":false,"update_sprint":false,"start_sprint":false,"complete_sprint":false,"add_comment":true}
+  },
+  "development":{"mapping_status":"DISCONNECTED","commits":[],"pull_requests":[],"issues":[],"task_mappings":[],"complete":true}
+}

@@ -7,7 +7,7 @@ from itertools import groupby
 from operator import itemgetter
 from zoneinfo import ZoneInfo
 
-from django.db.models import Exists, OuterRef, Sum
+from django.db.models import Count, Exists, OuterRef, Q, Sum
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
@@ -19,15 +19,21 @@ from apps.tasks.models import Task, TaskAssignment, TaskRelation
 from common.errors import CoreAPIError
 
 CONTEXT_DOMAINS = {
-    "project": {"project", "team", "progress"},
+    "project": {
+        "project",
+        "tasks",
+        "task",
+        "team",
+        "progress",
+        "sprints",
+        "sprint",
+        "comments",
+        "permissions",
+    },
     "task": {"project", "task", "team", "progress"},
     "sprint": {"project", "team", "progress"},
 }
-INTENT_TARGETS = {
-    "backlog_generation": {"project"},
-    "task_decomposition": {"task"},
-    "risk_analysis": {"project", "sprint"},
-}
+INTENT_TARGETS = {"chat_context": {"project"}}
 
 
 def resolve_target(target_type, target_id, project_id=None):
@@ -158,12 +164,61 @@ def team_context(project, tasks, warnings):
             total += points
             if row["user_id"] in selected:
                 workloads[row["user_id"]] += points
+    business_date = timezone.now().astimezone(ZoneInfo("Asia/Ho_Chi_Minh")).date()
+    stats_rows = (
+        TaskAssignment.objects.filter(task__in=tasks, user_id__in=selected)
+        .values("user_id")
+        .annotate(
+            assigned_task_count=Count("task_id", distinct=True),
+            completed_task_count=Count(
+                "task_id", filter=Q(task__state__group="COMPLETED"), distinct=True
+            ),
+            in_progress_task_count=Count(
+                "task_id", filter=Q(task__state__group__in=("STARTED", "REVIEW")), distinct=True
+            ),
+            unstarted_task_count=Count(
+                "task_id",
+                filter=Q(task__state__group__in=("BACKLOG", "UNSTARTED")),
+                distinct=True,
+            ),
+            blocked_task_count=Count(
+                "task_id",
+                filter=Q(task__is_blocked=True) & ~Q(task__state__group__in=TERMINAL_GROUPS),
+                distinct=True,
+            ),
+            overdue_task_count=Count(
+                "task_id",
+                filter=Q(task__due_date__lt=business_date)
+                & ~Q(task__state__group__in=TERMINAL_GROUPS),
+                distinct=True,
+            ),
+        )
+    )
+    task_stats = {row["user_id"]: row for row in stats_rows}
     return {
         "members": [
             {
                 "user_id": row["user_id"],
                 "capacity": row["weekly_capacity"],
                 "workload": workloads[row["user_id"]],
+                "assigned_task_count": task_stats.get(row["user_id"], {}).get(
+                    "assigned_task_count", 0
+                ),
+                "completed_task_count": task_stats.get(row["user_id"], {}).get(
+                    "completed_task_count", 0
+                ),
+                "in_progress_task_count": task_stats.get(row["user_id"], {}).get(
+                    "in_progress_task_count", 0
+                ),
+                "unstarted_task_count": task_stats.get(row["user_id"], {}).get(
+                    "unstarted_task_count", 0
+                ),
+                "blocked_task_count": task_stats.get(row["user_id"], {}).get(
+                    "blocked_task_count", 0
+                ),
+                "overdue_task_count": task_stats.get(row["user_id"], {}).get(
+                    "overdue_task_count", 0
+                ),
             }
             for row in members
         ],
@@ -196,15 +251,39 @@ def progress_context(tasks, observed_at):
     }
 
 
-def read_ai_context(actor, target_type, target_id, domain):
+def read_ai_context(actor, target_type, target_id, domain, params=None):
     if domain not in CONTEXT_DOMAINS[target_type]:
         raise CoreAPIError("VALIDATION_ERROR", "Loại dữ liệu không phù hợp với nội dung đã chọn.")
+    if target_type == "project" and domain == "progress" and params and "sprint_id" in params:
+        with readable_target(actor, target_type, target_id) as (project, _):
+            sprint = Sprint.objects.filter(
+                pk=params["sprint_id"], project=project, archived_at__isnull=True
+            ).first()
+            if sprint is None:
+                raise NotFound("Không tìm thấy nội dung yêu cầu.")
+            document = read_ai_context(actor, "sprint", sprint.pk, domain)
+            document["data"].update(project_id=project.pk, sprint_id=sprint.pk)
+            return document
     with readable_target(actor, target_type, target_id) as (project, target):
+        from apps.projects.queries.chat_context import chat_context_data
+
+        params = params or {}
         warnings = []
         now = timezone.now()
         version = project.event_sequence
         tasks = project.tasks.filter(deleted_at__isnull=True, archived_at__isnull=True)
-        if domain == "project":
+        if target_type == "project" and domain in {
+            "task",
+            "sprint",
+            "comments",
+            "tasks",
+            "sprints",
+            "permissions",
+        }:
+            data = chat_context_data(actor, project, domain, params, warnings)
+            if domain in {"task", "sprint"}:
+                version = data["version"]
+        elif domain == "project":
             data = project_context(project, tasks)
         elif domain == "task":
             data = task_context(target)
@@ -232,6 +311,8 @@ def read_ai_context(actor, target_type, target_id, domain):
                 tasks = tasks.filter(pk__in=ids)
                 version = f"{target.version}:{project.event_sequence}"
             data = progress_context(tasks, now)
+        if domain in {"project", "team", "progress"}:
+            data = chat_context_data(actor, project, domain, params, warnings, base=data)
         return {
             "domain": domain,
             "data": data,

@@ -316,11 +316,9 @@ async def test_jwks_key_selection_matches_work(
 async def test_api_rejects_revoked_or_malformed_session_before_application(
     signing_keys, identity_settings, access_claims, active
 ):
-    from main import create_app
+    from fixtures.chat import chat_service
 
-    class UnreachableApplication:
-        async def get_request(self, *args, **kwargs):
-            pytest.fail("Authentication failure must precede application access")
+    from main import create_app
 
     token = jwt.encode(access_claims, signing_keys[0], algorithm="RS256")
     auth = JwtAuthenticator(
@@ -330,103 +328,56 @@ async def test_api_rejects_revoked_or_malformed_session_before_application(
             lambda request: httpx.Response(200, json={"success": True, "data": {"active": active}}),
         ),
     )
-    app = create_app(identity_settings, application=UnreachableApplication(), authenticator=auth)
+    from unittest.mock import AsyncMock
+
+    service = chat_service()
+    service.get = AsyncMock(side_effect=AssertionError("Authentication must precede chat access"))
+    app = create_app(identity_settings, chat_application=service, authenticator=auth)
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         ) as client:
             response = await client.get(
-                f"/api/ai/v1/requests/{uuid4()}", headers={"Authorization": f"Bearer {token}"}
+                f"/api/ai/v1/chat/turns/{uuid4()}", headers={"Authorization": f"Bearer {token}"}
             )
     if active is False:
         assert response.status_code == 401
         assert response.headers["WWW-Authenticate"] == "Bearer"
         assert response.json()["error"]["code"] == "AUTHENTICATION_REQUIRED"
     else:
-        assert response.status_code == 500
+        assert response.status_code == 503
         assert "WWW-Authenticate" not in response.headers
-        assert response.json()["error"]["code"] == "INTERNAL_ERROR"
+        assert response.json()["error"]["code"] == "AUTH_UNAVAILABLE"
         assert response.json()["error"]["details"]["reason"] == "AUTH_UNAVAILABLE"
     assert token not in response.text
-
-
-@pytest.mark.parametrize("session", [False, "unavailable"])
-async def test_worker_rechecks_session_before_running_executor(
-    signing_keys, identity_settings, access_claims, payload, session
-):
-    from unittest.mock import AsyncMock, Mock
-
-    from application.execution import RequestWorker
-    from application.ports import StoredRequest
-    from models import RunningAiResponse
-
-    token = jwt.encode(access_claims, signing_keys[0], algorithm="RS256")
-    now = datetime.now(UTC)
-    request_id = uuid4()
-    stored = StoredRequest(
-        request_id,
-        access_claims["sub"],
-        payload,
-        RunningAiResponse(
-            request_id=request_id,
-            intent=payload.intent,
-            status="running",
-            output_schema_version=payload.output_schema_version,
-            created_at=now,
-        ),
-        token,
-        uuid4(),
-        now + timedelta(seconds=30),
-    )
-
-    def respond(request):
-        if session == "unavailable":
-            raise httpx.ReadTimeout("timeout", request=request)
-        return httpx.Response(200, json={"success": True, "data": {"active": session}})
-
-    repository = Mock(claim=Mock(return_value=stored), stage_completion=Mock(return_value=True))
-    authorizer = Mock(authorize=AsyncMock())
-    executor = Mock(execute=AsyncMock())
-    worker = RequestWorker(
-        repository,
-        JwtAuthenticator(identity_settings, transport=identity_transport(signing_keys, respond)),
-        authorizer,
-        executor,
-    )
-    assert await worker.execute(request_id)
-    authorizer.authorize.assert_not_awaited()
-    executor.execute.assert_not_awaited()
-    result = repository.stage_completion.call_args.args[2]
-    assert result.status == "failed"
-    if session is False:
-        assert result.error.code == "AUTHENTICATION_REQUIRED"
-    else:
-        assert result.error.code == "INTERNAL_ERROR"
-        assert result.error.details["reason"] == "AUTH_UNAVAILABLE"
+    service.get.assert_not_awaited()
 
 
 async def test_configured_api_rejects_garbage_token_with_401(identity_settings):
-    from unittest.mock import Mock
+    from fixtures.chat import chat_service
 
     from main import create_app
 
     def unexpected(request):
         pytest.fail("Malformed JWT must be rejected before Identity HTTP")
 
-    application = Mock()
     auth = JwtAuthenticator(identity_settings, transport=httpx.MockTransport(unexpected))
-    app = create_app(identity_settings, application=application, authenticator=auth)
+    from unittest.mock import AsyncMock
+
+    service = chat_service()
+    service.get = AsyncMock(side_effect=AssertionError("Authentication must precede chat access"))
+    app = create_app(identity_settings, chat_application=service, authenticator=auth)
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         ) as client:
             response = await client.get(
-                f"/api/ai/v1/requests/{uuid4()}", headers={"Authorization": "Bearer x.y.z"}
+                f"/api/ai/v1/chat/turns/{uuid4()}", headers={"Authorization": "Bearer x.y.z"}
             )
     assert response.status_code == 401
     assert response.headers["WWW-Authenticate"] == "Bearer"
     assert response.json()["error"]["code"] == "AUTHENTICATION_REQUIRED"
-    application.get_request.assert_not_called()
+    service.get.assert_not_awaited()
 
 
 async def test_missing_iat_is_accepted(signing_keys, identity_settings, access_claims):

@@ -122,7 +122,7 @@ def vite_base_url() -> str:
     env.update(
         {
             "VITE_ENABLE_MOCKS": "false",
-            "VITE_REAL_SERVICES": "auth,classroom,work,ai",
+            "VITE_REAL_SERVICES": "auth,classroom,work",
             "VITE_API_PROXY_TARGET": "http://localhost:8080",
             "VITE_API_BASE_URL": "",
         }

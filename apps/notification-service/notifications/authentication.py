@@ -57,7 +57,7 @@ class NotificationAuthentication(BaseAuthentication):
             actor = Actor(UUID(claims["sub"]), access_token=token)
             if claims["token_type"] != "access":
                 raise jwt.InvalidTokenError("Access token required")
-        except (jwt.PyJWTError, ValueError, TypeError, KeyError, UnicodeError) as exc:
+        except (jwt.PyJWTError, ValueError, TypeError, KeyError) as exc:
             raise AuthenticationFailed("Mã xác thực không hợp lệ hoặc đã hết hạn.") from exc
         if not client.session_active(token):
             raise AuthenticationFailed("Phiên đăng nhập đã bị thu hồi.")

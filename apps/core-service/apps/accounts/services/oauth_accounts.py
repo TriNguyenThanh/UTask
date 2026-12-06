@@ -18,6 +18,8 @@ from apps.messaging.services.outbox import emit_identity_event, emit_identity_us
 from common.errors import CoreAPIError
 from infrastructure.integration import GitHubIdentityProofClient
 
+IDENTITY_USER_UPDATED_EVENT = "identity.user.updated"
+
 
 class OAuthAccountService:
     """Provider identity is verified by allauth/Integration before local business changes."""
@@ -62,7 +64,7 @@ class OAuthAccountService:
                     login.user = current
                     login.save(request, connect=True)
                     audit(current, "OAUTH_LINKED", request)
-                    emit_identity_user(current, "identity.user.updated")
+                    emit_identity_user(current, IDENTITY_USER_UPDATED_EVENT)
         return login
 
     @staticmethod
@@ -155,7 +157,7 @@ class OAuthAccountService:
                     user.profile.github_username = proof["github_username"]
                     user.profile.save(update_fields=("github_username", "updated_at"))
                     audit(user, "OAUTH_LINKED", request, provider="github")
-                    emit_identity_user(user, "identity.user.updated")
+                    emit_identity_user(user, IDENTITY_USER_UPDATED_EVENT)
                     emit_identity_event(
                         user,
                         "identity.oauth.github_linked",
@@ -197,4 +199,4 @@ class OAuthAccountService:
                 user.profile.github_username = None
                 user.profile.save(update_fields=("github_username", "updated_at"))
             audit(user, "OAUTH_UNLINKED", request, provider=provider)
-            emit_identity_user(user, "identity.user.updated")
+            emit_identity_user(user, IDENTITY_USER_UPDATED_EVENT)

@@ -20,6 +20,10 @@ class CoreAPIError(APIException):
         details: Sequence[dict[str, Any]] | None = None,
         *,
         status_code: int | None = None,
+        reason: str | None = None,
+        retryable: bool | None = None,
+        request_id: str | None = None,
+        retry_after: int | None = None,
     ) -> None:
         resolved_status = (
             status_code if status_code is not None else (status if status is not None else 400)
@@ -30,6 +34,10 @@ class CoreAPIError(APIException):
         self.public_message = message
         self.details = list(details or [])
         self.public_details = self.details
+        self.reason = reason
+        self.retryable = retryable
+        self.request_id = request_id
+        self.retry_after = retry_after
         super().__init__(detail=message, code=code)
 
 
@@ -114,6 +122,11 @@ CONSTRAINT_ERRORS: dict[str, tuple[int, str, str]] = {
         409,
         "AI_OPERATION_CONFLICT",
         "Dữ liệu xung đột với thay đổi hiện hành.",
+    ),
+    "uq_task_ai_item": (
+        409,
+        "AI_OPERATION_CONFLICT",
+        "Công việc từ đề xuất AI này đã được tạo trước đó.",
     ),
 }
 

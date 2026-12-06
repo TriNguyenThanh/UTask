@@ -106,30 +106,6 @@ class StagingDeploymentTests(unittest.TestCase):
                         result.stdout + result.stderr + calls.read_text(),
                     )
 
-    def test_deterministic_evaluation_is_an_ai_only_ci_gate_with_reports(self):
-        workflow = yaml.safe_load(
-            (ROOT / ".github/workflows/python-service.yml").read_text()
-        )
-        steps = workflow["jobs"]["verify"]["steps"]
-        evaluation = next(
-            step
-            for step in steps
-            if step.get("name") == "Run deterministic AI release evaluation"
-        )
-        self.assertEqual(evaluation["if"], "inputs.service == 'ai-service'")
-        self.assertEqual(evaluation["env"]["PYTHONPATH"], "src")
-        self.assertEqual(
-            evaluation["run"],
-            "uv run python -m evaluation --mode deterministic --report-dir evaluation-reports",
-        )
-        reports = next(
-            step
-            for step in steps
-            if step.get("name") == "Upload deterministic AI evaluation reports"
-        )
-        self.assertIn("always()", reports["if"])
-        self.assertEqual(reports["with"]["if-no-files-found"], "error")
-
     def test_release_does_not_fetch_or_upload_ai_live_evaluation_reports(self):
         steps = RELEASE["jobs"]["deploy-staging"]["steps"]
         names = {step.get("name") for step in steps}
@@ -534,14 +510,14 @@ class StagingDeploymentTests(unittest.TestCase):
         self.assertEqual(outputs["django_services"], ["core-service"])
         check = outputs["checks"]["include"][0]
         self.assertTrue(check["postgres"])
-        self.assertTrue(check["redis"])
+        self.assertFalse(check["redis"])
         env = json.loads(check["test_env"])
         self.assertEqual(env["TEST_DATABASE_NAME"], "ai_test")
         self.assertEqual(
             env["TEST_DATABASE_URL"],
             "postgresql+psycopg://utask_ci:ci-only-postgres-password@127.0.0.1:5432/ai_test",
         )
-        self.assertEqual(env["TEST_REDIS_URL"], "redis://127.0.0.1:6379/15")
+        self.assertNotIn("TEST_REDIS_URL", env)
 
     def test_postgres_detection_follows_transitive_dependencies_and_image(self):
         outputs = self.validate(
@@ -584,9 +560,7 @@ class StagingDeploymentTests(unittest.TestCase):
             "x-deploy": {"role": "migration", "application": "ai-service"},
         }
         self.assertNotIn("healthcheck", migration)
-        outputs = self.validate(
-            ["core-service", "ai-service"], fastapi=["ai-service"]
-        )
+        outputs = self.validate(["core-service", "ai-service"], fastapi=["ai-service"])
         self.assertNotIn("sample-migration", outputs["infrastructure_services"])
         for overrides in ({"application": "missing-service"}, {"image": "other:fixed"}):
             invalid = {**migration, "x-deploy": dict(migration["x-deploy"])}
@@ -604,22 +578,10 @@ class StagingDeploymentTests(unittest.TestCase):
                     extra_runtime={"sample-migration": invalid},
                 )
 
-    def test_dispatcher_requires_healthcheck_even_when_migration_is_one_shot(self):
-        dispatcher = load_compose_services(ROOT / "docker-compose.staging.yml")[
-            "ai-dispatcher"
-        ]
-        dispatcher["healthcheck"] = None
-        with self.assertRaisesRegex(
-            ValueError, "ai-dispatcher requires an enabled Compose healthcheck"
-        ):
-            self.validate(
-                ["core-service", "ai-service"],
-                fastapi=["ai-service"],
-                extra_runtime={"ai-dispatcher": dispatcher},
-            )
-
     def test_unimplemented_domain_dependency_still_blocks_discovery(self):
-        with self.assertRaisesRegex(ValueError, "unimplemented service integration-service"):
+        with self.assertRaisesRegex(
+            ValueError, "unimplemented service integration-service"
+        ):
             self.validate(
                 ["core-service", "ai-service"],
                 extra_runtime={
@@ -634,14 +596,14 @@ class StagingDeploymentTests(unittest.TestCase):
     def test_ai_processes_share_image_environment_and_migration_gate(self):
         services = load_compose_services(ROOT / "docker-compose.staging.yml")
         api = services["ai-service"]
-        for name in ("ai-service", "ai-worker", "ai-dispatcher"):
+        for name in ("ai-service",):
             with self.subTest(name=name):
                 service = services[name]
                 self.assertEqual(service["profiles"], ["ai-service"])
                 self.assertEqual(service["image"], api["image"])
                 self.assertNotIn("environment", service)
                 self.assertEqual(service["env_file"], api["env_file"])
-                for dependency in ("postgres", "redis"):
+                for dependency in ("postgres",):
                     self.assertEqual(
                         service["depends_on"][dependency]["condition"],
                         "service_healthy",
@@ -651,7 +613,6 @@ class StagingDeploymentTests(unittest.TestCase):
                         service["depends_on"]["ai-service"]["condition"],
                         "service_healthy",
                     )
-        self.assertIn("-B", services["ai-worker"]["command"])
         self.assertNotIn("ai-beat", services)
         self.assertNotIn("ai-migrate", services)
         self.assertNotIn("work-service", api["depends_on"])
@@ -710,23 +671,18 @@ class StagingDeploymentTests(unittest.TestCase):
                         check=True,
                     )
                     compose = json.loads(result.stdout)
-                    for name in ("ai-service", "ai-worker", "ai-dispatcher"):
+                    for name in ("ai-service",):
                         runtime = compose["services"][name]["environment"]
                         for key in ("AI_CONTEXT_URLS", "AI_AUTHORIZATION_URLS"):
-                            if isinstance(maps, dict):
-                                self.assertEqual(json.loads(runtime[key]), maps)
-                            else:
-                                # Settings ignores empty values and builds defaults.
-                                self.assertEqual(runtime[key], "")
+                            # URL maps belong to config.py, including when old
+                            # deployment environments still define these names.
+                            self.assertNotIn(key, runtime)
                         self.assertEqual(
                             runtime["AI_ENVIRONMENT"], environment or "staging"
                         )
                         self.assertEqual(runtime["MOCK_TEST"], "false")
                         self.assertEqual(runtime["AI_MODEL"], "")
                         self.assertEqual(runtime["AI_LLM_API_BASE"], "")
-                    self.assertIn(
-                        "--concurrency=2", compose["services"]["ai-worker"]["command"]
-                    )
 
     def test_isolated_ci_database_creation_success_skip_failure_and_invalid_name(self):
         workflow = yaml.safe_load(
@@ -843,8 +799,7 @@ class StagingDeploymentTests(unittest.TestCase):
                     self.assertEqual(bool(runtime), failure == 0)
                     if runtime:
                         self.assertIn("--no-deps", runtime[0])
-                        self.assertIn("ai-worker", runtime[0])
-                        self.assertIn("ai-dispatcher", runtime[0])
+                        self.assertIn("ai-service", runtime[0])
                         self.assertNotIn("ai-beat", runtime[0])
                         self.assertNotIn("ai-migrate", runtime[0])
                     self.assertEqual(
@@ -1207,7 +1162,7 @@ class StagingDeploymentTests(unittest.TestCase):
                         "core-consumer",
                     }
                     if service == "core-service"
-                    else {"ai-service", "ai-worker", "ai-dispatcher"},
+                    else {"ai-service"},
                 )
                 self.assertTrue(
                     all(
@@ -1350,9 +1305,7 @@ class StagingDeploymentTests(unittest.TestCase):
         )
         ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
         step = next(
-            s
-            for s in ci["jobs"]["changes"]["steps"]
-            if s.get("id") == "filter"
+            s for s in ci["jobs"]["changes"]["steps"] if s.get("id") == "filter"
         )
         filters = yaml.safe_load(step["with"]["filters"])
         self.assertIn("infra/compose/staging/**", filters["deployment"])

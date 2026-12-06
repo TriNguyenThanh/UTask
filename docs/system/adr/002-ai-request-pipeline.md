@@ -1,8 +1,10 @@
 # ADR-002 — Pipeline request và job nền của AI Service
 
 - Ngày: 2026-10-08.
-- Trạng thái: Thiết kế mục tiêu đã chốt theo trao đổi với người dùng;
-  chưa triển khai worker, persistence production hoặc Kafka runtime.
+- Trạng thái: **Lịch sử, đã được thay thế ngày 05/12/2026.** Pipeline request
+  phân tích/dispatcher/Celery/completion đã gỡ. AI hiện dùng
+  [luồng chat](../../ai-service/architecture.md); giữ nguyên migration và dữ liệu cũ.
+  Các quyết định bên dưới chỉ mô tả thiết kế trước khi gỡ, không phải hướng dẫn triển khai hiện hành.
 - Tiếp nối [ADR-001](001-adopt-architecture-baseline.md), giữ ranh giới
   REST / Celery + Redis / Kafka của baseline.
 
@@ -40,9 +42,10 @@ AI để API đọc kết quả. Kafka giữ vai trò truyền sự kiện giữ
 
 ## Hệ quả và công việc tiếp theo
 
-- Nguồn pipeline chi tiết là [kiến trúc AI](../../ai-service/architecture.md).
-  [API](../../ai-service/api.md) giữ wire contract; [workflow](../../ai-service/workflow.md)
-  giữ luồng suy luận; [job nền](../infrastructure/background-jobs.md) giữ yêu
+- Nguồn kiến trúc là [AI Service](../../ai-service/architecture.md); vòng đời
+  request, API và completion được mô tả tại
+  [request lifecycle](../../ai-service/request-lifecycle.md). Schema công khai
+  nằm trong contract. [Job nền](../infrastructure/background-jobs.md) giữ yêu
   cầu giao job/phục hồi. Không coi ADR là bằng chứng implementation.
 - API/worker có thể dùng chung package/image, scale độc lập; số process,
   container và concurrency chưa được ấn định.

@@ -93,7 +93,7 @@ describe("multi-membership access (SV01, one session)", () => {
     ).toBeInTheDocument();
     // SV01 leads NEXUS: leader-only workspace actions are present.
     expect(screen.getByRole("button", { name: /Tạo Epic/i })).toBeInTheDocument();
-    expect(screen.getByText(/AI ước lượng/i)).toBeInTheDocument();
+    expect(screen.queryByText(/AI ước lượng/i)).not.toBeInTheDocument();
   });
 
   it("opens the NEXUS settings page because SV01 is its leader", async () => {
