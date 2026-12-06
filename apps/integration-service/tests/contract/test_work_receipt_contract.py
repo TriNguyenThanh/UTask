@@ -172,7 +172,8 @@ def test_integer_wire_tokens_cannot_use_fraction_or_exponent(
     # JSON Schema integer kiểm giá trị toán học, không phân biệt token 1/1.0/1e0.
     validator(contract, ENVELOPE_SCHEMA).validate(json.loads(raw))
     description = contract["components"]["schemas"][DATA_SCHEMA]["properties"][field]["description"]
-    assert "thập phân" in description and "exponent" in description
+    assert "thập phân" in description
+    assert "exponent" in description
     _, response = upstream
     response.iter_content.return_value = [raw.encode()]
     with pytest.raises(WorkUnavailable):
