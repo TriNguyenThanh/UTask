@@ -28,7 +28,10 @@ def failure(code: str, status: int = 503, *, retryable: bool = False) -> Service
         "CONTEXT_STALE": "Dữ liệu đã quá cũ để phân tích. Vui lòng gửi lại yêu cầu.",
         "PROVIDER_UNAVAILABLE": "Nhà cung cấp mô hình không sẵn sàng.",
         "OUTPUT_VALIDATION_FAILED": "Chưa tạo được đề xuất hợp lệ. Vui lòng diễn đạt lại yêu cầu.",
-        "BUDGET_EXCEEDED": "Đã hết giới hạn thực thi.",
+        "BUDGET_EXCEEDED": (
+            "Yêu cầu này vượt giới hạn xử lý của một lượt. "
+            "Vui lòng thu gọn phạm vi hoặc chia thành các yêu cầu nhỏ hơn."
+        ),
         "WORKFLOW_TIMEOUT": "Yêu cầu vượt thời gian xử lý cho phép. Vui lòng gửi lại yêu cầu.",
         "IDEMPOTENCY_CONFLICT": "Mã gửi yêu cầu đã được dùng cho nội dung khác.",
         "INTERNAL_ERROR": "Chưa xử lý được yêu cầu. Vui lòng thử lại sau.",
@@ -37,22 +40,21 @@ def failure(code: str, status: int = 503, *, retryable: bool = False) -> Service
 
 
 def public_error(error: ServiceError) -> ServiceError:
-    """Chuẩn hóa lỗi công khai; chi tiết nội bộ được biểu diễn bằng reason."""
-    mapping = {
-        "AUTH_UNAVAILABLE": ("INTERNAL_ERROR", 500),
-        "CONTEXT_UNAVAILABLE": ("PROVIDER_UNAVAILABLE", 502),
-        "CONTEXT_INVALID": ("INTERNAL_ERROR", 500),
-        "CONTEXT_STALE": ("PROVIDER_UNAVAILABLE", 502),
-        "BUDGET_EXCEEDED": ("RATE_LIMITED", 429),
+    """Chuẩn hóa HTTP status, giữ mã nguyên nhân và reason tương thích caller cũ."""
+    statuses = {
+        "AUTH_UNAVAILABLE": 503,
+        "CONTEXT_UNAVAILABLE": 503,
+        "CONTEXT_INVALID": 502,
+        "CONTEXT_STALE": 409,
+        "BUDGET_EXCEEDED": 422,
     }
-    if error.code not in mapping:
+    if error.code not in statuses:
         return error
-    code, status = mapping[error.code]
     return ServiceError(
-        code,
+        error.code,
         error.message,
-        status,
-        error.retryable,
+        statuses[error.code],
+        False if error.code == "BUDGET_EXCEEDED" else error.retryable,
         {**error.details, "reason": error.code},
         error.request_id,
     )

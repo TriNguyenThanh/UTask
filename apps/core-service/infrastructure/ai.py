@@ -385,6 +385,14 @@ class RemoteChatPlans:
     def _raise_http_error(cls, reply):
         status = reply.status_code
         remote_code, remote_reason = cls._read_remote_error_codes(reply)
+        if remote_code == "BUDGET_EXCEEDED" or (
+            remote_code == "RATE_LIMITED" and remote_reason == "BUDGET_EXCEEDED"
+        ):
+            raise CoreAPIError(
+                "BUDGET_EXCEEDED",
+                "Kế hoạch vượt giới hạn kiểm tra. Vui lòng chia thành kế hoạch nhỏ hơn.",
+                status_code=422,
+            )
         if remote_reason == "CONTEXT_STALE" or remote_code in {"VERSION_CONFLICT", "CONTEXT_STALE"}:
             raise CoreAPIError(
                 "VERSION_CONFLICT",

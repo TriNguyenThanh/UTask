@@ -1,6 +1,6 @@
 """Work HTTP views for verifying and applying AI chat plans."""
 
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.generics import GenericAPIView
 
 from apps.messaging.services.receipts import receipt_scope, require_key
@@ -25,7 +25,17 @@ class ProjectChatPlanApplyView(GenericAPIView):
         operation_id="work_project_chat_plan_apply",
         request=ApplyChatPlanInputSerializer,
         parameters=[IDEMPOTENCY_HEADER],
-        responses={200: APPLY_ENVELOPE, **ERRORS},
+        responses={
+            200: APPLY_ENVELOPE,
+            **ERRORS,
+            422: OpenApiResponse(
+                response=ERRORS[422],
+                description=(
+                    "BUDGET_EXCEEDED: kế hoạch vượt giới hạn kiểm tra; cần chia nhỏ. "
+                    "VALIDATION_ERROR: thông tin xác minh kế hoạch không hợp lệ."
+                ),
+            ),
+        },
     )
     def post(self, request, project_id):
         key = require_key(request)

@@ -88,6 +88,22 @@ export class ChatSessionError extends Error {
   }
 }
 
+const budgetExceededMessage =
+  "Yêu cầu này vượt giới hạn xử lý của một lượt. Vui lòng thu gọn phạm vi hoặc chia thành các yêu cầu nhỏ hơn.";
+const rateLimitedMessage =
+  "Bạn đang gửi yêu cầu quá nhanh. Hãy chờ một chút rồi thử lại.";
+
+const contextErrorMessages: Record<string, string> = {
+  AUTH_UNAVAILABLE:
+    "Chưa thể kiểm tra phiên đăng nhập lúc này. Vui lòng thử lại sau.",
+  CONTEXT_UNAVAILABLE:
+    "Chưa lấy được dữ liệu dự án để xử lý yêu cầu. Vui lòng thử lại sau.",
+  CONTEXT_INVALID:
+    "Dữ liệu dự án nhận được chưa hợp lệ để xử lý yêu cầu. Vui lòng thử lại sau.",
+  CONTEXT_STALE:
+    "Đề xuất hoặc dữ liệu dự án đã thay đổi. Hãy tải lại trước khi chỉnh sửa.",
+};
+
 function friendlyError(error: unknown) {
   if (error instanceof ApiError) {
     const code = error.code ?? "";
@@ -102,18 +118,22 @@ function friendlyError(error: unknown) {
       )
     )
       return "Không thể tiếp tục cuộc trò chuyện này. Hãy kiểm tra quyền truy cập và mở lại dự án.";
+    if (Object.hasOwn(contextErrorMessages, code))
+      return message ?? contextErrorMessages[code];
     if (code === "CHAT_TURN_ACTIVE")
       return message ?? "Cuộc trò chuyện đang có lượt xử lý. Hãy chờ lượt hiện tại hoàn tất.";
     if (code === "CHAT_SESSION_CONFLICT")
       return message ?? "Phiên trò chuyện không khớp với yêu cầu này. Hãy mở phiên mới.";
     if (code === "IDEMPOTENCY_CONFLICT")
       return message ?? "Yêu cầu gửi lại không khớp với nội dung trước đó. Hãy gửi yêu cầu mới.";
-    if (["VERSION_CONFLICT", "PLAN_MISMATCH", "CONTEXT_STALE"].includes(code))
+    if (["VERSION_CONFLICT", "PLAN_MISMATCH"].includes(code))
       return message ?? "Đề xuất hoặc dữ liệu dự án đã thay đổi. Hãy tải lại trước khi chỉnh sửa.";
     if (error.status === 410 || ["PLAN_EXPIRED", "CHAT_INPUT_EXPIRED"].includes(code))
       return message ?? "Lượt trò chuyện hoặc đề xuất đã hết hạn. Hãy gửi yêu cầu mới.";
-    if (error.status === 429 || ["RATE_LIMITED", "BUDGET_EXCEEDED"].includes(code))
-      return message ?? "Bạn đang gửi yêu cầu quá nhanh. Hãy chờ một chút rồi thử lại.";
+    if (code === "BUDGET_EXCEEDED")
+      return message ?? budgetExceededMessage;
+    if (error.status === 429 || code === "RATE_LIMITED")
+      return message ?? rateLimitedMessage;
     if (
       error.status === 422 ||
       error.status === 400 ||
@@ -155,6 +175,15 @@ function friendlyApplyError(error: unknown) {
     ) {
       return "Bạn không có quyền áp dụng kế hoạch hoặc thao tác này trên dự án.";
     }
+    if (error.code === "BUDGET_EXCEEDED") {
+      return safeServerMessage(error.message) ?? budgetExceededMessage;
+    }
+    if (error.code === "RATE_LIMITED" || error.status === 429) {
+      return safeServerMessage(error.message) ?? rateLimitedMessage;
+    }
+    if (error.code && Object.hasOwn(contextErrorMessages, error.code)) {
+      return safeServerMessage(error.message) ?? contextErrorMessages[error.code];
+    }
     if (error.code === "AI_DEPENDENCY_UNAVAILABLE" || error.status === 503) {
       return "Dịch vụ xác minh AI hiện chưa sẵn sàng. Bạn có thể thử lại sau.";
     }
@@ -181,9 +210,9 @@ function friendlyTurnError(turn: ChatTurnResponse) {
     return message;
   }
   const code = typeof turn.error?.code === "string" ? turn.error.code : "";
-  if (code === "RATE_LIMITED" || code === "BUDGET_EXCEEDED") {
-    return "Yêu cầu vượt giới hạn xử lý hiện tại. Vui lòng thu gọn phạm vi hoặc thử lại sau.";
-  }
+  if (Object.hasOwn(contextErrorMessages, code)) return contextErrorMessages[code];
+  if (code === "BUDGET_EXCEEDED") return budgetExceededMessage;
+  if (code === "RATE_LIMITED") return rateLimitedMessage;
   if (code === "TARGET_ACCESS_DENIED") {
     return "Bạn không có quyền truy cập vào dự án hoặc mục tiêu này.";
   }
@@ -461,7 +490,8 @@ export class ChatSession {
         return;
       if (
         error instanceof ApiError &&
-        [400, 409, 410, 422].includes(error.status)
+        (error.code === "BUDGET_EXCEEDED" ||
+          [400, 409, 410, 422].includes(error.status))
       )
         this.pending = null;
       this.update({

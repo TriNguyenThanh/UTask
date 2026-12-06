@@ -102,8 +102,27 @@ gọn phạm vi hoặc giảm số mục mỗi trang. Không dùng thông báo t
 Body rỗng, sai cấu trúc, vượt giới hạn hoặc không đọc được vẫn trả
 `CONTEXT_UNAVAILABLE` với `retryable=false`.
 
-Ánh xạ công khai hiện có được giữ: `CONTEXT_UNAVAILABLE`/`CONTEXT_STALE` thành
-`PROVIDER_UNAVAILABLE` (`502`), `AUTH_UNAVAILABLE` thành `INTERNAL_ERROR`
-(`500`), kèm nguyên nhân trong `details.reason`. `CONTEXT_TOO_LARGE` không bị
-đổi mã; lỗi trong khi chạy lượt được ghi vào `turn.error`, còn lỗi trước khi
-tạo lượt trả qua envelope HTTP. Xem [vòng đời chat](request-lifecycle.md).
+Mã lỗi công khai giữ đúng nguyên nhân. Quy tắc sau thay thế việc gộp lỗi
+context vào `PROVIDER_UNAVAILABLE`/`INTERNAL_ERROR` và lỗi ngân sách vào
+`RATE_LIMITED`; `details.reason` vẫn giữ mã nguyên nhân để tương thích với
+caller cũ, bao gồm bước xác minh kế hoạch của Core.
+
+| Mã lỗi | HTTP khi lỗi phát sinh trực tiếp | Ý nghĩa |
+| --- | --- | --- |
+| `BUDGET_EXCEEDED` | 422 | Một lượt vượt ngân sách gọi mô hình, đọc dữ liệu, dung lượng hoặc nội dung đầu ra; cần thu gọn hoặc chia nhỏ yêu cầu. `retryable=false`. |
+| `CONTEXT_STALE` | 409 | Dữ liệu đã cũ; cần đọc lại trước khi tiếp tục. |
+| `CONTEXT_UNAVAILABLE` | 503 | Chưa lấy được dữ liệu cần thiết; giữ khả năng thử lại do nơi phát sinh lỗi xác định. |
+| `CONTEXT_INVALID` | 502 | Dữ liệu nguồn nhận được chưa hợp lệ để xử lý. |
+| `AUTH_UNAVAILABLE` | 503 | Chưa kiểm chứng được phiên; không đồng nghĩa phiên đã hết hạn và không yêu cầu đăng nhập lại bằng HTTP 401. |
+| `PROVIDER_UNAVAILABLE` | 502 | Nhà cung cấp mô hình chưa trả được phản hồi hợp lệ. |
+| `RATE_LIMITED` | 429 | Giới hạn tiếp nhận yêu cầu theo tần suất hoặc số lượt đang chạy; `retryable=true`. |
+
+`RATE_LIMITED` có `details.reason=REQUEST_RATE_LIMIT` khi gửi quá nhanh, kèm
+`Retry-After` từ thời gian chờ đã xác định. Nếu có quá nhiều lượt đang chạy,
+`details.reason=ACTIVE_REQUEST_LIMIT` và thông báo hướng dẫn chờ hoàn tất hoặc
+hủy một lượt; không tự hứa thời điểm có thể gửi lại bằng `Retry-After`.
+
+`CONTEXT_TOO_LARGE` tiếp tục giữ mã và HTTP 422. Lỗi trong khi chạy lượt được
+ghi vào `turn.error` với cùng mã/thông báo/khả năng thử lại để GET/SSE đọc;
+HTTP 200 khi đọc một lượt thất bại không phải HTTP status của nguyên nhân lỗi.
+Lỗi trước khi tạo lượt trả qua envelope HTTP. Xem [vòng đời chat](request-lifecycle.md).

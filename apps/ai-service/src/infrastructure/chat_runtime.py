@@ -20,7 +20,7 @@ from google.genai import types
 from pydantic import PrivateAttr, ValidationError
 
 from config import Settings
-from errors import ServiceError
+from errors import ServiceError, failure
 from infrastructure.chat_observability import chat_log_privacy, ensure_chat_log_filters
 from infrastructure.providers import build_litellm_model
 from models.chat import ChatAgentOutput, ChatTurnInput
@@ -58,7 +58,7 @@ class ChatToolPool(Protocol):
 
 
 def _budget_error() -> ServiceError:
-    return ServiceError("BUDGET_EXCEEDED", "Yêu cầu đã đạt giới hạn xử lý cho phép.", 429)
+    return failure("BUDGET_EXCEEDED", 422)
 
 
 class _SanitizedChatModel(BaseLlm):

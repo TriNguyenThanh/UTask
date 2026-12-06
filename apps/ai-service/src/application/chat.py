@@ -109,13 +109,22 @@ class ChatApplicationService:
             recent = self.recent.setdefault(principal.user_id, deque())
             while recent and recent[0] <= now - timedelta(seconds=60):
                 recent.popleft()
-            if len(recent) >= self.requests_per_minute or len(active) >= self.max_active:
+            if len(recent) >= self.requests_per_minute:
                 raise ServiceError(
                     "RATE_LIMITED",
-                    "Đã vượt giới hạn yêu cầu AI. Vui lòng chờ rồi gửi lại.",
+                    "Bạn đang gửi yêu cầu quá nhanh. Vui lòng chờ một chút rồi thử lại.",
                     429,
                     retryable=True,
-                    details={"reason": "ACTIVE_REQUEST_LIMIT", "retry_after_seconds": 60},
+                    details={"reason": "REQUEST_RATE_LIMIT", "retry_after_seconds": 60},
+                )
+            if len(active) >= self.max_active:
+                raise ServiceError(
+                    "RATE_LIMITED",
+                    "Bạn đang có quá nhiều yêu cầu AI đang xử lý. "
+                    "Vui lòng chờ một lượt hoàn tất hoặc hủy lượt đó.",
+                    429,
+                    retryable=True,
+                    details={"reason": "ACTIVE_REQUEST_LIMIT"},
                 )
             response = ChatTurnResponse(
                 turn_id=uuid4(),

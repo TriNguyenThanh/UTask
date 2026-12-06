@@ -432,6 +432,10 @@ async def test_sprint_start_checks_complete_bounded_project_inventory(plans):
     with pytest.raises(ServiceError) as bounded:
         await service.create([action], principal, project)
     assert bounded.value.code == "BUDGET_EXCEEDED"
+    with pytest.raises(ServiceError) as verification:
+        await service.verify(plan.plan_id, plan.version, plan.digest, principal)
+    assert verification.value.code == "BUDGET_EXCEEDED"
+    assert verification.value.status_code == 422
 
 
 async def test_default_state_resolved_and_invalid_default_rejected(plans):

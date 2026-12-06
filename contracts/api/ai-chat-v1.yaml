@@ -2,16 +2,20 @@ openapi: 3.1.0
 info:
   title: UTask AI Chat
   version: 1.0.0
-  description: API chatbot dùng REST tới Core hoặc dữ liệu mẫu trong development/test.
+  description: 'API chatbot dùng REST tới Core hoặc dữ liệu mẫu trong development/test.
     Đầu vào và kết quả hội thoại chỉ giữ tạm trong bộ nhớ API process; chỉ kế hoạch
     có cấu trúc được lưu ở PostgreSQL AI. Xác minh kế hoạch không phải xác nhận của
     người dùng hoặc áp dụng thay đổi Work. Nghiệm thu liên service chưa được xác minh
     trong phạm vi này. Lỗi Work 422 CONTEXT_TOO_LARGE được giữ mã và HTTP 422 khi
     nhận diện được từ body có giới hạn, retryable=false và thông báo tiếng Việt cố
-    định; không chuyển tiếp thông báo thô của Work. Context missing/unavailable bị
-    từ chối; ánh xạ công khai CONTEXT_UNAVAILABLE và CONTEXT_STALE sang PROVIDER_UNAVAILABLE
-    (502), AUTH_UNAVAILABLE sang INTERNAL_ERROR (500) vẫn giữ nguyên với details.reason.
-    Lỗi trước khi tạo lượt trả qua HTTP; lỗi thực thi nằm trong turn.error qua GET/SSE.
+    định; không chuyển tiếp thông báo thô của Work. Mã lỗi công khai giữ đúng nguyên
+    nhân: BUDGET_EXCEEDED (422), CONTEXT_STALE (409), CONTEXT_UNAVAILABLE/AUTH_UNAVAILABLE
+    (503), CONTEXT_INVALID (502); details.reason giữ cùng mã nguyên nhân để tương
+    thích. BUDGET_EXCEEDED không thử lại nguyên yêu cầu; cần thu gọn hoặc chia nhỏ.
+    RATE_LIMITED (429) chỉ dành cho giới hạn tần suất hoặc số lượt đang chạy, phân
+    biệt bằng REQUEST_RATE_LIMIT/ACTIVE_REQUEST_LIMIT trong details.reason. Retry-After
+    chỉ có khi xác định được thời gian chờ. Lỗi trước khi tạo lượt trả qua HTTP; lỗi
+    thực thi nằm trong turn.error qua GET/SSE.'
 paths:
   /api/ai/v1/chat/turns:
     post:

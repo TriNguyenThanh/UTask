@@ -285,6 +285,18 @@ async def test_schema_revision_exhaustion_is_sanitized(turn, tracked_cleanup):
     assert "secret" not in str(error.value)
 
 
+async def test_four_model_tool_rounds_exhaust_one_turn_budget_without_rate_limiting(turn):
+    model = ChatModel([tool_call(), tool_call(), tool_call(), tool_call(), ANSWER])
+    with pytest.raises(ServiceError) as raised:
+        await AdkChatRuntime(Settings(_env_file=None), model).run(turn, ChatPool(turn.project_id))
+    assert raised.value.code == "BUDGET_EXCEEDED"
+    assert raised.value.status_code == 422
+    assert raised.value.retryable is False
+    assert "một lượt" in raised.value.message
+    assert "chia thành" in raised.value.message
+    assert len(model._requests) == 4
+
+
 @pytest.mark.parametrize(
     "overrides,responses,usage",
     [

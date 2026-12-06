@@ -117,6 +117,20 @@ def test_remote_chat_plans_sends_service_key_and_bearer_and_validates_response()
         (410, {"error": {"code": "PLAN_EXPIRED"}}, 409, "PLAN_EXPIRED"),
         (409, {"error": {"code": "PLAN_MISMATCH"}}, 409, "PLAN_MISMATCH"),
         (409, {"error": {"code": "VERSION_CONFLICT"}}, 409, "VERSION_CONFLICT"),
+        (409, {"error": {"code": "CONTEXT_STALE"}}, 409, "VERSION_CONFLICT"),
+        (
+            422,
+            {"error": {"code": "BUDGET_EXCEEDED", "message": "private upstream diagnostics"}},
+            422,
+            "BUDGET_EXCEEDED",
+        ),
+        (429, {"error": {"code": "BUDGET_EXCEEDED"}}, 422, "BUDGET_EXCEEDED"),
+        (
+            429,
+            {"error": {"code": "RATE_LIMITED", "details": {"reason": "BUDGET_EXCEEDED"}}},
+            422,
+            "BUDGET_EXCEEDED",
+        ),
         (
             502,
             {"error": {"code": "PROVIDER_UNAVAILABLE", "details": {"reason": "CONTEXT_STALE"}}},
@@ -141,6 +155,10 @@ def test_remote_chat_plans_maps_http_errors_without_leaking_raw_upstream(
             )
     assert exc.value.status_code == expected_status
     assert exc.value.code == expected_code
+    if expected_code == "BUDGET_EXCEEDED":
+        assert exc.value.public_message == (
+            "Kế hoạch vượt giới hạn kiểm tra. Vui lòng chia thành kế hoạch nhỏ hơn."
+        )
 
 
 @override_settings(AI_INTERNAL_BASE_URL="http://ai-service:8000", AI_WORK_SERVICE_KEY="")

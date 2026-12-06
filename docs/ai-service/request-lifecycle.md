@@ -96,10 +96,23 @@ làm bằng chứng. Lỗi Work `422 CONTEXT_TOO_LARGE` được nhận diện t
 giới hạn, giữ mã công khai và hướng dẫn người dùng thu gọn yêu cầu; chi tiết
 ánh xạ tại [kết nối service](service-integration.md#lỗi-và-dữ-liệu).
 
+Ngân sách xử lý tính riêng cho mỗi lượt, gồm số lần gọi mô hình/công cụ,
+dung lượng và nội dung đầu ra. Vượt ngân sách trả `BUDGET_EXCEEDED` với
+HTTP 422 nếu phát sinh trực tiếp, hoặc cùng mã trong lượt thất bại; cần thu
+gọn/chia nhỏ yêu cầu, không hướng dẫn chờ như khi gửi quá nhanh. `RATE_LIMITED`
+với HTTP 429 chỉ dành cho giới hạn tiếp nhận theo tần suất/số lượt đang chạy.
+Giới hạn thực thi không thay đổi khi chuẩn hóa mã lỗi.
+
 Web giữ thông báo máy chủ đã qua bộ lọc an toàn cho lỗi gửi lượt, sửa/tải lại
 kế hoạch và SSE. Lỗi mất quyền hoặc hết phiên dùng thông báo cố định và dọn
 dữ liệu phiên theo [luồng Web](../web/ai-chatbot-plan.md); lỗi chẩn đoán thô
 không được đưa lên thẻ kế hoạch.
+
+Web phân biệt lỗi ngân sách, dữ liệu cũ/không hợp lệ/không lấy được và lỗi
+kiểm chứng phiên. Lỗi `AUTH_UNAVAILABLE` giữ hội thoại để người dùng có thể
+thử lại; chỉ hết phiên/mất quyền đã xác nhận mới dọn dữ liệu riêng tư. Lỗi
+ngân sách không giữ thao tác gửi lại nguyên yêu cầu, kể cả khi máy chủ cũ
+trả `BUDGET_EXCEEDED` kèm HTTP 429.
 
 ## Lưu trữ, thời hạn và migration
 

@@ -20,6 +20,13 @@ thứ tự phối hợp sau: cập nhật contract; cập nhật provider/consum
 contract test; cập nhật URL/key config; rồi xác minh runtime với service thật.
 Không xem source/test đơn lẻ là bằng chứng triển khai staging/production.
 
+Khi xác minh lại kế hoạch vượt ngân sách đọc dữ liệu, adapter giữ mã
+`BUDGET_EXCEEDED` và HTTP 422, kèm hướng dẫn chia kế hoạch nhỏ hơn; không
+đổi lỗi này thành `VALIDATION_ERROR` chỉ vì cùng HTTP 422. Adapter cũng nhận
+phản hồi AI cũ `RATE_LIMITED`/429 với `details.reason=BUDGET_EXCEEDED` và
+chuẩn hóa về cùng kết quả. Phân loại lỗi AI hiện hành ở
+[kết nối AI Service](../../ai-service/service-integration.md#lỗi-và-dữ-liệu).
+
 Ba API này không thay thế luồng connect/disconnect repository, receipt,
 consumer sự kiện. Nếu cần GitHub connected thật, triển khai
 các điều kiện riêng trong

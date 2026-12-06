@@ -345,9 +345,9 @@ async def test_api_rejects_revoked_or_malformed_session_before_application(
         assert response.headers["WWW-Authenticate"] == "Bearer"
         assert response.json()["error"]["code"] == "AUTHENTICATION_REQUIRED"
     else:
-        assert response.status_code == 500
+        assert response.status_code == 503
         assert "WWW-Authenticate" not in response.headers
-        assert response.json()["error"]["code"] == "INTERNAL_ERROR"
+        assert response.json()["error"]["code"] == "AUTH_UNAVAILABLE"
         assert response.json()["error"]["details"]["reason"] == "AUTH_UNAVAILABLE"
     assert token not in response.text
     service.get.assert_not_awaited()

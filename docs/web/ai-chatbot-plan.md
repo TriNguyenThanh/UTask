@@ -148,6 +148,14 @@ vị và giao diện tại [chatSession.test.ts](../../apps/web/src/features/age
 và [endpoints.test.ts](../../apps/web/src/lib/api/chat/endpoints.test.ts);
 luồng API/LLM thật **Chưa xác minh**.
 
+Mã nguyên nhân được ưu tiên khi chọn thông báo dự phòng: `BUDGET_EXCEEDED`
+hướng dẫn thu gọn hoặc chia nhỏ yêu cầu và tắt gửi lại nguyên nội dung;
+`RATE_LIMITED` hướng dẫn chờ hoặc giảm số lượt đang chạy. Lỗi dữ liệu cũ,
+không lấy được dữ liệu, dữ liệu không hợp lệ và chưa kiểm chứng được phiên
+có thông báo riêng. `AUTH_UNAVAILABLE` không làm mất hội thoại như khi phiên
+đã hết hạn. Quy tắc HTTP và nguyên nhân tại
+[kết nối AI](../ai-service/service-integration.md#lỗi-và-dữ-liệu).
+
 ## 6. Checklist migration và phụ thuộc
 
 1. **Chốt contract apply Work và context thật của AI** trước khi nghiệm thu

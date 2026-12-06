@@ -229,6 +229,114 @@ describe("chat request error messages", () => {
     expect(value.getSnapshot().notice).toBe("Chưa thể hoàn thành yêu cầu. Hãy kiểm tra kết nối rồi thử lại.");
   });
 
+  describe.each([422, 429])("budget errors with HTTP %s", (status) => {
+    it.each(["", "Traceback: private diagnostics"])(
+      "explains how to reduce a send request when the message is %j",
+      async (message) => {
+        create.mockRejectedValue(new ApiError({ status, code: "BUDGET_EXCEEDED", message }));
+        const value = session();
+        value.setDraft("Phân tích");
+        await value.send();
+        expect(value.getSnapshot().notice).toBe(
+          "Yêu cầu này vượt giới hạn xử lý của một lượt. Vui lòng thu gọn phạm vi hoặc chia thành các yêu cầu nhỏ hơn.",
+        );
+        expect(value.getSnapshot().retryable).toBe(false);
+        expect(readChat(userId, projectId)?.pending).toBeNull();
+        await value.retry();
+        expect(create).toHaveBeenCalledOnce();
+      },
+    );
+
+    describe.each(["revise", "reload", "apply"] as const)("%s", (kind) => {
+      it.each(["", "Exception: private diagnostics"])(
+        "uses the budget fallback when the message is %j",
+        async (message) => {
+          const value = session();
+          const operation = kind === "revise" ? revise : kind === "reload" ? getPlan : applyPlan;
+          operation.mockRejectedValue(new ApiError({ status, code: "BUDGET_EXCEEDED", message }));
+          const request = kind === "revise"
+            ? value.revise("entry", plan(), plan().actions)
+            : kind === "reload" ? value.reload("entry", plan()) : value.apply("entry", plan());
+          await expect(request).rejects.toThrow(
+            "Yêu cầu này vượt giới hạn xử lý của một lượt. Vui lòng thu gọn phạm vi hoặc chia thành các yêu cầu nhỏ hơn.",
+          );
+          expect(value.getSnapshot().busyPlanId).toBeNull();
+        },
+      );
+    });
+  });
+
+  it.each([
+    ["", "Bạn đang gửi yêu cầu quá nhanh. Hãy chờ một chút rồi thử lại."],
+    ["Đang có quá nhiều yêu cầu được xử lý. Hãy chờ một lượt hoàn tất rồi thử lại.",
+      "Đang có quá nhiều yêu cầu được xử lý. Hãy chờ một lượt hoàn tất rồi thử lại."],
+  ])("keeps admission-limit guidance separate from budget for message %j", async (message, expected) => {
+    create.mockRejectedValue(new ApiError({ status: 429, code: "RATE_LIMITED", message }));
+    const value = session();
+    value.setDraft("Phân tích");
+    await value.send();
+    expect(value.getSnapshot().notice).toBe(expected);
+  });
+
+  it.each([
+    ["BUDGET_EXCEEDED", "", "Yêu cầu này vượt giới hạn xử lý của một lượt. Vui lòng thu gọn phạm vi hoặc chia thành các yêu cầu nhỏ hơn."],
+    ["BUDGET_EXCEEDED", "Traceback: private diagnostics", "Yêu cầu này vượt giới hạn xử lý của một lượt. Vui lòng thu gọn phạm vi hoặc chia thành các yêu cầu nhỏ hơn."],
+    ["RATE_LIMITED", "", "Bạn đang gửi yêu cầu quá nhanh. Hãy chờ một chút rồi thử lại."],
+    ["RATE_LIMITED", "Đang có quá nhiều yêu cầu được xử lý. Hãy chờ một lượt hoàn tất rồi thử lại.", "Đang có quá nhiều yêu cầu được xử lý. Hãy chờ một lượt hoàn tất rồi thử lại."],
+  ])("distinguishes failed turn %s with message %j", async (code, message, expected) => {
+    create.mockImplementationOnce(async (_client, input) => turn(input.session_id, {
+      status: "failed", error: { code, message, retryable: false },
+    }));
+    const value = session();
+    value.setDraft("Phân tích");
+    await value.send();
+    expect(value.getSnapshot().entries.at(-1)).toMatchObject({ error: true, text: expected });
+    expect(value.getSnapshot()).toMatchObject({ retryable: false, activeTurnId: null, sending: false });
+  });
+
+  describe.each([
+    ["AUTH_UNAVAILABLE", 503, "Chưa thể kiểm tra phiên đăng nhập lúc này. Vui lòng thử lại sau."],
+    ["CONTEXT_UNAVAILABLE", 503, "Chưa lấy được dữ liệu dự án để xử lý yêu cầu. Vui lòng thử lại sau."],
+    ["CONTEXT_INVALID", 502, "Dữ liệu dự án nhận được chưa hợp lệ để xử lý yêu cầu. Vui lòng thử lại sau."],
+    ["CONTEXT_STALE", 409, "Đề xuất hoặc dữ liệu dự án đã thay đổi. Hãy tải lại trước khi chỉnh sửa."],
+  ] as const)("context and authorization error %s", (code, status, expected) => {
+    it.each(["", "Traceback: private diagnostics"])("uses a specific fallback for request message %j", async (message) => {
+      const value = session();
+      value.setDraft("Phân tích");
+      create.mockRejectedValue(new ApiError({ status, code, message }));
+      await value.send();
+      expect(value.getSnapshot().notice).toBe(expected);
+      expect(value.getSnapshot().entries).toHaveLength(1);
+      expect(readChat(userId, projectId)).not.toBeNull();
+    });
+    it.each(["", "Exception: private diagnostics"])("uses a specific fallback for failed turn message %j", async (message) => {
+      const value = session();
+      create.mockImplementationOnce(async (_client, input) => turn(input.session_id, {
+        status: "failed", error: { code, message, retryable: false },
+      }));
+      value.setDraft("Phân tích");
+      await value.send();
+      expect(value.getSnapshot().entries.at(-1)?.text).toBe(expected);
+      expect(value.getSnapshot().retryable).toBe(false);
+    });
+    it.each(["revise", "reload", "apply"] as const)("normalizes %s and preserves a safe server message", async (kind) => {
+      const value = session();
+      const operation = kind === "revise" ? revise : kind === "reload" ? getPlan : applyPlan;
+      const request = () => kind === "revise" ? value.revise("entry", plan(), plan().actions)
+        : kind === "reload" ? value.reload("entry", plan()) : value.apply("entry", plan());
+      operation.mockRejectedValueOnce(new ApiError({ status, code, message: "" }));
+      // Applying a stale plan already has guidance specific to that operation.
+      await expect(request()).rejects.toThrow(kind === "apply" && code === "CONTEXT_STALE"
+        ? "Dữ liệu dự án đã thay đổi so với lúc lập kế hoạch. Hãy làm mới và tạo lại đề xuất."
+        : expected);
+      operation.mockRejectedValueOnce(new ApiError({ status, code, message: "Chưa đọc được dữ liệu cần thiết. Hãy thử lại sau." }));
+      await expect(request()).rejects.toThrow(kind === "apply" && code === "CONTEXT_STALE"
+        ? "Dữ liệu dự án đã thay đổi so với lúc lập kế hoạch. Hãy làm mới và tạo lại đề xuất."
+        : "Chưa đọc được dữ liệu cần thiết. Hãy thử lại sau.");
+      expect(value.getSnapshot().busyPlanId).toBeNull();
+    });
+  });
+
   it("does not display network exception text without a business code", async () => {
     create.mockRejectedValue(new ApiError({ status: 0, message: "private diagnostics" }));
     const value = session();

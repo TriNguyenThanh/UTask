@@ -14,6 +14,39 @@ code trong `apps/ai-service/**`, agent phải cập nhật file này trong cùng
 
 ## Đã hoàn thành
 
+### 2026-12-06 — Giữ mã lỗi công khai đúng nguyên nhân
+
+- `src/errors.py` giữ mã gốc khi chuẩn hóa: `BUDGET_EXCEEDED`/422,
+  `CONTEXT_STALE`/409, `CONTEXT_UNAVAILABLE` và `AUTH_UNAVAILABLE`/503,
+  `CONTEXT_INVALID`/502. Giữ `details.reason` để tương thích caller cũ;
+  ngân sách luôn `retryable=false`, không đổi giới hạn thực thi.
+- `src/infrastructure/chat_runtime.py` dùng cùng thông báo ngân sách hướng
+  dẫn thu gọn/chia nhỏ yêu cầu. `src/application/chat.py` tách nguyên nhân
+  tần suất và số lượt đang chạy; chỉ giới hạn có thời gian chờ xác định mới
+  kèm `Retry-After`.
+- Web phân biệt mã ngân sách/tần suất/context/kiểm chứng phiên và tắt gửi lại
+  nguyên yêu cầu khi hết ngân sách, kể cả phản hồi 429 cũ. `AUTH_UNAVAILABLE`
+  không xóa hội thoại như lỗi hết phiên đã xác nhận.
+- Core giữ `BUDGET_EXCEEDED`/422 khi xác minh kế hoạch thay vì đổi thành
+  `VALIDATION_ERROR`; hỗ trợ cả mã mới và `RATE_LIMITED`/429 cũ có reason
+  ngân sách. Review đã tái hiện verify đọc lại dữ liệu có thể hết ngân sách;
+  không dựa vào nhận định audit ban đầu rằng verify không có nhánh này.
+- Cập nhật hợp đồng AI/Work từ bộ xuất hiện có, tài liệu AI/Work/Web và test.
+  AI có 14 hồi quy đỏ trước sửa; Core có 3 ca adapter đỏ trước sửa.
+- Kiểm tra: AI **415 passed, 2 skipped** (PostgreSQL riêng chưa cấu hình),
+  Web liên quan **185 passed** trong 7 file, Core adapter **17 passed**;
+  Ruff/định dạng AI và các file Core thay đổi đạt, TypeScript/build Web đạt,
+  xuất/validate hợp đồng Work đạt.
+- Đã build/recreate AI và Core local; cả hai `/healthz` trả 200. Kiểm trực
+  tiếp trong container AI xác nhận `BUDGET_EXCEEDED`, HTTP 422 và không thử lại.
+  Đã kiểm tra 58 liên kết nội bộ ở bốn tài liệu thay đổi, không có đích thiếu
+  hoặc file rỗng; `git diff --check` đạt.
+- GitNexus sau khi dựng lại toàn bộ chỉ mục nhận diện 35 symbol và 9 luồng
+  bị ảnh hưởng, không `partial`/`truncated`; rủi ro HIGH ở lớp chuẩn hóa lỗi
+  dùng chung đã được kiểm tra cùng HTTP, GET/SSE và caller Core.
+- Chưa nghiệm thu luồng xuyên service với Identity và LLM thật; test HTTP,
+  ADK có script trả lời và adapter dùng phản hồi giả lập.
+
 ### 2026-12-06 — Chặn context thiếu và giữ lỗi dữ liệu quá lớn
 
 - Phạm vi: Đợt 1–2 của
