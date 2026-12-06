@@ -1384,3 +1384,36 @@ it("preserves queued input through StrictMode replay until GET reports a retryab
   expect(create.mock.calls[1][1]).toEqual(first[1]);
   expect(create.mock.calls[1][2]).not.toBe(first[2]);
 });
+
+it("restores answer visualizations from sessionStorage on reload", () => {
+  writeChat(
+    saved({
+      entries: [
+        {
+          id: "stats",
+          role: "assistant",
+          text: "Thống kê tiến độ",
+          visualizations: [
+            {
+              type: "kpi_grid",
+              title: "Tiến độ",
+              items: [{ label: "Hoàn thành", value: 75, unit: "%" }],
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  const value = session();
+  expect(value.getSnapshot().entries[0].result).toEqual({
+    kind: "answer",
+    message: "Thống kê tiến độ",
+    visualizations: [
+      {
+        type: "kpi_grid",
+        title: "Tiến độ",
+        items: [{ label: "Hoàn thành", value: 75, unit: "%" }],
+      },
+    ],
+  });
+});

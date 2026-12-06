@@ -138,11 +138,126 @@ const sourceSchema = z.object({
   as_of: datetime,
   source_version: z.string().max(200).nullable().optional(),
 });
+const dashboardToneSchema = z.enum([
+  "neutral",
+  "primary",
+  "success",
+  "warning",
+  "danger",
+]);
+const chartSeriesToneSchema = z.enum([
+  "primary",
+  "success",
+  "warning",
+  "danger",
+  "info",
+  "muted",
+]);
+const kpiItemSchema = z.object({
+  label: z.string().trim().min(1).max(80),
+  value: z.number().finite().nullable().optional(),
+  unit: z.string().max(32).optional(),
+  context_text: z.string().max(120).nullable().optional(),
+  tone: dashboardToneSchema.optional(),
+});
+export const kpiGridVisualizationSchema = z.object({
+  type: z.literal("kpi_grid"),
+  title: z.string().trim().min(1).max(120),
+  subtitle: z.string().max(200).nullable().optional(),
+  items: z.array(kpiItemSchema).min(1).max(8),
+});
+export const chartSeriesSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  values: z.array(z.number().finite().min(0)).min(1).max(20),
+  tone: chartSeriesToneSchema.optional(),
+});
+export const chartVisualizationSchema = z
+  .object({
+    type: z.literal("chart"),
+    chart_kind: z.enum(["bar", "horizontal_bar", "donut", "stacked_bar"]),
+    title: z.string().trim().min(1).max(120),
+    subtitle: z.string().max(200).nullable().optional(),
+    unit: z.string().max(32).optional(),
+    categories: z.array(z.string().trim().min(1).max(80)).min(1).max(20),
+    series: z.array(chartSeriesSchema).min(1).max(4),
+  })
+  .superRefine((chart, ctx) => {
+    for (const item of chart.series) {
+      if (item.values.length !== chart.categories.length) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Số lượng giá trị trong mỗi chuỗi phải khớp danh mục.",
+        });
+      }
+    }
+    if (chart.chart_kind === "donut") {
+      if (chart.series.length !== 1) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Biểu đồ tròn chỉ nhận một chuỗi dữ liệu.",
+        });
+      } else if (chart.series[0].values.reduce((acc, v) => acc + v, 0) <= 0) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Biểu đồ tròn cần tổng giá trị dương.",
+        });
+      }
+    }
+  });
+const tableColumnSchema = z.object({
+  key: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,31}$/),
+  label: z.string().trim().min(1).max(64),
+  align: z.enum(["left", "right"]).optional(),
+});
+const tableCellSchema = z.union([
+  z.string().max(200),
+  z.number().finite(),
+  z.null(),
+]);
+export const tableVisualizationSchema = z
+  .object({
+    type: z.literal("table"),
+    title: z.string().trim().min(1).max(120),
+    subtitle: z.string().max(200).nullable().optional(),
+    columns: z.array(tableColumnSchema).min(1).max(6),
+    rows: z.array(z.record(z.string(), tableCellSchema)).min(1).max(20),
+  })
+  .superRefine((table, ctx) => {
+    const keys = new Set(table.columns.map((column) => column.key));
+    if (keys.size !== table.columns.length) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Mã cột trong bảng phải là duy nhất.",
+      });
+    }
+    for (const row of table.rows) {
+      for (const key of Object.keys(row)) {
+        if (!keys.has(key)) {
+          ctx.addIssue({
+            code: "custom",
+            message: "Dòng dữ liệu chỉ được dùng cột đã khai báo.",
+          });
+          return;
+        }
+      }
+    }
+  });
+export const chatVisualizationSchema = z.discriminatedUnion("type", [
+  kpiGridVisualizationSchema,
+  chartVisualizationSchema,
+  tableVisualizationSchema,
+]);
+export type ChatVisualization = z.infer<typeof chatVisualizationSchema>;
+export type KpiGridVisualization = z.infer<typeof kpiGridVisualizationSchema>;
+export type ChartVisualization = z.infer<typeof chartVisualizationSchema>;
+export type TableVisualization = z.infer<typeof tableVisualizationSchema>;
+
 const resultSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("answer"),
     message: text,
     sources: z.array(sourceSchema).max(100).optional(),
+    visualizations: z.array(chatVisualizationSchema).max(6).optional(),
   }),
   z.object({
     kind: z.literal("clarification"),

@@ -10,7 +10,11 @@ import {
   reviseChatPlan,
   watchChatTurn,
 } from "@/lib/api/chat/endpoints";
-import { chatActionSchema, type ChatAction } from "@/lib/api/chat/dto";
+import {
+  chatActionSchema,
+  chatTurnResponseSchema,
+  type ChatAction,
+} from "@/lib/api/chat/dto";
 
 const turnId = "00000000-0000-4000-8000-000000000001";
 const projectId = "00000000-0000-4000-8000-000000000002";
@@ -363,4 +367,45 @@ it.each([
   await expect(
     watchChatTurn(client, turnId, vi.fn(), new AbortController().signal),
   ).rejects.toMatchObject({ retryAfterSeconds: expectedDelay });
+});
+
+it("validates answer visualizations and rejects malformed dimensions in chatTurnResponseSchema", () => {
+  const valid = chatTurnResponseSchema.safeParse({
+    ...turn,
+    status: "succeeded",
+    result: {
+      kind: "answer",
+      message: "Thống kê tiến độ.",
+      visualizations: [
+        {
+          type: "chart",
+          chart_kind: "bar",
+          title: "Công việc theo Sprint",
+          unit: "việc",
+          categories: ["Sprint 1", "Sprint 2"],
+          series: [{ name: "Công việc", values: [5, 3], tone: "primary" }],
+        },
+      ],
+    },
+  });
+  expect(valid.success).toBe(true);
+
+  const mismatched = chatTurnResponseSchema.safeParse({
+    ...turn,
+    status: "succeeded",
+    result: {
+      kind: "answer",
+      message: "Thống kê tiến độ.",
+      visualizations: [
+        {
+          type: "chart",
+          chart_kind: "bar",
+          title: "Sai độ dài",
+          categories: ["Sprint 1", "Sprint 2"],
+          series: [{ name: "Công việc", values: [5] }],
+        },
+      ],
+    },
+  });
+  expect(mismatched.success).toBe(false);
 });

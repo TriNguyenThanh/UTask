@@ -4,13 +4,19 @@ import type {
   ChatAction,
   PublicChatPlan,
 } from "@/lib/api/chat/dto";
+import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatPlanCard } from "./ChatPlanCard";
+import { ChatVisualizations } from "./ChatVisualizations";
 import type { ChatEntry } from "./types";
 
 const prompts = [
   {
     label: "Tóm tắt tiến độ",
     text: "Tóm tắt tiến độ dự án và những công việc đang bị chặn.",
+  },
+  {
+    label: "Biểu đồ thống kê",
+    text: "Thống kê tiến độ dự án bằng dashboard và biểu đồ khối lượng công việc theo thành viên.",
   },
   {
     label: "Lập kế hoạch công việc",
@@ -51,6 +57,8 @@ export interface ChatMessagesProps {
   busyPlanId: string | null;
   disabled: boolean;
   now: number;
+  expanded?: boolean;
+  onToggleExpand?(): void;
 }
 export function ChatMessages({
   entries,
@@ -61,6 +69,8 @@ export function ChatMessages({
   busyPlanId,
   disabled,
   now,
+  expanded,
+  onToggleExpand,
 }: ChatMessagesProps) {
   return (
     <div className="flex flex-col gap-[0.85rem] p-4">
@@ -95,12 +105,24 @@ export function ChatMessages({
             <div
               className={`w-full rounded-[10px] px-[0.85rem] py-[0.65rem] text-[0.84rem] break-words ${entry.role === "user" ? "rounded-br-[3px] bg-[#5645d4] text-white" : "rounded-bl-[3px] border bg-white text-foreground"}`}
             >
-              <p
-                className={`whitespace-pre-wrap ${entry.error ? "text-destructive" : ""}`}
-                role={entry.error ? "alert" : undefined}
-              >
-                {entry.text}
-              </p>
+              {entry.role === "assistant" && !entry.error ? (
+                <ChatMarkdown text={entry.text} />
+              ) : (
+                <p
+                  className={`whitespace-pre-wrap ${entry.error ? "text-destructive" : ""}`}
+                  role={entry.error ? "alert" : undefined}
+                >
+                  {entry.text}
+                </p>
+              )}
+              {entry.result?.kind === "answer" &&
+              entry.result.visualizations?.length ? (
+                <ChatVisualizations
+                  visualizations={entry.result.visualizations}
+                  expanded={expanded}
+                  onToggleExpand={onToggleExpand}
+                />
+              ) : null}
               {entry.result?.kind === "clarification" ? (
                 <div className="mt-2 grid gap-2 border-t pt-2">
                   {entry.result.questions.map((question, index) => (

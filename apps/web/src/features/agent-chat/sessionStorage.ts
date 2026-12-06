@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-import { applyChatPlanResultSchema } from "@/lib/api/chat/dto";
+import {
+  applyChatPlanResultSchema,
+  chatVisualizationSchema,
+} from "@/lib/api/chat/dto";
 import type { ChatEntry } from "./types";
 
 const PREFIX = "utask.agent-chat.";
@@ -45,6 +48,7 @@ const entrySchema = z.object({
     )
     .max(100)
     .optional(),
+  visualizations: z.array(chatVisualizationSchema).max(6).optional(),
 });
 const targetSchema = z.object({
   type: z.enum(["task", "sprint"]),
@@ -263,6 +267,9 @@ export function storedEntries(
         ...(error ? { error: true } : {}),
         ...(sources?.length ? { sources } : {}),
         ...(applied ? { applied } : {}),
+        ...(result?.kind === "answer" && result.visualizations?.length
+          ? { visualizations: result.visualizations }
+          : {}),
         ...(result?.kind === "clarification"
           ? { questions: result.questions }
           : {}),

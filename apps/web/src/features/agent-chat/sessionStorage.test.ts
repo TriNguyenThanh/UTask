@@ -192,3 +192,43 @@ it("discards an older turn retry when a newer conversation entry is present", ()
   writeChat(value);
   expect(readChat("user", projectId)?.retrySubmission).toBeNull();
 });
+
+it("persists and restores answer visualizations across page reloads", () => {
+  const entries: ChatEntry[] = [
+    {
+      id: "stats-answer",
+      role: "assistant",
+      text: "Tổng quan tiến độ.",
+      result: {
+        kind: "answer",
+        message: "Tổng quan tiến độ.",
+        visualizations: [
+          {
+            type: "kpi_grid",
+            title: "Chỉ số tiến độ",
+            items: [{ label: "Hoàn thành", value: 60, unit: "%" }],
+          },
+        ],
+      },
+    },
+  ];
+  expect(
+    writeChat({
+      version: 1,
+      userId: "user",
+      projectId,
+      sessionId,
+      open: true,
+      draft: "",
+      target: null,
+      activeTurnId: null,
+      pending: null,
+      entries: storedEntries(entries),
+    }),
+  ).toBe(true);
+  const saved = readChat("user", projectId);
+  expect(saved?.entries[0].visualizations?.[0]).toMatchObject({
+    type: "kpi_grid",
+    title: "Chỉ số tiến độ",
+  });
+});

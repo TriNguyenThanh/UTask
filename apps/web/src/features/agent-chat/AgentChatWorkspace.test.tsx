@@ -249,6 +249,58 @@ describe("AgentChatWorkspace", () => {
     expect(capturedIdemKey).toMatch(/^[0-9a-f-]{36}$/i);
     expect(capturedBody).toEqual({ plan_id: planId, version: 1, digest });
   });
+
+  it("renders answer charts and supports expanding the chat panel", async () => {
+    server.use(
+      http.post(
+        "http://localhost/api/ai/v1/chat/turns",
+        async ({ request }) => {
+          const input = (await request.json()) as ChatTurnInput;
+          return HttpResponse.json({
+            ...conversation(input),
+            result: {
+              kind: "answer",
+              message: "Thống kê công việc theo trạng thái.",
+              visualizations: [
+                {
+                  type: "chart",
+                  chart_kind: "donut",
+                  title: "Phân bố trạng thái",
+                  unit: "việc",
+                  categories: ["Hoàn thành", "Đang làm"],
+                  series: [{ name: "Số việc", values: [3, 2], tone: "primary" }],
+                },
+              ],
+            },
+          });
+        },
+      ),
+    );
+    setup();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Mở UAssistant" }));
+    const expandButton = screen.getByRole("button", {
+      name: "Mở rộng khung chat",
+    });
+    expect(expandButton).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("dialog")).toHaveClass(
+      "w-[min(460px,calc(100vw-24px))]",
+    );
+
+    await user.click(expandButton);
+    expect(
+      screen.getByRole("button", { name: "Thu gọn khung chat" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("dialog")).toHaveClass(
+      "w-[min(880px,calc(100vw-24px))]",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Biểu đồ thống kê" }));
+    await user.click(screen.getByRole("button", { name: "Gửi" }));
+    expect(
+      await screen.findByRole("img", { name: "Phân bố trạng thái" }),
+    ).toBeInTheDocument();
+  });
 });
 
 it.each([true, false])(

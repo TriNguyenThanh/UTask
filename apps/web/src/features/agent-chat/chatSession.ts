@@ -336,9 +336,18 @@ export class ChatSession {
       open: saved?.open ?? false,
       draft: saved?.draft ?? "",
       entries: (saved?.entries ?? []).map(
-        ({ planId, questions, ...entry }) => ({
+        ({ planId, questions, visualizations, ...entry }) => ({
           ...entry,
           ...(planId ? { restoringPlanId: planId } : {}),
+          ...(visualizations?.length && !entry.error
+            ? {
+                result: {
+                  kind: "answer" as const,
+                  message: entry.text,
+                  visualizations,
+                },
+              }
+            : {}),
           ...(questions
             ? {
                 result: {

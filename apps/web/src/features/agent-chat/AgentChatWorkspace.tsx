@@ -1,7 +1,7 @@
 import "./agentChat.css";
 
 import { Dialog } from "radix-ui";
-import { MessageSquare, Send, Square, X } from "lucide-react";
+import { Maximize2, MessageSquare, Minimize2, Send, Square, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
@@ -100,6 +100,7 @@ function ChatWorkspace({
     return () => session.dispose();
   }, [session]);
   const [targets, setTargets] = useState<readonly ChatContextTarget[]>([]);
+  const [expanded, setExpanded] = useState(false);
   const context = useMemo(
     () => ({ open: state.open, setTargets, setTarget: session.setTarget }),
     [state.open, session],
@@ -168,7 +169,11 @@ function ChatWorkspace({
         <Dialog.Portal>
           <Dialog.Content
             aria-describedby="agent-chat-description"
-            className="fixed inset-y-3 right-3 z-[60] flex w-[min(460px,calc(100vw-24px))] flex-col overflow-hidden rounded-xl border bg-background text-foreground shadow-[0_18px_48px_rgba(26,28,28,0.14)] outline-none motion-safe:animate-[agent-chat-enter_280ms_cubic-bezier(.32,.72,0,1)]"
+            className={`fixed inset-y-3 right-3 z-[60] flex flex-col overflow-hidden rounded-xl border bg-background text-foreground shadow-[0_18px_48px_rgba(26,28,28,0.14)] outline-none motion-safe:animate-[agent-chat-enter_280ms_cubic-bezier(.32,.72,0,1)] motion-safe:transition-[width] motion-safe:duration-200 ${
+              expanded
+                ? "w-[min(880px,calc(100vw-24px))]"
+                : "w-[min(460px,calc(100vw-24px))]"
+            }`}
             onOpenAutoFocus={(event) => {
               event.preventDefault();
               composer.current?.focus();
@@ -199,6 +204,26 @@ function ChatWorkspace({
                 </Dialog.Description>
               </div>
               <div className="flex shrink-0 gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 gap-1 px-2 text-xs"
+                  aria-label={
+                    expanded ? "Thu gọn khung chat" : "Mở rộng khung chat"
+                  }
+                  aria-pressed={expanded}
+                  onClick={() => setExpanded((current) => !current)}
+                >
+                  {expanded ? (
+                    <Minimize2 className="size-3.5" aria-hidden />
+                  ) : (
+                    <Maximize2 className="size-3.5" aria-hidden />
+                  )}
+                  <span className="hidden sm:inline">
+                    {expanded ? "Thu gọn" : "Mở rộng"}
+                  </span>
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"
@@ -281,6 +306,8 @@ function ChatWorkspace({
                 busyPlanId={state.busyPlanId}
                 disabled={busy}
                 now={now}
+                expanded={expanded}
+                onToggleExpand={() => setExpanded((current) => !current)}
               />
             </div>
             {state.notice ? (

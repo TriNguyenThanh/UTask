@@ -82,6 +82,60 @@ describe("ChatMessages", () => {
       screen.queryByText(/internal-secret-id|raw backend warning/),
     ).not.toBeInTheDocument();
   });
+  it("renders answer visualizations when provided", () => {
+    setup({
+      entries: [
+        {
+          id: "stats",
+          role: "assistant",
+          text: "Tổng quan tiến độ đạt 75%.",
+          result: {
+            kind: "answer",
+            message: "Tổng quan tiến độ đạt 75%.",
+            visualizations: [
+              {
+                type: "kpi_grid",
+                title: "Chỉ số chính",
+                items: [{ label: "Hoàn thành", value: 75, unit: "%", tone: "success" }],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    expect(screen.getByLabelText("Bảng thống kê trực quan")).toBeInTheDocument();
+    expect(screen.getByText("75%")).toBeInTheDocument();
+  });
+  it("renders assistant messages as Markdown while keeping user and error messages as plain text", () => {
+    setup({
+      entries: [
+        {
+          id: "u1",
+          role: "user",
+          text: "**Giữ nguyên** nội dung người dùng",
+        },
+        {
+          id: "a1",
+          role: "assistant",
+          text: "### Tóm tắt\n\n- Đạt **80%** tiến độ",
+        },
+        {
+          id: "e1",
+          role: "assistant",
+          error: true,
+          text: "**Lỗi** kết nối",
+        },
+      ],
+    });
+    expect(
+      screen.getByText("**Giữ nguyên** nội dung người dùng"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Tóm tắt" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("80%").tagName).toBe("STRONG");
+    expect(screen.getByRole("alert")).toHaveTextContent("**Lỗi** kết nối");
+  });
   it("disables prompt options while unavailable", () => {
     setup({ disabled: true });
     for (const button of screen.getAllByRole("button"))

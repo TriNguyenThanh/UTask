@@ -68,7 +68,7 @@ Giữ chính sách theo tab của kế hoạch backend tại
 
 - **Đã triển khai trong source:** state trong bộ nhớ, bản tạm `sessionStorage`
   theo tab và khóa `(user_id, project_id)`. Bản tạm gồm mã phiên, nội dung nhập,
-  tin nhắn, ngữ cảnh, lượt đang chạy, tham chiếu kế hoạch và yêu cầu chưa nhận
+  tin nhắn, ngữ cảnh, lượt đang chạy, dữ liệu trực quan của câu trả lời (`visualizations`), tham chiếu kế hoạch và yêu cầu chưa nhận
   phản hồi. Không lưu toàn bộ payload kế hoạch; khi phục hồi phải tải lại kế hoạch.
   Nếu trình duyệt không cho lưu, giao diện báo chỉ giữ cuộc trò chuyện trong bộ nhớ.
 - History gửi kèm hiện giới hạn 100 tin và 200.000 ký tự (lưu tạm tối đa 200 mục,
@@ -105,7 +105,14 @@ dụng kế hoạch Work.
    mất stream, đọc `GET /api/ai/v1/chat/turns/{turn_id}` và theo dõi tiếp bằng
    GET định kỳ nếu còn chạy. Hủy gọi `POST /api/ai/v1/chat/turns/{turn_id}/cancel`.
 3. **Hiển thị kết quả:** schema hiện có ba loại `answer`, `clarification` và
-   `plan`. Câu hỏi làm rõ hoặc gợi ý chọn nhanh chỉ trở thành lượt tiếp theo
+   `plan`. Văn bản trả lời của agent (`entry.role === "assistant"` không phải lỗi)
+   được render qua bộ Markdown thuần React/JSX an toàn (`ChatMarkdown`: heading,
+   danh sách, bảng, code block, blockquote, in đậm/nghiêng và chỉ mở liên kết
+   `http`/`https`/`mailto`, không chuyển HTML thô thành DOM). Với câu trả lời
+   thống kê, `answer` có thể kèm `visualizations` có cấu trúc (`kpi_grid`, `chart`
+   SVG/Tailwind gồm `bar`/`horizontal_bar`/`donut`/`stacked_bar`, và `table`);
+   panel UAssistant có nút mở rộng/thu gọn khung chat để xem dashboard nhiều biểu
+   đồ. Câu hỏi làm rõ hoặc gợi ý chọn nhanh chỉ trở thành lượt tiếp theo
    sau khi người dùng gửi. Không gọi API ghi Work từ kết quả làm rõ.
 4. **Xem và sửa kế hoạch — Đã triển khai trong source:** tải kế hoạch hiện
    hành; hiển thị hành động, snapshot Trước/Sau và thời hạn. Cho sửa tiêu đề
