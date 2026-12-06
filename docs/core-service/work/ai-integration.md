@@ -27,6 +27,23 @@ phản hồi AI cũ `RATE_LIMITED`/429 với `details.reason=BUDGET_EXCEEDED` v�
 chuẩn hóa về cùng kết quả. Phân loại lỗi AI hiện hành ở
 [kết nối AI Service](../../ai-service/service-integration.md#lỗi-và-dữ-liệu).
 
+**Đã triển khai trong source:** adapter ưu tiên mã nguyên nhân trước HTTP:
+`CONTEXT_TOO_LARGE`/422, `CONTEXT_INVALID`/502,
+`CONTEXT_UNAVAILABLE` và `AUTH_UNAVAILABLE`/503, `PLAN_INVALID`/422,
+`WORKFLOW_TIMEOUT`/504. `CONTEXT_STALE` vẫn đổi thành `VERSION_CONFLICT`/409;
+giữ xử lý `PLAN_EXPIRED`, `PLAN_MISMATCH` và budget cũ. Chỉ mã
+`INVALID_INPUT`/`VALIDATION_ERROR` rõ ràng mới thành lỗi nhập liệu; body rỗng,
+HTML hoặc mã lạ cùng HTTP 422/404/409 thành `AI_DEPENDENCY_UNAVAILABLE`/503.
+`SERVICE_AUTHENTICATION_FAILED` từ AI cũng thành lỗi phụ thuộc 503 và không
+cho thử lại; phản hồi 401/403 của máy chủ cũ vẫn giữ từ chối để bảo vệ quyền.
+
+Envelope Core giữ năm trường gốc, `error.details` vẫn là mảng. Metadata tùy
+chọn `error.reason`, `error.retryable`, `error.request_id` giữ cả giá trị
+`false`; thiếu không đồng nghĩa có thể thử lại. Request ID ưu tiên trace
+hiện tại của Core. Chỉ phát `Retry-After` khi có thời gian chờ hợp lệ và cho
+phép thử lại; budget/dung lượng quá lớn luôn không cho thử lại nguyên yêu cầu.
+Thông báo lỗi dùng câu tiếng Việt cố định, không chuyển tiếp chẩn đoán từ AI.
+
 Ba API này không thay thế luồng connect/disconnect repository, receipt,
 consumer sự kiện. Nếu cần GitHub connected thật, triển khai
 các điều kiện riêng trong
@@ -305,8 +322,10 @@ cần `progress`; chỉ `available/partial` hợp lệ. Giới hạn 100 cũng �
 | `422` | Context vượt giới hạn và không thể trả document hợp lệ. |
 | `429`, `503` | Lỗi tạm thời; không được trả allowed=true hoặc dữ liệu giả. |
 
-Lỗi dùng `WorkErrorEnvelope` hiện hành. AI ánh xạ `401/403/404` thành từ chối
-truy cập không retry; timeout, `429` và `5xx` thành lỗi retryable. Payload sai
+Lỗi dùng `WorkErrorEnvelope` hiện hành. AI ánh xạ `401` thành
+`AUTHENTICATION_REQUIRED`/401, `403` thành `CONTEXT_UNAVAILABLE`/503 không
+thử lại, `404` thành `TARGET_ACCESS_DENIED`/403. Timeout/lỗi kết nối, `429`
+và `503` cho phép thử lại; không suy rộng cho mọi `5xx`. Payload sai
 schema và `409` không được retry như lỗi tạm thời. Không redirect sang login
 hoặc trả HTML. Không fallback fixture khi quyền thật bị từ chối.
 

@@ -7011,6 +7011,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ErrorDetail'
+        reason:
+          type: string
+        retryable:
+          type: boolean
+        request_id:
+          type: string
       required:
       - code
       - details

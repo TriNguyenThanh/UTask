@@ -4215,16 +4215,19 @@ components:
   schemas:
     APIError:
       type: object
-      description: Shared error payload, preserving existing detail objects and array
-        semantics.
       properties:
         code:
           type: string
         details:
           type: array
           items:
-            type: object
-            additionalProperties: {}
+            $ref: '#/components/schemas/ErrorDetail'
+        reason:
+          type: string
+        retryable:
+          type: boolean
+        request_id:
+          type: string
       required:
       - code
       - details
@@ -5220,6 +5223,15 @@ components:
           minLength: 1
       required:
       - email
+    ErrorDetail:
+      type: object
+      properties:
+        field:
+          type: string
+        issue:
+          type: string
+      required:
+      - issue
     ResponseEnvelope:
       type: object
       description: One response contract used by runtime rendering and schema generation.

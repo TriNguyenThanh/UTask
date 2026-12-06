@@ -11,6 +11,9 @@ class ErrorDetailSerializer(serializers.Serializer):
 class APIErrorSerializer(serializers.Serializer):
     code = serializers.CharField()
     details = ErrorDetailSerializer(many=True)
+    reason = serializers.CharField(required=False)
+    retryable = serializers.BooleanField(required=False)
+    request_id = serializers.CharField(required=False)
 
 
 class PaginationSerializer(serializers.Serializer):

@@ -360,78 +360,150 @@ class RemoteChatPlans:
 
     @staticmethod
     def _read_remote_error_codes(reply):
+        """Read bounded machine metadata; never expose upstream message/details."""
         try:
             raw = bytearray()
             for chunk in reply.iter_content(2048):
                 raw.extend(chunk)
                 if len(raw) > MAX_ERROR_RESPONSE_BYTES:
-                    return None, None
+                    return None, {}
             body = json.loads(raw) if raw else {}
             error = body.get("error") if isinstance(body, dict) else None
             if not isinstance(error, dict):
-                return None, None
+                return None, {}
             code = error.get("code") if isinstance(error.get("code"), str) else None
             details = error.get("details")
-            reason = (
-                details.get("reason")
-                if isinstance(details, dict) and isinstance(details.get("reason"), str)
-                else None
-            )
-            return code, reason
-        except (requests.RequestException, ValueError, TypeError, AttributeError):
-            return None, None
+            reason = error.get("reason")
+            if reason is None and isinstance(details, dict):
+                reason = details.get("reason")
+            metadata = {}
+            if isinstance(reason, str) and re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", reason):
+                metadata["reason"] = reason
+            if type(error.get("retryable")) is bool:
+                metadata["retryable"] = error["retryable"]
+            request_id = error.get("request_id")
+            if isinstance(request_id, str) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", request_id):
+                metadata["request_id"] = request_id
+            retry_after = getattr(reply, "headers", {}).get("Retry-After")
+            if (
+                metadata.get("retryable") is True
+                and isinstance(retry_after, str)
+                and re.fullmatch(r"[0-9]{1,10}", retry_after)
+                and 0 < int(retry_after) <= 2_147_483_647
+            ):
+                metadata["retry_after"] = int(retry_after)
+            return code, metadata
+        except (requests.RequestException, ValueError, TypeError, AttributeError, RecursionError):
+            return None, {}
 
     @classmethod
     def _raise_http_error(cls, reply):
         status = reply.status_code
-        remote_code, remote_reason = cls._read_remote_error_codes(reply)
-        if remote_code == "BUDGET_EXCEEDED" or (
-            remote_code == "RATE_LIMITED" and remote_reason == "BUDGET_EXCEEDED"
+        remote_code, metadata = cls._read_remote_error_codes(reply)
+        remote_reason = metadata.get("reason")
+        if remote_code == "RATE_LIMITED" and remote_reason == "BUDGET_EXCEEDED":
+            remote_code = "BUDGET_EXCEEDED"
+        if remote_code == "CONTEXT_STALE" or (
+            remote_reason == "CONTEXT_STALE"
+            and remote_code in {None, "PROVIDER_UNAVAILABLE", "CONTEXT_UNAVAILABLE"}
         ):
-            raise CoreAPIError(
+            remote_code = "VERSION_CONFLICT"
+        mapping = {
+            "BUDGET_EXCEEDED": (
+                422,
                 "BUDGET_EXCEEDED",
                 "Kế hoạch vượt giới hạn kiểm tra. Vui lòng chia thành kế hoạch nhỏ hơn.",
-                status_code=422,
-            )
-        if remote_reason == "CONTEXT_STALE" or remote_code in {"VERSION_CONFLICT", "CONTEXT_STALE"}:
-            raise CoreAPIError(
+            ),
+            "VERSION_CONFLICT": (
+                409,
                 "VERSION_CONFLICT",
                 "Dữ liệu dự án đã thay đổi so với lúc lập kế hoạch. "
                 "Vui lòng làm mới và tạo lại đề xuất.",
-                status_code=409,
-            )
-        if remote_code == "PLAN_EXPIRED" or status == 410:
-            raise CoreAPIError(
+            ),
+            "CONTEXT_TOO_LARGE": (
+                422,
+                "CONTEXT_TOO_LARGE",
+                "Dữ liệu cần kiểm tra quá lớn. Vui lòng thu gọn phạm vi kế hoạch.",
+            ),
+            "CONTEXT_INVALID": (
+                502,
+                "CONTEXT_INVALID",
+                "Chưa xác minh được dữ liệu dự án. Vui lòng tải lại dự án và kiểm tra kế hoạch.",
+            ),
+            "CONTEXT_UNAVAILABLE": (
+                503,
+                "CONTEXT_UNAVAILABLE",
+                "Chưa lấy được dữ liệu dự án để kiểm tra kế hoạch. Vui lòng kiểm tra lại sau.",
+            ),
+            "AUTH_UNAVAILABLE": (
+                503,
+                "AUTH_UNAVAILABLE",
+                "Chưa xác minh được phiên đăng nhập. Vui lòng kiểm tra lại sau.",
+            ),
+            "PLAN_INVALID": (
+                422,
+                "PLAN_INVALID",
+                "Kế hoạch chưa hợp lệ. Vui lòng điều chỉnh hoặc tạo lại đề xuất.",
+            ),
+            "WORKFLOW_TIMEOUT": (
+                504,
+                "WORKFLOW_TIMEOUT",
+                "Quá trình kiểm tra kế hoạch đã vượt thời gian cho phép. "
+                "Vui lòng kiểm tra lại sau.",
+            ),
+            "SERVICE_AUTHENTICATION_FAILED": (
+                503,
+                "AI_DEPENDENCY_UNAVAILABLE",
+                "Chưa thể kiểm tra kế hoạch lúc này. Vui lòng liên hệ hỗ trợ nếu lỗi tiếp diễn.",
+            ),
+            "PLAN_EXPIRED": (
+                409,
                 "PLAN_EXPIRED",
                 "Kế hoạch đã hết hạn. Vui lòng tạo lại đề xuất mới.",
-                status_code=409,
-            )
-        if remote_code == "PLAN_MISMATCH":
-            raise CoreAPIError(
+            ),
+            "PLAN_MISMATCH": (
+                409,
                 "PLAN_MISMATCH",
                 "Thông tin hoặc phiên bản kế hoạch không khớp với bản đã xác nhận.",
-                status_code=409,
-            )
-        mapping = {
-            401: (
-                "AUTHENTICATION_REQUIRED",
-                "Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.",
             ),
-            403: (
-                "INSUFFICIENT_PERMISSION",
-                "Bạn không có quyền xác minh hoặc áp dụng kế hoạch này.",
-            ),
-            404: ("PLAN_NOT_FOUND", "Không tìm thấy kế hoạch được yêu cầu."),
-            409: (
-                "PLAN_CONFLICT",
-                "Kế hoạch không còn hợp lệ để áp dụng. Vui lòng tạo lại đề xuất.",
-            ),
-            422: ("VALIDATION_ERROR", "Thông tin xác minh kế hoạch không hợp lệ."),
+            "PLAN_NOT_FOUND": (404, "PLAN_NOT_FOUND", "Không tìm thấy kế hoạch được yêu cầu."),
         }
-        if status in mapping:
-            code, message = mapping[status]
-            raise CoreAPIError(code, message, status_code=status)
-        raise _ai_unavailable(f"HTTP {status}")
+        if remote_code in {
+            "SERVICE_AUTHENTICATION_FAILED",
+            "BUDGET_EXCEEDED",
+            "CONTEXT_TOO_LARGE",
+        }:
+            metadata["retryable"] = False
+            metadata.pop("retry_after", None)
+        if remote_code in mapping:
+            public_status, code, message = mapping[remote_code]
+        elif remote_code in {"INVALID_INPUT", "VALIDATION_ERROR"} and status == 422:
+            public_status, code, message = (
+                422,
+                "VALIDATION_ERROR",
+                ("Thông tin xác minh kế hoạch không hợp lệ. Vui lòng kiểm tra lại kế hoạch."),
+            )
+        elif status == 410:
+            public_status, code, message = mapping["PLAN_EXPIRED"]
+        elif status == 401:
+            public_status, code, message = (
+                401,
+                "AUTHENTICATION_REQUIRED",
+                ("Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại."),
+            )
+        elif status == 403:
+            public_status, code, message = (
+                403,
+                "INSUFFICIENT_PERMISSION",
+                ("Bạn không có quyền xác minh hoặc áp dụng kế hoạch này."),
+            )
+        else:
+            public_status, code, message = (
+                503,
+                "AI_DEPENDENCY_UNAVAILABLE",
+                ("Chưa thể kiểm tra kế hoạch lúc này. Vui lòng kiểm tra lại sau."),
+            )
+        raise CoreAPIError(code, message, status_code=public_status, **metadata)
 
 
 def ai_chat_client():
