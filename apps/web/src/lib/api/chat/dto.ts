@@ -155,7 +155,7 @@ const chartSeriesToneSchema = z.enum([
 ]);
 const kpiItemSchema = z.object({
   label: z.string().trim().min(1).max(80),
-  value: z.number().finite().nullable().optional(),
+  value: z.number().nullable().optional(),
   unit: z.string().max(32).optional(),
   context_text: z.string().max(120).nullable().optional(),
   tone: dashboardToneSchema.optional(),
@@ -168,7 +168,7 @@ export const kpiGridVisualizationSchema = z.object({
 });
 export const chartSeriesSchema = z.object({
   name: z.string().trim().min(1).max(80),
-  values: z.array(z.number().finite().min(0)).min(1).max(20),
+  values: z.array(z.number().min(0)).min(1).max(20),
   tone: chartSeriesToneSchema.optional(),
 });
 export const chartVisualizationSchema = z
@@ -205,13 +205,13 @@ export const chartVisualizationSchema = z
     }
   });
 const tableColumnSchema = z.object({
-  key: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,31}$/),
+  key: z.string().regex(/^[a-zA-Z]\w{0,31}$/),
   label: z.string().trim().min(1).max(64),
   align: z.enum(["left", "right"]).optional(),
 });
 const tableCellSchema = z.union([
   z.string().max(200),
-  z.number().finite(),
+  z.number(),
   z.null(),
 ]);
 export const tableVisualizationSchema = z
@@ -287,7 +287,7 @@ const resultSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 // Optional metadata keeps turns from older servers readable; unknown extensions remain compatible.
-const chatTurnErrorSchema = z.object({
+const chatTurnErrorSchema = z.looseObject({
   code: z.string().optional().catch(undefined),
   message: z.string().optional().catch(undefined),
   reason: z.string().nullable().optional().catch(undefined),
@@ -299,7 +299,7 @@ const chatTurnErrorSchema = z.object({
     .nullable()
     .optional()
     .catch(undefined),
-}).passthrough();
+});
 export const chatTurnResponseSchema = z.object({
   turn_id: uuid,
   session_id: uuid,

@@ -56,10 +56,10 @@ function formatDateTime(value: string): string {
 }
 
 function GitLinkBadge({ link }: Readonly<{ link: IssueDetail["gitLinks"][number] }>) {
-  const Icon =
-    link.kind === "branch" ? GitBranch : link.kind === "pr" ? GitPullRequest : GitCommitHorizontal;
-  const kindLabel =
-    link.kind === "branch" ? "Nhánh" : link.kind === "pr" ? "Pull Request" : "Commit";
+  const icons = { branch: GitBranch, pr: GitPullRequest, commit: GitCommitHorizontal };
+  const labels = { branch: "Nhánh", pr: "Pull Request", commit: "Commit" };
+  const Icon = icons[link.kind];
+  const kindLabel = labels[link.kind];
   return (
     <span
       className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-outline-subtle bg-card px-2 py-1 font-mono text-xs text-primary"
@@ -676,16 +676,21 @@ export function IssuePanel({
     <>
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 sm:p-6 md:p-8"
-      onClick={requestClose}
-      data-testid="issue-panel-overlay"
     >
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Đóng cửa sổ chi tiết issue"
+        className="absolute inset-0 cursor-default"
+        onClick={requestClose}
+        data-testid="issue-panel-overlay"
+      />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={`Chi tiết issue ${issueKey}`}
-        className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border bg-card"
-        onClick={(event) => event.stopPropagation()}
+        className="relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border bg-card"
       >
         {/* Header: breadcrumb + close */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b px-6 py-3.5">

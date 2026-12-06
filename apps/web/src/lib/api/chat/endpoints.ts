@@ -123,9 +123,7 @@ export async function getChatPlanReceipt(
   return parse(applyChatPlanResultSchema, data);
 }
 
-const streamErrorSchema = z
-  .object({ code: z.string(), message: z.string() })
-  .passthrough();
+const streamErrorSchema = z.looseObject({ code: z.string(), message: z.string() });
 // A plan may contain 100 actions with large text fields; bound incomplete frames without truncating valid plans.
 const maxEventCharacters = 32 * 1024 * 1024;
 
@@ -168,6 +166,11 @@ export async function watchChatTurn(
       if (event === "error") {
         const error = parse(streamErrorSchema, payload);
         const metadata = parseApiErrorMetadata(error);
+        const statusByCode = new Map([
+          ["AUTHENTICATION_REQUIRED", 401],
+          ["TARGET_ACCESS_DENIED", 403],
+          ["CHAT_TURN_NOT_FOUND", 404],
+        ]);
         throw new ApiError({
           ...metadata,
           requestId: response.headers.get("x-request-id") ?? metadata.requestId,
@@ -178,13 +181,7 @@ export async function watchChatTurn(
             error.status_code >= 400 &&
             error.status_code <= 599
               ? error.status_code
-              : error.code === "AUTHENTICATION_REQUIRED"
-                ? 401
-                : error.code === "TARGET_ACCESS_DENIED"
-                  ? 403
-                  : error.code === "CHAT_TURN_NOT_FOUND"
-                    ? 404
-                    : 0,
+              : (statusByCode.get(error.code) ?? 0),
           code: error.code,
           message: error.message,
         });

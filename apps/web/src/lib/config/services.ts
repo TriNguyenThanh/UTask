@@ -1,6 +1,6 @@
 export type RealService = "auth" | "classroom" | "work" | "notifications";
 
-const REAL_SERVICES: readonly RealService[] = ["auth", "classroom", "work", "notifications"];
+const REAL_SERVICES: ReadonlySet<RealService> = new Set(["auth", "classroom", "work", "notifications"]);
 
 /**
  * Phân tích `VITE_REAL_SERVICES` (danh sách cách nhau bởi dấu phẩy).
@@ -14,7 +14,7 @@ export function parseRealServices(raw: string | undefined): ReadonlySet<RealServ
     if (!name) {
       continue;
     }
-    if (!REAL_SERVICES.includes(name as RealService)) {
+    if (!REAL_SERVICES.has(name as RealService)) {
       throw new Error(`VITE_REAL_SERVICES chứa giá trị không hợp lệ: ${name}`);
     }
     result.add(name as RealService);

@@ -85,7 +85,7 @@ const retrySubmissionSchema = z.object({
   input: pendingSchema.shape.input,
   turnId: z.uuid().nullable(),
   available: z.boolean(),
-  retryAt: z.number().finite().nonnegative().nullable(),
+  retryAt: z.number().nonnegative().nullable(),
 });
 const pendingApplySchema = z.object({
   entryId: z.string().max(100),

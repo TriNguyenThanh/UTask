@@ -93,12 +93,12 @@ export function AgentChatWorkspace({
   projectName,
   initialEntityLabels,
   children,
-}: {
+}: Readonly<{
   projectId: string;
   projectName: string;
   initialEntityLabels?: Partial<ChatEntityLabels>;
   children: ReactNode;
-}) {
+}>) {
   const { user } = useAuth();
   if (!user) return <>{children}</>;
   return (
@@ -120,13 +120,13 @@ function ChatWorkspace({
   userId,
   initialEntityLabels,
   children,
-}: {
+}: Readonly<{
   projectId: string;
   projectName: string;
   userId: string;
   initialEntityLabels?: Partial<ChatEntityLabels>;
   children: ReactNode;
-}) {
+}>) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   const refreshProjectData = useCallback(() => {
@@ -164,14 +164,14 @@ function ChatWorkspace({
   }, []);
   const resolvedEntityLabels = useMemo<ChatEntityLabels>(
     () => ({
-      states: { ...(initialEntityLabels?.states ?? {}), ...entityLabels.states },
+      states: { ...initialEntityLabels?.states, ...entityLabels.states },
       sprints: {
-        ...(initialEntityLabels?.sprints ?? {}),
+        ...initialEntityLabels?.sprints,
         ...entityLabels.sprints,
       },
-      tasks: { ...(initialEntityLabels?.tasks ?? {}), ...entityLabels.tasks },
+      tasks: { ...initialEntityLabels?.tasks, ...entityLabels.tasks },
       members: {
-        ...(initialEntityLabels?.members ?? {}),
+        ...initialEntityLabels?.members,
         ...entityLabels.members,
       },
     }),

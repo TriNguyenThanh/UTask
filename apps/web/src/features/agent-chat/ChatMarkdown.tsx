@@ -81,7 +81,7 @@ function splitTableRow(line: string): string[] {
   }
   if (
     cells.length >= 2 &&
-    cells[cells.length - 1] === "" &&
+    cells.at(-1) === "" &&
     line.trimEnd().endsWith("|")
   ) {
     cells.pop();
@@ -107,7 +107,10 @@ function parseTableSeparator(
     }
     const left = cell.startsWith(":");
     const right = cell.endsWith(":");
-    alignments.push(left && right ? "center" : right ? "right" : "left");
+    let alignment: Alignment = "left";
+    if (right) alignment = "right";
+    if (left && right) alignment = "center";
+    alignments.push(alignment);
   }
   return alignments;
 }

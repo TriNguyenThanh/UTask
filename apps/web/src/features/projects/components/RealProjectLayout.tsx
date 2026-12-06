@@ -137,10 +137,10 @@ function RealProjectChatLabels({ shell }: Readonly<{ shell: WorkProjectShell }>)
 function RealProjectLayoutInner({
   projectId,
   shell,
-}: {
+}: Readonly<{
   projectId: string;
   shell: WorkProjectShell;
-}) {
+}>) {
   const contextValue = useMemo<RealProjectContextValue>(
     () => ({ projectId, shell }),
     [projectId, shell],

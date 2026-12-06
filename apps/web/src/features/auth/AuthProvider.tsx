@@ -66,11 +66,11 @@ export function AuthProvider({
   children,
   initialSession,
   baseUrl = import.meta.env.VITE_API_BASE_URL ?? "",
-}: {
+}: Readonly<{
   children: ReactNode;
   initialSession?: AuthSession | null;
   baseUrl?: string;
-}) {
+}>) {
   const queryClient = useQueryClient();
   const [session, setSession] = useState<AuthSession | null>(initialSession ?? null);
   const [status, setStatus] = useState<AuthStatus>(initialSession ? "authenticated" : "restoring");
@@ -166,6 +166,8 @@ export function AuthProvider({
       } else {
         setStatus("anonymous");
       }
+    }).catch(() => {
+      if (!cancelled) setStatus("anonymous");
     });
     return () => {
       cancelled = true;

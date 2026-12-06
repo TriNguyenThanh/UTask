@@ -3,7 +3,7 @@ import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/errors";
 
-export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+export function ErrorState({ error, onRetry }: Readonly<{ error: unknown; onRetry?: () => void }>) {
   const apiError = error instanceof ApiError ? error : null;
   const message = apiError?.message ?? "Đã xảy ra lỗi. Vui lòng thử lại.";
 

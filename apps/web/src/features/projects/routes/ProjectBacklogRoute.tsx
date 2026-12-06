@@ -5,14 +5,12 @@ import {
   Bug,
   CheckCircle2,
   ChevronLeft,
-  CircleDot,
   GitPullRequest,
   Plus,
   SquareCheckBig,
   UserRound,
 } from "lucide-react";
 import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
 
 import { DisabledAction } from "@/components/feedback/DisabledAction";
 import { useRealProjectContext } from "@/features/projects/components/RealProjectLayout";
@@ -116,13 +114,13 @@ function IssueRow({
   issue,
   onOpenIssue,
   actions,
-}: {
+}: Readonly<{
   projectId: string;
   issue: Issue;
   onOpenIssue: (projectId: string, issueKey: string) => void;
   /** Per-row actions menu, the non-drag way to move it. */
   actions?: ReactNode;
-}) {
+}>) {
   const TypeIcon = typeIcons[issue.type];
   const priority = priorityConfig[issue.priority];
 
@@ -214,14 +212,14 @@ function BacklogRow({
   onOpenIssue,
   mover,
   destination,
-}: {
+}: Readonly<{
   projectId: string;
   issue: Issue;
   onOpenIssue: (projectId: string, issueKey: string) => void;
   mover: ReturnType<typeof useIssueMover>;
   /** Rows shown in the section this row sits in. */
   destination: readonly Issue[];
-}) {
+}>) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const isLeader = mover.role === "leader";
   const canDrag = isLeader && mover.canDragIssue(issue);
@@ -279,7 +277,7 @@ function SprintSection({
   mover,
   actions,
   insights,
-}: {
+}: Readonly<{
   projectId: string;
   sprint: Sprint;
   issues: Issue[];
@@ -289,7 +287,7 @@ function SprintSection({
   /** Chế độ Work thật: thay nút "Hoàn thành Sprint" chưa có API bằng bộ nút thật. */
   actions?: ReactNode;
   insights?: ReactNode;
-}) {
+}>) {
   const [collapsed, setCollapsed] = useState(false);
   const sectionRef = useRef<HTMLElement | null>(null);
   const isOver = useSectionDropTarget(sectionRef, sprint.id, mover.enabled && mover.role === "leader");

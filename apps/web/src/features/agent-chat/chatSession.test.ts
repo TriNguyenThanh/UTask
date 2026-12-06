@@ -617,7 +617,7 @@ describe("chat turn lifecycle", () => {
       expect(next.getSnapshot().entries).toEqual([]);
       expect(next.getSnapshot().draft).toBe("Phiên mới");
       expect(watch).not.toHaveBeenCalled();
-      expect(localStorage.length).toBe(0);
+      expect(localStorage).toHaveLength(0);
     },
   );
   it.each(["project", "session", "turn"])(

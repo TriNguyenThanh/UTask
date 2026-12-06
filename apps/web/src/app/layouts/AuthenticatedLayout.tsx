@@ -1,4 +1,4 @@
-import { Bell, LogOut, Menu, Pin, PinOff, Settings } from "lucide-react";
+import { Bell, LogOut, Pin, PinOff, Settings } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Link,
@@ -6,7 +6,6 @@ import {
   Outlet,
   useLocation,
   useMatches,
-  useNavigate,
   type UIMatch,
 } from "react-router-dom";
 
@@ -180,7 +179,6 @@ function SidebarShell({
 
 export function AuthenticatedLayout() {
   const auth = useAuth();
-  const navigate = useNavigate();
   const signOut = useSignOut();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pinned, setPinned] = useState(readSidebarPinned);

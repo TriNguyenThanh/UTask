@@ -54,7 +54,7 @@ function archiveErrorMessage(error: unknown): string {
 /* Read-only info card                                                 */
 /* ------------------------------------------------------------------ */
 
-function InfoRow({ label, value }: { label: string; value: string }) {
+function InfoRow({ label, value }: Readonly<{ label: string; value: string }>) {
   return (
     <div className="flex flex-col gap-0.5">
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
@@ -63,7 +63,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function ProjectInfoCard({ project }: { project: ProjectDto }) {
+function ProjectInfoCard({ project }: Readonly<{ project: ProjectDto }>) {
   return (
     <dl className="grid gap-4 sm:grid-cols-2">
       <InfoRow label="Mã dự án" value={project.identifier} />
@@ -118,11 +118,11 @@ function ProjectEditForm({
   project,
   projectId,
   onClose,
-}: {
+}: Readonly<{
   project: ProjectDto;
   projectId: string;
   onClose: () => void;
-}) {
+}>) {
   const patch = usePatchProject(projectId);
   const [values, setValues] = useState<EditFormValues>(() => formValuesOf(project));
   // Bản server mà form đang sửa. Khi tải lại ra version mới (sau VERSION_CONFLICT), nạp lại form theo
@@ -188,6 +188,8 @@ function ProjectEditForm({
   }
 
   const apiFieldErrors = patch.error instanceof ApiError ? patch.error.fieldErrors : {};
+  const nameError = clientError?.field === "name" ? clientError.message : apiFieldErrors.name?.[0];
+  const endDateError = clientError?.field === "end_date" ? clientError.message : apiFieldErrors.end_date?.[0];
 
   return (
     <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
@@ -203,10 +205,8 @@ function ProjectEditForm({
           onChange={(e) => set("name", e.target.value)}
           maxLength={200}
         />
-        {clientError?.field === "name" ? (
-          <p className="text-xs text-destructive">{clientError.message}</p>
-        ) : apiFieldErrors.name ? (
-          <p className="text-xs text-destructive">{apiFieldErrors.name[0]}</p>
+        {nameError !== undefined ? (
+          <p className="text-xs text-destructive">{nameError}</p>
         ) : null}
       </div>
 
@@ -254,10 +254,8 @@ function ProjectEditForm({
             value={values.end_date}
             onChange={(e) => set("end_date", e.target.value)}
           />
-          {clientError?.field === "end_date" ? (
-            <p className="text-xs text-destructive">{clientError.message}</p>
-          ) : apiFieldErrors.end_date ? (
-            <p className="text-xs text-destructive">{apiFieldErrors.end_date[0]}</p>
+          {endDateError !== undefined ? (
+            <p className="text-xs text-destructive">{endDateError}</p>
           ) : null}
         </div>
       </div>
@@ -284,7 +282,7 @@ const ROLE_LABEL: Record<string, string> = {
 };
 
 /** Leader sửa số giờ/tuần ngay trong bảng; chỉ gửi khi giá trị hợp lệ và khác giá trị hiện tại. */
-function CapacityCell({ projectId, member }: { projectId: string; member: ProjectMemberDto }) {
+function CapacityCell({ projectId, member }: Readonly<{ projectId: string; member: ProjectMemberDto }>) {
   const save = useSetMemberCapacity(projectId);
   const [text, setText] = useState(String(member.weekly_capacity));
   const [synced, setSynced] = useState(member.weekly_capacity);
@@ -327,11 +325,11 @@ function MembersTable({
   members,
   projectId,
   canEditCapacity,
-}: {
+}: Readonly<{
   members: ProjectMemberDto[];
   projectId: string;
   canEditCapacity: boolean;
-}) {
+}>) {
   const userIds = members.filter((m) => !m.display_name).map((m) => m.user_id);
   const namesQuery = useUserNames(userIds);
 

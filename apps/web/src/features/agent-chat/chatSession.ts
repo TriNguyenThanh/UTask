@@ -306,7 +306,7 @@ export interface ChatSessionCallbacks {
 
 export class ChatSession {
   private state: ChatState;
-  private listeners = new Set<() => void>();
+  private readonly listeners = new Set<() => void>();
   private controller: AbortController | null = null;
   private planController: AbortController | null = null;
   private pending: PendingSubmission | null;

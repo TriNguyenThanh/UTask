@@ -9,7 +9,7 @@ export interface ChatEntry {
   role: "user" | "assistant";
   text: string;
   result?: NonNullable<ChatTurnResponse["result"]>;
-  sources?: ChatTurnResponse["sources"];
+  sources?: NonNullable<ChatTurnResponse["sources"]>;
   error?: boolean;
   restoringPlanId?: string;
   applied?: ApplyChatPlanResult;

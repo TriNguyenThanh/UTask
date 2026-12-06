@@ -76,18 +76,7 @@ function niceAxisMax(rawMax: number): number {
   }
   const magnitude = 10 ** Math.floor(Math.log10(rawMax));
   const normalized = rawMax / magnitude;
-  const step =
-    normalized <= 1.2
-      ? 1.2
-      : normalized <= 1.5
-        ? 1.5
-        : normalized <= 2
-          ? 2
-          : normalized <= 2.5
-            ? 2.5
-            : normalized <= 5
-              ? 5
-              : 10;
+  const step = [1.2, 1.5, 2, 2.5, 5, 10].find((candidate) => normalized <= candidate) ?? 10;
   return step * magnitude;
 }
 

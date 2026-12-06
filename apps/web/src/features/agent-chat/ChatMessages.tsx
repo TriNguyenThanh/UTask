@@ -78,7 +78,7 @@ export function ChatMessages({
   now,
   expanded,
   onToggleExpand,
-}: ChatMessagesProps) {
+}: Readonly<ChatMessagesProps>) {
   return (
     <div className="flex flex-col gap-[0.85rem] p-4">
       {!entries.length ? (

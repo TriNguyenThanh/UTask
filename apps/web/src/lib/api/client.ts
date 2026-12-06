@@ -41,7 +41,7 @@ const MALFORMED_RESPONSE_MESSAGE = "Phản hồi máy chủ không đúng địn
 const errorEnvelopeSchema = z.object({
   success: z.literal(false).optional(),
   message: z.string().optional(),
-  error: z.object({ code: z.string(), message: z.string().optional() }).passthrough(),
+  error: z.looseObject({ code: z.string(), message: z.string().optional() }),
 });
 const successEnvelopeSchema = z.object({
   success: z.literal(true),
@@ -169,7 +169,8 @@ export function createApiClient({
 
     let response: Response;
     try {
-      response = await fetch(`${normalizedBaseUrl}${path.startsWith("/") ? path : `/${path}`}`, {
+      const normalizedPath = path.startsWith("/") ? path : "/" + path;
+      response = await fetch(`${normalizedBaseUrl}${normalizedPath}`, {
         ...options,
         body,
         headers,
@@ -197,11 +198,8 @@ export function createApiClient({
     const requestId = response.headers.get("x-request-id") ?? undefined;
     const envelopeError = parseEnvelopeError(payload);
     const legacy = legacyErrorSchema.safeParse(payload);
-    const fieldErrors = envelopeError
-      ? envelopeError.fieldErrors
-      : legacy.success
-        ? normalizeFieldErrors(legacy.data)
-        : {};
+    const legacyFieldErrors = legacy.success ? normalizeFieldErrors(legacy.data) : {};
+    const fieldErrors = envelopeError ? envelopeError.fieldErrors : legacyFieldErrors;
 
     const apiError = new ApiError({
       status: response.status,

@@ -7,10 +7,10 @@ import { UTaskLogo } from "@/components/navigation/UTaskLogo";
 export function AuthLayout({
   children,
   headerActions,
-}: {
+}: Readonly<{
   children: ReactNode;
   headerActions?: ReactNode;
-}) {
+}>) {
   return (
     <div className="flex min-h-svh flex-col bg-[#faf9f8] text-[#1a1c1c]">
       <header className="w-full border-b border-[#e5e3df] bg-[#faf9f8]">

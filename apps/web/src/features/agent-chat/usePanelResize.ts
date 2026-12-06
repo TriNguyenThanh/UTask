@@ -220,12 +220,10 @@ export function usePanelResize(panelRef: RefObject<HTMLElement | null>) {
     [commitSize, effectiveHeight],
   );
 
-  const widthClass =
-    customSize.width === null
-      ? presetExpanded
-        ? "w-[min(880px,calc(100vw-24px))]"
-        : "w-[min(460px,calc(100vw-24px))]"
-      : undefined;
+  const presetWidthClass = presetExpanded
+    ? "w-[min(880px,calc(100vw-24px))]"
+    : "w-[min(460px,calc(100vw-24px))]";
+  const widthClass = customSize.width === null ? presetWidthClass : undefined;
   const heightClass =
     customSize.height === null ? "h-[calc(100dvh-24px)]" : undefined;
 

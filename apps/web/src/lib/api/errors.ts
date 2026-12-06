@@ -72,7 +72,8 @@ export function parseApiErrorMetadata(payload: unknown): Pick<
   const parsed = metadataSchema.safeParse(payload);
   const error = parsed.success ? parsed.data : {};
   const bag = z.record(z.string(), z.unknown()).safeParse(error.details);
-  const reason = typeof error.reason === "string" ? error.reason : bag.success ? bag.data.reason : undefined;
+  const detailReason = bag.success ? bag.data.reason : undefined;
+  const reason = typeof error.reason === "string" ? error.reason : detailReason;
   const seconds = bag.success ? bag.data.retry_after_seconds : undefined;
   const details: ApiErrorDetail[] = [];
   const fieldErrors: FieldErrors = {};

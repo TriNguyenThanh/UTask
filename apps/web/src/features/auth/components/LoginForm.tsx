@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, Eye, EyeOff, Loader2, LockKeyhole, ShieldCheck } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -48,7 +48,7 @@ export function LoginForm() {
       const user = await auth.login(values);
       // A valid internal returnTo wins; otherwise land on the account's home.
       // Access to the target is still checked by its own route and server.
-      navigate(resolveLoginTarget(location.state, user), { replace: true });
+      await navigate(resolveLoginTarget(location.state, user), { replace: true });
     } catch (error) {
       if (error instanceof ApiError) {
         setSubmitError(loginErrorMessage(error));

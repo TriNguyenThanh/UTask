@@ -183,7 +183,7 @@ export default function ProjectWorkspaceLayout() {
   );
 }
 
-function ProjectWorkspaceHeader({ workspace }: { workspace: ProjectWorkspace }) {
+function ProjectWorkspaceHeader({ workspace }: Readonly<{ workspace: ProjectWorkspace }>) {
   const { activeModule, projectId, readOnly } = useProjectWorkspaceContext();
   const teacherBase = `/teacher/courses/${workspace.courseId}`;
 

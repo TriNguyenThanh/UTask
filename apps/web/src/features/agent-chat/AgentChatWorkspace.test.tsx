@@ -338,7 +338,7 @@ describe("AgentChatWorkspace", () => {
     expect(dialog.style.width).toBe("710px");
     expect(dialog.style.maxWidth).toBe("calc(100vw - 24px)");
     expect(widthHandle).toHaveAttribute("aria-valuenow", "710");
-    expect(localStorage.length).toBe(0);
+    expect(localStorage).toHaveLength(0);
 
     dispatchPointer(heightHandle, "pointerdown", 700, 12);
     dispatchPointer(window, "pointermove", 700, 212);

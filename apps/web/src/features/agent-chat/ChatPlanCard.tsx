@@ -364,7 +364,7 @@ export function ChatPlanCard({
   busy,
   disabled,
   now,
-}: ChatPlanCardProps) {
+}: Readonly<ChatPlanCardProps>) {
   const [draft, setDraft] = useState<ChatAction[]>(() =>
     structuredClone([...plan.actions]),
   );
