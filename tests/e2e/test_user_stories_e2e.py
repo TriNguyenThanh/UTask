@@ -115,9 +115,7 @@ def test_us03_block_validation_red_badge_xss_and_unblock(
 ) -> None:
     """US-03 (AC-03,05,06,07): Chặn lý do khoảng trắng, hiện cảnh báo đỏ + chống XSS, xem & bỏ chặn."""
     task_key = e2e_fixtures["block_task_key"]
-    xss_reason = (
-        "<script>window.__utaskXssExecuted = true;</script> Đang chờ API đối tác"
-    )
+    xss_reason = "<script>window.__utaskXssExecuted = true;</script> Đang chờ API đối tác"
 
     login = LoginPage(page, vite_base_url, screenshot_dir)
     login.open()
