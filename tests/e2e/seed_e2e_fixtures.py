@@ -321,6 +321,8 @@ def main() -> None:
     }
     print(ENV_START_MARKER)
     print(json.dumps(payload, ensure_ascii=False))
+    # ASCII-escaped: PowerShell decodes docker stdout with the console code page and would corrupt Vietnamese names.
+    print(json.dumps(payload, ensure_ascii=True))
     print(ENV_END_MARKER)
 
 

@@ -13,10 +13,9 @@ class ProjectBacklogPage(BasePage):
     AI_BACKLOG_LABEL = "AI gợi ý backlog"
 
     def open(self, project_id: str) -> None:
+        """Open the backlog and wait for the filter bar, which renders even when the backlog is empty."""
         self.goto(f"/projects/{project_id}/backlog")
-        expect(self.page.get_by_role("heading", name="Product Backlog")).to_be_visible(
-            timeout=15_000
-        )
+        expect(self.page.get_by_label("Tìm kiếm issue")).to_be_visible(timeout=15_000)
 
     def expect_ai_button_visible(self, visible: bool) -> None:
         btn = self.page.get_by_role("button", name=self.AI_BACKLOG_LABEL)
@@ -43,6 +42,8 @@ class ProjectBacklogPage(BasePage):
     def cancel_ai_proposals(self) -> None:
         dialog = self.page.get_by_role("dialog")
         dialog.get_by_role("button", name="Hủy").click()
+        # Footer "Đóng" (bỏ gợi ý) đứng trước nút X của hộp thoại trong DOM.
+        dialog.get_by_role("button", name="Đóng").first.click()
         expect(dialog).to_be_hidden()
 
     def toggle_proposal(self, index_1based: int) -> None:
