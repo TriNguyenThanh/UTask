@@ -175,7 +175,7 @@ async function memberCommand(
   client: ApiClient,
   groupId: string,
   command: MemberCommand,
-  body: { version: number; reason: string; user_id?: string },
+  body: { version: number; reason: string; user_id?: string; dissolve_if_sole_member?: boolean },
   idempotencyKey: string,
 ) {
   const { data } = await client.requestEnvelope<GroupDto>(`${ROOT}/groups/${encodeURIComponent(groupId)}/${command}/`, {
@@ -186,8 +186,23 @@ async function memberCommand(
   return data;
 }
 
-export function leaveGroup(client: ApiClient, groupId: string, input: { version: number; reason: string } & CommandOptions) {
-  return memberCommand(client, groupId, "leave", { version: input.version, reason: input.reason }, input.idempotencyKey);
+/** `dissolveIfSoleMember` chỉ gửi khi người dùng đã xác nhận giải thể; thiếu trường này backend từ chối Trưởng nhóm duy nhất rời nhóm. */
+export function leaveGroup(
+  client: ApiClient,
+  groupId: string,
+  input: { version: number; reason: string; dissolveIfSoleMember?: boolean } & CommandOptions,
+) {
+  return memberCommand(
+    client,
+    groupId,
+    "leave",
+    {
+      version: input.version,
+      reason: input.reason,
+      ...(input.dissolveIfSoleMember ? { dissolve_if_sole_member: true } : {}),
+    },
+    input.idempotencyKey,
+  );
 }
 
 export function transferLeader(

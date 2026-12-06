@@ -102,7 +102,7 @@ export function useIssueInviteCode(groupId: string) {
 }
 
 export function useLeaveGroup(groupId: string) {
-  return useGroupMutation((client, input: { version: number; reason: string; idempotencyKey: string }) =>
+  return useGroupMutation((client, input: { version: number; reason: string; dissolveIfSoleMember?: boolean; idempotencyKey: string }) =>
     leaveGroup(client, groupId, input));
 }
 

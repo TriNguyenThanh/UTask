@@ -66,6 +66,14 @@ describe("group commands", () => {
     expect(seen[0]).toMatchObject({ key: KEY, body: { version: 2, reason: "Đổi nhóm" } });
   });
 
+  it("leaveGroup sends dissolve_if_sole_member only when the user confirmed dissolving", async () => {
+    const seen = capture("post", "/api/classroom/groups/g1/leave/");
+    await leaveGroup(client, "g1", { version: 2, reason: "Giải thể", dissolveIfSoleMember: true, idempotencyKey: KEY });
+    await leaveGroup(client, "g1", { version: 2, reason: "Rời", dissolveIfSoleMember: false, idempotencyKey: KEY });
+    expect(seen[0].body).toEqual({ version: 2, reason: "Giải thể", dissolve_if_sole_member: true });
+    expect(seen[1].body).toEqual({ version: 2, reason: "Rời", dissolve_if_sole_member: undefined });
+  });
+
   it("transferLeader and removeMember post user_id", async () => {
     const transfer = capture("post", "/api/classroom/groups/g1/transfer-leader/");
     const remove = capture("post", "/api/classroom/groups/g1/remove-member/");

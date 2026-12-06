@@ -17,6 +17,8 @@ export function groupErrorMessage(error: unknown): string {
       return "Lớp đã đóng hoặc được lưu trữ. Bạn không thể thay đổi nhóm.";
     case "SOLE_LEADER_DISSOLVE_REQUIRED":
       return "Bạn là thành viên cuối cùng của nhóm. Hãy giải thể nhóm thay vì rời nhóm.";
+    case "LEADER_SUCCESSOR_REQUIRED":
+      return "Nhóm vừa có thêm thành viên. Hãy chuyển quyền Trưởng nhóm cho một thành viên trước khi rời nhóm.";
     case "GROUPING_LOCKED":
       return "Lớp đã chốt nhóm. Hãy liên hệ giảng viên phụ trách nếu cần thay đổi.";
     case "GROUP_FULL":

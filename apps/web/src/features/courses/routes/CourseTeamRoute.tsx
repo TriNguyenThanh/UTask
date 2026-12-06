@@ -895,15 +895,21 @@ function TeamHubView({ course }: Readonly<{ course: CourseDetail }>) {
               <InviteCodeCard groupId={team.teamId} version={team.version} expiresAt={team.inviteExpiresAt ?? null} />
             </div>
           ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={commands.requestLeave}
-            disabled={team.isLeader}
-            title={team.isLeader ? "Hãy chuyển quyền Trưởng nhóm trước khi rời nhóm." : undefined}
-          >
-            Rời nhóm
-          </Button>
+          {commands.isSoleMember ? (
+            <Button type="button" variant="outline" onClick={commands.requestDissolve}>
+              Giải thể nhóm
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={commands.requestLeave}
+              disabled={team.isLeader}
+              title={team.isLeader ? "Hãy chuyển quyền Trưởng nhóm trước khi rời nhóm." : undefined}
+            >
+              Rời nhóm
+            </Button>
+          )}
         </div>
       ) : null}
 
