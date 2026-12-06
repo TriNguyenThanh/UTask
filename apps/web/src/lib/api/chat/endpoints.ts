@@ -166,7 +166,14 @@ export async function watchChatTurn(
       if (event === "error") {
         const error = parse(streamErrorSchema, payload);
         throw new ApiError({
-          status: error.code === "AUTHENTICATION_REQUIRED" ? 401 : 0,
+          status:
+            error.code === "AUTHENTICATION_REQUIRED"
+              ? 401
+              : error.code === "TARGET_ACCESS_DENIED"
+                ? 403
+                : error.code === "CHAT_TURN_NOT_FOUND"
+                  ? 404
+                  : 0,
           code: error.code,
           message: error.message,
         });

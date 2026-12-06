@@ -2,7 +2,9 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ChatAction, PublicChatPlan } from "@/lib/api/chat/dto";
+import { ApiError } from "@/lib/api/errors";
 import { ChatPlanCard } from "./ChatPlanCard";
+import { ChatSessionError } from "./chatSession";
 
 const now = Date.parse("2026-12-05T00:00:00Z");
 function plan(
@@ -64,6 +66,47 @@ function setup(value = plan(), extra = {}) {
   return { ...render(<ChatPlanCard {...props} />), props };
 }
 describe("ChatPlanCard", () => {
+  it.each(["revise", "reload", "apply"] as const)(
+    "displays normalized session errors for %s", async (kind) => {
+      const message = "Dữ liệu dự án đã thay đổi. Hãy tải lại đề xuất.";
+      const handler = vi.fn().mockRejectedValue(new ChatSessionError(message));
+      setup(plan(), { [kind === "revise" ? "onRevise" : kind === "reload" ? "onReload" : "onApply"]: handler });
+      const user = userEvent.setup();
+      if (kind === "revise") await user.type(screen.getByLabelText("Tiêu đề"), " thêm");
+      await user.click(screen.getByRole("button", { name: kind === "revise" ? "Lưu sửa" : kind === "reload" ? "Tải lại" : "Áp dụng" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    },
+  );
+  it.each(["", " ", "a".repeat(401), "Traceback: private diagnostics", "Exception: private diagnostics", "SELECT password FROM users", "Error: private diagnostics", "https://private.example", " at private.ts:2"])(
+    "filters unsafe ApiError messages in the card: %j", async (message) => {
+      setup(plan(), { onApply: vi.fn().mockRejectedValue(new ApiError({ status: 422, message })) });
+      await userEvent.setup().click(screen.getByRole("button", { name: "Áp dụng" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Chưa áp dụng được kế hoạch. Bạn có thể thử lại.");
+    },
+  );
+  it.each(["revise", "reload", "apply"] as const)(
+    "displays filtered ApiError messages for %s", async (kind) => {
+      const message = "Dữ liệu đọc quá lớn. Hãy thu gọn phạm vi yêu cầu.";
+      const handler = vi.fn().mockRejectedValue(new ApiError({ status: 422, code: "CONTEXT_TOO_LARGE", message }));
+      setup(plan(), { [kind === "revise" ? "onRevise" : kind === "reload" ? "onReload" : "onApply"]: handler });
+      const user = userEvent.setup();
+      if (kind === "revise") await user.type(screen.getByLabelText("Tiêu đề"), " thêm");
+      await user.click(screen.getByRole("button", { name: kind === "revise" ? "Lưu sửa" : kind === "reload" ? "Tải lại" : "Áp dụng" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(message);
+      expect(screen.getByLabelText("Tiêu đề")).toBeEnabled();
+      if (kind === "revise") expect(screen.getByLabelText("Tiêu đề")).toHaveValue("Viết tài liệu thêm");
+    },
+  );
+  it.each(["revise", "reload", "apply"] as const)(
+    "does not expose raw errors for %s", async (kind) => {
+      const handler = vi.fn().mockRejectedValue(new Error("private diagnostics"));
+      setup(plan(), { [kind === "revise" ? "onRevise" : kind === "reload" ? "onReload" : "onApply"]: handler });
+      const user = userEvent.setup();
+      if (kind === "revise") await user.type(screen.getByLabelText("Tiêu đề"), " thêm");
+      await user.click(screen.getByRole("button", { name: kind === "revise" ? "Lưu sửa" : kind === "reload" ? "Tải lại" : "Áp dụng" }));
+      expect(await screen.findByRole("alert")).not.toHaveTextContent("private diagnostics");
+    },
+  );
   it("saves edited titles while retaining untouched fields and the original plan", async () => {
     const { props } = setup();
     const user = userEvent.setup();

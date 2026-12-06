@@ -2,11 +2,13 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ApiError } from "@/lib/api/errors";
 import type {
   ApplyChatPlanResult,
   ChatAction,
   PublicChatPlan,
 } from "@/lib/api/chat/dto";
+import { ChatSessionError, safeServerMessage } from "./chatSession";
 
 const actionLabels: Record<ChatAction["type"], string> = {
   create_task: "Tạo công việc",
@@ -183,16 +185,18 @@ export function ChatPlanCard({
         await onApply(messageId, plan);
       }
     } catch (error) {
-      if (kind === "revise") {
+      const message =
+        error instanceof ChatSessionError || error instanceof ApiError
+          ? safeServerMessage(error.message)
+          : null;
+      if (message) {
+        setNotice(message);
+      } else if (kind === "revise") {
         setNotice("Chưa lưu được chỉnh sửa. Bản nháp vẫn được giữ để bạn kiểm tra.");
       } else if (kind === "reload") {
         setNotice("Chưa tải lại được đề xuất. Bạn có thể thử lại.");
       } else {
-        setNotice(
-          error instanceof Error && error.message.trim()
-            ? error.message
-            : "Chưa áp dụng được kế hoạch. Bạn có thể thử lại.",
-        );
+        setNotice("Chưa áp dụng được kế hoạch. Bạn có thể thử lại.");
       }
     } finally {
       setPendingKind(null);

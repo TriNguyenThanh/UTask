@@ -258,10 +258,16 @@ describe("chat SSE transport", () => {
     await watchChatTurn(client, turnId, onTurn, new AbortController().signal);
     expect(onTurn).not.toHaveBeenCalled();
   });
-  it("turns error events into ApiError", async () => {
+  it.each([
+    ["AUTHENTICATION_REQUIRED", 401],
+    ["TARGET_ACCESS_DENIED", 403],
+    ["CHAT_TURN_NOT_FOUND", 404],
+    ["PROVIDER_UNAVAILABLE", 0],
+  ])("maps SSE %s to status %s and preserves error fields", async (code, status) => {
+    const message = "Bạn không có quyền truy cập.";
     const { client } = setup([
       sse([
-        'event: error\ndata: {"code":"PERMISSION_DENIED","message":"Bạn không có quyền truy cập."}\n\n',
+        `event: error\ndata: ${JSON.stringify({ code, message })}\n\n`,
       ]),
     ]);
     const promise = watchChatTurn(
@@ -271,7 +277,7 @@ describe("chat SSE transport", () => {
       new AbortController().signal,
     );
     await expect(promise).rejects.toBeInstanceOf(ApiError);
-    await expect(promise).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+    await expect(promise).rejects.toMatchObject({ code, status, message });
   });
   it("rejects invalid JSON, status and mismatched turns without notifying UI", async () => {
     for (const payload of [

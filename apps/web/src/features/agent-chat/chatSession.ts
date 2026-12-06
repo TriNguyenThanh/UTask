@@ -69,24 +69,58 @@ export function chatHistory(entries: readonly ChatEntry[]) {
   return { history, trimmed: history.length < all.length };
 }
 
+export function safeServerMessage(raw: unknown): string | null {
+  const message = typeof raw === "string" ? raw.trim() : "";
+  return message &&
+    message.length <= 400 &&
+    !/\b(traceback|exception|select\s+.*from)\b|error:\s|https?:\/\/|^\s*at\s+/im.test(
+      message,
+    )
+    ? message
+    : null;
+}
+
+/** A user-facing error normalized by the chat session. */
+export class ChatSessionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ChatSessionError";
+  }
+}
+
 function friendlyError(error: unknown) {
   if (error instanceof ApiError) {
-    if (error.status === 401)
+    const code = error.code ?? "";
+    const message = safeServerMessage(error.message);
+    if (error.status === 401 || code === "AUTHENTICATION_REQUIRED")
       return "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để tiếp tục.";
     if (
       error.status === 403 ||
       error.status === 404 ||
-      error.code === "TARGET_ACCESS_DENIED"
+      ["TARGET_ACCESS_DENIED", "CHAT_TURN_NOT_FOUND", "PLAN_NOT_FOUND"].includes(
+        code,
+      )
     )
       return "Không thể tiếp tục cuộc trò chuyện này. Hãy kiểm tra quyền truy cập và mở lại dự án.";
-    if (error.status === 410)
-      return "Lượt trò chuyện hoặc đề xuất đã hết hạn. Hãy gửi yêu cầu mới.";
-    if (error.status === 409)
-      return "Đề xuất đã thay đổi. Hãy tải lại trước khi chỉnh sửa.";
-    if (error.status === 429)
-      return "Bạn đang gửi yêu cầu quá nhanh. Hãy chờ một chút rồi thử lại.";
-    if (error.status === 422 || error.status === 400)
-      return "Chưa gửi được nội dung này. Hãy kiểm tra và điều chỉnh yêu cầu.";
+    if (code === "CHAT_TURN_ACTIVE")
+      return message ?? "Cuộc trò chuyện đang có lượt xử lý. Hãy chờ lượt hiện tại hoàn tất.";
+    if (code === "CHAT_SESSION_CONFLICT")
+      return message ?? "Phiên trò chuyện không khớp với yêu cầu này. Hãy mở phiên mới.";
+    if (code === "IDEMPOTENCY_CONFLICT")
+      return message ?? "Yêu cầu gửi lại không khớp với nội dung trước đó. Hãy gửi yêu cầu mới.";
+    if (["VERSION_CONFLICT", "PLAN_MISMATCH", "CONTEXT_STALE"].includes(code))
+      return message ?? "Đề xuất hoặc dữ liệu dự án đã thay đổi. Hãy tải lại trước khi chỉnh sửa.";
+    if (error.status === 410 || ["PLAN_EXPIRED", "CHAT_INPUT_EXPIRED"].includes(code))
+      return message ?? "Lượt trò chuyện hoặc đề xuất đã hết hạn. Hãy gửi yêu cầu mới.";
+    if (error.status === 429 || ["RATE_LIMITED", "BUDGET_EXCEEDED"].includes(code))
+      return message ?? "Bạn đang gửi yêu cầu quá nhanh. Hãy chờ một chút rồi thử lại.";
+    if (
+      error.status === 422 ||
+      error.status === 400 ||
+      ["INVALID_INPUT", "PLAN_INVALID", "CONTEXT_TOO_LARGE"].includes(code)
+    )
+      return message ?? "Chưa gửi được nội dung này. Hãy kiểm tra và điều chỉnh yêu cầu.";
+    if ((error.status >= 500 || error.code !== null) && message) return message;
   }
   return "Chưa thể hoàn thành yêu cầu. Hãy kiểm tra kết nối rồi thử lại.";
 }
@@ -127,8 +161,9 @@ function friendlyApplyError(error: unknown) {
     if (error.status === 0) {
       return "Chưa thể kết nối để áp dụng kế hoạch. Bạn có thể bấm Áp dụng lại.";
     }
-    if ([400, 409, 422].includes(error.status) && error.message.trim()) {
-      return error.message;
+    if ([400, 409, 422].includes(error.status)) {
+      const message = safeServerMessage(error.message);
+      if (message) return message;
     }
   }
   return "Chưa áp dụng được kế hoạch. Hãy kiểm tra lại dữ liệu dự án rồi thử lại.";
@@ -141,15 +176,8 @@ function friendlyTurnError(turn: ChatTurnResponse) {
   if (turn.status === "expired") {
     return "Lượt trả lời đã hết hạn. Bạn có thể gửi yêu cầu mới.";
   }
-  const message =
-    typeof turn.error?.message === "string" ? turn.error.message.trim() : "";
-  if (
-    message &&
-    message.length <= 400 &&
-    !/\b(traceback|exception|select\s+.*from)\b|error:\s|https?:\/\/|^\s*at\s+/im.test(
-      message,
-    )
-  ) {
+  const message = safeServerMessage(turn.error?.message);
+  if (message) {
     return message;
   }
   const code = typeof turn.error?.code === "string" ? turn.error.code : "";
@@ -563,6 +591,8 @@ export class ChatSession {
     } catch (error) {
       if (!this.current(generation, controller.signal) || this.deny(error))
         return;
+      if (error instanceof ApiError && error.code !== null)
+        this.update({ notice: friendlyError(error) });
       // A disconnected stream is reconciled with GET; it never creates another turn.
     }
     let failures = 0;
@@ -721,7 +751,7 @@ export class ChatSession {
     plan: PublicChatPlan,
   ): Promise<ApplyChatPlanResult> => {
     if (this.state.busyPlanId || this.state.activeTurnId || this.state.sending) {
-      throw new Error("Đang có thao tác khác đang xử lý.");
+      throw new ChatSessionError("Đang có thao tác khác đang xử lý.");
     }
     const matchingPending =
       this.pendingApply &&
@@ -731,7 +761,7 @@ export class ChatSession {
         ? this.pendingApply
         : null;
     if (!matchingPending && Date.parse(plan.expires_at) <= Date.now()) {
-      throw new Error("Kế hoạch đã hết hạn. Hãy tải lại hoặc yêu cầu đề xuất mới.");
+      throw new ChatSessionError("Kế hoạch đã hết hạn. Hãy tải lại hoặc yêu cầu đề xuất mới.");
     }
     const idempotencyKey =
       matchingPending?.idempotencyKey ?? crypto.randomUUID();
@@ -806,7 +836,7 @@ export class ChatSession {
       } else {
         this.update({ busyPlanId: null });
       }
-      throw new Error(friendlyApplyError(error));
+      throw new ChatSessionError(friendlyApplyError(error));
     }
   };
 
@@ -873,7 +903,7 @@ export class ChatSession {
         message: "Đề xuất đã hết hạn.",
       });
       this.update({ notice: friendlyError(error) });
-      throw error;
+      throw new ChatSessionError(friendlyError(error));
     }
     const controller = new AbortController();
     this.planController = controller;
@@ -889,7 +919,7 @@ export class ChatSession {
       if (!this.current(generation, controller.signal)) return;
       if (!this.deny(error))
         this.update({ busyPlanId: null, notice: friendlyError(error) });
-      throw new Error(friendlyError(error));
+      throw new ChatSessionError(friendlyError(error));
     }
   }
 }

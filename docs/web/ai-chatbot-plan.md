@@ -125,6 +125,29 @@ dụng kế hoạch Work.
    test đơn vị/MSW và contract PostgreSQL (`FakeChatPlans`) đã chạy pass; nghiệm
    thu xuyên container với AI/LLM thật **Chưa xác minh**.
 
+### Thông báo lỗi chat — Đã triển khai trong source
+
+Web phân loại lỗi gửi/sửa/tải lại theo mã nghiệp vụ trước khi dùng trạng thái
+HTTP, để lỗi lượt đang chạy, phiên không khớp và dữ liệu đã thay đổi có thông
+báo phù hợp. Thông báo từ API chỉ được dùng sau khi bỏ khoảng trắng đầu/cuối,
+kiểm tra không rỗng, không quá 400 ký tự và không chứa dấu hiệu chẩn đoán nội
+bộ như traceback, exception, câu truy vấn SQL, URL hoặc dòng stack trace.
+Thông báo không hợp lệ dùng câu dự phòng theo thao tác. Lỗi kết nối không có
+mã nghiệp vụ giữ thông báo kết nối chung.
+
+Lỗi SSE giữ mã/thông báo; các mã hết phiên, mất quyền và không tìm thấy lượt
+được ánh xạ thành 401/403/404. Phiên chat xóa hội thoại và dữ liệu lưu tạm khi
+gặp lỗi quyền/xác thực, không tiếp tục đọc GET. Các lỗi SSE khác có mã được
+hiển thị sau chuẩn hóa trong khi Web vẫn đối soát cùng lượt bằng GET.
+
+Thẻ đề xuất hiển thị lỗi đã chuẩn hóa từ phiên chat hoặc thông báo API đã
+qua bộ lọc trên cho thao tác lưu sửa, tải lại và áp dụng. Lỗi `Error` thô
+dùng câu dự phòng; bản nháp vẫn giữ sau lỗi lưu sửa. Kiểm chứng bằng test đơn
+vị và giao diện tại [chatSession.test.ts](../../apps/web/src/features/agent-chat/chatSession.test.ts),
+[ChatPlanCard.test.tsx](../../apps/web/src/features/agent-chat/ChatPlanCard.test.tsx)
+và [endpoints.test.ts](../../apps/web/src/lib/api/chat/endpoints.test.ts);
+luồng API/LLM thật **Chưa xác minh**.
+
 ## 6. Checklist migration và phụ thuộc
 
 1. **Chốt contract apply Work và context thật của AI** trước khi nghiệm thu

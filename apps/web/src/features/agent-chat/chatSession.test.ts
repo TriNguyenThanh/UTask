@@ -9,7 +9,9 @@ import {
   CHAT_HTTP_TIMEOUT_MS,
   CHAT_STREAM_WINDOW_MS,
   ChatSession,
+  ChatSessionError,
   chatHistory,
+  safeServerMessage,
 } from "./chatSession";
 import { readChat, writeChat, type SavedChat } from "./sessionStorage";
 import type { ChatEntry } from "./types";
@@ -179,6 +181,87 @@ describe("chat history bounds", () => {
       ),
     ).toBe(24000);
     expect(result.trimmed).toBe(true);
+  });
+});
+
+describe("chat request error messages", () => {
+  it("trims bounded messages and rejects non-string input", () => {
+    expect(safeServerMessage("  " + "a".repeat(400) + "  ")).toBe("a".repeat(400));
+    expect(safeServerMessage({ message: "Thông báo" })).toBeNull();
+    expect(safeServerMessage(null)).toBeNull();
+  });
+
+  it.each([
+    [409, "CHAT_TURN_ACTIVE"],
+    [409, "CHAT_SESSION_CONFLICT"],
+    [409, "IDEMPOTENCY_CONFLICT"],
+    [409, "VERSION_CONFLICT"],
+    [409, "PLAN_MISMATCH"],
+    [409, "CONTEXT_STALE"],
+    [410, "PLAN_EXPIRED"],
+    [410, "CHAT_INPUT_EXPIRED"],
+    [400, "INVALID_INPUT"],
+    [422, "PLAN_INVALID"],
+    [422, "CONTEXT_TOO_LARGE"],
+    [429, "BUDGET_EXCEEDED"],
+    [429, "RATE_LIMITED"],
+    [502, "PROVIDER_UNAVAILABLE"],
+    [503, "CHAT_UNAVAILABLE"],
+    [0, "CONTEXT_TOO_LARGE"],
+  ])("preserves safe messages for %s %s", async (status, code) => {
+    const message = "Dữ liệu đọc quá lớn. Hãy thu gọn phạm vi yêu cầu.";
+    create.mockRejectedValue(new ApiError({ status, code, message }));
+    const value = session();
+    value.setDraft("Phân tích");
+    await value.send();
+    expect(value.getSnapshot().notice).toBe(message);
+  });
+
+  it.each([
+    "", "   ", "a".repeat(401), "Traceback: private diagnostics",
+    "Exception: private diagnostics", "SELECT password FROM users",
+    "Error: private diagnostics", "https://private.example/test", "  at private.ts:2",
+  ])("filters unsafe request messages %j", async (message) => {
+    create.mockRejectedValue(new ApiError({ status: 503, code: "CHAT_UNAVAILABLE", message }));
+    const value = session();
+    value.setDraft("Phân tích");
+    await value.send();
+    expect(value.getSnapshot().notice).toBe("Chưa thể hoàn thành yêu cầu. Hãy kiểm tra kết nối rồi thử lại.");
+  });
+
+  it("does not display network exception text without a business code", async () => {
+    create.mockRejectedValue(new ApiError({ status: 0, message: "private diagnostics" }));
+    const value = session();
+    value.setDraft("Phân tích");
+    await value.send();
+    expect(value.getSnapshot().notice).not.toContain("private diagnostics");
+  });
+
+  it.each(["revise", "reload"] as const)("normalizes %s errors and clears busy state", async (kind) => {
+    const value = session();
+    const message = "Dữ liệu đọc quá lớn. Hãy thu gọn phạm vi yêu cầu.";
+    (kind === "revise" ? revise : getPlan).mockRejectedValue(new ApiError({ status: 422, code: "CONTEXT_TOO_LARGE", message }));
+    const request = kind === "revise" ? value.revise("entry", plan(), plan().actions) : value.reload("entry", plan());
+    await expect(request).rejects.toBeInstanceOf(ChatSessionError);
+    await expect(request).rejects.toThrow(message);
+    expect(value.getSnapshot()).toMatchObject({ notice: message, busyPlanId: null });
+  });
+
+  it("shows a coded SSE error while reconciling the same turn with GET", async () => {
+    vi.useFakeTimers();
+    watch.mockRejectedValue(new ApiError({ status: 0, code: "CONTEXT_TOO_LARGE", message: "Dữ liệu đọc quá lớn. Hãy thu gọn phạm vi." }));
+    const value = session();
+    get.mockResolvedValue(answer(value.getSnapshot().sessionId));
+    value.setDraft("Phân tích");
+    const sending = value.send();
+    await flush();
+    expect(value.getSnapshot().notice).toBe("Dữ liệu đọc quá lớn. Hãy thu gọn phạm vi.");
+    expect(value.getSnapshot().activeTurnId).toBe(turnId);
+    await vi.advanceTimersByTimeAsync(1000);
+    await sending;
+    expect(get).toHaveBeenCalledOnce();
+    expect(create).toHaveBeenCalledOnce();
+    expect(value.getSnapshot().turnStatus).toBe("succeeded");
   });
 });
 
@@ -384,7 +467,7 @@ describe("chat turn lifecycle", () => {
       "Đã xong trước khi hủy",
     );
   });
-  it.each(["TARGET_ACCESS_DENIED", "CHAT_TURN_NOT_FOUND"])(
+  it.each(["AUTHENTICATION_REQUIRED", "TARGET_ACCESS_DENIED", "CHAT_TURN_NOT_FOUND", "PLAN_NOT_FOUND"])(
     "clears private content immediately on SSE %s",
     async (code) => {
       const value = session();
@@ -401,6 +484,9 @@ describe("chat turn lifecycle", () => {
       });
       expect(readChat(userId, projectId)).toBeNull();
       expect(get).not.toHaveBeenCalled();
+      expect(value.getSnapshot().notice).toBe(code === "AUTHENTICATION_REQUIRED"
+        ? "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để tiếp tục."
+        : "Không thể tiếp tục cuộc trò chuyện này. Hãy kiểm tra quyền truy cập và mở lại dự án.");
     },
   );
   it.each(["user", "project"])(
