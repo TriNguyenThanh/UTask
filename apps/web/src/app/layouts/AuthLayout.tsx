@@ -2,6 +2,8 @@ import { LifeBuoy } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
+import { UTaskLogo } from "@/components/navigation/UTaskLogo";
+
 export function AuthLayout({
   children,
   headerActions,
@@ -14,9 +16,7 @@ export function AuthLayout({
       <header className="w-full border-b border-[#e5e3df] bg-[#faf9f8]">
         <div className="mx-auto flex h-14 short:h-11 w-full max-w-7xl items-center justify-between px-4 sm:px-6">
           <Link className="flex items-center gap-2.5" to="/login" aria-label="UTask — về trang đăng nhập">
-            <span className="grid size-7 place-items-center rounded-md bg-primary text-xs font-bold tracking-tight text-primary-foreground">
-              UT
-            </span>
+            <UTaskLogo className="size-7 rounded-md" />
             <span className="text-sm font-semibold tracking-tight">UTask</span>
             <span className="rounded bg-primary-subtle px-2 py-0.5 text-xs font-medium tracking-wide text-primary">
               Academic SSO

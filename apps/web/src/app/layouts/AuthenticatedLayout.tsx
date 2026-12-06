@@ -13,6 +13,7 @@ import {
 import { AppSidebar } from "@/components/navigation/AppSidebar";
 import { TeacherSidebar } from "@/components/navigation/TeacherSidebar";
 import { TopBar } from "@/components/navigation/TopBar";
+import { UTaskLogo } from "@/components/navigation/UTaskLogo";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -136,9 +137,7 @@ function SidebarShell({
     <>
       <div className="flex h-16 short:h-12 shrink-0 items-center gap-2 border-b border-sidebar-border px-4">
         <NavLink className="flex items-center gap-2.5" to={home} aria-label="UTask — Trang chủ">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-            UT
-          </span>
+          <UTaskLogo className="size-8 rounded-lg" />
           <span
             className={cn(
               "flex flex-col whitespace-nowrap transition-opacity duration-200",
@@ -308,7 +307,8 @@ export function AuthenticatedLayout() {
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetContent side="left" className="flex w-[min(20rem,88vw)] flex-col p-0">
           <SheetHeader className="border-b border-sidebar-border px-5 py-3">
-            <SheetTitle className="text-left text-[15px] font-bold tracking-tight">
+            <SheetTitle className="flex items-center gap-2.5 text-left text-[15px] font-bold tracking-tight">
+              <UTaskLogo className="size-7 rounded-lg" />
               UTask
             </SheetTitle>
             <SheetDescription className="text-left text-[11px]">
