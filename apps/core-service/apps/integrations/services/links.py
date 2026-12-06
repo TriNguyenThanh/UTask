@@ -20,6 +20,8 @@ from common.errors import CoreAPIError
 from common.responses import success_response
 from infrastructure.integration import integration_client, source_error
 
+GITHUB_LINK_CONFIRMED_MESSAGE = "Liên kết GitHub đã được xác nhận."
+
 
 def require_link_writer(project, actor, task):
     if active_member(project, actor) is None:
@@ -204,7 +206,7 @@ def confirm_link(actor, task_id, link_id, scope):
             scope,
             body,
             GitHubLinkSerializer(link).data,
-            message="Liên kết GitHub đã được xác nhận.",
+            message=GITHUB_LINK_CONFIRMED_MESSAGE,
         )
 
 
@@ -244,11 +246,9 @@ def manual_link(actor, task_id, payload, bearer, scope=None):
         confirm_link_locked(project, task, link, actor)
         data = GitHubLinkSerializer(link).data
         return (
-            save_receipt(
-                scope, payload, data, status=201, message="Liên kết GitHub đã được xác nhận."
-            )
+            save_receipt(scope, payload, data, status=201, message=GITHUB_LINK_CONFIRMED_MESSAGE)
             if scope
-            else success_response(data, status=201, message="Liên kết GitHub đã được xác nhận.")
+            else success_response(data, status=201, message=GITHUB_LINK_CONFIRMED_MESSAGE)
         )
 
 

@@ -12,6 +12,14 @@ Tài liệu này hướng dẫn cấu hình môi trường, thành phần runtim
 | `core-worker` | Mặc định | Celery Worker + Beat hợp nhất (`-Q core-worker`, `--concurrency=1`), xử lý outbox Kafka và các tác vụ nền định kỳ | Nội bộ | Tệp heartbeat `/home/django/core-worker.heartbeat` (ngưỡng < 30 giây) |
 | `core-consumer` | `integration-service` | Consumer Kafka chạy `python manage.py consume_integration` tiêu thụ sự kiện từ `integration-service` | Nội bộ | Kiểm tra tiến trình `manage.py consume_integration` trong `/proc` |
 
+Các tuyến `/healthz`, `/api/auth/healthz`, `/api/classroom/healthz` và
+`/api/work/healthz` chỉ nhận `GET` và `HEAD`. `GET` trả JSON
+`{"status": "ok"}` với HTTP 200 khi truy vấn kiểm tra PostgreSQL thành công,
+hoặc `{"status": "unavailable"}` với HTTP 503 khi truy vấn thất bại. `HEAD`
+trả cùng mã trạng thái, không có nội dung phản hồi. Phương thức khác trả HTTP
+405 với header `Allow: GET, HEAD` trước khi truy vấn database. Đây là phản hồi
+kiểm tra sức khỏe trực tiếp, không dùng khung phản hồi nghiệp vụ.
+
 Khởi động lõi cơ bản (PostgreSQL, Redis, Nginx, `core-service`, `core-worker`):
 
 ```bash

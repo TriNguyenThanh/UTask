@@ -17,6 +17,8 @@ from common.errors import CoreAPIError
 from common.responses import success_response
 from infrastructure.storage import storage_client
 
+ATTACHMENT_NOT_FOUND_MESSAGE = "Không tìm thấy tệp đính kèm yêu cầu."
+
 
 def lock_subject(project_id, actor, task_id=None):
     project = lock_project(project_id)
@@ -44,7 +46,7 @@ def get_attachment(subject, attachment_id):
         deleted_at__isnull=True,
     ).first()
     if row is None:
-        raise NotFound("Không tìm thấy tệp đính kèm yêu cầu.")
+        raise NotFound(ATTACHMENT_NOT_FOUND_MESSAGE)
     return row
 
 
@@ -88,7 +90,7 @@ def confirm_attachment(actor, subject, attachment_id, scope, payload):
         project, task, _ = lock_subject(project_id, actor, row.task_id)
         row = Attachment.objects.select_for_update().get(pk=row.pk)
         if row.deleted_at:
-            raise NotFound("Không tìm thấy tệp đính kèm yêu cầu.")
+            raise NotFound(ATTACHMENT_NOT_FOUND_MESSAGE)
         if row.uploaded_by_user_id != actor.id:
             raise CoreAPIError(
                 "PERMISSION_DENIED",
@@ -143,7 +145,7 @@ def remove_attachment(actor, subject, attachment_id):
         project, task, member = lock_subject(project_id, actor, snapshot.task_id)
         row = Attachment.objects.select_for_update().get(pk=snapshot.pk)
         if row.deleted_at:
-            raise NotFound("Không tìm thấy tệp đính kèm yêu cầu.")
+            raise NotFound(ATTACHMENT_NOT_FOUND_MESSAGE)
         if row.uploaded_by_user_id != actor.id and member.role != "LEADER":
             raise CoreAPIError(
                 "PERMISSION_DENIED",

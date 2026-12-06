@@ -4,6 +4,8 @@ from rest_framework import serializers
 
 from apps.accounts.models import AuditLog, GlobalRoleCode, User, UserSession
 
+PROFILE_BIO_SOURCE = "profile.bio"
+
 
 class _UserSummarySerializer(UserDetailsSerializer):
     id = serializers.UUIDField(read_only=True)
@@ -26,7 +28,7 @@ class _UserSummarySerializer(UserDetailsSerializer):
 
 class PublicUserSerializer(_UserSummarySerializer):
     account_status = serializers.CharField(read_only=True)
-    bio = serializers.CharField(source="profile.bio", read_only=True, allow_null=True)
+    bio = serializers.CharField(source=PROFILE_BIO_SOURCE, read_only=True, allow_null=True)
 
     class Meta(_UserSummarySerializer.Meta):
         fields = (
@@ -112,7 +114,7 @@ class AdminUserDetailSerializer(AdminUserSerializer):
     phone_number = serializers.CharField(
         source="profile.phone_number", read_only=True, allow_null=True
     )
-    bio = serializers.CharField(source="profile.bio", read_only=True, allow_null=True)
+    bio = serializers.CharField(source=PROFILE_BIO_SOURCE, read_only=True, allow_null=True)
     github_username = serializers.CharField(
         source="profile.github_username", read_only=True, allow_null=True
     )
@@ -220,7 +222,7 @@ class CurrentUserSerializer(_UserSummarySerializer):
     phone_number = serializers.CharField(
         source="profile.phone_number", read_only=True, allow_null=True
     )
-    bio = serializers.CharField(source="profile.bio", read_only=True, allow_null=True)
+    bio = serializers.CharField(source=PROFILE_BIO_SOURCE, read_only=True, allow_null=True)
     github_username = serializers.CharField(
         source="profile.github_username", read_only=True, allow_null=True
     )

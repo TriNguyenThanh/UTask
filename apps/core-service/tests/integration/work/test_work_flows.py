@@ -1460,17 +1460,21 @@ def test_postgresql_write_guards_enforce_immutability(work_workspace: WorkFixtur
     # 1. work_activity_immutable blocks UPDATE and DELETE on work_activities.
     activity = WorkActivity.objects.filter(scope_project_id=project_id).first()
     assert activity is not None
+    atomic_context = transaction.atomic()
+    database_cursor = connection.cursor()
     with pytest.raises(IntegrityError, match="Activity is append only"):
-        with transaction.atomic():
-            with connection.cursor() as cursor:
+        with atomic_context:
+            with database_cursor as cursor:
                 cursor.execute(
                     "UPDATE work_activities SET verb = 'tampered' WHERE id = %s",
                     [activity.pk],
                 )
 
+    atomic_context = transaction.atomic()
+    database_cursor = connection.cursor()
     with pytest.raises(IntegrityError, match="Activity is append only"):
-        with transaction.atomic():
-            with connection.cursor() as cursor:
+        with atomic_context:
+            with database_cursor as cursor:
                 cursor.execute("DELETE FROM work_activities WHERE id = %s", [activity.pk])
 
     # 2. work_sprint_guard blocks mutating a closed sprint; scope guard blocks deleting scope rows.
@@ -1506,18 +1510,22 @@ def test_postgresql_write_guards_enforce_immutability(work_workspace: WorkFixtur
     )
     assert close_resp.status_code == 200
 
+    atomic_context = transaction.atomic()
+    database_cursor = connection.cursor()
     with pytest.raises(IntegrityError, match="Immutable closed Sprint"):
-        with transaction.atomic():
-            with connection.cursor() as cursor:
+        with atomic_context:
+            with database_cursor as cursor:
                 cursor.execute(
                     "UPDATE sprints SET name = 'Tampered Sprint' WHERE id = %s",
                     [sprint_id],
                 )
 
     scope_row = SprintTask.objects.get(sprint_id=sprint_id, task_id=task_id)
+    atomic_context = transaction.atomic()
+    database_cursor = connection.cursor()
     with pytest.raises(IntegrityError, match="Scope history cannot be deleted"):
-        with transaction.atomic():
-            with connection.cursor() as cursor:
+        with atomic_context:
+            with database_cursor as cursor:
                 cursor.execute("DELETE FROM sprint_tasks WHERE id = %s", [scope_row.pk])
 
     # 3. work_collaboration_guard blocks changing comment author or feedback flag.
@@ -1530,17 +1538,21 @@ def test_postgresql_write_guards_enforce_immutability(work_workspace: WorkFixtur
     comment_id = comment_resp.json()["data"]["id"]
     assert Comment.objects.filter(pk=comment_id).exists()
 
+    atomic_context = transaction.atomic()
+    database_cursor = connection.cursor()
     with pytest.raises(IntegrityError, match="Immutable author"):
-        with transaction.atomic():
-            with connection.cursor() as cursor:
+        with atomic_context:
+            with database_cursor as cursor:
                 cursor.execute(
                     "UPDATE comments SET user_id = %s WHERE id = %s",
                     [work_workspace.member.pk, comment_id],
                 )
 
+    atomic_context = transaction.atomic()
+    database_cursor = connection.cursor()
     with pytest.raises(IntegrityError, match="Immutable author"):
-        with transaction.atomic():
-            with connection.cursor() as cursor:
+        with atomic_context:
+            with database_cursor as cursor:
                 cursor.execute(
                     "UPDATE comments SET is_teacher_feedback = TRUE WHERE id = %s",
                     [comment_id],

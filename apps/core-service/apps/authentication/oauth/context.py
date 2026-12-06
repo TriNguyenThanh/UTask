@@ -12,6 +12,8 @@ from redis.exceptions import RedisError
 
 from common.errors import CoreAPIError
 
+OAUTH_CONTEXT_UNAVAILABLE_MESSAGE = "Không thể khởi tạo hoặc kiểm tra phiên đăng nhập bên ngoài."
+
 COOKIE = "oauth_context"
 OAUTH_CONTEXT_TTL = 600
 
@@ -36,13 +38,13 @@ def create_context(provider, redirect_uri, verifier, nonce, actor=None):
     except (RedisError, ConnectionError, TimeoutError) as exc:
         raise CoreAPIError(
             "IDENTITY_UNAVAILABLE",
-            "Không thể khởi tạo hoặc kiểm tra phiên đăng nhập bên ngoài.",
+            OAUTH_CONTEXT_UNAVAILABLE_MESSAGE,
             status_code=503,
         ) from exc
     if not created:
         raise CoreAPIError(
             "IDENTITY_UNAVAILABLE",
-            "Không thể khởi tạo hoặc kiểm tra phiên đăng nhập bên ngoài.",
+            OAUTH_CONTEXT_UNAVAILABLE_MESSAGE,
             status_code=503,
         )
     return state, cookie
@@ -87,6 +89,6 @@ def consume_context(request, provider, *, actor=None):
     except (RedisError, ConnectionError, TimeoutError) as exc:
         raise CoreAPIError(
             "IDENTITY_UNAVAILABLE",
-            "Không thể khởi tạo hoặc kiểm tra phiên đăng nhập bên ngoài.",
+            OAUTH_CONTEXT_UNAVAILABLE_MESSAGE,
             status_code=503,
         ) from exc

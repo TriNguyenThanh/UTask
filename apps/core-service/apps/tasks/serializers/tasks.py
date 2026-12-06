@@ -8,6 +8,9 @@ from apps.tasks.models import Task
 from apps.tasks.serializers.metadata import EpicSerializer, LabelSerializer
 from common.serializers import StrictInputSerializer
 
+ASSIGNEE_LIMIT_MESSAGE = "Danh sách người phụ trách không được vượt quá 100 mục."
+LABEL_LIMIT_MESSAGE = "Danh sách nhãn không được vượt quá 100 mục."
+
 
 class TaskSerializer(serializers.ModelSerializer):
     project_id = serializers.UUIDField(read_only=True)
@@ -196,14 +199,14 @@ class CreateTaskSerializer(StrictInputSerializer):
         required=False,
         default=list,
         max_length=100,
-        error_messages={"max_length": "Danh sách người phụ trách không được vượt quá 100 mục."},
+        error_messages={"max_length": ASSIGNEE_LIMIT_MESSAGE},
     )
     label_ids = serializers.ListField(
         child=serializers.UUIDField(),
         required=False,
         default=list,
         max_length=100,
-        error_messages={"max_length": "Danh sách nhãn không được vượt quá 100 mục."},
+        error_messages={"max_length": LABEL_LIMIT_MESSAGE},
     )
 
 
@@ -222,13 +225,13 @@ class PatchTaskSerializer(StrictInputSerializer):
         child=serializers.UUIDField(),
         required=False,
         max_length=100,
-        error_messages={"max_length": "Danh sách người phụ trách không được vượt quá 100 mục."},
+        error_messages={"max_length": ASSIGNEE_LIMIT_MESSAGE},
     )
     label_ids = serializers.ListField(
         child=serializers.UUIDField(),
         required=False,
         max_length=100,
-        error_messages={"max_length": "Danh sách nhãn không được vượt quá 100 mục."},
+        error_messages={"max_length": LABEL_LIMIT_MESSAGE},
     )
 
 
@@ -251,13 +254,13 @@ class SubtaskSerializer(StrictInputSerializer):
         child=serializers.UUIDField(),
         required=False,
         max_length=100,
-        error_messages={"max_length": "Danh sách người phụ trách không được vượt quá 100 mục."},
+        error_messages={"max_length": ASSIGNEE_LIMIT_MESSAGE},
     )
     label_ids = serializers.ListField(
         child=serializers.UUIDField(),
         required=False,
         max_length=100,
-        error_messages={"max_length": "Danh sách nhãn không được vượt quá 100 mục."},
+        error_messages={"max_length": LABEL_LIMIT_MESSAGE},
     )
 
 

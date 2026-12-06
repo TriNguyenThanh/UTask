@@ -129,22 +129,28 @@ def test_mail_crypto_roundtrip_and_tamper_rejection(settings):
 
     tampered_ct = bytearray(ciphertext)
     tampered_ct[0] ^= 0xFF
+    cipher = AESGCM(key)
+    cipher_bytes = bytes(tampered_ct)
     with pytest.raises(InvalidTag):
-        AESGCM(key).decrypt(nonce, bytes(tampered_ct), aad)
+        cipher.decrypt(nonce, cipher_bytes, aad)
 
     tampered_nonce = bytearray(nonce)
     tampered_nonce[0] ^= 0x01
+    cipher = AESGCM(key)
+    cipher_bytes = bytes(tampered_nonce)
     with pytest.raises(InvalidTag):
-        AESGCM(key).decrypt(bytes(tampered_nonce), ciphertext, aad)
+        cipher.decrypt(cipher_bytes, ciphertext, aad)
 
     wrong_aad = json.dumps(
         [str(event_id), event_type, str(uuid4()), expires], separators=(",", ":")
     ).encode()
+    cipher = AESGCM(key)
     with pytest.raises(InvalidTag):
-        AESGCM(key).decrypt(nonce, ciphertext, wrong_aad)
+        cipher.decrypt(nonce, ciphertext, wrong_aad)
 
+    cipher = AESGCM(b"z" * 32)
     with pytest.raises(InvalidTag):
-        AESGCM(b"z" * 32).decrypt(nonce, ciphertext, aad)
+        cipher.decrypt(nonce, ciphertext, aad)
 
 
 @pytest.mark.unit
@@ -253,27 +259,33 @@ def test_outbox_emit_helpers_and_immutability_trigger(db):
     assert batch[1].data["project_sequence"] == 3
 
     # Trigger blocks updating immutable envelope columns.
+    atomic_context = transaction.atomic()
+    matching_rows = OutboxEvent.objects.filter(pk=id_event.pk)
     with pytest.raises(IntegrityError) as exc_info:
-        with transaction.atomic():
-            OutboxEvent.objects.filter(pk=id_event.pk).update(event_type="identity.user.tampered")
+        with atomic_context:
+            matching_rows.update(event_type="identity.user.tampered")
     assert getattr(getattr(exc_info.value.__cause__, "diag", None), "constraint_name", None) == (
         "chk_core_outbox_immutable"
     )
 
     # Trigger blocks mutating work-service payload completely.
     tampered_work = {**first.data, "data": {"name": "Tampered"}}
+    atomic_context = transaction.atomic()
+    matching_rows = OutboxEvent.objects.filter(pk=first.pk)
     with pytest.raises(IntegrityError) as exc_info:
-        with transaction.atomic():
-            OutboxEvent.objects.filter(pk=first.pk).update(data=tampered_work)
+        with atomic_context:
+            matching_rows.update(data=tampered_work)
     assert getattr(getattr(exc_info.value.__cause__, "diag", None), "constraint_name", None) == (
         "chk_core_outbox_immutable"
     )
 
     # Trigger blocks mutating non-secret fields or replacing secret with non-null on identity event.
     bad_identity_data = {**mail_event.data, "data": {**mail_event.data["data"], "email": "x@y.vn"}}
+    atomic_context = transaction.atomic()
+    matching_rows = OutboxEvent.objects.filter(pk=mail_event.pk)
     with pytest.raises(IntegrityError) as exc_info:
-        with transaction.atomic():
-            OutboxEvent.objects.filter(pk=mail_event.pk).update(data=bad_identity_data)
+        with atomic_context:
+            matching_rows.update(data=bad_identity_data)
     assert getattr(getattr(exc_info.value.__cause__, "diag", None), "constraint_name", None) == (
         "chk_core_outbox_immutable"
     )
@@ -282,9 +294,11 @@ def test_outbox_emit_helpers_and_immutability_trigger(db):
         **mail_event.data,
         "data": {**mail_event.data["data"], "secret": {"key_id": "forged"}},
     }
+    atomic_context = transaction.atomic()
+    matching_rows = OutboxEvent.objects.filter(pk=mail_event.pk)
     with pytest.raises(IntegrityError) as exc_info:
-        with transaction.atomic():
-            OutboxEvent.objects.filter(pk=mail_event.pk).update(data=non_null_secret)
+        with atomic_context:
+            matching_rows.update(data=non_null_secret)
     assert getattr(getattr(exc_info.value.__cause__, "diag", None), "constraint_name", None) == (
         "chk_core_outbox_immutable"
     )
@@ -297,22 +311,25 @@ def test_outbox_emit_helpers_and_immutability_trigger(db):
 
     # Trigger rejects INSERT with mismatched envelope metadata.
     bad_id = uuid4()
+    atomic_context = transaction.atomic()
+    user_id = str(user.pk)
+    event_id = str(bad_id)
     with pytest.raises(IntegrityError) as exc_info:
-        with transaction.atomic():
+        with atomic_context:
             OutboxEvent.objects.create(
                 id=bad_id,
                 topic="utask.identity.events",
                 producer=OutboxProducer.IDENTITY,
-                partition_key=str(user.pk),
+                partition_key=user_id,
                 aggregate_type="user",
-                aggregate_id=str(user.pk),
+                aggregate_id=user_id,
                 event_type="identity.user.updated",
                 event_version=1,
                 data={
-                    "event_id": str(bad_id),
+                    "event_id": event_id,
                     "event_type": "identity.user.updated",
                     "event_version": 1,
-                    "aggregate_id": str(user.pk),
+                    "aggregate_id": user_id,
                     "producer": "wrong-producer",
                     "data": {},
                 },
@@ -406,32 +423,37 @@ def test_idempotency_receipts_replay_conflict_and_immutability_trigger(db):
         assert cached_via_save.data["data"] == {"project": "p1"}
 
     # Trigger core_receipt_immutable blocks mutating a COMPLETED receipt.
+    atomic_context = transaction.atomic()
+    matching_rows = IdempotencyRecord.objects.filter(pk=receipt.pk)
     with pytest.raises(IntegrityError) as immut_exc:
-        with transaction.atomic():
-            IdempotencyRecord.objects.filter(pk=receipt.pk).update(response_status=200)
+        with atomic_context:
+            matching_rows.update(response_status=200)
     assert getattr(getattr(immut_exc.value.__cause__, "diag", None), "constraint_name", None) == (
         "chk_core_receipt_immutable"
     )
 
+    atomic_context = transaction.atomic()
+    matching_rows = IdempotencyRecord.objects.filter(pk=receipt.pk)
     with pytest.raises(IntegrityError) as body_immut_exc:
-        with transaction.atomic():
-            IdempotencyRecord.objects.filter(pk=receipt.pk).update(
-                response_body={**resp.data, "message": "Mutated"}
-            )
+        with atomic_context:
+            matching_rows.update(response_body={**resp.data, "message": "Mutated"})
     assert (
         getattr(getattr(body_immut_exc.value.__cause__, "diag", None), "constraint_name", None)
         == "chk_core_receipt_immutable"
     )
 
     # Trigger rejects completing a receipt without a valid 5-key success envelope.
+    atomic_context = transaction.atomic()
+    user_id = str(user.pk)
+    invalid_receipt_key = str(uuid4())
     with pytest.raises(IntegrityError) as incomplete_exc:
-        with transaction.atomic():
+        with atomic_context:
             IdempotencyRecord.objects.create(
                 domain="work",
-                actor_user_id=str(user.pk),
+                actor_user_id=user_id,
                 http_method="POST",
                 endpoint_path="/api/work/invalid/",
-                idempotency_key=str(uuid4()),
+                idempotency_key=invalid_receipt_key,
                 payload_hash="a" * 64,
                 status=IdempotencyStatus.COMPLETED,
                 response_status=200,
@@ -477,8 +499,9 @@ def test_drain_outbox_strict_work_ordering_producer_envelope_and_secret_redactio
 
     # Must refuse to run inside an atomic transaction.
     with transaction.atomic():
+        publisher = _FakeKafkaPublisher()
         with pytest.raises(RuntimeError, match="cannot run inside a business transaction"):
-            drain_outbox(publisher=_FakeKafkaPublisher())
+            drain_outbox(publisher=publisher)
 
     now = timezone.now()
     # Emit work events 1, 2, 3; deliberately give sequence 3 an EARLIER created_at than 1 & 2
@@ -619,7 +642,8 @@ def test_drain_outbox_retry_and_head_of_line_partition_blocking(transactional_db
     assert ev1.published_at is None
     assert ev1.retry_count == 1
     assert ev1.last_error == "ConnectionError"
-    assert ev1.next_attempt_at is not None and ev1.next_attempt_at > timezone.now()
+    assert ev1.next_attempt_at is not None
+    assert ev1.next_attempt_at > timezone.now()
     # Event 2 must stay unpublished behind failed event 1 in the same partition.
     assert ev2.published_at is None
     assert ev2.retry_count == 0
@@ -782,9 +806,11 @@ def test_cleanup_core_data_purges_old_technical_rows_and_preserves_pending_and_a
     assert AuditLog.objects.filter(pk=audit_log.pk).exists()
 
     # AuditLog immutability DB trigger also forbids direct DELETE.
+    atomic_context = transaction.atomic()
+    matching_rows = AuditLog.objects.filter(pk=audit_log.pk)
     with pytest.raises(DatabaseError):
-        with transaction.atomic():
-            AuditLog.objects.filter(pk=audit_log.pk).delete()
+        with atomic_context:
+            matching_rows.delete()
 
     with pytest.raises(ValueError, match="batch_size"):
         cleanup_core_data(apply=False, batch_size=0)

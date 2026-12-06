@@ -114,7 +114,9 @@ def test_chat_pages_and_revoked_membership(context_scope):
     path = f"/api/v1/internal/ai/targets/project/{project.pk}/contexts/tasks"
     first = client.get(path, {"page_size": 1}).json()["data"]
     second = client.get(path, {"page_size": 1, "page": 2}).json()["data"]
-    assert first["total"] == 2 and first["has_more"] is True and first["complete"] is False
+    assert first["total"] == 2
+    assert first["has_more"] is True
+    assert first["complete"] is False
     assert first["items"][0]["id"] != second["items"][0]["id"]
     ProjectMember.objects.filter(project=project).update(status="LEFT", left_at=timezone.now())
     assert client.get(path).status_code == 404
@@ -235,7 +237,8 @@ def test_chat_page_byte_limit_requires_smaller_page(context_scope):
     compact = client.get(path, {"include_details": "false", "page_size": 25})
     assert compact.status_code == 200, compact.content
     compact_data = compact.json()["data"]
-    assert compact_data["total"] == 21 and len(compact_data["items"]) == 21
+    assert compact_data["total"] == 21
+    assert len(compact_data["items"]) == 21
     assert all(
         "description" not in item
         and "acceptance_criteria" not in item

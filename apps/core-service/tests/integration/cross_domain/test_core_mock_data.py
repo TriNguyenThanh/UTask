@@ -75,7 +75,8 @@ def test_seed_creates_complete_identity_classroom_work_dataset(seed_loader):
         assert user.check_password(PASSWORD)
         validate_password(PASSWORD, user=user)
     site.refresh_from_db()
-    assert (site.domain, site.name) == site_values
+    actual_site_values = (site.domain, site.name)
+    assert actual_site_values == site_values
     for model, count in Counter(row["model"] for row in data["objects"]).items():
         assert apps.get_model(model).objects.count() == count
 
@@ -152,7 +153,8 @@ def test_seed_creates_complete_identity_classroom_work_dataset(seed_loader):
         sprint_history__sprint=closed, completed_at__gt=first_cut
     ).exists()
     totals = metric_totals(Task.objects.filter(sprint_history__sprint=closed), date(2026, 11, 28))
-    assert {**totals, "completion_percent": str(totals["completion_percent"])} == snapshot["totals"]
+    actual_totals = {**totals, "completion_percent": str(totals["completion_percent"])}
+    assert actual_totals == snapshot["totals"]
     assert {row["task_id"] for row in snapshot["task_facts"]} == {
         str(row.task_id) for row in history
     }

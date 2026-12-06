@@ -24,8 +24,9 @@ class ErrorReply:
 
 
 def mapped_error(status, body, retry_after=None):
+    error_reply = ErrorReply(status, body, retry_after)
     with pytest.raises(CoreAPIError) as caught:
-        RemoteChatPlans._raise_http_error(ErrorReply(status, body, retry_after))
+        RemoteChatPlans._raise_http_error(error_reply)
     return caught.value
 
 

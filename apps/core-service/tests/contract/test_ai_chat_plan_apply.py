@@ -106,7 +106,9 @@ def plan_scope(db, make_user):
         )
         doing = State.objects.filter(project=project, group="STARTED").first()
         done = State.objects.filter(project=project, group="COMPLETED").first()
-        assert todo and doing and done
+        assert todo
+        assert doing
+        assert done
 
         active_sprint = Sprint.objects.create(
             project=project,

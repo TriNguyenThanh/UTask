@@ -17,7 +17,7 @@ from apps.accounts.roles import ROLE_SEEDS
 from apps.sprints.models import Sprint
 
 DATA_PATH = Path(__file__).with_name("core.json")
-DEFAULT_PASSWORD = "DevelopmentSeed123!"
+DEFAULT_PASSWORD = "DevelopmentSeed123!"  # NOSONAR: dev/test seed only (guarded below)
 DOMAIN_MODELS = {
     "courses.course",
     "courses.classsection",

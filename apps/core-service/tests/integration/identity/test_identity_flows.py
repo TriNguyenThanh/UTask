@@ -43,7 +43,8 @@ def _assert_envelope(response, *, status_code: int, success: bool = True) -> dic
     body = response.json()
     assert set(body) == ENVELOPE_KEYS
     assert body["success"] is success
-    assert isinstance(body["message"], str) and body["message"].strip()
+    assert isinstance(body["message"], str)
+    assert body["message"].strip()
     assert _has_vietnamese_diacritics(body["message"]), body["message"]
     if success:
         assert body["error"] is None
@@ -429,7 +430,7 @@ def test_logout_logout_all_and_device_management():
     devices = listed_body["data"]
     assert len(devices) == 3
     by_name = {item["device_name"]: item for item in devices}
-    assert {"Workstation", "Mobile", "Tablet"} == set(by_name)
+    assert set(by_name) == {"Workstation", "Mobile", "Tablet"}
 
     # Revoke a single remote device (Tablet) while Workstation remains active.
     revoke_tablet = client_one.delete(
@@ -967,17 +968,23 @@ def test_postgres_audit_logs_immutable_trigger_rejects_update_and_delete():
         details={"source": "trigger-test"},
     )
 
+    atomic_context = transaction.atomic()
+    database_cursor = connection.cursor()
+    audit_log_id = str(entry.pk)
     with pytest.raises(DatabaseError, match="Audit logs are immutable"):
-        with transaction.atomic():
-            with connection.cursor() as cursor:
+        with atomic_context:
+            with database_cursor as cursor:
                 cursor.execute(
                     "UPDATE audit_logs SET action = %s WHERE id = %s",
-                    ["TAMPERED", str(entry.pk)],
+                    ["TAMPERED", audit_log_id],
                 )
 
+    atomic_context = transaction.atomic()
+    database_cursor = connection.cursor()
+    audit_log_id = str(entry.pk)
     with pytest.raises(DatabaseError, match="Audit logs are immutable"):
-        with transaction.atomic():
-            with connection.cursor() as cursor:
-                cursor.execute("DELETE FROM audit_logs WHERE id = %s", [str(entry.pk)])
+        with atomic_context:
+            with database_cursor as cursor:
+                cursor.execute("DELETE FROM audit_logs WHERE id = %s", [audit_log_id])
 
     assert AuditLog.objects.filter(pk=entry.pk, action="LOGIN_SUCCESS").exists()
