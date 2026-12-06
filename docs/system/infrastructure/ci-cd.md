@@ -10,17 +10,46 @@ JSON. Kiểm thử triển khai đối chiếu output discovery và tham số l�
 branch protection trên GitHub chưa được xác minh. Thiết kế vận hành theo
 [baseline](../architecture-baseline.md), mục 20–26.
 
-UTask dùng một workflow điều phối chính, hai workflow dùng lại và một workflow kiểm chứng hệ thống độc lập trong GitHub Actions:
+UTask dùng một workflow điều phối chính, hai workflow dùng lại và hai workflow kiểm tra độc lập trong GitHub Actions:
 
 1. `ci.yml` chạy khi có pull request vào `main` hoặc khi đẩy mã lên `main`. Workflow lọc theo đường dẫn, kiểm tra đúng service bị ảnh hưởng và kiểm tra Compose. Với AI, ngoài pytest CI chạy deterministic evaluation và lưu báo cáo; live evaluation không phải điều kiện deploy. Pull Request dựng image để kiểm tra Dockerfile; lần đẩy lên `main` chỉ gọi phát hành sau khi mọi kiểm tra liên quan thành công.
 2. `python-service.yml` không tự khởi động. Đây là workflow dùng lại được `ci.yml` gọi cho từng service Python để tránh lặp các bước cài dependency, lint, format, test và kiểm tra image.
 3. `release-staging.yml` build các service đang bật từ commit đã qua CI, chuyển digest (mã xác định nội dung image) giữa các job bằng artifact của GitHub Actions. VPS dùng `docker-compose.staging.yml` cùng file ghi đè `staging-images.json` để chạy đúng image, migration rồi cập nhật container qua SSH.
 4. `system-verification.yml` (**Chưa xác minh** trên GitHub Actions) chạy độc lập khi có Pull Request vào `dev`/`main` (chạm `apps/core-service/**`, `apps/ai-service/**`, `apps/web/**`, `infra/**` hoặc `tests/**`) hoặc qua `workflow_dispatch`. Workflow gồm 4 job tự động (`test-tooling-lint` kiểm tra AST/Ruff/link của `tests/`, `core-coverage` đo `--branch` và ép ngưỡng `--fail-under=90` trên 15 module lõi, `ai-deterministic-suite`, `gateway-api-and-e2e` dựng stack Compose 5 container với `MOCK_TEST=false` để chạy Newman + Playwright headless) và `performance-smoke` chạy k6 thủ công khi chọn `run_performance_smoke=true`; workflow này không chặn và không kích hoạt `release-staging.yml`.
 
+5. [`sonarqube.yml`](../../../.github/workflows/sonarqube.yml) (**Đã triển khai trong cấu hình; chạy thực tế trên SonarQube Cloud/GitHub Actions chưa xác minh**) chạy độc lập khi đẩy mã hoặc mở Pull Request vào `main`/`dev` (hoặc qua `workflow_dispatch`) để thu thập độ phủ kiểm thử Python/Web và gửi phân tích lên SonarQube Cloud (`sonarcloud.io`), không chặn và không kích hoạt `release-staging.yml`. Chi tiết cấu hình và yêu cầu thiết lập nằm ở [SonarQube Cloud](#sonarqube-cloud).
+
 Work dùng bước pytest chung của `python-service.yml`; workflow không dựng Kafka
 hoặc có bước e2e riêng theo tên Work. Wire test được giữ để chạy chủ động trên
 môi trường PostgreSQL/Kafka test riêng; xem
 [phạm vi kiểm chứng Work](../../core-service/work/github-integration.md).
+
+## SonarQube Cloud
+
+**Trạng thái: Một phần.** Đã có [workflow](../../../.github/workflows/sonarqube.yml), [cấu hình phạm vi quét](../../../sonar-project.properties) và [script chuẩn hóa coverage](../../../scripts/normalize_sonar_coverage.py). Kết nối tài khoản, lần quét thực tế trên GitHub Actions và kết quả trên SonarQube Cloud **Chưa xác minh**.
+
+### Phạm vi monorepo và thu thập độ phủ (coverage)
+
+1. Toàn bộ 4 service Python (`core-service`, `ai-service`, `integration-service`, `notification-service`) và ứng dụng frontend (`apps/web`) được khai báo thành một project monorepo duy nhất trong [sonar-project.properties](../../../sonar-project.properties).
+2. Các tệp kiểm thử đặt cùng thư mục nguồn của Web (`apps/web/src/**/*.test.ts`, `apps/web/src/**/*.test.tsx`, `apps/web/src/**/*.spec.ts`, `apps/web/src/**/*.spec.tsx`, `apps/web/src/test/**`) được loại khỏi `sonar.sources` qua `sonar.exclusions` và đưa vào `sonar.test.inclusions` để tránh lỗi lập chỉ mục trùng lặp. Migration, `__pycache__`, `.venv`, `node_modules` và `dist` được loại khỏi phạm vi quét nguồn; `tsconfigPaths` trỏ tới [tsconfig của Web](../../../apps/web/tsconfig.json).
+3. Trong [sonarqube.yml](../../../.github/workflows/sonarqube.yml):
+   - Job `prepare` gọi `scripts/discover_services.py` với `SHARED_CHANGED=true` để tái sử dụng cơ chế nhận diện service chuẩn của repository.
+   - Job `python-coverage` chạy `pytest` kèm xuất Cobertura XML (`coverage.xml`) cho từng service Python.
+   - Job `web-coverage` chạy Vitest với `@vitest/coverage-v8` để xuất báo cáo LCOV (`lcov.info`).
+   - Script [normalize_sonar_coverage.py](../../../scripts/normalize_sonar_coverage.py) chuẩn hóa toàn bộ đường dẫn trong `coverage.xml` và `lcov.info` về đường dẫn tương đối theo gốc repository trước khi tải artifact cho job `sonarqube-scan`.
+   - Job `sonarqube-scan` checkout với `fetch-depth: 0`, tải các artifact vào `coverage-reports/<service>/coverage.xml` và `coverage-reports/web/lcov.info`, rồi chạy `SonarSource/sonarqube-scan-action@v8` hướng tới `sonarcloud.io` (không đặt `SONAR_HOST_URL`).
+
+### Độc lập với release và bảo mật Pull Request
+
+- Workflow chạy độc lập hoàn toàn với `ci.yml` và `release-staging.yml`; không chặn và không kích hoạt phát hành staging.
+- Pull Request từ fork và Pull Request do `dependabot[bot]` mở sẽ tự động bỏ qua job `sonarqube-scan` do không được cấp repository secret; không dùng `pull_request_target`.
+- Trên các lần chạy thuộc chính repository, bước kiểm tra sẽ báo lỗi rõ ràng nếu thiếu secret `SONAR_TOKEN` (không in giá trị secret ra log).
+
+### Cấu hình thủ công cần hoàn tất trước lần chạy đầu tiên
+
+1. Đăng nhập `sonarcloud.io`, import repository UTask và đối chiếu `sonar.organization` (`tringuyenthanh`) cùng `sonar.projectKey` (`TriNguyenThanh_UTask-project-manager-for-education`) trong [sonar-project.properties](../../../sonar-project.properties) cho khớp với project đã tạo.
+2. Trong dự án trên SonarQube Cloud, vào **Administration → Analysis Method** và tắt **Automatic Analysis** để tránh xung đột với phân tích chạy từ GitHub Actions.
+3. Trên GitHub, vào **Settings → Secrets and variables → Actions** và khai báo repository secret `SONAR_TOKEN` (token có quyền **Execute Analysis**). Đây là secret riêng của GitHub Actions, **không** đưa vào `.env`, `.env.example` hay ánh xạ Compose của ứng dụng.
 
 ## Dùng lại kết quả CI của Pull Request sau merge
 
