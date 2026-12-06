@@ -232,3 +232,76 @@ def test_chat_page_byte_limit_requires_smaller_page(context_scope):
     assert smaller.status_code == 200
     assert smaller.json()["data"]["total"] == 21
     assert smaller.json()["data"]["has_more"] is True
+    compact = client.get(path, {"include_details": "false", "page_size": 25})
+    assert compact.status_code == 200, compact.content
+    compact_data = compact.json()["data"]
+    assert compact_data["total"] == 21 and len(compact_data["items"]) == 21
+    assert all(
+        "description" not in item
+        and "acceptance_criteria" not in item
+        and "dependencies" not in item
+        for item in compact_data["items"]
+    )
+    assert compact_data["items"][0]["code"] == "CHAT-1"
+
+
+def test_team_context_includes_per_member_task_counts(context_scope):
+    from datetime import timedelta
+
+    from apps.tasks.models import TaskAssignment
+
+    client, project, task, _, _ = context_scope
+    assignee = task.created_by_user_id
+    doing = State.objects.create(
+        project=project,
+        name="Đang làm",
+        slug="doing",
+        color="#111111",
+        group="STARTED",
+        sequence=2,
+    )
+    done = State.objects.create(
+        project=project,
+        name="Hoàn thành",
+        slug="done",
+        color="#222222",
+        group="COMPLETED",
+        sequence=3,
+    )
+    today = timezone.now().date()
+    blocked = Task.objects.create(
+        project=project,
+        state=doing,
+        title="Task đang làm và bị chặn",
+        sequence_id=2,
+        created_by_user_id=assignee,
+        is_blocked=True,
+        blocked_reason="Chờ chốt API",
+        due_date=today - timedelta(days=1),
+        story_points=5,
+    )
+    completed = Task.objects.create(
+        project=project,
+        state=done,
+        title="Task đã xong",
+        sequence_id=3,
+        created_by_user_id=assignee,
+        is_blocked=True,
+        blocked_reason="Đã tháo gỡ trước khi hoàn thành",
+        due_date=today - timedelta(days=2),
+        completed_at=timezone.now(),
+        story_points=3,
+    )
+    for row in (task, blocked, completed):
+        TaskAssignment.objects.create(task=row, user_id=assignee)
+
+    response = client.get(f"/api/v1/internal/ai/targets/project/{project.pk}/contexts/team")
+    assert response.status_code == 200
+    member = response.json()["data"]["members"][0]
+    assert member["assigned_task_count"] == 3
+    assert member["completed_task_count"] == 1
+    assert member["in_progress_task_count"] == 1
+    assert member["unstarted_task_count"] == 1
+    assert member["blocked_task_count"] == 1
+    assert member["overdue_task_count"] == 1
+    assert member["workload"] == 5

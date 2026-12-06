@@ -17,16 +17,13 @@ def scoped_entity(rows, identifier):
     return row
 
 
-def task_data(task):
+def task_data(task, *, include_details=True):
     from apps.projects.queries.ai_context import task_summary
 
     scopes = task.context_sprints
-    return {
+    data = {
         **task_summary(task),
         "project_id": task.project_id,
-        "description": task.description_stripped,
-        "acceptance_criteria": task.acceptance_criteria,
-        "dependencies": [row.task_id for row in task.context_dependencies[:101]],
         "code": f"{task.project.identifier}-{task.sequence_id}",
         "version": task.version,
         "state_id": task.state_id,
@@ -35,6 +32,13 @@ def task_data(task):
         "assignee_ids": [row.user_id for row in task.assignments.all()][:101],
         "is_blocked": task.is_blocked,
     }
+    if include_details:
+        data.update(
+            description=task.description_stripped,
+            acceptance_criteria=task.acceptance_criteria,
+            dependencies=[row.task_id for row in task.context_dependencies[:101]],
+        )
+    return data
 
 
 def sprint_data(sprint):
@@ -77,16 +81,20 @@ def page_data(rows, params, serialize, project_id):
 
 
 def chat_context_data(actor, project, domain, params, warnings, base=None):
-    tasks = (
-        Task.objects.filter(project=project, deleted_at__isnull=True, archived_at__isnull=True)
-        .select_related("state", "project")
-        .prefetch_related(
-            "assignments",
-            Prefetch(
-                "sprint_history",
-                queryset=SprintTask.objects.filter(ended_at__isnull=True, deleted_at__isnull=True),
-                to_attr="context_sprints",
-            ),
+    include_details = domain != "tasks" or params.get("include_details", True)
+    tasks = Task.objects.filter(
+        project=project, deleted_at__isnull=True, archived_at__isnull=True
+    ).select_related("state", "project")
+    prefetches = [
+        "assignments",
+        Prefetch(
+            "sprint_history",
+            queryset=SprintTask.objects.filter(ended_at__isnull=True, deleted_at__isnull=True),
+            to_attr="context_sprints",
+        ),
+    ]
+    if include_details:
+        prefetches.append(
             Prefetch(
                 "incoming_relations",
                 queryset=TaskRelation.objects.filter(
@@ -97,9 +105,11 @@ def chat_context_data(actor, project, domain, params, warnings, base=None):
                     task__archived_at__isnull=True,
                 ).order_by("task_id"),
                 to_attr="context_dependencies",
-            ),
+            )
         )
-    )
+    else:
+        tasks = tasks.defer("description_stripped", "description_html", "acceptance_criteria")
+    tasks = tasks.prefetch_related(*prefetches)
     sprints = Sprint.objects.filter(project=project, archived_at__isnull=True)
     if domain == "project":
         states = list(
@@ -158,7 +168,12 @@ def chat_context_data(actor, project, domain, params, warnings, base=None):
         for key, lookup in [("due_date_from", "due_date__gte"), ("due_date_to", "due_date__lte")]:
             if key in params:
                 tasks = tasks.filter(**{lookup: params[key]})
-        return page_data(tasks.order_by("created_at", "id"), params, task_data, project.pk)
+        return page_data(
+            tasks.order_by("created_at", "id"),
+            params,
+            lambda row: task_data(row, include_details=include_details),
+            project.pk,
+        )
     if domain == "comments":
         task = scoped_entity(tasks, params["task_id"])
         rows = (

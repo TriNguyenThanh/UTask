@@ -56,6 +56,7 @@ class ContextQuerySerializer(StrictInputSerializer):
     is_blocked = serializers.BooleanField(required=False)
     due_date_from = serializers.DateField(required=False)
     due_date_to = serializers.DateField(required=False)
+    include_details = serializers.BooleanField(required=False)
     page = serializers.IntegerField(min_value=1, max_value=1000, required=False)
     page_size = serializers.IntegerField(min_value=1, max_value=50, required=False)
 
@@ -71,6 +72,7 @@ class ContextQuerySerializer(StrictInputSerializer):
                 "is_blocked",
                 "due_date_from",
                 "due_date_to",
+                "include_details",
                 "page",
                 "page_size",
             },
@@ -179,20 +181,24 @@ class TaskContextSerializer(TaskSummarySerializer):
     is_blocked = serializers.BooleanField(required=False)
 
     project_id = serializers.UUIDField()
-    description = serializers.CharField(max_length=4000, allow_blank=True)
-    dependencies = serializers.ListField(child=serializers.UUIDField(), max_length=100)
-    acceptance_criteria = serializers.CharField(max_length=4000, allow_blank=True)
+    description = serializers.CharField(max_length=4000, allow_blank=True, required=False)
+    dependencies = serializers.ListField(
+        child=serializers.UUIDField(), max_length=100, required=False
+    )
+    acceptance_criteria = serializers.CharField(max_length=4000, allow_blank=True, required=False)
 
     def to_representation(self, instance):
         representation = self.context["representation"]
-        return super().to_representation(
-            {
-                **instance,
-                "description": representation.text(instance["description"], 4000),
-                "acceptance_criteria": representation.text(instance["acceptance_criteria"], 4000),
-                "dependencies": representation.items(instance["dependencies"]),
-            }
-        )
+        payload = dict(instance)
+        if "description" in payload:
+            payload["description"] = representation.text(payload["description"], 4000)
+        if "acceptance_criteria" in payload:
+            payload["acceptance_criteria"] = representation.text(
+                payload["acceptance_criteria"], 4000
+            )
+        if "dependencies" in payload:
+            payload["dependencies"] = representation.items(payload["dependencies"])
+        return super().to_representation(payload)
 
 
 class TeamMemberContextSerializer(serializers.Serializer):
@@ -203,6 +209,12 @@ class TeamMemberContextSerializer(serializers.Serializer):
     user_id = serializers.UUIDField()
     capacity = serializers.FloatField(min_value=0)
     workload = serializers.FloatField(min_value=0)
+    assigned_task_count = serializers.IntegerField(min_value=0, required=False)
+    completed_task_count = serializers.IntegerField(min_value=0, required=False)
+    in_progress_task_count = serializers.IntegerField(min_value=0, required=False)
+    unstarted_task_count = serializers.IntegerField(min_value=0, required=False)
+    blocked_task_count = serializers.IntegerField(min_value=0, required=False)
+    overdue_task_count = serializers.IntegerField(min_value=0, required=False)
 
 
 class TeamContextSerializer(serializers.Serializer):

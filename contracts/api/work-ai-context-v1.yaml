@@ -105,6 +105,10 @@ paths:
           type: string
           format: date
       - in: query
+        name: include_details
+        schema:
+          type: boolean
+      - in: query
         name: is_blocked
         schema:
           type: boolean
@@ -491,13 +495,10 @@ components:
       - id
       - project_id
       - title
-      - description
       - status
       - priority
       - deadline
       - estimate_points
-      - dependencies
-      - acceptance_criteria
       additionalProperties: false
     TeamMember:
       type: object
@@ -518,6 +519,24 @@ components:
         workload:
           type: number
           format: double
+          minimum: 0
+        assigned_task_count:
+          type: integer
+          minimum: 0
+        completed_task_count:
+          type: integer
+          minimum: 0
+        in_progress_task_count:
+          type: integer
+          minimum: 0
+        unstarted_task_count:
+          type: integer
+          minimum: 0
+        blocked_task_count:
+          type: integer
+          minimum: 0
+        overdue_task_count:
+          type: integer
           minimum: 0
       required:
       - user_id

@@ -7,7 +7,7 @@ from itertools import groupby
 from operator import itemgetter
 from zoneinfo import ZoneInfo
 
-from django.db.models import Exists, OuterRef, Sum
+from django.db.models import Count, Exists, OuterRef, Q, Sum
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
@@ -164,12 +164,61 @@ def team_context(project, tasks, warnings):
             total += points
             if row["user_id"] in selected:
                 workloads[row["user_id"]] += points
+    business_date = timezone.now().astimezone(ZoneInfo("Asia/Ho_Chi_Minh")).date()
+    stats_rows = (
+        TaskAssignment.objects.filter(task__in=tasks, user_id__in=selected)
+        .values("user_id")
+        .annotate(
+            assigned_task_count=Count("task_id", distinct=True),
+            completed_task_count=Count(
+                "task_id", filter=Q(task__state__group="COMPLETED"), distinct=True
+            ),
+            in_progress_task_count=Count(
+                "task_id", filter=Q(task__state__group__in=("STARTED", "REVIEW")), distinct=True
+            ),
+            unstarted_task_count=Count(
+                "task_id",
+                filter=Q(task__state__group__in=("BACKLOG", "UNSTARTED")),
+                distinct=True,
+            ),
+            blocked_task_count=Count(
+                "task_id",
+                filter=Q(task__is_blocked=True) & ~Q(task__state__group__in=TERMINAL_GROUPS),
+                distinct=True,
+            ),
+            overdue_task_count=Count(
+                "task_id",
+                filter=Q(task__due_date__lt=business_date)
+                & ~Q(task__state__group__in=TERMINAL_GROUPS),
+                distinct=True,
+            ),
+        )
+    )
+    task_stats = {row["user_id"]: row for row in stats_rows}
     return {
         "members": [
             {
                 "user_id": row["user_id"],
                 "capacity": row["weekly_capacity"],
                 "workload": workloads[row["user_id"]],
+                "assigned_task_count": task_stats.get(row["user_id"], {}).get(
+                    "assigned_task_count", 0
+                ),
+                "completed_task_count": task_stats.get(row["user_id"], {}).get(
+                    "completed_task_count", 0
+                ),
+                "in_progress_task_count": task_stats.get(row["user_id"], {}).get(
+                    "in_progress_task_count", 0
+                ),
+                "unstarted_task_count": task_stats.get(row["user_id"], {}).get(
+                    "unstarted_task_count", 0
+                ),
+                "blocked_task_count": task_stats.get(row["user_id"], {}).get(
+                    "blocked_task_count", 0
+                ),
+                "overdue_task_count": task_stats.get(row["user_id"], {}).get(
+                    "overdue_task_count", 0
+                ),
             }
             for row in members
         ],

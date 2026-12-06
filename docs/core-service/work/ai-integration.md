@@ -258,10 +258,17 @@ Quy tắc scope và chỉ số:
   cách xử lý mẫu số 0, task bị chặn, thiếu estimate và chia workload nhiều assignee
   trong test/provider docs; không tạo công thức riêng cho AI.
 
-Quy tắc triển khai `team` đã chốt: `capacity` lấy `weekly_capacity` theo giờ/tuần;
+Quy tắc triển khai `team` và `tasks` cho ngữ cảnh chat: `capacity` lấy `weekly_capacity` theo giờ/tuần;
 `workload` là điểm ước lượng còn lại của task cấp gốc, loại `COMPLETED/CANCELLED`,
-phân bổ bằng `allocate_points` hiện có. Task thiếu estimate phải được báo qua
-`partial/warning`, không được coi là đã biết đầy đủ khối lượng.
+phân bổ bằng `allocate_points` hiện có. Ngoài ra, trên intent `chat_context`,
+`team` bổ sung `display_name`, `role`, `status` và các bộ đếm task vô hướng theo
+từng thành viên (`assigned_task_count`, `completed_task_count`, `in_progress_task_count`,
+`unstarted_task_count`, `blocked_task_count`, `overdue_task_count`) bằng một truy
+vấn tổng hợp trên `TaskAssignment` (cùng mốc ngày `Asia/Ho_Chi_Minh`); domain
+`tasks` hỗ trợ tham số `include_details=false` để lược bỏ `description`,
+`acceptance_criteria` và `dependencies` khi cần liệt kê/thống kê trang gọn. Task
+thiếu estimate phải được báo qua `partial/warning`, không được coi là đã biết
+đầy đủ khối lượng.
 [Dashboard query](../../../apps/core-service/apps/projects/queries/dashboard.py)
 chưa loại task `COMPLETED/CANCELLED` khỏi phép phân bổ này; cần lọc đúng scope
 cho context AI, không sửa ngầm ý nghĩa dashboard. Schema team chưa có trường unit;
