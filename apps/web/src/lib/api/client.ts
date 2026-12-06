@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { ApiError, type ApiErrorDetail, type FieldErrors } from "@/lib/api/errors";
+import { ApiError, parseApiErrorMetadata, type FieldErrors } from "@/lib/api/errors";
 
 export interface ApiClientOptions {
   baseUrl: string;
@@ -38,11 +38,10 @@ const NETWORK_ERROR_MESSAGE = "Không thể kết nối đến máy chủ.";
 const FALLBACK_ERROR_MESSAGE = "Yêu cầu không thành công.";
 const MALFORMED_RESPONSE_MESSAGE = "Phản hồi máy chủ không đúng định dạng.";
 
-const detailSchema = z.object({ field: z.string().optional(), issue: z.string() });
 const errorEnvelopeSchema = z.object({
   success: z.literal(false).optional(),
   message: z.string().optional(),
-  error: z.object({ code: z.string(), message: z.string().optional(), details: z.unknown().optional() }),
+  error: z.object({ code: z.string(), message: z.string().optional() }).passthrough(),
 });
 const successEnvelopeSchema = z.object({
   success: z.literal(true),
@@ -69,35 +68,10 @@ function normalizeFieldErrors(payload: Record<string, unknown>): FieldErrors {
   return fieldErrors;
 }
 
-interface EnvelopeError {
-  code: string;
-  details: ApiErrorDetail[];
-  fieldErrors: FieldErrors;
-}
-
-function parseEnvelopeError(payload: unknown): EnvelopeError | null {
+function parseEnvelopeError(payload: unknown) {
   const parsed = errorEnvelopeSchema.safeParse(payload);
-  if (!parsed.success) {
-    return null;
-  }
-
-  const details: ApiErrorDetail[] = [];
-  const fieldErrors: FieldErrors = {};
-
-  const rawDetails = parsed.data.error.details;
-  for (const item of Array.isArray(rawDetails) ? rawDetails : []) {
-    const detail = detailSchema.safeParse(item);
-    if (!detail.success) {
-      continue;
-    }
-    const { field, issue } = detail.data;
-    details.push(field ? { field, issue } : { issue });
-    if (field) {
-      fieldErrors[field] = [...(fieldErrors[field] ?? []), issue];
-    }
-  }
-
-  return { code: parsed.data.error.code, details, fieldErrors };
+  if (!parsed.success) return null;
+  return { code: parsed.data.error.code, ...parseApiErrorMetadata(parsed.data.error) };
 }
 
 function messageFromPayload(payload: unknown, status: number): string {
@@ -141,24 +115,12 @@ function messageFromPayload(payload: unknown, status: number): string {
   return FALLBACK_ERROR_MESSAGE;
 }
 
-function parseRetryAfter(response: Response): number | null {
+export function parseRetryAfter(response: Response): number | null {
   const raw = response.headers.get("retry-after");
   if (!raw || !/^\d+$/.test(raw.trim())) {
     return null;
   }
   return Number.parseInt(raw, 10);
-}
-
-/** AI Service đặt thời gian chờ trong `error.details.retry_after_seconds` (header chỉ có ở một số giới hạn). */
-function detailsRetryAfter(payload: unknown): number | null {
-  const parsed = errorEnvelopeSchema.safeParse(payload);
-  if (!parsed.success) {
-    return null;
-  }
-  const details: unknown = parsed.data.error.details;
-  const bag = z.record(z.string(), z.unknown()).safeParse(details);
-  const seconds = bag.success ? bag.data.retry_after_seconds : undefined;
-  return typeof seconds === "number" && Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
 }
 
 async function parseResponseBody(response: Response): Promise<unknown> {
@@ -245,10 +207,12 @@ export function createApiClient({
       status: response.status,
       message: messageFromPayload(payload, response.status),
       fieldErrors,
-      requestId,
+      requestId: requestId ?? envelopeError?.requestId,
+      reason: envelopeError?.reason,
+      retryable: envelopeError?.retryable,
       code: envelopeError?.code,
       details: envelopeError?.details,
-      retryAfterSeconds: parseRetryAfter(response) ?? detailsRetryAfter(payload),
+      retryAfterSeconds: parseRetryAfter(response) ?? envelopeError?.retryAfterSeconds,
     });
 
     if (response.status === 401 && accessToken) {

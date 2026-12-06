@@ -1001,3 +1001,386 @@ describe("chat plan apply and receipt reconciliation", () => {
     );
   });
 });
+
+describe("manual turn retry metadata", () => {
+  it("retries a failed turn with a new key and the original snapshot without duplicate history", async () => {
+    create.mockImplementation(async (_client, input) =>
+      turn(input.session_id, {
+        status: "failed",
+        error: { code: "PROVIDER_UNAVAILABLE", retryable: true },
+      }),
+    );
+    const value = session();
+    value.setDraft("Phân tích công việc");
+    await value.send();
+    expect(value.getSnapshot().retryable).toBe(true);
+    const first = create.mock.calls[0];
+    value.setDraft("Nội dung chưa gửi");
+    const pending = deferred<ChatTurnResponse>();
+    create.mockReturnValueOnce(pending.promise);
+    const retry = value.retry();
+    await value.retry();
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(create.mock.calls[1][1]).toEqual(first[1]);
+    expect(create.mock.calls[1][2]).not.toBe(first[2]);
+    expect(
+      value.getSnapshot().entries.filter((e) => e.role === "user"),
+    ).toHaveLength(1);
+    pending.resolve(answer(first[1].session_id));
+    await retry;
+    expect(value.getSnapshot().draft).toBe("Nội dung chưa gửi");
+    expect(value.getSnapshot().entries.filter((e) => e.error)).toHaveLength(0);
+  });
+  it("restores a terminal retry after reload but waits for a click", async () => {
+    create.mockImplementation(async (_client, input) =>
+      turn(input.session_id, {
+        status: "failed",
+        error: { code: "PROVIDER_UNAVAILABLE", retryable: true },
+      }),
+    );
+    const value = session();
+    value.setDraft("Phân tích");
+    await value.send();
+    const restored = session();
+    await flush();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(restored.getSnapshot().retryable).toBe(true);
+    await restored.retry();
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+  it("does not retry an explicit non-retryable HTTP failure", async () => {
+    create.mockRejectedValue(
+      new ApiError({
+        status: 503,
+        code: "AUTH_UNAVAILABLE",
+        message: "Chưa kiểm tra được phiên",
+        retryable: false,
+      }),
+    );
+    const value = session();
+    value.setDraft("Phân tích");
+    await value.send();
+    expect(value.getSnapshot().retryable).toBe(false);
+    expect(value.getSnapshot().entries).toHaveLength(1);
+    await value.retry();
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("retry lifecycle", () => {
+  it("keeps the input snapshot after queued is accepted and retries only on a click", async () => {
+    const value = session();
+    value.setDraft("Phân tích công việc");
+    void value.send();
+    await flush();
+    const first = create.mock.calls[0];
+    expect(readChat(userId, projectId)?.pending).toBeNull();
+    expect(readChat(userId, projectId)?.retrySubmission?.input).toEqual(
+      first[1],
+    );
+    const push = watch.mock.calls[0][2];
+    push(
+      turn(first[1].session_id, {
+        status: "failed",
+        error: { retryable: true },
+      }),
+    );
+    await flush();
+    expect(value.getSnapshot().retryable).toBe(true);
+    expect(create).toHaveBeenCalledTimes(1);
+    create.mockImplementationOnce(async (_client, input) =>
+      answer(input.session_id),
+    );
+    await value.retry();
+    expect(create.mock.calls[1][1]).toEqual(first[1]);
+    expect(create.mock.calls[1][2]).not.toBe(first[2]);
+  });
+  it("respects Retry-After for explicit HTTP retry and preserves the wait on reload", async () => {
+    vi.useFakeTimers();
+    create.mockRejectedValueOnce(
+      new ApiError({
+        status: 429,
+        code: "RATE_LIMITED",
+        message: "Hãy chờ",
+        retryable: true,
+        retryAfterSeconds: 5,
+      }),
+    );
+    const value = session();
+    value.setDraft("Phân tích");
+    await value.send();
+    const first = create.mock.calls[0];
+    await value.retry();
+    expect(create).toHaveBeenCalledTimes(1);
+    const restored = session();
+    await restored.retry();
+    expect(create).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(5000);
+    create.mockImplementationOnce(async (_client, input) =>
+      answer(input.session_id),
+    );
+    await restored.retry();
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(create.mock.calls[1][1]).toEqual(first[1]);
+    expect(create.mock.calls[1][2]).not.toBe(first[2]);
+  });
+  it.each([false, undefined])(
+    "does not offer terminal retry with metadata %s",
+    async (retryable) => {
+      create.mockImplementation(async (_client, input) =>
+        turn(input.session_id, { status: "failed", error: { retryable } }),
+      );
+      const value = session();
+      value.setDraft("Phân tích");
+      await value.send();
+      expect(value.getSnapshot().retryable).toBe(false);
+      expect(readChat(userId, projectId)?.retrySubmission).toBeNull();
+      await value.retry();
+      expect(create).toHaveBeenCalledTimes(1);
+    },
+  );
+  it.each([401, 403, 404])(
+    "clears private data for confirmed terminal HTTP %s",
+    async (status_code) => {
+      create.mockImplementation(async (_client, input) =>
+        turn(input.session_id, {
+          status: "failed",
+          error: { status_code, retryable: false },
+        }),
+      );
+      const value = session();
+      value.setDraft("Tin riêng tư");
+      await value.send();
+      expect(value.getSnapshot().entries).toHaveLength(0);
+      expect(readChat(userId, projectId)).toBeNull();
+    },
+  );
+  it("new sends replace terminal retry descriptors and sessions clear them", async () => {
+    create.mockImplementation(async (_client, input) =>
+      turn(input.session_id, { status: "failed", error: { retryable: true } }),
+    );
+    const value = session();
+    value.setDraft("Yêu cầu đầu");
+    await value.send();
+    value.setDraft("Yêu cầu tiếp");
+    await value.send();
+    expect(readChat(userId, projectId)?.retrySubmission?.input.message).toBe(
+      "Yêu cầu tiếp",
+    );
+    value.newSession();
+    expect(readChat(userId, projectId)?.retrySubmission).toBeNull();
+  });
+});
+
+it.each([
+  ["RATE_LIMITED", "BUDGET_EXCEEDED", "thu gọn phạm vi"],
+  ["BUDGET_EXCEEDED", "unrecognized_reason", "thu gọn phạm vi"],
+  ["PROVIDER_UNAVAILABLE", "AUTH_UNAVAILABLE", "kiểm tra phiên đăng nhập"],
+])(
+  "uses known reason %s/%s without losing known codes",
+  async (code, reason, expected) => {
+    create.mockRejectedValueOnce(
+      new ApiError({
+        status: 503,
+        code,
+        reason,
+        message: "",
+        retryable: false,
+      }),
+    );
+    const value = session();
+    value.setDraft("Phân tích");
+    await value.send();
+    expect(value.getSnapshot().notice).toContain(expected);
+  },
+);
+
+it("does not infer retry from a known legacy HTTP failure without metadata", async () => {
+  create.mockRejectedValue(
+    new ApiError({ status: 503, code: "CONTEXT_UNAVAILABLE", message: "" }),
+  );
+  const value = session();
+  value.setDraft("Phân tích");
+  await value.send();
+  expect(value.getSnapshot().retryable).toBe(false);
+  expect(readChat(userId, projectId)?.pending).toBeNull();
+  await value.retry();
+  expect(create).toHaveBeenCalledTimes(1);
+});
+
+it("restores a terminal retry delay and reads the reason from error details", async () => {
+  vi.useFakeTimers();
+  create.mockImplementationOnce(async (_client, input) =>
+    turn(input.session_id, {
+      status: "failed",
+      error: {
+        code: "PROVIDER_UNAVAILABLE",
+        retryable: true,
+        details: { reason: "AUTH_UNAVAILABLE", retry_after_seconds: 5 },
+      },
+    }),
+  );
+  const value = session();
+  value.setDraft("Phân tích");
+  await value.send();
+  expect(value.getSnapshot().entries.at(-1)?.text).toContain(
+    "kiểm tra phiên đăng nhập",
+  );
+  expect(value.getSnapshot().retryAt).toBe(Date.now() + 5000);
+  const restored = session();
+  expect(restored.getSnapshot().retryAt).toBe(value.getSnapshot().retryAt);
+  await restored.retry();
+  expect(create).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(5000);
+  create.mockImplementationOnce(async (_client, input) =>
+    answer(input.session_id),
+  );
+  await restored.retry();
+  expect(create).toHaveBeenCalledTimes(2);
+});
+
+it("stops GET fallback immediately when retryable is false", async () => {
+  vi.useFakeTimers();
+  watch.mockResolvedValueOnce();
+  get.mockRejectedValue(
+    new ApiError({
+      status: 503,
+      code: "AUTH_UNAVAILABLE",
+      message: "",
+      retryable: false,
+    }),
+  );
+  const value = session();
+  value.setDraft("Phân tích");
+  void value.send();
+  await flush();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(value.getSnapshot().retryable).toBe(false);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(get).toHaveBeenCalledTimes(1);
+});
+
+it("waits for Retry-After before manual reconciliation after a stream error", async () => {
+  vi.useFakeTimers();
+  watch.mockRejectedValueOnce(
+    new ApiError({
+      status: 503,
+      code: "PROVIDER_UNAVAILABLE",
+      message: "",
+      retryable: true,
+      retryAfterSeconds: 5,
+    }),
+  );
+  const value = session();
+  value.setDraft("Phân tích");
+  await value.send();
+  expect(get).not.toHaveBeenCalled();
+  const restored = session();
+  await flush();
+  expect(restored.getSnapshot().notice).toContain("thời gian chờ");
+  expect(get).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(4000);
+  await restored.retry();
+  expect(get).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1000);
+  get.mockResolvedValueOnce(answer(value.getSnapshot().sessionId));
+  await restored.retry();
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(create).toHaveBeenCalledTimes(1);
+});
+
+it("preserves terminal retry through StrictMode lifecycle replay", async () => {
+  create.mockImplementationOnce(async (_client, input) =>
+    turn(input.session_id, { status: "failed", error: { retryable: true } }),
+  );
+  const value = session();
+  value.setDraft("Phân tích");
+  await value.send();
+  const input = create.mock.calls[0][1];
+  value.dispose();
+  value.start();
+  await flush();
+  expect(readChat(userId, projectId)?.retrySubmission?.input).toEqual(input);
+  expect(create).toHaveBeenCalledTimes(1);
+  create.mockImplementationOnce(async (_client, next) =>
+    answer(next.session_id),
+  );
+  await value.retry();
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(create.mock.calls[1][1]).toEqual(input);
+});
+
+it.each([
+  ["BUDGET_EXCEEDED", null],
+  ["CONTEXT_TOO_LARGE", null],
+  ["RATE_LIMITED", "BUDGET_EXCEEDED"],
+  ["BUDGET_EXCEEDED", "CONTEXT_INVALID"],
+  ["CONTEXT_UNAVAILABLE", "CONTEXT_TOO_LARGE"],
+])(
+  "does not repeat input for %s/%s even if upstream retry metadata is true",
+  async (code, reason) => {
+    const value = session();
+    create.mockRejectedValueOnce(
+      new ApiError({ status: 429, code, reason, message: "", retryable: true }),
+    );
+    value.setDraft("Yêu cầu quá lớn");
+    await value.send();
+    expect(value.getSnapshot().retryable).toBe(false);
+    create.mockImplementationOnce(async (_client, input) =>
+      turn(input.session_id, {
+        status: "failed",
+        error: { code, reason, retryable: true },
+      }),
+    );
+    value.setDraft("Yêu cầu khác");
+    await value.send();
+    expect(value.getSnapshot().retryable).toBe(false);
+    expect(readChat(userId, projectId)?.retrySubmission).toBeNull();
+  },
+);
+
+it("keeps the same POST key after an unreadable successful response and reload", async () => {
+  create.mockRejectedValueOnce(
+    new ApiError({
+      status: 202,
+      code: "INVALID_CHAT_RESPONSE",
+      message: "Phản hồi chưa đọc được.",
+    }),
+  );
+  const value = session();
+  value.setDraft("Phân tích");
+  await value.send();
+  const first = create.mock.calls[0];
+  expect(value.getSnapshot().retryable).toBe(true);
+  const restored = session();
+  expect(create).toHaveBeenCalledTimes(1);
+  create.mockImplementationOnce(async (_client, input) =>
+    answer(input.session_id),
+  );
+  await restored.retry();
+  expect(create.mock.calls[1][1]).toEqual(first[1]);
+  expect(create.mock.calls[1][2]).toBe(first[2]);
+});
+
+it("preserves queued input through StrictMode replay until GET reports a retryable failure", async () => {
+  const value = session();
+  value.setDraft("Phân tích công việc");
+  void value.send();
+  await flush();
+  const first = create.mock.calls[0];
+  get.mockResolvedValueOnce(
+    turn(first[1].session_id, { status: "failed", error: { retryable: true } }),
+  );
+  value.dispose();
+  value.start();
+  await flush();
+  expect(value.getSnapshot().retryable).toBe(true);
+  expect(readChat(userId, projectId)?.retrySubmission?.input).toEqual(first[1]);
+  create.mockImplementationOnce(async (_client, input) =>
+    answer(input.session_id),
+  );
+  await value.retry();
+  expect(create.mock.calls[1][1]).toEqual(first[1]);
+  expect(create.mock.calls[1][2]).not.toBe(first[2]);
+});

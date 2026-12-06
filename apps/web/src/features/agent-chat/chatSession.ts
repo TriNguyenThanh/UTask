@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { ApiClient } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/errors";
+import { ApiError, parseApiErrorMetadata } from "@/lib/api/errors";
 import type {
   ApplyChatPlanResult,
   ChatAction,
@@ -28,6 +28,7 @@ import {
   writeChat,
   type PendingPlanApply,
   type PendingSubmission,
+  type RetrySubmission,
 } from "./sessionStorage";
 import type { ChatContextTarget, ChatEntry } from "./types";
 
@@ -51,6 +52,8 @@ export interface ChatState {
   busyPlanId: string | null;
   notice: string | null;
   retryable: boolean;
+  retryKind: "submission" | "turn" | null;
+  retryAt: number | null;
   historyTrimmed: boolean;
   storageAvailable: boolean;
 }
@@ -112,34 +115,78 @@ const contextErrorMessages: Record<string, string> = {
     "Đề xuất hoặc dữ liệu dự án đã thay đổi. Hãy tải lại trước khi chỉnh sửa.",
 };
 
+function publicErrorCode(
+  code: string | null | undefined,
+  reason: string | null | undefined,
+) {
+  if (
+    reason &&
+    (Object.hasOwn(contextErrorMessages, reason) ||
+      reason === "BUDGET_EXCEEDED" ||
+      reason === "RATE_LIMITED")
+  )
+    return reason;
+  if (reason === "REQUEST_RATE_LIMIT" || reason === "ACTIVE_REQUEST_LIMIT")
+    return "RATE_LIMITED";
+  return code ?? "";
+}
+
+function mayRepeatInput(
+  code: string | null | undefined,
+  reason: string | null | undefined,
+) {
+  return ![code, reason].some(
+    (value) => value === "BUDGET_EXCEEDED" || value === "CONTEXT_TOO_LARGE",
+  );
+}
+
 function friendlyError(error: unknown) {
   if (error instanceof ApiError) {
-    const code = error.code ?? "";
+    const code = publicErrorCode(error.code, error.reason);
     const message = safeServerMessage(error.message);
     if (error.status === 401 || code === "AUTHENTICATION_REQUIRED")
       return "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để tiếp tục.";
     if (
       error.status === 403 ||
       error.status === 404 ||
-      ["TARGET_ACCESS_DENIED", "CHAT_TURN_NOT_FOUND", "PLAN_NOT_FOUND"].includes(
-        code,
-      )
+      [
+        "TARGET_ACCESS_DENIED",
+        "CHAT_TURN_NOT_FOUND",
+        "PLAN_NOT_FOUND",
+      ].includes(code)
     )
       return "Không thể tiếp tục cuộc trò chuyện này. Hãy kiểm tra quyền truy cập và mở lại dự án.";
     if (Object.hasOwn(contextErrorMessages, code))
       return message ?? contextErrorMessages[code];
     if (code === "CHAT_TURN_ACTIVE")
-      return message ?? "Cuộc trò chuyện đang có lượt xử lý. Hãy chờ lượt hiện tại hoàn tất.";
+      return (
+        message ??
+        "Cuộc trò chuyện đang có lượt xử lý. Hãy chờ lượt hiện tại hoàn tất."
+      );
     if (code === "CHAT_SESSION_CONFLICT")
-      return message ?? "Phiên trò chuyện không khớp với yêu cầu này. Hãy mở phiên mới.";
+      return (
+        message ??
+        "Phiên trò chuyện không khớp với yêu cầu này. Hãy mở phiên mới."
+      );
     if (code === "IDEMPOTENCY_CONFLICT")
-      return message ?? "Yêu cầu gửi lại không khớp với nội dung trước đó. Hãy gửi yêu cầu mới.";
+      return (
+        message ??
+        "Yêu cầu gửi lại không khớp với nội dung trước đó. Hãy gửi yêu cầu mới."
+      );
     if (["VERSION_CONFLICT", "PLAN_MISMATCH"].includes(code))
-      return message ?? "Đề xuất hoặc dữ liệu dự án đã thay đổi. Hãy tải lại trước khi chỉnh sửa.";
-    if (error.status === 410 || ["PLAN_EXPIRED", "CHAT_INPUT_EXPIRED"].includes(code))
-      return message ?? "Lượt trò chuyện hoặc đề xuất đã hết hạn. Hãy gửi yêu cầu mới.";
-    if (code === "BUDGET_EXCEEDED")
-      return message ?? budgetExceededMessage;
+      return (
+        message ??
+        "Đề xuất hoặc dữ liệu dự án đã thay đổi. Hãy tải lại trước khi chỉnh sửa."
+      );
+    if (
+      error.status === 410 ||
+      ["PLAN_EXPIRED", "CHAT_INPUT_EXPIRED"].includes(code)
+    )
+      return (
+        message ??
+        "Lượt trò chuyện hoặc đề xuất đã hết hạn. Hãy gửi yêu cầu mới."
+      );
+    if (code === "BUDGET_EXCEEDED") return message ?? budgetExceededMessage;
     if (error.status === 429 || code === "RATE_LIMITED")
       return message ?? rateLimitedMessage;
     if (
@@ -147,7 +194,10 @@ function friendlyError(error: unknown) {
       error.status === 400 ||
       ["INVALID_INPUT", "PLAN_INVALID", "CONTEXT_TOO_LARGE"].includes(code)
     )
-      return message ?? "Chưa gửi được nội dung này. Hãy kiểm tra và điều chỉnh yêu cầu.";
+      return (
+        message ??
+        "Chưa gửi được nội dung này. Hãy kiểm tra và điều chỉnh yêu cầu."
+      );
     if ((error.status >= 500 || error.code !== null) && message) return message;
   }
   return "Chưa thể hoàn thành yêu cầu. Hãy kiểm tra kết nối rồi thử lại.";
@@ -190,7 +240,9 @@ function friendlyApplyError(error: unknown) {
       return safeServerMessage(error.message) ?? rateLimitedMessage;
     }
     if (error.code && Object.hasOwn(contextErrorMessages, error.code)) {
-      return safeServerMessage(error.message) ?? contextErrorMessages[error.code];
+      return (
+        safeServerMessage(error.message) ?? contextErrorMessages[error.code]
+      );
     }
     if (error.code === "AI_DEPENDENCY_UNAVAILABLE" || error.status === 503) {
       return "Dịch vụ xác minh AI hiện chưa sẵn sàng. Bạn có thể thử lại sau.";
@@ -217,8 +269,12 @@ function friendlyTurnError(turn: ChatTurnResponse) {
   if (message) {
     return message;
   }
-  const code = typeof turn.error?.code === "string" ? turn.error.code : "";
-  if (Object.hasOwn(contextErrorMessages, code)) return contextErrorMessages[code];
+  const code = publicErrorCode(
+    turn.error?.code,
+    parseApiErrorMetadata(turn.error).reason,
+  );
+  if (Object.hasOwn(contextErrorMessages, code))
+    return contextErrorMessages[code];
   if (code === "BUDGET_EXCEEDED") return budgetExceededMessage;
   if (code === "RATE_LIMITED") return rateLimitedMessage;
   if (code === "TARGET_ACCESS_DENIED") {
@@ -254,6 +310,7 @@ export class ChatSession {
   private controller: AbortController | null = null;
   private planController: AbortController | null = null;
   private pending: PendingSubmission | null;
+  private retrySubmission: RetrySubmission | null;
   private pendingApply: PendingPlanApply | null;
   private restoredPlanIds: { entryId: string; planId: string }[];
   private alive = false;
@@ -269,6 +326,7 @@ export class ChatSession {
     this.callbacks = callbacks;
     const saved = readChat(userId, projectId);
     this.pending = saved?.pending ?? null;
+    this.retrySubmission = saved?.retrySubmission ?? null;
     this.pendingApply = saved?.pendingApply ?? null;
     this.restoredPlanIds = (saved?.entries ?? []).flatMap((entry) =>
       entry.planId ? [{ entryId: entry.id, planId: entry.planId }] : [],
@@ -300,8 +358,18 @@ export class ChatSession {
       busyPlanId: null,
       notice: this.pending
         ? "Tin nhắn trước chưa nhận được kết quả. Bấm Thử lại để kiểm tra cùng yêu cầu."
-        : null,
-      retryable: Boolean(this.pending || saved?.activeTurnId),
+        : this.retrySubmission?.available
+          ? "Bạn có thể bấm Thử lại để gửi lại yêu cầu trước."
+          : null,
+      retryable: Boolean(
+        this.pending || saved?.activeTurnId || this.retrySubmission?.available,
+      ),
+      retryKind: this.pending
+        ? "submission"
+        : saved?.activeTurnId || this.retrySubmission?.available
+          ? "turn"
+          : null,
+      retryAt: this.retrySubmission?.retryAt ?? null,
       historyTrimmed: false,
       storageAvailable: true,
     };
@@ -325,6 +393,29 @@ export class ChatSession {
   private update(patch: Partial<ChatState>) {
     if (!this.alive) return;
     this.state = { ...this.state, ...patch };
+    if (this.retrySubmission && patch.retryAt !== undefined)
+      this.retrySubmission = {
+        ...this.retrySubmission,
+        retryAt: patch.retryAt,
+      };
+    if (
+      this.retrySubmission &&
+      !this.state.entries.some(
+        (entry) => entry.id === this.retrySubmission?.userEntryId,
+      )
+    ) {
+      this.retrySubmission = null;
+      this.state = {
+        ...this.state,
+        retryable: Boolean(this.pending || this.state.activeTurnId),
+        retryKind: this.pending
+          ? "submission"
+          : this.state.activeTurnId
+            ? "turn"
+            : null,
+        retryAt: null,
+      };
+    }
     const persisted = writeChat({
       version: 1,
       userId: this.userId,
@@ -337,6 +428,7 @@ export class ChatSession {
       activeTurnId: this.state.activeTurnId,
       pending: this.pending,
       pendingApply: this.pendingApply,
+      retrySubmission: this.retrySubmission,
     });
     if (!persisted && this.state.storageAvailable)
       this.state = { ...this.state, storageAvailable: false };
@@ -354,12 +446,25 @@ export class ChatSession {
       if (restored.length) void this.restorePlans(restored, controller.signal);
       if (this.pendingApply) void this.reconcilePendingApply(controller.signal);
     }
-    if (this.state.activeTurnId) void this.resume();
+    if (this.state.activeTurnId) {
+      if ((this.state.retryAt ?? 0) > Date.now()) {
+        this.update({
+          notice:
+            "Chưa cập nhật được lượt trả lời. Bấm Thử lại để kiểm tra lại sau thời gian chờ.",
+        });
+      } else void this.resume();
+    }
   }
 
   dispose() {
     this.alive = false;
     this.generation++;
+    const generation = this.generation;
+    // React replays effect cleanup/start synchronously; a real unmount stays inactive.
+    void Promise.resolve().then(() => {
+      if (!this.alive && this.generation === generation)
+        this.retrySubmission = null;
+    });
     this.controller?.abort();
     this.planController?.abort();
     clearChat(this.userId, this.projectId);
@@ -377,6 +482,7 @@ export class ChatSession {
     this.controller?.abort();
     this.planController?.abort();
     this.pending = null;
+    this.retrySubmission = null;
     this.pendingApply = null;
     this.restoredPlanIds = [];
     this.update({
@@ -390,6 +496,8 @@ export class ChatSession {
       busyPlanId: null,
       notice: null,
       retryable: false,
+      retryKind: null,
+      retryAt: null,
       historyTrimmed: false,
     });
   };
@@ -406,6 +514,8 @@ export class ChatSession {
         ].includes(error.code ?? ""))
     ) {
       this.pending = null;
+      this.retrySubmission = null;
+      this.pendingApply = null;
       this.generation++;
       this.controller?.abort();
       this.planController?.abort();
@@ -419,6 +529,8 @@ export class ChatSession {
         busyPlanId: null,
         notice: friendlyError(error),
         retryable: false,
+        retryKind: null,
+        retryAt: null,
       });
       clearChat(this.userId, this.projectId);
       return true;
@@ -436,7 +548,8 @@ export class ChatSession {
       return;
     if (!z.uuid().safeParse(this.projectId).success) return;
     const message = this.state.draft.trim();
-    if (!message || Array.from(message).length > CHAT_MAX_MESSAGE_CHARACTERS) return;
+    if (!message || Array.from(message).length > CHAT_MAX_MESSAGE_CHARACTERS)
+      return;
     const { history, trimmed } = chatHistory(this.state.entries);
     this.pending = {
       key: crypto.randomUUID(),
@@ -455,10 +568,20 @@ export class ChatSession {
           : {}),
       },
     };
+    const userEntryId = crypto.randomUUID();
+    this.retrySubmission = {
+      userEntryId,
+      input: this.pending.input,
+      turnId: null,
+      available: false,
+      retryAt: null,
+    };
     this.update({
+      retryAt: null,
+      retryKind: null,
       entries: [
         ...this.state.entries,
-        { id: crypto.randomUUID(), role: "user" as const, text: message },
+        { id: userEntryId, role: "user" as const, text: message },
       ].slice(-CHAT_MAX_ENTRIES),
       draft: "",
       historyTrimmed: trimmed,
@@ -467,9 +590,30 @@ export class ChatSession {
   };
 
   retry = async () => {
-    if (this.state.sending) return;
+    if (
+      this.state.sending ||
+      !this.state.retryable ||
+      (this.state.retryAt ?? 0) > Date.now()
+    )
+      return;
     if (this.state.activeTurnId) await this.resume();
     else if (this.pending) await this.submit();
+    else if (this.retrySubmission?.available) {
+      const retry = this.retrySubmission;
+      this.pending = { key: crypto.randomUUID(), input: retry.input };
+      this.retrySubmission = {
+        ...retry,
+        turnId: null,
+        available: false,
+        retryAt: null,
+      };
+      this.update({
+        entries: this.state.entries.filter(
+          (entry) => entry.id !== "turn-" + retry.turnId,
+        ),
+      });
+      await this.submit();
+    }
   };
 
   private async submit() {
@@ -479,7 +623,13 @@ export class ChatSession {
     this.controller?.abort();
     const controller = new AbortController();
     this.controller = controller;
-    this.update({ sending: true, notice: null, retryable: false });
+    this.update({
+      sending: true,
+      notice: null,
+      retryable: false,
+      retryKind: null,
+      retryAt: null,
+    });
     try {
       const turn = await this.request(
         (signal) =>
@@ -490,22 +640,44 @@ export class ChatSession {
       this.checkTurn(turn);
       this.pending = null;
       this.accept(turn);
+      if (!this.current(generation, controller.signal)) return;
       this.update({ sending: false });
       if (this.state.activeTurnId)
         await this.monitor(turn.turn_id, controller, generation);
     } catch (error) {
       if (!this.current(generation, controller.signal) || this.deny(error))
         return;
-      if (
+      const metadata = error instanceof ApiError ? error.retryable : null;
+      const knownFailure =
         error instanceof ApiError &&
-        (error.code === "BUDGET_EXCEEDED" ||
-          [400, 409, 410, 422].includes(error.status))
-      )
+        (metadata !== null ||
+          (error.status >= 400 &&
+            (error.code !== null || error.reason !== null)) ||
+          (error.status >= 400 && error.status < 500));
+      const retryAt =
+        error instanceof ApiError && error.retryAfterSeconds !== null
+          ? Date.now() + error.retryAfterSeconds * 1000
+          : null;
+      if (knownFailure) {
         this.pending = null;
+        this.retrySubmission =
+          metadata === true &&
+          mayRepeatInput(error.code, error.reason) &&
+          this.retrySubmission
+            ? { ...this.retrySubmission, available: true, retryAt }
+            : null;
+      }
+      if (this.pending && this.retrySubmission)
+        this.retrySubmission = { ...this.retrySubmission, retryAt };
+      const retryable = Boolean(
+        this.pending || this.retrySubmission?.available,
+      );
       this.update({
         sending: false,
         notice: friendlyError(error),
-        retryable: Boolean(this.pending),
+        retryable,
+        retryKind: this.pending ? "submission" : retryable ? "turn" : null,
+        retryAt: retryable ? retryAt : null,
       });
     }
   }
@@ -530,7 +702,25 @@ export class ChatSession {
   }
 
   private accept(turn: ChatTurnResponse) {
+    if (
+      turn.status === "failed" &&
+      turn.error &&
+      this.deny(
+        new ApiError({
+          status:
+            typeof turn.error.status_code === "number"
+              ? turn.error.status_code
+              : 0,
+          code: typeof turn.error.code === "string" ? turn.error.code : null,
+          message:
+            typeof turn.error.message === "string" ? turn.error.message : "",
+        }),
+      )
+    )
+      return;
     const running = turn.status === "queued" || turn.status === "running";
+    if (this.retrySubmission)
+      this.retrySubmission = { ...this.retrySubmission, turnId: turn.turn_id };
     if (running) {
       this.update({
         activeTurnId: turn.turn_id,
@@ -565,11 +755,29 @@ export class ChatSession {
         text: friendlyTurnError(turn),
       };
     }
+    const metadata = parseApiErrorMetadata(turn.error);
+    const retryable =
+      turn.status === "failed" &&
+      metadata.retryable === true &&
+      mayRepeatInput(turn.error?.code, metadata.reason) &&
+      Boolean(this.retrySubmission);
+    const retryAt =
+      retryable && metadata.retryAfterSeconds != null
+        ? Date.now() + metadata.retryAfterSeconds * 1000
+        : null;
+    this.retrySubmission =
+      retryable && this.retrySubmission
+        ? { ...this.retrySubmission, available: true, retryAt }
+        : null;
     this.update({
       activeTurnId: null,
       turnStatus: turn.status,
-      notice: null,
-      retryable: false,
+      notice: retryable
+        ? "Bạn có thể bấm Thử lại để gửi lại yêu cầu trước."
+        : null,
+      retryable,
+      retryKind: retryable ? "turn" : null,
+      retryAt,
       entries: [
         ...this.state.entries.filter((item) => item.id !== id),
         entry,
@@ -584,7 +792,13 @@ export class ChatSession {
     const controller = new AbortController();
     this.controller = controller;
     const generation = this.generation;
-    this.update({ notice: null, retryable: false });
+    this.update({
+      sending: true,
+      notice: null,
+      retryable: false,
+      retryKind: null,
+      retryAt: null,
+    });
     try {
       const turn = await this.request(
         (signal) => getChatTurn(this.client, id, signal),
@@ -593,11 +807,22 @@ export class ChatSession {
       if (!this.current(generation, controller.signal)) return;
       this.checkTurn(turn, id);
       this.accept(turn);
+      if (!this.current(generation, controller.signal)) return;
+      this.update({ sending: false });
       if (this.state.activeTurnId)
         await this.monitor(id, controller, generation);
     } catch (error) {
       if (this.current(generation, controller.signal) && !this.deny(error))
-        this.update({ notice: friendlyError(error), retryable: true });
+        this.update({
+          sending: false,
+          notice: friendlyError(error),
+          retryable: !(error instanceof ApiError) || error.retryable !== false,
+          retryKind: "turn",
+          retryAt:
+            error instanceof ApiError && error.retryAfterSeconds !== null
+              ? Date.now() + error.retryAfterSeconds * 1000
+              : null,
+        });
     }
   }
 
@@ -629,6 +854,21 @@ export class ChatSession {
     } catch (error) {
       if (!this.current(generation, controller.signal) || this.deny(error))
         return;
+      if (
+        error instanceof ApiError &&
+        (error.retryable === false || error.retryAfterSeconds !== null)
+      ) {
+        this.update({
+          notice: friendlyError(error),
+          retryable: error.retryable !== false,
+          retryKind: error.retryable === false ? null : "turn",
+          retryAt:
+            error.retryAfterSeconds !== null
+              ? Date.now() + error.retryAfterSeconds * 1000
+              : null,
+        });
+        return;
+      }
       if (error instanceof ApiError && error.code !== null)
         this.update({ notice: friendlyError(error) });
       // A disconnected stream is reconciled with GET; it never creates another turn.
@@ -652,8 +892,22 @@ export class ChatSession {
       } catch (error) {
         if (!this.current(generation, controller.signal) || this.deny(error))
           return;
-        if (++failures >= 3) {
-          this.update({ notice: friendlyError(error), retryable: true });
+        if (
+          (error instanceof ApiError &&
+            (error.retryable === false || error.retryAfterSeconds !== null)) ||
+          ++failures >= 3
+        ) {
+          this.update({
+            sending: false,
+            notice: friendlyError(error),
+            retryable:
+              !(error instanceof ApiError) || error.retryable !== false,
+            retryKind: "turn",
+            retryAt:
+              error instanceof ApiError && error.retryAfterSeconds !== null
+                ? Date.now() + error.retryAfterSeconds * 1000
+                : null,
+          });
           return;
         }
       }
@@ -676,6 +930,7 @@ export class ChatSession {
       if (!this.current(generation, controller.signal)) return;
       this.checkTurn(turn, id);
       this.accept(turn);
+      if (!this.current(generation, controller.signal)) return;
       this.update({ cancelling: false });
       if (this.state.activeTurnId)
         void this.monitor(id, controller, generation);
@@ -684,7 +939,12 @@ export class ChatSession {
         this.update({
           cancelling: false,
           notice: friendlyError(error),
-          retryable: true,
+          retryable: !(error instanceof ApiError) || error.retryable !== false,
+          retryKind: "turn",
+          retryAt:
+            error instanceof ApiError && error.retryAfterSeconds !== null
+              ? Date.now() + error.retryAfterSeconds * 1000
+              : null,
         });
     }
   };
@@ -788,7 +1048,11 @@ export class ChatSession {
     entryId: string,
     plan: PublicChatPlan,
   ): Promise<ApplyChatPlanResult> => {
-    if (this.state.busyPlanId || this.state.activeTurnId || this.state.sending) {
+    if (
+      this.state.busyPlanId ||
+      this.state.activeTurnId ||
+      this.state.sending
+    ) {
       throw new ChatSessionError("Đang có thao tác khác đang xử lý.");
     }
     const matchingPending =
@@ -799,7 +1063,9 @@ export class ChatSession {
         ? this.pendingApply
         : null;
     if (!matchingPending && Date.parse(plan.expires_at) <= Date.now()) {
-      throw new ChatSessionError("Kế hoạch đã hết hạn. Hãy tải lại hoặc yêu cầu đề xuất mới.");
+      throw new ChatSessionError(
+        "Kế hoạch đã hết hạn. Hãy tải lại hoặc yêu cầu đề xuất mới.",
+      );
     }
     const idempotencyKey =
       matchingPending?.idempotencyKey ?? crypto.randomUUID();
@@ -833,7 +1099,10 @@ export class ChatSession {
       if (!this.current(generation, controller.signal)) {
         throw new DOMException("Aborted", "AbortError");
       }
-      if (receipt.plan_id !== plan.plan_id || receipt.project_id !== this.projectId) {
+      if (
+        receipt.plan_id !== plan.plan_id ||
+        receipt.project_id !== this.projectId
+      ) {
         throw new ApiError({
           status: 502,
           message: "Biên nhận áp dụng không khớp với kế hoạch đã chọn.",
@@ -849,7 +1118,12 @@ export class ChatSession {
         try {
           const receipt = await this.request(
             (signal) =>
-              getChatPlanReceipt(this.client, this.projectId, plan.plan_id, signal),
+              getChatPlanReceipt(
+                this.client,
+                this.projectId,
+                plan.plan_id,
+                signal,
+              ),
             controller.signal,
           );
           if (this.current(generation, controller.signal)) {
@@ -865,7 +1139,10 @@ export class ChatSession {
         [400, 403, 404, 409, 410, 422].includes(error.status)
       ) {
         this.pendingApply = null;
-        if (error.code === "VERSION_CONFLICT" || error.code === "CONTEXT_STALE") {
+        if (
+          error.code === "VERSION_CONFLICT" ||
+          error.code === "CONTEXT_STALE"
+        ) {
           this.callbacks.onWorkspaceStale?.();
         }
       }
@@ -884,7 +1161,8 @@ export class ChatSession {
       busyPlanId: null,
       entries: this.state.entries.map((entry) =>
         entry.id === entryId ||
-        (entry.result?.kind === "plan" && entry.result.plan.plan_id === receipt.plan_id)
+        (entry.result?.kind === "plan" &&
+          entry.result.plan.plan_id === receipt.plan_id)
           ? { ...entry, applied: receipt }
           : entry,
       ),
@@ -899,7 +1177,8 @@ export class ChatSession {
     const entry = this.state.entries.find(
       (item) =>
         item.id === pending.entryId ||
-        (item.result?.kind === "plan" && item.result.plan.plan_id === pending.planId),
+        (item.result?.kind === "plan" &&
+          item.result.plan.plan_id === pending.planId),
     );
     if (!entry) {
       this.pendingApply = null;
@@ -914,7 +1193,12 @@ export class ChatSession {
     try {
       const receipt = await this.request(
         (requestSignal) =>
-          getChatPlanReceipt(this.client, this.projectId, pending.planId, requestSignal),
+          getChatPlanReceipt(
+            this.client,
+            this.projectId,
+            pending.planId,
+            requestSignal,
+          ),
         signal,
       );
       if (!this.current(generation, signal)) return;

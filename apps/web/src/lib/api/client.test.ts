@@ -372,3 +372,51 @@ describe("authenticated stream", () => {
     await expect(client.stream("/events", { signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
   });
 });
+
+
+describe("error metadata", () => {
+  it.each([
+    [true, true], [false, false], [undefined, null], [null, null], ["false", null], [0, null],
+  ])("preserves strict retryable %s as %s", async (retryable, expected) => {
+    const { client } = setup(jsonResponse({ error: { code: "PROVIDER_UNAVAILABLE", message: "Chưa thể xử lý.", retryable } }, { status: 503 }));
+    expect(await catchApiError(client.request("/api/x"))).toMatchObject({ retryable: expected, reason: null });
+  });
+
+  it.each([
+    [{ reason: "context_limit" }, "context_limit", []],
+    [[{ field: "title", issue: "Bắt buộc." }], null, [{ field: "title", issue: "Bắt buộc." }]],
+    [{ reason: { internal: "hidden" }, secret: "hidden" }, null, []],
+  ])("extracts known reason from details without exposing object metadata", async (details, reason, expectedDetails) => {
+    const { client } = setup(jsonResponse({ error: { code: "LIMIT", details } }, { status: 429 }));
+    expect(await catchApiError(client.request("/api/x"))).toMatchObject({ reason, details: expectedDetails });
+  });
+
+  it("prefers top-level reason and request header while retaining numeric retry delay", async () => {
+    const { client } = setup(jsonResponse({ error: { code: "LIMIT", reason: "quota", request_id: "body-id", details: { reason: "fallback", retry_after_seconds: 9 } } }, { status: 429, headers: { "x-request-id": "header-id", "retry-after": "4" } }));
+    expect(await catchApiError(client.request("/api/x"))).toMatchObject({ reason: "quota", requestId: "header-id", retryAfterSeconds: 4, details: [] });
+  });
+
+  it("uses body request id and detail delay when headers are missing", async () => {
+    const { client } = setup(jsonResponse({ error: { code: "LIMIT", request_id: "body-id", details: { retry_after_seconds: 9 } } }, { status: 429 }));
+    expect(await catchApiError(client.request("/api/x"))).toMatchObject({ requestId: "body-id", retryAfterSeconds: 9 });
+  });
+
+  it("normalizes missing and invalid constructor metadata", () => {
+    for (const metadata of [{}, { retryable: "true", reason: {} }]) {
+      const error = new ApiError({ status: 0, message: "Lỗi", ...metadata } as ConstructorParameters<typeof ApiError>[0]);
+      expect(error).toMatchObject({ retryable: null, reason: null });
+    }
+  });
+
+  it("does not refresh or clear login for AUTH_UNAVAILABLE on HTTP or stream connection", async () => {
+    const refreshSession = vi.fn();
+    const onUnauthorized = vi.fn();
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ error: { code: "AUTH_UNAVAILABLE", message: "Chưa thể xác minh phiên.", retryable: true } }, { status: 503 })));
+    const client = createApiClient({ baseUrl: "", getAccessToken: () => "token", refreshSession, onUnauthorized });
+    for (const request of [() => client.request("/api/x"), () => client.stream("/events")]) {
+      expect(await catchApiError(request())).toMatchObject({ status: 503, code: "AUTH_UNAVAILABLE", retryable: true });
+    }
+    expect(refreshSession).not.toHaveBeenCalled();
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+});

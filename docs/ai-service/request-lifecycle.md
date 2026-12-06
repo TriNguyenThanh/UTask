@@ -110,6 +110,12 @@ thất bại trỏ về yêu cầu tạo lượt; lỗi xảy ra khi đọc stre
 của stream. Client chấp nhận các trường bổ sung này là tùy chọn khi đọc máy
 chủ cũ, không suy `retryable=true` khi metadata bị thiếu.
 
+Khi POST chưa rõ kết quả, thao tác thử lại giữ nguyên đầu vào và khóa chống
+gửi trùng để đối soát cùng lượt. Khi lượt đã thất bại và máy chủ trả rõ
+`retryable=true`, nút Thử lại tạo lượt mới với khóa mới, dùng bản chụp đầu
+vào ban đầu và giữ một tin nhắn người dùng. Không tự gửi lại sau tải trang;
+không tự áp dụng kế hoạch. Thời gian chờ đã biết được giữ theo metadata.
+
 Web giữ thông báo máy chủ đã qua bộ lọc an toàn cho lỗi gửi lượt, sửa/tải lại
 kế hoạch và SSE. Lỗi mất quyền hoặc hết phiên dùng thông báo cố định và dọn
 dữ liệu phiên theo [luồng Web](../web/ai-chatbot-plan.md); lỗi chẩn đoán thô

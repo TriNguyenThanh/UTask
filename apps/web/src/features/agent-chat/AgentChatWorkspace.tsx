@@ -75,7 +75,9 @@ function ChatWorkspace({
   const queryClient = useQueryClient();
   const refreshProjectData = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: workKeys.all });
-    void queryClient.invalidateQueries({ queryKey: studentFlowKeys.project(projectId) });
+    void queryClient.invalidateQueries({
+      queryKey: studentFlowKeys.project(projectId),
+    });
     void queryClient.invalidateQueries({ queryKey: studentFlowKeys.projects });
     void queryClient.invalidateQueries({ queryKey: myWorkKeys.overview });
   }, [queryClient, projectId]);
@@ -119,6 +121,10 @@ function ChatWorkspace({
         behavior: "auto",
       });
   }, [state.entries, state.open, state.turnStatus]);
+  const retrySeconds = Math.max(
+    0,
+    Math.ceil(((state.retryAt ?? 0) - now) / 1000),
+  );
   const busy =
     state.sending || state.activeTurnId !== null || state.busyPlanId !== null;
   const projectAvailable = z.uuid().safeParse(projectId).success;
@@ -288,10 +294,12 @@ function ChatWorkspace({
                     variant="outline"
                     size="sm"
                     className="mt-1 h-7 text-xs"
-                    disabled={state.sending}
+                    disabled={state.sending || retrySeconds > 0}
                     onClick={() => void session.retry()}
                   >
-                    Thử lại
+                    {retrySeconds > 0
+                      ? `Thử lại sau ${retrySeconds} giây`
+                      : "Thử lại"}
                   </Button>
                 ) : null}
               </div>
@@ -354,7 +362,11 @@ function ChatWorkspace({
                       !event.nativeEvent.isComposing
                     ) {
                       event.preventDefault();
-                      if (!busy && state.draft.trim() && !state.retryable) {
+                      if (
+                        !busy &&
+                        state.draft.trim() &&
+                        state.retryKind !== "submission"
+                      ) {
                         followMessages.current = true;
                         void session.send();
                       }
@@ -367,7 +379,7 @@ function ChatWorkspace({
                     !projectAvailable ||
                     busy ||
                     !state.draft.trim() ||
-                    state.retryable
+                    state.retryKind === "submission"
                   }
                   className="h-10 gap-1.5 px-3 text-xs"
                 >

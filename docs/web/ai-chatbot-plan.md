@@ -137,10 +137,28 @@ bộ như traceback, exception, câu truy vấn SQL, URL hoặc dòng stack trac
 Thông báo không hợp lệ dùng câu dự phòng theo thao tác. Lỗi kết nối không có
 mã nghiệp vụ giữ thông báo kết nối chung.
 
-Lỗi SSE giữ mã/thông báo; các mã hết phiên, mất quyền và không tìm thấy lượt
-được ánh xạ thành 401/403/404. Phiên chat xóa hội thoại và dữ liệu lưu tạm khi
+Lỗi HTTP/SSE giữ mã, nguyên nhân, khả năng thử lại và request ID; HTTP header
+được ưu tiên hơn body cho request ID/thời gian chờ. `ApiError.retryable` là
+`true`, `false` hoặc `null` (chưa biết), không ép chuỗi thành boolean.
+SSE dùng `status_code` hợp lệ khi có; tương thích máy chủ cũ bằng ánh xạ các
+mã hết phiên, mất quyền và không tìm thấy lượt thành 401/403/404.
+Phiên chat xóa hội thoại và dữ liệu lưu tạm khi
 gặp lỗi quyền/xác thực, không tiếp tục đọc GET. Các lỗi SSE khác có mã được
 hiển thị sau chuẩn hóa trong khi Web vẫn đối soát cùng lượt bằng GET.
+
+POST chưa rõ kết quả được thử lại với cùng đầu vào và khóa chống gửi trùng.
+Lượt đã thất bại chỉ có nút Thử lại khi `retryable=true` rõ ràng: thao tác
+này tạo khóa/lượt mới từ bản chụp đầu vào ban đầu (history, target, session,
+Project), giữ một tin nhắn người dùng và không thêm lỗi cũ vào history.
+`false` không có nút thử lại, thiếu metadata không tự cho gửi lại lượt đã
+thất bại. Nút chờ hết `Retry-After` trước khi cho thao tác.
+
+Bản chụp tùy chọn nằm trong dữ liệu `sessionStorage` phiên bản 1 và còn giữ
+trong khi lượt queued/running, dù yêu cầu POST đã được nhận. Khi khôi phục,
+kiểm tra Project, session và tin nhắn gốc; bỏ bản chụp sai, bị lược hoặc vượt
+giới hạn. Không tự gửi lại/áp dụng sau F5. Thành công, hủy, hết hạn, gửi tin
+mới, phiên mới, mất quyền hoặc dispose xóa bản chụp trong bộ nhớ; dữ liệu
+đã lưu còn hợp lệ phục vụ thao tác thủ công sau tải lại trang.
 
 Thẻ đề xuất hiển thị lỗi đã chuẩn hóa từ phiên chat hoặc thông báo API đã
 qua bộ lọc trên cho thao tác lưu sửa, tải lại và áp dụng. Lỗi `Error` thô

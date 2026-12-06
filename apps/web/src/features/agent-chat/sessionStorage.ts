@@ -70,6 +70,13 @@ const pendingSchema = z.object({
       .optional(),
   }),
 });
+const retrySubmissionSchema = z.object({
+  userEntryId: z.string().min(1).max(100),
+  input: pendingSchema.shape.input,
+  turnId: z.uuid().nullable(),
+  available: z.boolean(),
+  retryAt: z.number().finite().nonnegative().nullable(),
+});
 const pendingApplySchema = z.object({
   entryId: z.string().max(100),
   planId: z.uuid(),
@@ -89,9 +96,11 @@ const savedSchema = z.object({
   activeTurnId: z.uuid().nullable(),
   pending: pendingSchema.nullable(),
   pendingApply: pendingApplySchema.nullable().optional(),
+  retrySubmission: retrySubmissionSchema.nullable().optional().catch(null),
 });
 export type SavedChat = z.infer<typeof savedSchema>;
 export type PendingSubmission = z.infer<typeof pendingSchema>;
+export type RetrySubmission = z.infer<typeof retrySubmissionSchema>;
 export type PendingPlanApply = z.infer<typeof pendingApplySchema>;
 
 function storageKey(userId: string, projectId: string) {
@@ -121,6 +130,35 @@ export function readChat(userId: string, projectId: string): SavedChat | null {
       sessionStorage.removeItem(key);
       return null;
     }
+    const retry = parsed.data.retrySubmission;
+    if (
+      retry &&
+      (retry.input.project_id !== projectId ||
+        retry.input.session_id !== parsed.data.sessionId ||
+        (parsed.data.pending &&
+          JSON.stringify(retry.input) !==
+            JSON.stringify(parsed.data.pending.input)) ||
+        !parsed.data.entries.some(
+          (entry) =>
+            entry.id === retry.userEntryId &&
+            entry.role === "user" &&
+            entry.text === retry.input.message,
+        ) ||
+        parsed.data.entries.filter((entry) => entry.role === "user").at(-1)
+          ?.id !== retry.userEntryId ||
+        (parsed.data.activeTurnId !== null &&
+          retry.turnId !== parsed.data.activeTurnId) ||
+        (retry.turnId !== null &&
+          (parsed.data.activeTurnId
+            ? retry.turnId !== parsed.data.activeTurnId
+            : !(
+                parsed.data.entries.at(-1)?.id === "turn-" + retry.turnId &&
+                parsed.data.entries.at(-1)?.role === "assistant" &&
+                parsed.data.entries.at(-1)?.error
+              ))) ||
+        (retry.turnId === null && !retry.available && !parsed.data.pending))
+    )
+      parsed.data.retrySubmission = null;
     return parsed.data;
   } catch {
     return null;
@@ -130,13 +168,31 @@ export function readChat(userId: string, projectId: string): SavedChat | null {
 export function writeChat(value: SavedChat) {
   try {
     const compact = { ...value, entries: [...value.entries] };
+    const dropPrunedRetry = () => {
+      if (
+        compact.retrySubmission &&
+        !compact.entries.some(
+          (entry) => entry.id === compact.retrySubmission?.userEntryId,
+        )
+      )
+        compact.retrySubmission = null;
+    };
+    dropPrunedRetry();
     let serialized = JSON.stringify(compact);
-    while (serialized.length > MAX_STORAGE_CHARACTERS && compact.entries.length) {
+    while (
+      serialized.length > MAX_STORAGE_CHARACTERS &&
+      compact.entries.length
+    ) {
       compact.entries.shift();
+      dropPrunedRetry();
       serialized = JSON.stringify(compact);
     }
     if (serialized.length > MAX_STORAGE_CHARACTERS) {
       compact.draft = "";
+      serialized = JSON.stringify(compact);
+    }
+    if (serialized.length > MAX_STORAGE_CHARACTERS && compact.retrySubmission) {
+      compact.retrySubmission = null;
       serialized = JSON.stringify(compact);
     }
     if (serialized.length > MAX_STORAGE_CHARACTERS) return false;
@@ -191,7 +247,16 @@ export function storedEntries(
   return entries
     .slice(-MAX_STORED_ENTRIES)
     .map(
-      ({ id, role, text, error, result, restoringPlanId, sources, applied }) => ({
+      ({
+        id,
+        role,
+        text,
+        error,
+        result,
+        restoringPlanId,
+        sources,
+        applied,
+      }) => ({
         id,
         role,
         text,

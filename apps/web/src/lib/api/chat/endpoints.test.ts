@@ -314,3 +314,53 @@ describe("chat SSE transport", () => {
     expect(response.body?.locked).toBe(false);
   });
 });
+
+
+describe("chat error metadata", () => {
+  it.each([true, false, null])("retains SSE metadata including retryable %s", async (retryable) => {
+    const payload = { code: "AUTH_UNAVAILABLE", message: "Chưa thể xác minh phiên.", status_code: 503, retryable, request_id: "request-id", reason: "identity_timeout", details: { reason: "fallback", retry_after_seconds: 7, private: "hidden" } };
+    const { client } = setup([sse([`event: error\ndata: ${JSON.stringify(payload)}\n\n`])]);
+    await expect(watchChatTurn(client, turnId, vi.fn(), new AbortController().signal)).rejects.toMatchObject({ status: 503, code: payload.code, message: payload.message, retryable, requestId: "request-id", reason: "identity_timeout", retryAfterSeconds: 7, details: [] });
+  });
+
+  it.each([undefined, 200, 600, 401.5, "401"])("falls back to legacy status for invalid SSE status %s", async (status_code) => {
+    const { client } = setup([sse([`event: error\ndata: ${JSON.stringify({ code: "TARGET_ACCESS_DENIED", message: "Không có quyền.", status_code, retryable: "false", details: [{ field: "title", issue: "Bắt buộc." }] })}\n\n`])]);
+    await expect(watchChatTurn(client, turnId, vi.fn(), new AbortController().signal)).rejects.toMatchObject({ status: 403, retryable: null, reason: null, details: [{ field: "title", issue: "Bắt buộc." }], fieldErrors: { title: ["Bắt buộc."] } });
+  });
+
+  it("types turn errors while accepting older and extended payloads", async () => {
+    const error = { code: "PROVIDER_UNAVAILABLE", message: "Chưa thể xử lý.", retryable: false, request_id: "req", status_code: 503, details: { reason: "provider" }, extension: "compatible" };
+    const { client } = setup([json({ ...turn, status: "failed", error }), json({ ...turn, status: "failed", error: { message: "Lỗi cũ." } })]);
+    await expect(getChatTurn(client, turnId)).resolves.toMatchObject({ error });
+    await expect(getChatTurn(client, turnId)).resolves.toMatchObject({ error: { message: "Lỗi cũ." } });
+  });
+});
+
+
+it("prefers SSE response request id and honors explicit status before legacy code mapping", async () => {
+  const response = sse([`event: error\ndata: ${JSON.stringify({ code: "AUTHENTICATION_REQUIRED", message: "Chưa thể xác minh phiên.", status_code: 503, request_id: "body-id", details: { reason: "identity_timeout" } })}\n\n`]);
+  response.headers.set("x-request-id", "header-id");
+  const { client } = setup([response]);
+  await expect(watchChatTurn(client, turnId, vi.fn(), new AbortController().signal)).rejects.toMatchObject({ status: 503, requestId: "header-id", reason: "identity_timeout", retryable: null });
+});
+
+
+it.each([
+  ["4", 4],
+  ["Wed, 21 Oct 2015 07:28:00 GMT", 9],
+  ["invalid", 9],
+])("uses the shared Retry-After header policy for SSE errors: %s", async (header, expectedDelay) => {
+  const response = sse([
+    `event: error\ndata: ${JSON.stringify({
+      code: "RATE_LIMIT_EXCEEDED",
+      message: "Vui lòng chờ trước khi gửi lại.",
+      retryable: true,
+      details: { retry_after_seconds: 9 },
+    })}\n\n`,
+  ]);
+  response.headers.set("Retry-After", header);
+  const { client } = setup([response]);
+  await expect(
+    watchChatTurn(client, turnId, vi.fn(), new AbortController().signal),
+  ).rejects.toMatchObject({ retryAfterSeconds: expectedDelay });
+});

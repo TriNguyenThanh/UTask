@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import type { ApiClient } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/errors";
+import { parseRetryAfter, type ApiClient } from "@/lib/api/client";
+import { ApiError, parseApiErrorMetadata } from "@/lib/api/errors";
 import { ROOT as WORK_ROOT } from "@/lib/api/work/endpoints.shared";
 import {
   applyChatPlanResultSchema,
@@ -123,7 +123,9 @@ export async function getChatPlanReceipt(
   return parse(applyChatPlanResultSchema, data);
 }
 
-const streamErrorSchema = z.object({ code: z.string(), message: z.string() });
+const streamErrorSchema = z
+  .object({ code: z.string(), message: z.string() })
+  .passthrough();
 // A plan may contain 100 actions with large text fields; bound incomplete frames without truncating valid plans.
 const maxEventCharacters = 32 * 1024 * 1024;
 
@@ -165,15 +167,24 @@ export async function watchChatTurn(
       }
       if (event === "error") {
         const error = parse(streamErrorSchema, payload);
+        const metadata = parseApiErrorMetadata(error);
         throw new ApiError({
+          ...metadata,
+          requestId: response.headers.get("x-request-id") ?? metadata.requestId,
+          retryAfterSeconds: parseRetryAfter(response) ?? metadata.retryAfterSeconds,
           status:
-            error.code === "AUTHENTICATION_REQUIRED"
-              ? 401
-              : error.code === "TARGET_ACCESS_DENIED"
-                ? 403
-                : error.code === "CHAT_TURN_NOT_FOUND"
-                  ? 404
-                  : 0,
+            typeof error.status_code === "number" &&
+            Number.isInteger(error.status_code) &&
+            error.status_code >= 400 &&
+            error.status_code <= 599
+              ? error.status_code
+              : error.code === "AUTHENTICATION_REQUIRED"
+                ? 401
+                : error.code === "TARGET_ACCESS_DENIED"
+                  ? 403
+                  : error.code === "CHAT_TURN_NOT_FOUND"
+                    ? 404
+                    : 0,
           code: error.code,
           message: error.message,
         });

@@ -171,6 +171,20 @@ const resultSchema = z.discriminatedUnion("kind", [
     plan: publicChatPlanSchema,
   }),
 ]);
+// Optional metadata keeps turns from older servers readable; unknown extensions remain compatible.
+const chatTurnErrorSchema = z.object({
+  code: z.string().optional().catch(undefined),
+  message: z.string().optional().catch(undefined),
+  reason: z.string().nullable().optional().catch(undefined),
+  retryable: z.boolean().nullable().optional().catch(undefined),
+  request_id: z.string().nullable().optional().catch(undefined),
+  status_code: z.number().int().min(400).max(599).nullable().optional().catch(undefined),
+  details: z
+    .union([z.record(z.string(), z.unknown()), z.array(z.unknown())])
+    .nullable()
+    .optional()
+    .catch(undefined),
+}).passthrough();
 export const chatTurnResponseSchema = z.object({
   turn_id: uuid,
   session_id: uuid,
@@ -195,7 +209,7 @@ export const chatTurnResponseSchema = z.object({
       }),
     )
     .optional(),
-  error: z.record(z.string(), z.unknown()).nullable().optional(),
+  error: chatTurnErrorSchema.nullable().optional(),
 });
 export type ChatTurnResponse = z.infer<typeof chatTurnResponseSchema>;
 export interface ChatHistoryMessage {

@@ -114,3 +114,81 @@ it("persists extended conversations and long messages up to the raised bounds", 
   expect(saved?.entries[79].text).toHaveLength(20000);
   expect(saved?.pending?.input.history).toHaveLength(60);
 });
+
+const retrySnapshot = {
+  userEntryId: "user-entry",
+  input: {
+    project_id: projectId,
+    session_id: sessionId,
+    message: "Phân tích",
+    history: [],
+  },
+  turnId: "33333333-3333-4333-8333-333333333333",
+  available: true,
+  retryAt: null,
+};
+function retrySaved() {
+  return {
+    version: 1 as const,
+    userId: "user",
+    projectId,
+    sessionId,
+    open: true,
+    draft: "",
+    target: null,
+    activeTurnId: null,
+    pending: null,
+    entries: [
+      { id: "user-entry", role: "user" as const, text: "Phân tích" },
+      {
+        id: "turn-" + retrySnapshot.turnId,
+        role: "assistant" as const,
+        text: "Chưa hoàn thành",
+        error: true,
+      },
+    ],
+    retrySubmission: retrySnapshot,
+  };
+}
+it.each(["scope", "entry", "turn", "malformed"])(
+  "drops a %s retry descriptor without losing the transcript",
+  (kind) => {
+    const value = retrySaved();
+    const retry =
+      kind === "scope"
+        ? {
+            ...retrySnapshot,
+            input: { ...retrySnapshot.input, project_id: sessionId },
+          }
+        : kind === "entry"
+          ? { ...retrySnapshot, userEntryId: "missing" }
+          : kind === "turn"
+            ? { ...retrySnapshot, turnId: projectId }
+            : { bad: true };
+    writeChat({ ...value, retrySubmission: retry as typeof retrySnapshot });
+    const result = readChat("user", projectId);
+    expect(result?.entries).toHaveLength(2);
+    expect(result?.retrySubmission).toBeNull();
+  },
+);
+it("drops the retry snapshot when storage pruning removes its user bubble", () => {
+  const value = retrySaved();
+  value.entries.push(
+    ...Array.from({ length: 30 }, (_, i) => ({
+      id: `long-${i}`,
+      role: "user" as const,
+      text: "x".repeat(64000),
+    })),
+  );
+  expect(writeChat(value)).toBe(true);
+  const result = readChat("user", projectId);
+  expect(result?.entries.length).toBeGreaterThan(0);
+  expect(result?.retrySubmission).toBeNull();
+});
+
+it("discards an older turn retry when a newer conversation entry is present", () => {
+  const value = retrySaved();
+  value.entries.push({ id: "newer", role: "user", text: "Yêu cầu tiếp" });
+  writeChat(value);
+  expect(readChat("user", projectId)?.retrySubmission).toBeNull();
+});

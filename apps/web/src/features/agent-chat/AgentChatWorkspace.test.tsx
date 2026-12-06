@@ -179,17 +179,20 @@ describe("AgentChatWorkspace", () => {
       expires_at: new Date(Date.now() + 300_000).toISOString(),
     };
     server.use(
-      http.post("http://localhost/api/ai/v1/chat/turns", async ({ request }) => {
-        const input = (await request.json()) as ChatTurnInput;
-        return HttpResponse.json({
-          ...conversation(input),
-          result: {
-            kind: "plan",
-            message: "Đề xuất tạo 1 công việc.",
-            plan: planPayload,
-          },
-        });
-      }),
+      http.post(
+        "http://localhost/api/ai/v1/chat/turns",
+        async ({ request }) => {
+          const input = (await request.json()) as ChatTurnInput;
+          return HttpResponse.json({
+            ...conversation(input),
+            result: {
+              kind: "plan",
+              message: "Đề xuất tạo 1 công việc.",
+              plan: planPayload,
+            },
+          });
+        },
+      ),
       http.post(
         `http://localhost/api/work/projects/${projectId}/chat-plans/apply/`,
         async ({ request }) => {
@@ -246,4 +249,101 @@ describe("AgentChatWorkspace", () => {
     expect(capturedIdemKey).toMatch(/^[0-9a-f-]{36}$/i);
     expect(capturedBody).toEqual({ plan_id: planId, version: 1, digest });
   });
+});
+
+it.each([true, false])(
+  "shows terminal retry only for explicit metadata %s",
+  async (retryable) => {
+    const calls: ChatTurnInput[] = [];
+    const keys: (string | null)[] = [];
+    server.use(
+      http.post(
+        "http://localhost/api/ai/v1/chat/turns",
+        async ({ request }) => {
+          const input = (await request.json()) as ChatTurnInput;
+          calls.push(input);
+          keys.push(request.headers.get("idempotency-key"));
+          return HttpResponse.json(
+            calls.length > 1
+              ? conversation(input)
+              : {
+                  ...conversation(input),
+                  status: "failed",
+                  result: null,
+                  error: {
+                    code: "PROVIDER_UNAVAILABLE",
+                    retryable,
+                    message: "Chưa phân tích được yêu cầu.",
+                  },
+                },
+          );
+        },
+      ),
+    );
+    setup();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Mở UAssistant" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "Tin nhắn cho UAssistant" }),
+      "Phân tích giúp tôi",
+    );
+    await user.click(screen.getByRole("button", { name: "Gửi" }));
+    await screen.findByText("Chưa phân tích được yêu cầu.");
+    if (retryable) {
+      await user.click(screen.getByRole("button", { name: "Thử lại" }));
+      await screen.findByText("Có hai công việc cần hoàn thành.");
+      expect(calls).toHaveLength(2);
+      expect(calls[1]).toEqual(calls[0]);
+      expect(keys[1]).not.toBe(keys[0]);
+      expect(screen.getAllByText("Phân tích giúp tôi")).toHaveLength(1);
+      expect(
+        screen.queryByText("Chưa phân tích được yêu cầu."),
+      ).not.toBeInTheDocument();
+    } else {
+      expect(
+        screen.queryByRole("button", { name: "Thử lại" }),
+      ).not.toBeInTheDocument();
+    }
+  },
+);
+
+it("announces the retry wait and disables its action until Retry-After passes", async () => {
+  let calls = 0;
+  server.use(
+    http.post("http://localhost/api/ai/v1/chat/turns", async ({ request }) => {
+      const input = (await request.json()) as ChatTurnInput;
+      calls++;
+      return calls === 1
+        ? HttpResponse.json(
+            {
+              error: {
+                code: "RATE_LIMITED",
+                message: "Hãy chờ một chút.",
+                retryable: true,
+              },
+            },
+            { status: 429, headers: { "Retry-After": "1" } },
+          )
+        : HttpResponse.json(conversation(input));
+    }),
+  );
+  setup();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Mở UAssistant" }));
+  await user.type(
+    screen.getByRole("textbox", { name: "Tin nhắn cho UAssistant" }),
+    "Phân tích",
+  );
+  await user.click(screen.getByRole("button", { name: "Gửi" }));
+  expect(
+    await screen.findByRole("button", { name: /Thử lại sau/ }),
+  ).toBeDisabled();
+  expect(calls).toBe(1);
+  await waitFor(
+    () => expect(screen.getByRole("button", { name: "Thử lại" })).toBeEnabled(),
+    { timeout: 2500 },
+  );
+  await user.click(screen.getByRole("button", { name: "Thử lại" }));
+  await screen.findByText("Có hai công việc cần hoàn thành.");
+  expect(calls).toBe(2);
 });
