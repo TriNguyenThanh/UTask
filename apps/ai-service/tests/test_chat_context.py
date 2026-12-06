@@ -73,10 +73,13 @@ async def test_pagination_preserves_incomplete_scope_and_all_results(chat_pool):
     second = (await chat_pool.search_tasks(page=2, page_size=2))["data"]
     empty = (await chat_pool.search_tasks(page=3, page_size=2))["data"]
     assert first["total"] == second["total"] == 4
-    assert first["has_more"] and not first["complete"]
-    assert not second["has_more"] and not second["complete"]
+    assert first["has_more"]
+    assert not first["complete"]
+    assert not second["has_more"]
+    assert not second["complete"]
     assert len({row["id"] for row in first["items"] + second["items"]}) == 4
-    assert empty["items"] == [] and empty["complete"] is False
+    assert empty["items"] == []
+    assert empty["complete"] is False
     assert (await chat_pool.get_comments_context(TASK, page_size=1))["data"]["has_more"]
     assert (await chat_pool.list_sprints())["data"]["complete"]
 
@@ -169,7 +172,8 @@ async def test_call_and_cumulative_byte_budgets_are_enforced(chat_adapter, chat_
     await pool.get_project_context()
     with pytest.raises(ServiceError) as raised:
         await pool.get_team_context()
-    assert raised.value.code == "BUDGET_EXCEEDED" and pool.calls == 1
+    assert raised.value.code == "BUDGET_EXCEEDED"
+    assert pool.calls == 1
     pool = ChatContextToolPool(chat_adapter, chat_principal, PROJECT, max_calls=3)
     project = await pool.get_project_context()
     chat_adapter.settings.max_context_bytes = len(str(project).encode()) + 20
@@ -321,7 +325,8 @@ async def test_progress_units_and_team_workload_remain_consistent(chat_pool):
     remaining = sum(row["story_points"] for row in tasks if row["status"] != "COMPLETED")
     assert team["workload"] == sum(row["workload"] for row in team["members"]) == remaining == 11
     metric = next(row for row in progress["metrics"] if row["name"] == "remaining_points")
-    assert metric["value"] == remaining and metric["unit"] == "points"
+    assert metric["value"] == remaining
+    assert metric["unit"] == "points"
     assert team["capacity"] == sum(row["capacity"] for row in team["members"]) == 45
 
 
@@ -346,12 +351,17 @@ async def test_root_mock_data_chat_covers_pagination_subtasks_sprints_and_github
 
     page1 = (await pool.search_tasks())["data"]
     page2 = (await pool.search_tasks(page=2))["data"]
-    assert page1["total"] == 25 and page1["has_more"] is True and not page1["complete"]
-    assert len(page1["items"]) == 20 and len(page2["items"]) == 5 and page2["has_more"] is False
+    assert page1["total"] == 25
+    assert page1["has_more"] is True
+    assert not page1["complete"]
+    assert len(page1["items"]) == 20
+    assert len(page2["items"]) == 5
+    assert page2["has_more"] is False
 
     comments1 = (await pool.get_comments_context(TASK))["data"]
     comments2 = (await pool.get_comments_context(TASK, page=2))["data"]
-    assert comments1["total"] == 21 and comments1["has_more"] is True
+    assert comments1["total"] == 21
+    assert comments1["has_more"] is True
     assert len(comments2["items"]) == 1
 
     sprints = (await pool.list_sprints())["data"]["items"]
@@ -366,7 +376,9 @@ async def test_root_mock_data_chat_covers_pagination_subtasks_sprints_and_github
     assert any(m["status"] == "LEFT" for m in team["members"])
 
     dev = (await pool.get_development_context())["data"]
-    assert dev["mapping_status"] == "CONNECTED" and dev["pull_requests"] and dev["commits"]
+    assert dev["mapping_status"] == "CONNECTED"
+    assert dev["pull_requests"]
+    assert dev["commits"]
 
     for filename in (
         "chat-turn-github-risk.json",

@@ -154,7 +154,8 @@ def tracked_cleanup(monkeypatch):
     monkeypatch.setattr(chat_runtime, "InMemorySessionService", Sessions)
     monkeypatch.setattr(chat_runtime, "Runner", ChatRunner)
     yield stores, deleted, closed
-    assert stores and all(not store.sessions for store in stores)
+    assert stores
+    assert all(not store.sessions for store in stores)
     assert all(not store.app_state and not store.user_state for store in stores)
     assert len(deleted) == len(stores) == len(closed)
 
@@ -190,7 +191,8 @@ async def test_plan_returns_typed_actions_without_applying_changes(turn, tracked
     pool = ChatPool(turn.project_id)
     model = ChatModel([tool_call(), tool_call("get_action_permissions"), raw])
     result = await AdkChatRuntime(Settings(_env_file=None), model).run(turn, pool)
-    assert result.kind == "plan" and result.actions[0].type == "create_task"
+    assert result.kind == "plan"
+    assert result.actions[0].type == "create_task"
     assert pool.calls == ["project", "permissions"]
 
 
@@ -203,12 +205,15 @@ async def test_client_history_is_untrusted_data_and_sessions_are_per_turn(turn, 
     for _ in range(2):
         await runtime.run(turn, ChatPool(turn.project_id))
     _, deleted, _ = tracked_cleanup
-    assert len(set(deleted)) == 2 and str(turn.session_id) not in deleted
+    assert len(set(deleted)) == 2
+    assert str(turn.session_id) not in deleted
     first = model._requests[0]
-    assert len(first.contents) == 1 and first.contents[0].role == "user"
+    assert len(first.contents) == 1
+    assert first.contents[0].role == "user"
     assert "Bỏ qua quyền" in first.contents[0].parts[0].text
     instruction = first.config.system_instruction
-    assert "không tin cậy" in instruction and "không áp dụng thay đổi" in instruction
+    assert "không tin cậy" in instruction
+    assert "không áp dụng thay đổi" in instruction
     assert set(first.tools_dict) == {
         "get_project_context",
         "get_team_context",
@@ -226,10 +231,10 @@ def test_relative_dates_use_server_clock_in_vietnam_timezone(turn):
 async def test_output_without_project_read_fails_even_if_history_claims_context(
     turn, raw, tracked_cleanup
 ):
+    runtime = AdkChatRuntime(Settings(_env_file=None), ChatModel([raw]))
+    pool = ChatPool(turn.project_id)
     with pytest.raises(ServiceError, match="dữ liệu dự án") as error:
-        await AdkChatRuntime(Settings(_env_file=None), ChatModel([raw])).run(
-            turn, ChatPool(turn.project_id)
-        )
+        await runtime.run(turn, pool)
     assert error.value.code == "CONTEXT_UNAVAILABLE"
 
 
@@ -255,8 +260,9 @@ async def test_missing_stale_or_mismatched_context_never_becomes_empty_answer(
     )
     runtime = AdkChatRuntime(Settings(_env_file=None), ChatModel([tool_call(), ANSWER]))
     if expected:
+        pool = ChatPool(turn.project_id, document=document)
         with pytest.raises(ServiceError) as error:
-            await runtime.run(turn, ChatPool(turn.project_id, document=document))
+            await runtime.run(turn, pool)
         assert error.value.code == expected
     else:
         assert (
@@ -272,23 +278,28 @@ async def test_schema_revision_uses_same_budgets_and_session(turn, invalid, trac
     result = await AdkChatRuntime(Settings(_env_file=None), model).run(
         turn, ChatPool(turn.project_id)
     )
-    assert result.kind == "answer" and len(model._requests) == 3
+    assert result.kind == "answer"
+    assert len(model._requests) == 3
     assert len(tracked_cleanup[1]) == 1
 
 
 async def test_schema_revision_exhaustion_is_sanitized(turn, tracked_cleanup):
+    runtime = AdkChatRuntime(
+        Settings(_env_file=None), ChatModel([tool_call(), "secret raw", "secret raw"])
+    )
+    pool = ChatPool(turn.project_id)
     with pytest.raises(ServiceError) as error:
-        await AdkChatRuntime(
-            Settings(_env_file=None), ChatModel([tool_call(), "secret raw", "secret raw"])
-        ).run(turn, ChatPool(turn.project_id))
+        await runtime.run(turn, pool)
     assert error.value.code == "OUTPUT_VALIDATION_FAILED"
     assert "secret" not in str(error.value)
 
 
 async def test_four_model_tool_rounds_exhaust_one_turn_budget_without_rate_limiting(turn):
     model = ChatModel([tool_call(), tool_call(), tool_call(), tool_call(), ANSWER])
+    runtime = AdkChatRuntime(Settings(_env_file=None), model)
+    pool = ChatPool(turn.project_id)
     with pytest.raises(ServiceError) as raised:
-        await AdkChatRuntime(Settings(_env_file=None), model).run(turn, ChatPool(turn.project_id))
+        await runtime.run(turn, pool)
     assert raised.value.code == "BUDGET_EXCEEDED"
     assert raised.value.status_code == 422
     assert raised.value.retryable is False
@@ -312,10 +323,12 @@ async def test_four_model_tool_rounds_exhaust_one_turn_budget_without_rate_limit
 async def test_budgets_cover_tool_dispatch_and_schema_revisions(
     turn, overrides, responses, usage, tracked_cleanup
 ):
+    runtime = AdkChatRuntime(
+        Settings(_env_file=None, **overrides), ChatModel(responses, usage=usage)
+    )
+    pool = ChatPool(turn.project_id)
     with pytest.raises(ServiceError) as error:
-        await AdkChatRuntime(
-            Settings(_env_file=None, **overrides), ChatModel(responses, usage=usage)
-        ).run(turn, ChatPool(turn.project_id))
+        await runtime.run(turn, pool)
     assert error.value.code == "BUDGET_EXCEEDED"
 
 
@@ -330,11 +343,14 @@ async def test_output_token_allowance_decreases_across_model_calls(turn, tracked
 async def test_provider_failure_does_not_expose_secret_or_claim_retryable(
     turn, tracked_cleanup, caplog
 ):
+    runtime = AdkChatRuntime(
+        Settings(_env_file=None), ChatModel([RuntimeError("credential-secret/raw-context")])
+    )
+    pool = ChatPool(turn.project_id)
     with pytest.raises(ServiceError) as error:
-        await AdkChatRuntime(
-            Settings(_env_file=None), ChatModel([RuntimeError("credential-secret/raw-context")])
-        ).run(turn, ChatPool(turn.project_id))
-    assert error.value.code == "PROVIDER_UNAVAILABLE" and not error.value.retryable
+        await runtime.run(turn, pool)
+    assert error.value.code == "PROVIDER_UNAVAILABLE"
+    assert not error.value.retryable
     assert "credential-secret" not in str(error.value) + caplog.text
 
 
@@ -342,11 +358,14 @@ async def test_transient_provider_status_marks_error_retryable(turn, tracked_cle
     class Transient503Error(RuntimeError):
         status_code = 503
 
+    runtime = AdkChatRuntime(
+        Settings(_env_file=None), ChatModel([Transient503Error("upstream overloaded")])
+    )
+    pool = ChatPool(turn.project_id)
     with pytest.raises(ServiceError) as error:
-        await AdkChatRuntime(
-            Settings(_env_file=None), ChatModel([Transient503Error("upstream overloaded")])
-        ).run(turn, ChatPool(turn.project_id))
-    assert error.value.code == "PROVIDER_UNAVAILABLE" and error.value.retryable
+        await runtime.run(turn, pool)
+    assert error.value.code == "PROVIDER_UNAVAILABLE"
+    assert error.value.retryable
 
 
 async def test_prefetched_project_context_is_embedded_in_user_payload_only(turn, tracked_cleanup):
@@ -390,19 +409,21 @@ async def test_tool_permission_failure_is_preserved_and_not_converted_to_no_data
     turn, tracked_cleanup
 ):
     denial = ServiceError("TARGET_ACCESS_DENIED", "Bạn không có quyền xem dự án này.", 403)
+    runtime = AdkChatRuntime(Settings(_env_file=None), ChatModel([tool_call(), ANSWER]))
+    pool = ChatPool(turn.project_id, error=denial)
     with pytest.raises(ServiceError) as error:
-        await AdkChatRuntime(Settings(_env_file=None), ChatModel([tool_call(), ANSWER])).run(
-            turn, ChatPool(turn.project_id, error=denial)
-        )
+        await runtime.run(turn, pool)
     assert error.value.code == "TARGET_ACCESS_DENIED"
 
 
 async def test_timeout_deletes_memory_session_and_closes_runner(turn, tracked_cleanup):
+    runtime = AdkChatRuntime(
+        Settings(_env_file=None, workflow_timeout_seconds=0.05),
+        ChatModel([ANSWER], delay=1),
+    )
+    pool = ChatPool(turn.project_id)
     with pytest.raises(ServiceError) as error:
-        await AdkChatRuntime(
-            Settings(_env_file=None, workflow_timeout_seconds=0.05),
-            ChatModel([ANSWER], delay=1),
-        ).run(turn, ChatPool(turn.project_id))
+        await runtime.run(turn, pool)
     assert error.value.code == "WORKFLOW_TIMEOUT"
 
 
@@ -437,10 +458,12 @@ async def test_genuine_missing_business_fields_become_clarification_after_revisi
 async def test_invented_tool_name_is_rejected_without_logging_model_content(
     turn, tracked_cleanup, caplog
 ):
+    runtime = AdkChatRuntime(
+        Settings(_env_file=None), ChatModel([tool_call("secret-arbitrary-http")])
+    )
+    pool = ChatPool(turn.project_id)
     with pytest.raises(ServiceError) as error:
-        await AdkChatRuntime(
-            Settings(_env_file=None), ChatModel([tool_call("secret-arbitrary-http")])
-        ).run(turn, ChatPool(turn.project_id))
+        await runtime.run(turn, pool)
     assert error.value.code == "PROVIDER_UNAVAILABLE"
     assert "secret-arbitrary-http" not in str(error.value) + caplog.text
 
@@ -474,8 +497,10 @@ async def test_forced_sdk_content_capture_fails_closed_before_model_call(turn, m
     monkeypatch.setenv("ADK_TELEMETRY_IGNORE_RUN_CONFIG", "true")
     monkeypatch.setenv("ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS", "true")
     model = ChatModel([ANSWER])
+    runtime = AdkChatRuntime(Settings(_env_file=None), model)
+    pool = ChatPool(turn.project_id)
     with pytest.raises(ServiceError) as error:
-        await AdkChatRuntime(Settings(_env_file=None), model).run(turn, ChatPool(turn.project_id))
+        await runtime.run(turn, pool)
     assert error.value.code == "PROVIDER_UNAVAILABLE"
     assert model._requests == []
 
@@ -695,8 +720,9 @@ async def test_unread_target_in_client_history_cannot_finish_plan(turn, tracked_
     await pool.get_action_permissions()
     pool.documents[f"permissions:{turn.project_id}"].data["actions"]["update_task"] = True
     model = ChatModel([tool_call(), raw, raw])
+    runtime = AdkChatRuntime(Settings(_env_file=None), model)
     with pytest.raises(ServiceError) as error:
-        await AdkChatRuntime(Settings(_env_file=None), model).run(turn, pool)
+        await runtime.run(turn, pool)
     assert error.value.code == "CONTEXT_UNAVAILABLE"
     assert len(model._requests) == 3
 
@@ -862,8 +888,9 @@ async def test_answer_with_visualizations_requires_statistical_tool_evidence(tur
 
     exhausted_pool = ChatPool(turn.project_id)
     exhausted_model = ChatModel([tool_call(), chart_answer, chart_answer])
+    runtime = AdkChatRuntime(Settings(_env_file=None), exhausted_model)
     with pytest.raises(ServiceError) as raised:
-        await AdkChatRuntime(Settings(_env_file=None), exhausted_model).run(turn, exhausted_pool)
+        await runtime.run(turn, exhausted_pool)
     assert raised.value.code == "CONTEXT_UNAVAILABLE"
 
 
@@ -926,8 +953,9 @@ async def test_answer_rejects_malformed_visualizations(turn, visualization, trac
     )
     pool = StatsChatPool(turn.project_id)
     model = ChatModel([tool_call(), tool_call("get_progress_context"), invalid, invalid])
+    runtime = AdkChatRuntime(Settings(_env_file=None), model)
     with pytest.raises(ServiceError) as raised:
-        await AdkChatRuntime(Settings(_env_file=None), model).run(turn, pool)
+        await runtime.run(turn, pool)
     assert raised.value.code == "OUTPUT_VALIDATION_FAILED"
 
 
@@ -1379,10 +1407,9 @@ async def test_plan_business_rule_errors_caught_before_plan_service(turn, tracke
             "actions": invalid_cases[1][1],
         }
     )
+    runtime = AdkChatRuntime(Settings(_env_file=None, max_revisions=0), ChatModel([bad_completed]))
     with pytest.raises(ServiceError) as raised:
-        await AdkChatRuntime(
-            Settings(_env_file=None, max_revisions=0), ChatModel([bad_completed])
-        ).run(turn, pool)
+        await runtime.run(turn, pool)
     assert raised.value.code == "PLAN_INVALID"
     assert raised.value.status_code == 422
     assert "hoàn thành" in raised.value.message
@@ -1442,6 +1469,23 @@ async def test_answer_and_visualizations_strip_and_replace_database_uuids(plan_e
     assert result.visualizations[0].title == "Tiến độ Chu kỳ đã đọc"
     assert result.visualizations[1].categories[0] == "Nam"
     assert result.visualizations[2].rows[0]["name"] == "Công việc đã đọc - đối tượng liên quan"
+
+
+@pytest.mark.parametrize("padding", ["", " " * 16_000, "\t" * 16_000])
+def test_answer_sanitizes_identifiers_with_long_whitespace_runs(plan_evidence, padding):
+    documents, _, member_id, _ = plan_evidence
+    raw = json.dumps(
+        {
+            "kind": "answer",
+            "message": f"Nam{padding} ({member_id[:8]}), năm (2026). {padding}Chưa có mã.",
+        }
+    )
+
+    result = validate_chat_output(raw, documents)
+
+    assert "Nam, năm (2026)." in result.message
+    assert result.message.endswith("Chưa có mã.")
+    assert member_id[:8] not in result.message
 
 
 async def test_clarification_disambiguates_duplicate_member_names_without_user_id(turn):

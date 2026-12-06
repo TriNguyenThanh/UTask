@@ -151,7 +151,8 @@ async def test_admission_limits_keep_429_with_specific_reason_and_next_step(limi
         )
         assert response.status_code == 429
         error = response.json()["error"]
-        assert error["code"] == "RATE_LIMITED" and error["retryable"] is True
+        assert error["code"] == "RATE_LIMITED"
+        assert error["retryable"] is True
         if limit == "frequency":
             assert error["details"]["reason"] == "REQUEST_RATE_LIMIT"
             assert response.headers["Retry-After"] == "60"
@@ -159,7 +160,8 @@ async def test_admission_limits_keep_429_with_specific_reason_and_next_step(limi
         else:
             assert error["details"]["reason"] == "ACTIVE_REQUEST_LIMIT"
             assert "Retry-After" not in response.headers
-            assert "đang xử lý" in error["message"] and "hủy" in error["message"]
+            assert "đang xử lý" in error["message"]
+            assert "hủy" in error["message"]
     executor.release.set()
     await service.close()
 

@@ -26,6 +26,11 @@ def _normalize_log_level(value: object) -> object:
     return value.strip().upper() if isinstance(value, str) else value
 
 
+def _valid_work_service_key(value: SecretStr | None) -> bool:
+    key = value.get_secret_value() if value else ""
+    return key.isascii() and key.isprintable() and key.strip() == key and 32 <= len(key) <= 4096
+
+
 def valid_internal_url(template: str) -> bool:
     """Chỉ chấp nhận URL cấu hình tĩnh với hai placeholder target đã biết."""
     try:
@@ -126,15 +131,8 @@ class Settings(BaseSettings):
             raise ValueError("identity_base_url trong config không hợp lệ")
         if self.mock_test and self.environment not in {"development", "test"}:
             raise ValueError("MOCK_TEST chỉ được bật trong development/test")
-        if not self.mock_test:
-            key = self.work_service_key.get_secret_value() if self.work_service_key else ""
-            if not (
-                key.isascii()
-                and key.isprintable()
-                and key.strip() == key
-                and 32 <= len(key) <= 4096
-            ):
-                raise ValueError("Dữ liệu thật yêu cầu AI_WORK_SERVICE_KEY hợp lệ")
+        if not self.mock_test and not _valid_work_service_key(self.work_service_key):
+            raise ValueError("Dữ liệu thật yêu cầu AI_WORK_SERVICE_KEY hợp lệ")
         if self.environment in {"staging", "production"}:
             if not _has_text(self.jwt_issuer):
                 raise ValueError("AI_JWT_ISSUER là bắt buộc")

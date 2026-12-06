@@ -2,6 +2,7 @@
 
 import json
 import re
+from collections import Counter
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Protocol
@@ -115,7 +116,7 @@ _UUID_RE = re.compile(
     re.IGNORECASE,
 )
 _PAREN_UUID_RE = re.compile(
-    r"[ \t]*\(\s*(?:(?:id|user_id|task_id|sprint_id|project_id|state_id)\s*[:=]\s*)?"
+    r"(?<![ \t])[ \t]*+\(\s*+(?:(?:id|user_id|task_id|sprint_id|project_id|state_id)\s*[:=]\s*)?"
     r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\s*\)",
     re.IGNORECASE,
 )
@@ -132,38 +133,19 @@ _MEMBER_ROLE_LABELS = {
 
 
 def _resolve_team_labels(team_rows: list[dict]) -> dict[str, str]:
-    members_by_id: dict[str, dict] = {}
-    for row in team_rows:
-        user_id = row.get("user_id")
-        if user_id:
-            members_by_id[str(user_id)] = row
-
-    name_counts: dict[str, int] = {}
-    for row in members_by_id.values():
-        name = str(row.get("display_name") or "").strip()
-        if name:
-            name_counts[name] = name_counts.get(name, 0) + 1
-
-    role_counts: dict[tuple[str, str], int] = {}
-    for row in members_by_id.values():
-        name = str(row.get("display_name") or "").strip()
-        if name_counts.get(name, 0) <= 1:
-            continue
-        raw_role = str(row.get("role") or row.get("project_role") or "").strip()
-        role_label = _MEMBER_ROLE_LABELS.get(raw_role.upper(), raw_role)
-        role_counts[(name, role_label)] = role_counts.get((name, role_label), 0) + 1
+    members_by_id = {str(row["user_id"]): row for row in team_rows if row.get("user_id")}
+    member_labels = {user_id: _member_name_and_role(row) for user_id, row in members_by_id.items()}
+    name_counts = Counter(name for name, _ in member_labels.values() if name)
+    role_counts = Counter(member_labels.values())
 
     seen_ordinals: dict[tuple[str, str], int] = {}
     resolved: dict[str, str] = {}
-    for user_id, row in members_by_id.items():
-        name = str(row.get("display_name") or "").strip()
+    for user_id, (name, role_label) in member_labels.items():
         if not name:
             continue
         if name_counts.get(name, 0) == 1:
             resolved[user_id] = name
             continue
-        raw_role = str(row.get("role") or row.get("project_role") or "").strip()
-        role_label = _MEMBER_ROLE_LABELS.get(raw_role.upper(), raw_role)
         group_key = (name, role_label)
         if role_label and role_counts.get(group_key, 0) == 1:
             resolved[user_id] = f"{name} ({role_label})"
@@ -173,6 +155,12 @@ def _resolve_team_labels(team_rows: list[dict]) -> dict[str, str]:
         suffix = f"{role_label} #{ordinal}" if role_label else f"#{ordinal}"
         resolved[user_id] = f"{name} ({suffix})"
     return resolved
+
+
+def _member_name_and_role(row: dict) -> tuple[str, str]:
+    name = str(row.get("display_name") or "").strip()
+    raw_role = str(row.get("role") or row.get("project_role") or "").strip()
+    return name, _MEMBER_ROLE_LABELS.get(raw_role.upper(), raw_role)
 
 
 def _evidence(documents: Mapping[str, ChatDocument]):
@@ -218,18 +206,19 @@ def _display_labels(
         domain, data = document.domain, document.data
         rows = data.get("items", []) if domain in {"tasks", "sprints"} else [data]
         for row in rows:
-            if not isinstance(row, dict):
-                continue
-            row_id = row.get("id")
-            if not row_id:
-                continue
-            key = str(row_id).lower()
-            code = row.get("code")
-            title = row.get("title") or row.get("name")
-            if isinstance(code, str) and code and isinstance(title, str) and title:
-                aliases.setdefault(key, set()).update({code, title, f"{code}: {title}"})
-                labels[key] = f"{code}: {title}"
+            _add_display_row_label(row, labels, aliases)
     return labels, aliases
+
+
+def _add_display_row_label(row: object, labels: dict, aliases: dict) -> None:
+    if not isinstance(row, dict) or not row.get("id"):
+        return
+    key = str(row["id"]).lower()
+    code = row.get("code")
+    title = row.get("title") or row.get("name")
+    if isinstance(code, str) and code and isinstance(title, str) and title:
+        aliases.setdefault(key, set()).update({code, title, f"{code}: {title}"})
+        labels[key] = f"{code}: {title}"
 
 
 def _truncate_text(text: str, max_length: int | None) -> str:
@@ -238,6 +227,56 @@ def _truncate_text(text: str, max_length: int | None) -> str:
     if max_length <= 1:
         return text[:max_length]
     return f"{text[: max_length - 1].rstrip()}…"
+
+
+def _unique_uuid_prefix_labels(labels: Mapping[str, str]) -> dict[str, str]:
+    short_prefix_labels: dict[str, str] = {}
+    prefix_counts: dict[str, int] = {}
+    for uid in labels:
+        for length in (4, 6, 8):
+            prefix = uid[:length]
+            prefix_counts[prefix] = prefix_counts.get(prefix, 0) + 1
+    for uid, label in labels.items():
+        for length in (4, 6, 8):
+            prefix = uid[:length]
+            if prefix_counts.get(prefix) == 1:
+                short_prefix_labels[prefix] = label
+
+    return short_prefix_labels
+
+
+def _replace_parenthesized_uuid(
+    match: re.Match[str], text: str, labels: Mapping[str, str], aliases: Mapping[str, set[str]]
+) -> str:
+    uid = match.group(1).lower()
+    preceding = text[: match.start()].rstrip().lower()
+    known_aliases = aliases.get(uid, set())
+    if uid in labels and any(preceding.endswith(alias.lower()) for alias in known_aliases):
+        return ""
+    replacement = labels.get(uid)
+    if replacement:
+        base = replacement.split(" (", 1)[0].lower()
+        if base and preceding.endswith(base):
+            return f" ({replacement.split(' (', 1)[1]}" if " (" in replacement else ""
+        return f" ({replacement})" if preceding else f"({replacement})"
+    return "" if preceding else "(đối tượng liên quan)"
+
+
+def _replace_parenthesized_prefix(
+    match: re.Match[str], text: str, short_prefix_labels: Mapping[str, str]
+) -> str:
+    hex_code = match.group(2).lower()
+    label = short_prefix_labels.get(hex_code)
+    if not label:
+        return match.group(0)
+    preceding = text[: match.start()].rstrip().lower()
+    base = label.split(" (", 1)[0].lower()
+    base_matches = bool(base and preceding.endswith(base))
+    if len(hex_code) == 4 and not base_matches:
+        return match.group(0)
+    if base_matches:
+        return f" ({label.split(' (', 1)[1]}" if " (" in label else ""
+    return f"{match.group(1)}{label})"
 
 
 def _sanitize_user_text(
@@ -251,34 +290,10 @@ def _sanitize_user_text(
     if not text:
         return fallback
 
-    alias_map = aliases or {}
-    short_prefix_labels: dict[str, str] = {}
-    prefix_counts: dict[str, int] = {}
-    for uid in labels:
-        for length in (4, 6, 8):
-            prefix = uid[:length]
-            prefix_counts[prefix] = prefix_counts.get(prefix, 0) + 1
-    for uid, label in labels.items():
-        for length in (4, 6, 8):
-            prefix = uid[:length]
-            if prefix_counts.get(prefix) == 1:
-                short_prefix_labels[prefix] = label
-
-    def replace_paren(match: re.Match[str]) -> str:
-        uid = match.group(1).lower()
-        preceding = text[: match.start()].rstrip().lower()
-        known_aliases = alias_map.get(uid, set())
-        if uid in labels and any(preceding.endswith(alias.lower()) for alias in known_aliases):
-            return ""
-        replacement = labels.get(uid)
-        if replacement:
-            base = replacement.split(" (", 1)[0].lower()
-            if base and preceding.endswith(base):
-                return f" ({replacement.split(' (', 1)[1]}" if " (" in replacement else ""
-            return f" ({replacement})" if preceding else f"({replacement})"
-        return "" if preceding else "(đối tượng liên quan)"
-
-    cleaned = _PAREN_UUID_RE.sub(replace_paren, text)
+    short_prefix_labels = _unique_uuid_prefix_labels(labels)
+    cleaned = _PAREN_UUID_RE.sub(
+        lambda match: _replace_parenthesized_uuid(match, text, labels, aliases or {}), text
+    )
     cleaned = _TAGGED_UUID_RE.sub(
         lambda m: labels.get(m.group(1).lower(), "đối tượng liên quan"),
         cleaned,
@@ -289,24 +304,9 @@ def _sanitize_user_text(
     )
 
     if short_prefix_labels:
-
-        def replace_short_paren(match: re.Match[str]) -> str:
-            hex_code = match.group(2).lower()
-            label = short_prefix_labels.get(hex_code)
-            if not label:
-                return match.group(0)
-            preceding = cleaned[: match.start()].rstrip().lower()
-            base = label.split(" (", 1)[0].lower()
-            base_matches = bool(base and preceding.endswith(base))
-            if len(hex_code) == 4 and not base_matches:
-                return match.group(0)
-            if base_matches:
-                return f" ({label.split(' (', 1)[1]}" if " (" in label else ""
-            return f"{match.group(1)}{label})"
-
         cleaned = re.sub(
-            r"([ \t]*\()\s*([0-9a-f]{4,8})\s*\)",
-            replace_short_paren,
+            r"(?<![ \t])([ \t]*+\()\s*+([0-9a-f]{4,8})\s*+\)",
+            lambda match: _replace_parenthesized_prefix(match, cleaned, short_prefix_labels),
             cleaned,
             flags=re.IGNORECASE,
         )
@@ -939,15 +939,12 @@ def _validate_plan_rules(
                 updated = {**current, **changes}
                 if "sprint" in changes:
                     ref = getattr(fields, "sprint", None)
-                    updated["sprint_id"] = (
-                        str(ref.sprint_id)
-                        if isinstance(ref, SprintTarget)
-                        else (
-                            {"action_id": ref.action_id}
-                            if isinstance(ref, LocalActionReference)
-                            else None
-                        )
-                    )
+                    sprint_id = None
+                    if isinstance(ref, SprintTarget):
+                        sprint_id = str(ref.sprint_id)
+                    elif isinstance(ref, LocalActionReference):
+                        sprint_id = {"action_id": ref.action_id}
+                    updated["sprint_id"] = sprint_id
                 simulated[target_key] = updated
             elif action.type == "start_sprint":
                 simulated[target_key] = {**current, "status": "ACTIVE"}

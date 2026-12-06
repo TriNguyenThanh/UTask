@@ -32,17 +32,17 @@ async def test_chat_concurrent_replay_runs_once_and_never_keeps_input_in_metadat
     assert executor.calls == 1
     assert "Nội dung riêng tư" not in repr(service.turns)
     assert payload.message not in repr(service.turns)
+    conflicting_payload = payload.model_copy(update={"message": "Đổi nội dung"})
     with pytest.raises(ServiceError, match="nội dung khác"):
-        await service.create(
-            payload.model_copy(update={"message": "Đổi nội dung"}), ACTOR, "same-key"
-        )
+        await service.create(conflicting_payload, ACTOR, "same-key")
     with pytest.raises(ServiceError) as active:
         await service.create(payload, ACTOR, "another-key")
     assert active.value.code == "CHAT_TURN_ACTIVE"
     executor.release.set()
     await finish_chat(service, responses[0].turn_id)
     replay = await service.create(payload, ACTOR, "same-key")
-    assert replay.status == "succeeded" and executor.calls == 1
+    assert replay.status == "succeeded"
+    assert executor.calls == 1
     await service.close()
     assert service.turns == service.tasks == {}
 
@@ -58,8 +58,11 @@ async def test_cancel_running_turn_prevents_plan_and_releases_session():
     payload = chat_payload()
     response = await service.create(payload, ACTOR, "cancel-me")
     await executor.started.wait()
+    running_task = service.tasks[response.turn_id]
     cancelled = await service.cancel(response.turn_id, ACTOR)
-    assert cancelled.status == "cancelled" and cancelled.result is None
+    assert running_task.cancelled()
+    assert cancelled.status == "cancelled"
+    assert cancelled.result is None
     assert not service.plans.repository._plans
     executor.wait = False
     following = await service.create(payload, ACTOR, "next-turn")
@@ -89,15 +92,15 @@ async def test_missing_input_after_restart_requires_resend_and_foreign_owner_can
 async def test_history_limit_timeout_and_ttl_cleanup_do_not_invent_completion():
     executor = ChatExecutorDouble(wait=True)
     service = chat_service(executor, max_history_characters=5, input_ttl_seconds=0.01)
+    invalid_payload = chat_payload(history=[ChatMessage(role="user", content="Nội dung dài")])
     with pytest.raises(ServiceError) as invalid:
-        await service.create(
-            chat_payload(history=[ChatMessage(role="user", content="Nội dung dài")]), ACTOR, "long"
-        )
+        await service.create(invalid_payload, ACTOR, "long")
     assert invalid.value.status_code == 422
     response = await service.create(chat_payload(), ACTOR, "timeout")
     await finish_chat(service, response.turn_id)
     expired = await service.get(response.turn_id, ACTOR)
-    assert expired.status == "expired" and expired.result is None
+    assert expired.status == "expired"
+    assert expired.result is None
     assert expired.error["code"] == "CHAT_INPUT_EXPIRED"
     service.turns[response.turn_id].response.expires_at = datetime.now(UTC) - timedelta(seconds=1)
     with pytest.raises(ServiceError):
@@ -114,7 +117,8 @@ async def test_error_has_no_raw_exception_and_user_admission_is_bounded():
     first = await service.create(chat_payload(), ACTOR, "one")
     await finish_chat(service, first.turn_id)
     response = await service.get(first.turn_id, ACTOR)
-    assert response.status == "failed" and "secret" not in response.model_dump_json()
+    assert response.status == "failed"
+    assert "secret" not in response.model_dump_json()
     with pytest.raises(ServiceError) as limited:
         await service.create(chat_payload(), ACTOR, "two")
     assert limited.value.status_code == 429
@@ -140,7 +144,8 @@ async def test_owner_can_cancel_after_project_access_is_revoked_without_receivin
     service.gateway.dataset["members"] = []
     cancelled = await service.cancel(response.turn_id, ACTOR)
     assert cancelled.status == "cancelled"
-    assert cancelled.result is None and not cancelled.sources
+    assert cancelled.result is None
+    assert not cancelled.sources
     assert not service.tasks
     await service.close()
 

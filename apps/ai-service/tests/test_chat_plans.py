@@ -158,11 +158,14 @@ async def test_owner_project_and_digest_bound(plans):
     for version, digest in ((2, plan.digest), (1, "f" * 64)):
         with pytest.raises(ServiceError):
             await service.verify(plan.plan_id, version, digest, principal)
+    actions = [create_action()]
+    other_project_id = uuid4()
     with pytest.raises(ServiceError):
-        await service.create([create_action()], principal, uuid4(), parent_plan_id=plan.plan_id)
+        await service.create(actions, principal, other_project_id, parent_plan_id=plan.plan_id)
     gateway.task_project = uuid4()
+    actions = [update_action(task)]
     with pytest.raises(ServiceError) as cross:
-        await service.create([update_action(task)], principal, project)
+        await service.create(actions, principal, project)
     assert cross.value.status_code == 403
 
 
@@ -178,8 +181,9 @@ async def test_dependency_cycles_and_local_parent_validation(plans):
         with pytest.raises(ServiceError):
             await service.create(actions, principal, project)
     child = create_action("child", type="SUBTASK", parent={"action_id": "parent"})
+    actions = [create_action("parent"), child]
     with pytest.raises(ServiceError):
-        await service.create([create_action("parent"), child], principal, project)
+        await service.create(actions, principal, project)
     child["depends_on"] = ["parent"]
     await service.create([create_action("parent"), child], principal, project)
     with pytest.raises(ServiceError):
@@ -201,8 +205,9 @@ async def test_expiry_stale_context_and_tamper(plans):
         await service.get(plan.plan_id, principal)
     assert tampered.value.code == "PLAN_MISMATCH"
     gateway.as_of = datetime.now(UTC) - timedelta(seconds=400)
+    actions = [create_action()]
     with pytest.raises(ServiceError) as stale:
-        await service.create([create_action()], principal, project)
+        await service.create(actions, principal, project)
     assert stale.value.code == "CONTEXT_STALE"
 
 
@@ -213,10 +218,9 @@ async def test_no_transcript_or_credentials_stored(plans):
     assert not {"message", "history", "response", "payload", "credential"} & set(
         ChatPlanRow.__table__.columns.keys()
     )
+    actions = [dict(create_action(), history="raw conversation")]
     with pytest.raises(ServiceError):
-        await service.create(
-            [dict(create_action(), history="raw conversation")], principal, project
-        )
+        await service.create(actions, principal, project)
 
 
 def test_protocol_bounds_roles_blank_fields_and_versions():
@@ -297,8 +301,9 @@ async def test_pruning_parent_and_duplicate_repository_write_fail(plans):
     repository._plans[original.plan_id] = original.model_copy(
         update={"expires_at": datetime.now(UTC) - timedelta(seconds=1)}
     )
+    actions = [create_action()]
     with pytest.raises(ServiceError):
-        await service.create([create_action()], principal, project, original.plan_id)
+        await service.create(actions, principal, project, original.plan_id)
     assert repository.cleanup_expired(datetime.now(UTC), limit=1) == 1
     assert repository.get(original.plan_id) is None
 
@@ -358,8 +363,9 @@ async def test_public_patch_serialization_can_be_revalidated_without_null_fields
 
 async def test_assignee_ids_require_verified_active_member(plans):
     service, _, _, principal, project, _ = plans
+    actions = [create_action(assignee_ids=[str(uuid4())])]
     with pytest.raises(ServiceError):
-        await service.create([create_action(assignee_ids=[str(uuid4())])], principal, project)
+        await service.create(actions, principal, project)
 
 
 def sprint_data(status="DRAFT"):
@@ -458,8 +464,9 @@ async def test_default_state_resolved_and_invalid_default_rejected(plans):
     assert str(plan.actions[0].fields.state_id) == gateway.default_state
     assert plan.snapshots[0].after["state_id"] == gateway.default_state
     gateway.default_state = None
+    actions = [create_action()]
     with pytest.raises(ServiceError):
-        await service.create([create_action()], principal, project)
+        await service.create(actions, principal, project)
 
 
 async def test_member_updates_require_assignment_and_narrow_fields(plans):
@@ -483,17 +490,20 @@ async def test_validator_call_byte_snapshot_and_timeout_limits(plans):
 
     service, _, gateway, principal, project, _ = plans
     service.max_context_calls = 2
+    actions = [create_action()]
     with pytest.raises(ServiceError) as calls:
-        await service.create([create_action()], principal, project)
+        await service.create(actions, principal, project)
     assert calls.value.code == "BUDGET_EXCEEDED"
     assert len(gateway.calls) == 2
     service.max_context_calls, service.max_context_bytes = 30, 10
+    actions = [create_action()]
     with pytest.raises(ServiceError) as size:
-        await service.create([create_action()], principal, project)
+        await service.create(actions, principal, project)
     assert size.value.code == "BUDGET_EXCEEDED"
     service.max_context_bytes = 65536
+    actions = [create_action(description_html="x" * 70000)]
     with pytest.raises(ServiceError) as snapshots:
-        await service.create([create_action(description_html="x" * 70000)], principal, project)
+        await service.create(actions, principal, project)
     assert snapshots.value.code == "BUDGET_EXCEEDED"
     original = gateway.fetch
 
@@ -502,8 +512,9 @@ async def test_validator_call_byte_snapshot_and_timeout_limits(plans):
         return await original(*args, **kwargs)
 
     gateway.fetch, service.timeout_seconds = delayed, 0.01
+    actions = [create_action()]
     with pytest.raises(ServiceError) as timeout:
-        await service.create([create_action()], principal, project)
+        await service.create(actions, principal, project)
     assert timeout.value.code == "WORKFLOW_TIMEOUT"
 
 
@@ -569,8 +580,9 @@ async def test_partial_context_is_accepted_while_stale_or_unavailable_reject(pla
 
     for bad_status in ("stale", "unavailable", "missing"):
         gateway.statuses = {"team": bad_status}
+        actions = [create_action("bad_" + bad_status)]
         with pytest.raises(ServiceError) as err:
-            await service.create([create_action("bad_" + bad_status)], principal, project)
+            await service.create(actions, principal, project)
         assert err.value.code == "CONTEXT_STALE"
 
     update = update_action(task)
@@ -587,6 +599,7 @@ async def test_partial_context_is_accepted_while_stale_or_unavailable_reject(pla
 
     gateway.fetch = fetch_truncated_team
     gateway.statuses = {"team": "partial"}
+    actions = [create_action("truncated_team")]
     with pytest.raises(ServiceError) as incomplete:
-        await service.create([create_action("truncated_team")], principal, project)
+        await service.create(actions, principal, project)
     assert incomplete.value.code == "PLAN_INVALID"

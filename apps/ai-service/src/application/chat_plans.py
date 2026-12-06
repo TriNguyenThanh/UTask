@@ -908,15 +908,12 @@ class ChatPlanService:
                 simulated[target_key] = {**current, **changes}
                 if "sprint" in changes:
                     ref = getattr(fields, "sprint", None)
-                    simulated[target_key]["sprint_id"] = (
-                        str(ref.sprint_id)
-                        if isinstance(ref, SprintTarget)
-                        else (
-                            {"action_id": ref.action_id}
-                            if isinstance(ref, LocalActionReference)
-                            else None
-                        )
-                    )
+                    sprint_id = None
+                    if isinstance(ref, SprintTarget):
+                        sprint_id = str(ref.sprint_id)
+                    elif isinstance(ref, LocalActionReference):
+                        sprint_id = {"action_id": ref.action_id}
+                    simulated[target_key]["sprint_id"] = sprint_id
         if (
             len(
                 json.dumps(

@@ -37,6 +37,7 @@ from workflow.chat import (
 )
 
 logger = logging.getLogger(__name__)
+_PROVIDER_UNAVAILABLE_MESSAGE = "Chưa tạo được phản hồi cho yêu cầu."
 _ALLOWED_CHAT_TOOLS = frozenset(
     {
         "get_project_context",
@@ -114,7 +115,7 @@ class _SanitizedChatModel(BaseLlm):
         except ValueError:
             safe = ServiceError(
                 "PROVIDER_UNAVAILABLE",
-                "Chưa tạo được phản hồi cho yêu cầu.",
+                _PROVIDER_UNAVAILABLE_MESSAGE,
                 502,
                 retryable=transient_error,
             )
@@ -135,7 +136,7 @@ class _SanitizedChatModel(BaseLlm):
             )
             safe = ServiceError(
                 "PROVIDER_UNAVAILABLE",
-                "Chưa tạo được phản hồi cho yêu cầu.",
+                _PROVIDER_UNAVAILABLE_MESSAGE,
                 502,
                 retryable=is_transient,
             )
@@ -256,9 +257,7 @@ class AdkChatRuntime:
                     or telemetry.should_add_content_to_legacy_spans
                     or telemetry.should_add_content_to_experimental_spans
                 ):
-                    raise ServiceError(
-                        "PROVIDER_UNAVAILABLE", "Chưa tạo được phản hồi cho yêu cầu.", 502
-                    )
+                    raise ServiceError("PROVIDER_UNAVAILABLE", _PROVIDER_UNAVAILABLE_MESSAGE, 502)
                 agent = LlmAgent(
                     name="project_chat_agent",
                     model=_SanitizedChatModel(
@@ -338,7 +337,7 @@ class AdkChatRuntime:
                                 remember(
                                     ServiceError(
                                         "PROVIDER_UNAVAILABLE",
-                                        "Chưa tạo được phản hồi cho yêu cầu.",
+                                        _PROVIDER_UNAVAILABLE_MESSAGE,
                                         502,
                                     )
                                 )
@@ -524,9 +523,7 @@ class AdkChatRuntime:
                 duration_ms=round((monotonic() - started) * 1000, 2),
             )
             # Không trả raw exception/context/credential, không đoán khả năng thử lại.
-            raise ServiceError(
-                "PROVIDER_UNAVAILABLE", "Chưa tạo được phản hồi cho yêu cầu.", 502
-            ) from None
+            raise ServiceError("PROVIDER_UNAVAILABLE", _PROVIDER_UNAVAILABLE_MESSAGE, 502) from None
         finally:
             # Xóa transcript cả khi lỗi, timeout, hủy hoặc Runner.close thất bại.
             try:

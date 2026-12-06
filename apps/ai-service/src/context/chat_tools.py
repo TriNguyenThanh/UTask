@@ -72,25 +72,7 @@ class ChatContextToolPool:
                 raise failure("CONTEXT_UNAVAILABLE", retryable=not rejected) from exc
             except (ValidationError, TypeError, ValueError) as exc:
                 raise failure("CONTEXT_INVALID") from exc
-            if document.domain != domain or document.data.get("project_id") != str(self.project_id):
-                raise failure("CONTEXT_INVALID")
-            expected_id = (
-                parameters.get("task_id")
-                if domain == "task"
-                else (parameters.get("sprint_id") if domain == "sprint" else None)
-            )
-            if expected_id is not None and document.data.get("id") != str(expected_id):
-                raise failure("CONTEXT_INVALID")
-            if domain == "permissions" and document.data.get("actor_id") != self.principal.user_id:
-                raise failure("CONTEXT_INVALID")
-            age = (datetime.now(UTC) - document.as_of).total_seconds()
-            max_age = getattr(settings, "context_max_age_seconds", 300)
-            if document.status == "stale" or age > max_age:
-                raise failure("CONTEXT_STALE")
-            if age < -5:
-                raise failure("CONTEXT_INVALID")
-            if document.status in {"missing", "unavailable"}:
-                raise failure("CONTEXT_UNAVAILABLE")
+            self._validate_document(document, domain, parameters, settings)
             context_status = document.status
             payload = document.model_dump(mode="json")
             size = len(json.dumps(payload, ensure_ascii=False).encode())
@@ -125,6 +107,27 @@ class ChatContextToolPool:
                 payload_bytes=payload_bytes,
                 duration_ms=round((monotonic() - started) * 1000, 2),
             )
+
+    def _validate_document(
+        self, document: ChatContextDocument, domain: str, parameters: dict, settings
+    ) -> None:
+        if document.domain != domain or document.data.get("project_id") != str(self.project_id):
+            raise failure("CONTEXT_INVALID")
+        expected_id = None
+        if domain in {"task", "sprint"}:
+            expected_id = parameters.get(domain + "_id")
+        if expected_id is not None and document.data.get("id") != str(expected_id):
+            raise failure("CONTEXT_INVALID")
+        if domain == "permissions" and document.data.get("actor_id") != self.principal.user_id:
+            raise failure("CONTEXT_INVALID")
+        age = (datetime.now(UTC) - document.as_of).total_seconds()
+        max_age = getattr(settings, "context_max_age_seconds", 300)
+        if document.status == "stale" or age > max_age:
+            raise failure("CONTEXT_STALE")
+        if age < -5:
+            raise failure("CONTEXT_INVALID")
+        if document.status in {"missing", "unavailable"}:
+            raise failure("CONTEXT_UNAVAILABLE")
 
     async def get_project_context(self) -> dict:
         """Đọc thông tin cơ bản và danh sách trạng thái công việc hợp lệ của dự án."""

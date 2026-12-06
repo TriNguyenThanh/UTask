@@ -50,7 +50,8 @@ async def test_chat_http_auth_validation_error_and_temporary_result():
         assert invalid.json()["error"]["message"] == "Dữ liệu yêu cầu không hợp lệ."
         assert "input" not in invalid.json()["error"]["details"]
         created = await client.post("/api/ai/v1/chat/turns", headers=HEADERS, json=payload)
-        assert created.status_code == 202 and created.headers["Cache-Control"] == "no-store"
+        assert created.status_code == 202
+        assert created.headers["Cache-Control"] == "no-store"
         await finish_chat(service, UUID(created.json()["turn_id"]))
         result = await client.get(created.headers["Location"], headers=HEADERS)
         assert result.json()["result"]["kind"] == "answer"
@@ -60,7 +61,8 @@ async def test_chat_http_auth_validation_error_and_temporary_result():
         assert other.status_code == 404
         stream = await client.get(created.headers["Location"] + "/events", headers=HEADERS)
         assert stream.headers["X-Accel-Buffering"] == "no"
-        assert "event: status" in stream.text and "answer" in stream.text
+        assert "event: status" in stream.text
+        assert "answer" in stream.text
         assert "chat-user" not in stream.text
     await service.close()
 
@@ -143,7 +145,8 @@ async def test_plan_revision_and_internal_verification_never_apply_business_chan
         await finish_chat(service, next(iter(service.turns)))
         response = await client.get(created.headers["Location"], headers=HEADERS)
         plan = response.json()["result"]["plan"]
-        assert "owner" not in plan and "approved" not in plan
+        assert "owner" not in plan
+        assert "approved" not in plan
         path = "/api/ai/v1/chat/plans/" + plan["plan_id"]
         assert (await client.get(path, headers=HEADERS)).status_code == 200
         body = {"version": plan["version"], "digest": plan["digest"]}
@@ -157,7 +160,8 @@ async def test_plan_revision_and_internal_verification_never_apply_business_chan
         verified = await client.post(
             internal, headers={**HEADERS, "X-Service-Key": WORK_SERVICE_KEY}, json=body
         )
-        assert verified.status_code == 200 and verified.json()["digest"] == plan["digest"]
+        assert verified.status_code == 200
+        assert verified.json()["digest"] == plan["digest"]
         tampered = await client.post(
             internal,
             headers={**HEADERS, "X-Service-Key": WORK_SERVICE_KEY},
@@ -167,7 +171,8 @@ async def test_plan_revision_and_internal_verification_never_apply_business_chan
         revised = await client.post(
             path + "/revisions", headers=HEADERS, json={"actions": plan["actions"]}
         )
-        assert revised.status_code == 201 and revised.json()["version"] == 2
+        assert revised.status_code == 201
+        assert revised.json()["version"] == 2
         assert revised.json()["plan_id"] != plan["plan_id"]
         assert service.gateway.dataset["project"]["id"] == str(chat_payload().project_id)
         assert len(service.plans.repository._plans) == 2

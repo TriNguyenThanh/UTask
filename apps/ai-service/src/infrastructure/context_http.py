@@ -67,26 +67,7 @@ class InternalContextAdapter:
                 if response.status_code == 404:
                     raise failure("TARGET_ACCESS_DENIED", 403)
                 if response.status_code == 422:
-                    error_bytes = bytearray()
-                    try:
-                        async for chunk in response.aiter_bytes():
-                            if len(error_bytes) + len(chunk) > min(
-                                self.settings.max_context_bytes, 16_384
-                            ):
-                                raise failure("CONTEXT_UNAVAILABLE", retryable=False)
-                            error_bytes.extend(chunk)
-                        error_payload = json.loads(error_bytes)
-                    except asyncio.CancelledError as error:
-                        # Keep the exact cancellation for user cancellation and asyncio.timeout.
-                        # The pool can still recognize a terminal 422 when its deadline expires.
-                        error.add_note(CONTEXT_REJECTION_NOTE)
-                        raise
-                    except (httpx.HTTPError, ValueError, UnicodeError, RecursionError):
-                        raise failure("CONTEXT_UNAVAILABLE", retryable=False) from None
-                    error = error_payload.get("error") if isinstance(error_payload, dict) else None
-                    if isinstance(error, dict) and error.get("code") == "CONTEXT_TOO_LARGE":
-                        raise failure("CONTEXT_TOO_LARGE", 422)
-                    raise failure("CONTEXT_UNAVAILABLE", retryable=False)
+                    await self._reject_context_response(response)
                 if response.status_code != 200:
                     raise failure(
                         "CONTEXT_UNAVAILABLE",
@@ -103,5 +84,25 @@ class InternalContextAdapter:
                 return payload, len(body_bytes)
         except httpx.HTTPError as error:
             raise failure("CONTEXT_UNAVAILABLE", retryable=True) from error
-        except (ValueError, UnicodeError, RecursionError) as error:
+        except (ValueError, RecursionError) as error:
             raise failure("CONTEXT_INVALID") from error
+
+    async def _reject_context_response(self, response: httpx.Response) -> None:
+        error_bytes = bytearray()
+        try:
+            async for chunk in response.aiter_bytes():
+                if len(error_bytes) + len(chunk) > min(self.settings.max_context_bytes, 16_384):
+                    raise failure("CONTEXT_UNAVAILABLE", retryable=False)
+                error_bytes.extend(chunk)
+            error_payload = json.loads(error_bytes)
+        except asyncio.CancelledError as error:
+            # Keep the exact cancellation for user cancellation and asyncio.timeout.
+            # The pool can still recognize a terminal 422 when its deadline expires.
+            error.add_note(CONTEXT_REJECTION_NOTE)
+            raise
+        except (httpx.HTTPError, ValueError, RecursionError):
+            raise failure("CONTEXT_UNAVAILABLE", retryable=False) from None
+        error = error_payload.get("error") if isinstance(error_payload, dict) else None
+        if isinstance(error, dict) and error.get("code") == "CONTEXT_TOO_LARGE":
+            raise failure("CONTEXT_TOO_LARGE", 422)
+        raise failure("CONTEXT_UNAVAILABLE", retryable=False)

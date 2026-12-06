@@ -57,6 +57,18 @@ class ChatApplicationService:
         self.fingerprint_key = secrets.token_bytes(32)
         self.closed = False
 
+    def _replay(self, owner_id: str, key: str, fingerprint: str) -> ChatTurnResponse | None:
+        for turn in self.turns.values():
+            if turn.owner_id == owner_id and turn.key == key:
+                if not hmac.compare_digest(turn.fingerprint, fingerprint):
+                    raise ServiceError(
+                        "IDEMPOTENCY_CONFLICT",
+                        "Mã gửi yêu cầu đã được dùng cho nội dung khác. Vui lòng gửi mã mới.",
+                        409,
+                    )
+                return turn.response.model_copy(deep=True)
+        return None
+
     async def create(self, payload: ChatTurnInput, principal: Principal, key: str):
         if (
             len(payload.history) > self.max_history_messages
@@ -76,15 +88,9 @@ class ChatApplicationService:
             if self.closed:
                 raise ServiceError("CHAT_UNAVAILABLE", "Trợ lý hội thoại hiện chưa sẵn sàng.", 503)
             self.prune()
-            for turn in self.turns.values():
-                if turn.owner_id == principal.user_id and turn.key == key:
-                    if not hmac.compare_digest(turn.fingerprint, fingerprint):
-                        raise ServiceError(
-                            "IDEMPOTENCY_CONFLICT",
-                            "Mã gửi yêu cầu đã được dùng cho nội dung khác. Vui lòng gửi mã mới.",
-                            409,
-                        )
-                    return turn.response.model_copy(deep=True)
+            replay = self._replay(principal.user_id, key, fingerprint)
+            if replay is not None:
+                return replay
             active = [
                 turn
                 for turn in self.turns.values()
@@ -208,6 +214,7 @@ class ChatApplicationService:
                 project_id=payload.project_id,
                 duration_ms=round((monotonic() - started) * 1000, 2),
             )
+            raise
         except TimeoutError:
             turn.response.status = "expired"
             turn.response.error = {

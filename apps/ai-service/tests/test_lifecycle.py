@@ -57,7 +57,8 @@ def test_chat_bootstraps_with_shared_sessions_and_no_legacy_routes(monkeypatch):
     assert app.state.chat_application is chat
     build.assert_called_once_with(factory.call_args.args[0], sessions, client)
     paths = app.openapi()["paths"]
-    assert "/healthz" in paths and "/api/ai/v1/chat/turns" in paths
+    assert "/healthz" in paths
+    assert "/api/ai/v1/chat/turns" in paths
     assert not any("/requests" in path or "verify-proposal" in path for path in paths)
 
 

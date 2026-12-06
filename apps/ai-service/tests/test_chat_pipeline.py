@@ -77,7 +77,8 @@ async def test_chat_plan_http_adk_postgres_and_contract_without_transcript_persi
         plan = body["result"]["plan"]
         with repository.sessions() as session:
             row = session.get(ChatPlanRow, UUID(plan["plan_id"]))
-            assert row and row.digest == plan["digest"]
+            assert row
+            assert row.digest == plan["digest"]
             assert payload.message not in repr(row.actions) + repr(row.snapshots)
             assert "chat-user" not in repr(row.actions)
             assert set(Base.metadata.tables) == {"ai_chat_plan"}

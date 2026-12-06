@@ -68,17 +68,19 @@ async def test_jwt_signature_identity_expiry_and_claims(keypair, invalid):
         assert error.value.code == "AUTHENTICATION_REQUIRED"
     else:
         principal = await auth.authenticate(token)
-        assert principal.user_id == claims["sub"] and principal.bearer == token
+        assert principal.user_id == claims["sub"]
+        assert principal.bearer == token
         assert token not in repr(principal)
 
 
 @pytest.mark.asyncio
 async def test_auth_without_configuration_fails_closed(keypair):
+    authenticator = JwtAuthenticator(
+        Settings(jwt_issuer=""),
+        transport=identity_transport({"keys": []}),
+    )
     with pytest.raises(ServiceError) as error:
-        await JwtAuthenticator(
-            Settings(jwt_issuer=""),
-            transport=identity_transport({"keys": []}),
-        ).authenticate("anything")
+        await authenticator.authenticate("anything")
     assert error.value.code == "AUTH_UNAVAILABLE"
 
 
@@ -110,5 +112,6 @@ def test_workflow_timeout_accepts_up_to_one_hour(seconds):
 def test_settings_are_cached(monkeypatch):
     get_settings.cache_clear()
     monkeypatch.setenv("AI_MAX_MODEL_CALLS", "2")
-    assert get_settings().max_model_calls == 2 and get_settings() is get_settings()
+    assert get_settings().max_model_calls == 2
+    assert get_settings() is get_settings()
     get_settings.cache_clear()

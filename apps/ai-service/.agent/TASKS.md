@@ -14,6 +14,37 @@ code trong `apps/ai-service/**`, agent phải cập nhật file này trong cùng
 
 ## Đã hoàn thành
 
+### 2026-12-07 — Sửa cấu hình SonarQube và xử lý 4 lỗi chặn Quality Gate PR #92
+
+- `apps/ai-service/src/application/chat.py`: bổ sung `raise` trong nhánh
+  `except asyncio.CancelledError` của `ChatApplicationService._execute` để
+  bảo toàn lan truyền hủy tác vụ coroutine (`python:S7497`), giữ nguyên cập nhật
+  `turn.response.updated_at` trong `finally`.
+- `apps/ai-service/tests/test_chat_application.py`: bổ sung kiểm tra
+  `running_task.cancelled()` trong `test_cancel_running_turn_prevents_plan_and_releases_session`.
+- `apps/ai-service/src/config.py`: giữ nguyên giá trị runtime
+  `WORK_TARGET_URL` dùng HTTP nội bộ trong Docker (`work-service:8000`) và gắn
+  chú thích `# NOSONAR` kèm lý do rõ ràng cho rule `python:S5332`.
+- Ngoài phạm vi `ai-service`: sửa `sonar.projectKey` thành
+  `TriNguyenThanh_UTask-project-manager-for-education` trong
+  `sonar-project.properties` và `docs/system/infrastructure/ci-cd.md`, liên kết
+  `.sonar-config.json` cục bộ, gắn `# NOSONAR` cho `DEFAULT_PASSWORD` ở
+  `mock-data/seed_core.py` (`python:S2068`), và thêm `<label class="sr-only">`
+  cho `#messageInput` ở `docs/web/demos/chatbot-agent/index.html`
+  (`Web:InputWithoutLabelCheck`).
+- Kiểm tra:
+  - AI Service (chạy với `UV_PROJECT_ENVIRONMENT=/tmp/utask-ai-venv` do `.venv`
+    hiện có thuộc `root` và trỏ Python container): `uv run ruff check .` đạt,
+    `uv run ruff format --check .` đạt (`82 files already formatted`),
+    `uv run pytest` đạt **445 passed, 2 skipped** (bỏ qua 2 ca PostgreSQL riêng
+    do không đặt `TEST_DATABASE_URL`), xác minh runtime `WORK_TARGET_URL` đạt.
+  - Khác: `scripts/tests/test_sonarqube_config.py` (**9 tests OK**),
+    `python3 -m py_compile mock-data/seed_core.py` đạt, `sonar analyze secrets`
+    trên 6 file sửa đạt (0 secret), `node .gitnexus/run.cjs detect-changes --scope all`
+    (risk `low`, 7 files, 9 symbols).
+- Chưa xác minh: kết quả phân tích lại PR #92 trên SonarCloud sau khi push
+  commit mới; chưa chạy lại `test_core_mock_data.py` với PostgreSQL test DB.
+
 ### 2026-12-06 — Ẩn và làm sạch database ID trong kết quả chat AI
 
 - `apps/ai-service/src/workflow/chat.py`: cập nhật `build_chat_instruction`

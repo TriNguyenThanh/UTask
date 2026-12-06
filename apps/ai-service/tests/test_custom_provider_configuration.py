@@ -50,7 +50,8 @@ def test_provider_retry_count_is_bounded_and_configurable(monkeypatch):
 
     monkeypatch.setattr("infrastructure.providers.LiteLlm", FakeLiteLlm)
     build_litellm_model(model_settings(llm_max_retries=1))
-    assert captured["num_retries"] == 1 and captured["max_retries"] == 1
+    assert captured["num_retries"] == 1
+    assert captured["max_retries"] == 1
 
 
 def test_model_alias_from_local_proxy_gets_openai_prefix(monkeypatch):
@@ -76,8 +77,9 @@ def test_model_alias_from_local_proxy_gets_openai_prefix(monkeypatch):
     ],
 )
 def test_missing_or_unsupported_provider_configuration_fails_closed(overrides, reason):
+    configuration = model_settings(**overrides)
     with pytest.raises(ServiceError) as error:
-        build_litellm_model(model_settings(**overrides))
+        build_litellm_model(configuration)
     assert error.value.code == "PROVIDER_UNAVAILABLE"
     assert error.value.details == {"reason": reason}
     assert not error.value.retryable
@@ -95,8 +97,9 @@ def test_missing_or_unsupported_provider_configuration_fails_closed(overrides, r
     ],
 )
 def test_custom_provider_endpoint_must_be_safe(api_base, environment):
+    configuration = model_settings(llm_api_base=api_base, environment=environment)
     with pytest.raises(ServiceError) as error:
-        build_litellm_model(model_settings(llm_api_base=api_base, environment=environment))
+        build_litellm_model(configuration)
     assert error.value.details == {"reason": "AI_LLM_API_BASE_INVALID"}
 
 

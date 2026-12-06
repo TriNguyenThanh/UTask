@@ -77,6 +77,27 @@ class HttpChatContextAdapter:
         except (ValidationError, ValueError, TypeError, KeyError, AttributeError) as exc:
             raise failure("CONTEXT_INVALID") from exc
 
+    @staticmethod
+    def _validate_scope(
+        document: ChatContextDocument,
+        domain: str,
+        project_id: UUID,
+        principal: Principal,
+        query: dict,
+    ) -> None:
+        if document.domain != domain or document.data.get("project_id") != str(project_id):
+            raise ValueError("Context scope mismatch")
+        if domain in {"task", "sprint"} and document.data.get("id") != query[domain + "_id"]:
+            raise ValueError("Target mismatch")
+        if domain == "comments" and document.data.get("task_id") != query["task_id"]:
+            raise ValueError("Comment subject mismatch")
+        if domain == "progress" and document.data.get("sprint_id") != query.get("sprint_id"):
+            raise ValueError("Progress scope mismatch")
+        if domain == "permissions" and document.data.get("actor_id") != principal.user_id:
+            raise ValueError("Actor mismatch")
+        if document.status == "partial" and not document.warning:
+            raise ValueError("Missing partial warning")
+
     async def fetch(
         self, domain: str, principal: Principal, project_id: UUID, **parameters
     ) -> ChatContextDocument:
@@ -92,18 +113,7 @@ class HttpChatContextAdapter:
             if not {"domain", "as_of", "status", "source_version", "data", "warning"} <= raw.keys():
                 raise ValueError("Incomplete context document")
             document = ChatContextDocument.model_validate(raw)
-            if document.domain != domain or document.data.get("project_id") != str(project_id):
-                raise ValueError("Context scope mismatch")
-            if domain in {"task", "sprint"} and document.data.get("id") != query[domain + "_id"]:
-                raise ValueError("Target mismatch")
-            if domain == "comments" and document.data.get("task_id") != query["task_id"]:
-                raise ValueError("Comment subject mismatch")
-            if domain == "progress" and document.data.get("sprint_id") != query.get("sprint_id"):
-                raise ValueError("Progress scope mismatch")
-            if domain == "permissions" and document.data.get("actor_id") != principal.user_id:
-                raise ValueError("Actor mismatch")
-            if document.status == "partial" and not document.warning:
-                raise ValueError("Missing partial warning")
+            self._validate_scope(document, domain, project_id, principal, query)
             if document.status == "stale":
                 raise failure("CONTEXT_STALE")
             if document.status in {"missing", "unavailable"}:
@@ -128,7 +138,7 @@ class HttpChatContextAdapter:
         return document
 
 
-def validate_chat_data(domain: str, raw: dict) -> dict:
+def _normalize_task_fields(domain: str, raw: dict) -> dict:
     data = dict(raw)
     if domain in {"task", "tasks"}:
         rows = [data] if domain == "task" else data.get("items", [])
@@ -141,26 +151,34 @@ def validate_chat_data(domain: str, raw: dict) -> dict:
             else:
                 data["items"] = [*data["items"]]
                 data["items"][index] = row
+    return data
+
+
+def _validate_pagination(data: dict) -> None:
+    count = len(data["items"])
+    offset = (data["page"] - 1) * data["page_size"]
+    if count > data["page_size"] or count > max(0, data["total"] - offset):
+        raise ValueError("Inconsistent page size")
+    if data["has_more"] != (offset + count < data["total"]):
+        raise ValueError("Inconsistent remaining page indicator")
+    if data["complete"] != (offset == 0 and count == data["total"]):
+        raise ValueError("Inconsistent complete indicator")
+
+
+def validate_chat_data(domain: str, raw: dict) -> dict:
+    data = _normalize_task_fields(domain, raw)
     schema = SCHEMAS[domain]
     data = schema.model_validate_json(
         json.dumps(_select_fields(data, schema), allow_nan=False), strict=True
     ).model_dump(mode="json")
-    if domain in {"tasks", "sprints", "comments"}:
-        if any(
-            row.get("project_id", data["project_id"]) != data["project_id"] for row in data["items"]
-        ):
-            raise ValueError("Cross-project item")
+    if domain in {"tasks", "sprints", "comments"} and any(
+        row.get("project_id", data["project_id"]) != data["project_id"] for row in data["items"]
+    ):
+        raise ValueError("Cross-project item")
     if domain == "comments" and any(row["task_id"] != data["task_id"] for row in data["items"]):
         raise ValueError("Cross-task comment")
     if domain in {"tasks", "sprints", "comments"}:
-        count = len(data["items"])
-        offset = (data["page"] - 1) * data["page_size"]
-        if count > data["page_size"] or count > max(0, data["total"] - offset):
-            raise ValueError("Inconsistent page size")
-        if data["has_more"] != (offset + count < data["total"]):
-            raise ValueError("Inconsistent remaining page indicator")
-        if data["complete"] != (offset == 0 and count == data["total"]):
-            raise ValueError("Inconsistent complete indicator")
+        _validate_pagination(data)
     if domain == "project" and any(
         state.get("project_id") not in {None, data["project_id"]}
         for state in data["workflow_states"]

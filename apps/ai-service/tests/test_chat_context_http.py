@@ -108,8 +108,9 @@ async def test_http_failure_fails_closed_without_fixture(status, code, retryable
     async with httpx.AsyncClient(
         transport=httpx.MockTransport(lambda _: httpx.Response(status))
     ) as client:
+        adapter = HttpChatContextAdapter(settings(), client)
         with pytest.raises(ServiceError) as error:
-            await HttpChatContextAdapter(settings(), client).fetch("project", PRINCIPAL, PROJECT)
+            await adapter.fetch("project", PRINCIPAL, PROJECT)
     assert error.value.code == code
     assert error.value.retryable is retryable
 
@@ -130,8 +131,9 @@ async def test_context_too_large_preserves_actionable_error_without_upstream_mes
         )
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        adapter = HttpChatContextAdapter(settings(), client)
         with pytest.raises(ServiceError) as raised:
-            await HttpChatContextAdapter(settings(), client).fetch("project", PRINCIPAL, PROJECT)
+            await adapter.fetch("project", PRINCIPAL, PROJECT)
     assert raised.value.code == "CONTEXT_TOO_LARGE"
     assert raised.value.status_code == 422
     assert raised.value.retryable is False
@@ -161,8 +163,9 @@ async def test_unrecognized_422_body_remains_non_retryable_context_unavailable(c
     async with httpx.AsyncClient(
         transport=httpx.MockTransport(lambda _: httpx.Response(422, content=content))
     ) as client:
+        adapter = HttpChatContextAdapter(settings(), client)
         with pytest.raises(ServiceError) as raised:
-            await HttpChatContextAdapter(settings(), client).fetch("project", PRINCIPAL, PROJECT)
+            await adapter.fetch("project", PRINCIPAL, PROJECT)
     assert raised.value.code == "CONTEXT_UNAVAILABLE"
     assert raised.value.retryable is False
 
@@ -185,10 +188,9 @@ async def test_422_stream_stops_at_context_or_error_body_limit(max_bytes):
     async with httpx.AsyncClient(
         transport=httpx.MockTransport(lambda _: httpx.Response(422, stream=ErrorStream()))
     ) as client:
+        adapter = HttpChatContextAdapter(settings(max_context_bytes=max_bytes), client)
         with pytest.raises(ServiceError) as raised:
-            await HttpChatContextAdapter(settings(max_context_bytes=max_bytes), client).fetch(
-                "project", PRINCIPAL, PROJECT
-            )
+            await adapter.fetch("project", PRINCIPAL, PROJECT)
     assert raised.value.code == "CONTEXT_UNAVAILABLE"
     assert raised.value.retryable is False
     assert len(consumed) == 2
@@ -204,8 +206,9 @@ async def test_422_body_read_failure_remains_non_retryable_context_unavailable()
     async with httpx.AsyncClient(
         transport=httpx.MockTransport(lambda _: httpx.Response(422, stream=ErrorStream()))
     ) as client:
+        adapter = HttpChatContextAdapter(settings(), client)
         with pytest.raises(ServiceError) as raised:
-            await HttpChatContextAdapter(settings(), client).fetch("project", PRINCIPAL, PROJECT)
+            await adapter.fetch("project", PRINCIPAL, PROJECT)
     assert raised.value.code == "CONTEXT_UNAVAILABLE"
     assert raised.value.retryable is False
 
@@ -265,10 +268,9 @@ async def test_malformed_or_unusable_context_is_rejected(fault):
         return httpx.Response(200, json=decision() if request.method == "POST" else payload)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        adapter = HttpChatContextAdapter(settings(), client)
         with pytest.raises(ServiceError) as error:
-            await HttpChatContextAdapter(settings(), client).fetch(
-                "task", PRINCIPAL, PROJECT, task_id=TASK
-            )
+            await adapter.fetch("task", PRINCIPAL, PROJECT, task_id=TASK)
     assert error.value.code == {"stale": "CONTEXT_STALE", "oversize": "CONTEXT_TOO_LARGE"}.get(
         fault, "CONTEXT_INVALID"
     )
@@ -287,10 +289,9 @@ async def test_invalid_tool_parameters_never_issue_http(domain, query):
         pytest.fail("Invalid parameters must be rejected before HTTP")
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        adapter = HttpChatContextAdapter(settings(), client)
         with pytest.raises(ServiceError):
-            await HttpChatContextAdapter(settings(), client).fetch(
-                domain, PRINCIPAL, PROJECT, **query
-            )
+            await adapter.fetch(domain, PRINCIPAL, PROJECT, **query)
 
 
 async def test_timeout_is_retryable_and_no_redirect_or_fallback():
@@ -298,9 +299,11 @@ async def test_timeout_is_retryable_and_no_redirect_or_fallback():
         raise httpx.ReadTimeout("timeout", request=request)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        adapter = HttpChatContextAdapter(settings(), client)
         with pytest.raises(ServiceError) as error:
-            await HttpChatContextAdapter(settings(), client).fetch("project", PRINCIPAL, PROJECT)
-    assert error.value.code == "CONTEXT_UNAVAILABLE" and error.value.retryable
+            await adapter.fetch("project", PRINCIPAL, PROJECT)
+    assert error.value.code == "CONTEXT_UNAVAILABLE"
+    assert error.value.retryable
 
 
 def test_real_chat_configuration_requires_valid_service_auth():
@@ -325,10 +328,9 @@ async def test_inconsistent_page_metadata_or_nested_scope_is_rejected(fault):
         return httpx.Response(200, json=decision() if request.method == "POST" else payload)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        adapter = HttpChatContextAdapter(settings(), client)
         with pytest.raises(ServiceError) as error:
-            await HttpChatContextAdapter(settings(), client).fetch(
-                "tasks", PRINCIPAL, PROJECT, page_size=2
-            )
+            await adapter.fetch("tasks", PRINCIPAL, PROJECT, page_size=2)
     assert error.value.code == "CONTEXT_INVALID"
 
 
@@ -346,10 +348,9 @@ async def test_closed_sprint_stale_snapshot_is_rejected_before_live_shape_valida
         return httpx.Response(200, json=decision() if request.method == "POST" else payload)
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        adapter = HttpChatContextAdapter(settings(), client)
         with pytest.raises(ServiceError) as error:
-            await HttpChatContextAdapter(settings(), client).fetch(
-                "progress", PRINCIPAL, PROJECT, sprint_id=SPRINT
-            )
+            await adapter.fetch("progress", PRINCIPAL, PROJECT, sprint_id=SPRINT)
     assert error.value.code == "CONTEXT_STALE"
 
 
