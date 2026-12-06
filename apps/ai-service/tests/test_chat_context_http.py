@@ -368,21 +368,65 @@ async def test_chat_bootstrap_uses_one_selected_gateway_for_execution_and_valida
 
 @pytest.mark.parametrize("mock", [False, True])
 async def test_chat_executor_only_exposes_github_tool_with_mock_context(mock):
-    from unittest.mock import Mock
-
     from infrastructure.chat_execution import ChatRequestExecutor
     from models.chat import ChatAnswer, ChatTurnInput
+    from models.chat_context import ChatContextDocument
 
     observed = []
+    prefetched_domains = []
     config = settings(mock_test=mock, github_context_enabled=True)
+
+    class ProjectGateway:
+        settings = config
+
+        async def authorize(self, principal, project_id):
+            return None
+
+        async def fetch(self, domain, principal, project_id, **parameters):
+            return ChatContextDocument(
+                domain=domain,
+                status="available",
+                as_of=datetime.now(UTC),
+                data={"id": str(project_id), "project_id": str(project_id)},
+            )
 
     class Runtime:
         settings = config
 
         async def run(self, payload, pool):
             observed.extend(tool.__name__ for tool in pool.tools())
+            prefetched_domains.extend(doc.domain for doc in pool.documents.values())
             return ChatAnswer(kind="answer", message="Đã đọc dữ liệu được phép.")
 
     payload = ChatTurnInput(project_id=PROJECT, session_id=PROJECT, message="Tóm tắt dự án")
-    await ChatRequestExecutor(Runtime(), Mock()).execute(payload, PRINCIPAL)
+    await ChatRequestExecutor(Runtime(), ProjectGateway()).execute(payload, PRINCIPAL)
     assert ("get_development_context" in observed) is mock
+    assert prefetched_domains == ["project"]
+
+
+async def test_http_tasks_compact_mode_and_team_task_counts():
+    team_payload = await document("team")
+    tasks_payload = await document("tasks", include_details=False)
+    for row in tasks_payload["data"]["items"]:
+        row.pop("description", None)
+        row.pop("acceptance_criteria", None)
+        row.pop("dependencies", None)
+
+    def handler(request):
+        if request.method == "POST":
+            return httpx.Response(200, json=decision())
+        if request.url.path.endswith("/contexts/team"):
+            return httpx.Response(200, json=team_payload)
+        assert request.url.params.get("include_details") == "false"
+        return httpx.Response(200, json=tasks_payload)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        adapter = HttpChatContextAdapter(settings(), client)
+        team_doc = await adapter.fetch("team", PRINCIPAL, PROJECT)
+        tasks_doc = await adapter.fetch("tasks", PRINCIPAL, PROJECT, include_details=False)
+
+    members = {row["user_id"]: row for row in team_doc.data["members"]}
+    assert members["77777777-7777-4777-8777-777777777777"]["assigned_task_count"] == 1
+    assert members["99999999-9999-4999-8999-999999999999"]["completed_task_count"] == 2
+    assert tasks_doc.data["items"][0]["description"] == ""
+    assert tasks_doc.data["items"][0]["dependencies"] == []

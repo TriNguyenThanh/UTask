@@ -5,6 +5,7 @@ from copy import deepcopy
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
 
@@ -124,7 +125,13 @@ class MockChatContextAdapter:
                 )
             ):
                 continue
-            rows.append(deepcopy(task))
+            item = deepcopy(task)
+            if not query.include_details:
+                item["description"] = ""
+                item["acceptance_criteria"] = ""
+                item["dependencies"] = []
+                item.pop("description_html", None)
+            rows.append(item)
         return self._page(rows, {"page": query.page, "page_size": query.page_size})
 
     def _progress(self, observed_at: datetime, sprint_id=None) -> dict:
@@ -193,6 +200,45 @@ class MockChatContextAdapter:
                 data = deepcopy(project)
             elif domain == "team":
                 members = deepcopy(self.dataset["members"])
+                business_date = (
+                    observed_at.astimezone(ZoneInfo("Asia/Ho_Chi_Minh")).date().isoformat()
+                )
+                terminal = {"COMPLETED", "CANCELLED"}
+                tasks = self.dataset["tasks"]
+                for member in members:
+                    uid = member["user_id"]
+                    assigned = [task for task in tasks if uid in task["assignee_ids"]]
+                    member.setdefault("assigned_task_count", len(assigned))
+                    member.setdefault(
+                        "completed_task_count",
+                        sum(1 for task in assigned if task["status"] == "COMPLETED"),
+                    )
+                    member.setdefault(
+                        "in_progress_task_count",
+                        sum(1 for task in assigned if task["status"] in {"STARTED", "REVIEW"}),
+                    )
+                    member.setdefault(
+                        "unstarted_task_count",
+                        sum(1 for task in assigned if task["status"] in {"BACKLOG", "UNSTARTED"}),
+                    )
+                    member.setdefault(
+                        "blocked_task_count",
+                        sum(
+                            1
+                            for task in assigned
+                            if task["is_blocked"] and task["status"] not in terminal
+                        ),
+                    )
+                    member.setdefault(
+                        "overdue_task_count",
+                        sum(
+                            1
+                            for task in assigned
+                            if task["due_date"]
+                            and task["due_date"] < business_date
+                            and task["status"] not in terminal
+                        ),
+                    )
                 data = {
                     "members": members,
                     "capacity_unit": "hours/week",

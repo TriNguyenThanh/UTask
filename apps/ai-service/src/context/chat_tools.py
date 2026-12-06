@@ -127,7 +127,7 @@ class ChatContextToolPool:
             )
 
     async def get_project_context(self) -> dict:
-        """Đọc dự án và các trạng thái công việc hợp lệ."""
+        """Đọc thông tin cơ bản và danh sách trạng thái công việc hợp lệ của dự án."""
         return await self._fetch("project")
 
     async def search_tasks(
@@ -140,10 +140,16 @@ class ChatContextToolPool:
         is_blocked: bool | None = None,
         due_date_from: str | None = None,
         due_date_to: str | None = None,
+        include_details: bool = False,
         page: int = 1,
         page_size: int = 20,
     ) -> dict:
-        """Tìm công việc trong dự án; mỗi trang có chỉ báo còn dữ liệu."""
+        """Tìm hoặc liệt kê công việc trong dự án; mặc định trả bản gọn (không gồm mô tả dài).
+
+        Dùng include_details=False (tối đa page_size=50) khi thống kê hoặc liệt kê danh sách
+        UTASK-*; bật include_details=True hoặc gọi get_task_context(task_id) khi cần đọc
+        description, acceptance_criteria và dependencies. Luôn kiểm tra has_more để đọc tiếp trang.
+        """
         try:
             parameters = ChatTaskSearch(
                 search=search,
@@ -154,6 +160,7 @@ class ChatContextToolPool:
                 is_blocked=is_blocked,
                 due_date_from=due_date_from,
                 due_date_to=due_date_to,
+                include_details=include_details,
                 page=page,
                 page_size=page_size,
             ).model_dump(exclude_none=True)
@@ -162,11 +169,15 @@ class ChatContextToolPool:
         return await self._fetch("tasks", **parameters)
 
     async def get_task_context(self, task_id: str) -> dict:
-        """Đọc một công việc đã xác minh thuộc dự án hiện tại."""
+        """Đọc chi tiết một công việc (bao gồm mô tả, tiêu chí, phụ thuộc) thuộc dự án."""
         return await self._fetch("task", task_id=task_id)
 
     async def get_team_context(self) -> dict:
-        """Đọc thành viên, tên hiển thị và khối lượng có đơn vị rõ ràng."""
+        """Đọc thành viên, năng lực (giờ/tuần), khối lượng còn lại (điểm) và thống kê task.
+
+        Mỗi thành viên có sẵn bộ đếm: assigned_task_count, completed_task_count,
+        in_progress_task_count, unstarted_task_count, blocked_task_count, overdue_task_count.
+        """
         return await self._fetch("team")
 
     async def get_progress_context(self, sprint_id: str | None = None) -> dict:

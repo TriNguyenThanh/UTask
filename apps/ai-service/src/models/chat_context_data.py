@@ -43,8 +43,8 @@ class TaskData(ScopedData):
     id: Identifier
     code: Name
     title: Name
-    description: Text
-    acceptance_criteria: Text
+    description: Text = ""
+    acceptance_criteria: Text = ""
     state_id: Identifier
     status: StrictStr
     priority: Literal["LOW", "MEDIUM", "HIGH", "URGENT"]
@@ -52,7 +52,7 @@ class TaskData(ScopedData):
     story_points: NonnegativeNumber | None
     version: Version
     assignee_ids: Ids
-    dependencies: Ids
+    dependencies: Ids = Field(default_factory=list)
     sprint_id: Identifier | None
     parent_id: Identifier | None
     is_blocked: StrictBool
@@ -76,6 +76,12 @@ class MemberData(StrictModel):
     status: Literal["ACTIVE"]
     capacity: NonnegativeNumber
     workload: NonnegativeNumber
+    assigned_task_count: Version | None = None
+    completed_task_count: Version | None = None
+    in_progress_task_count: Version | None = None
+    unstarted_task_count: Version | None = None
+    blocked_task_count: Version | None = None
+    overdue_task_count: Version | None = None
 
 
 class TeamData(ScopedData):

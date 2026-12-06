@@ -23,7 +23,7 @@ sử Alembic hoặc bản ghi đã có.
 | Nơi đặt | Giá trị |
 | --- | --- |
 | `.env` root và `infra/env/ai-service.env` | `AI_DATABASE_URL`, model/LLM endpoint/key, issuer/audience JWT, `AI_IDENTITY_SERVICE_KEY`, `AI_WORK_SERVICE_KEY`, `MOCK_TEST`, cấu hình log và các biến hạn mức/quota chat (`AI_WORKFLOW_TIMEOUT_SECONDS`, `AI_CHAT_INPUT_TTL_SECONDS`, `AI_REQUESTS_PER_MINUTE`, `AI_MAX_ACTIVE_REQUESTS_PER_USER`, `AI_MAX_MODEL_CALLS`, `AI_MAX_CONTEXT_TOOL_CALLS`, `AI_MAX_OUTPUT_TOKENS`, `AI_MAX_REVISIONS`, `AI_MAX_CONTEXT_BYTES`, `AI_CHAT_MAX_HISTORY_MESSAGES`, `AI_CHAT_MAX_HISTORY_CHARACTERS`, `AI_CHAT_VALIDATION_MAX_CONTEXT_CALLS`). |
-| `src/config.py` | URL nội bộ Identity/Work, fallback mặc định của quota khi chạy không qua Compose, `http_timeout_seconds`, `context_max_age_seconds` và TTL lượt/plan. |
+| `src/config.py` | URL nội bộ Identity/Work, fallback mặc định của quota khi chạy không qua Compose, `llm_max_retries` (mặc định `2`, giới hạn `0..3`), `http_timeout_seconds`, `context_max_age_seconds` và TTL lượt/plan. |
 
 AI→Work REST luôn gửi Bearer actor và `X-Service-Key: AI_WORK_SERVICE_KEY`;
 không có chế độ tắt service key. Khóa phải hợp lệ tối thiểu 32 ký tự ASCII.
@@ -68,7 +68,12 @@ AI gọi endpoint nội bộ trong [Work AI context contract](../../contracts/ap
   `action: ai.analyze`, `intent: chat_context`.
 - `GET /api/v1/internal/ai/targets/project/{project_id}/contexts/{domain}` để
   đọc chín domain `project`, `tasks`, `task`, `team`, `progress`, `sprints`,
-  `sprint`, `comments`, `permissions`.
+  `sprint`, `comments`, `permissions`. Trong đó `tasks` hỗ trợ query
+  `include_details=false` (tool `search_tasks` mặc định gọn để giảm dung lượng
+  trang, chỉ đọc `description`/`acceptance_criteria`/`dependencies` khi cần) và
+  `team` bổ sung bộ đếm tiến độ task theo từng thành viên (`assigned_task_count`,
+  `completed_task_count`, `in_progress_task_count`, `unstarted_task_count`,
+  `blocked_task_count`, `overdue_task_count`).
 
 Mọi lần gọi cần Bearer actor cùng service key. Work xác minh Project và quyền
 trên mỗi lần đọc; AI không gửi actor ID để Work tin cậy, không tự mở rộng

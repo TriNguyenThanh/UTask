@@ -20,6 +20,8 @@ class ChatRequestExecutor:
                 self.runtime.settings.github_context_enabled and self.runtime.settings.mock_test
             ),
         )
+        if self.runtime.settings.max_context_tool_calls > 0:
+            await pool.get_project_context()
         if payload.initial_target:
             fetch_target = (
                 pool.get_task_context

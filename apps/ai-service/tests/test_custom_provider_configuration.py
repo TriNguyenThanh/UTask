@@ -34,11 +34,23 @@ def test_custom_openai_compatible_provider_is_configured_explicitly(monkeypatch)
         "model": "openai/example-model",
         "api_base": "https://llm.example.test/v1",
         "api_key": "test-api-key",
-        "num_retries": 0,
-        "max_retries": 0,
+        "num_retries": 2,
+        "max_retries": 2,
         "response_format": {"type": "json_object"},
     }
     assert "test-api-key" not in repr(model)
+
+
+def test_provider_retry_count_is_bounded_and_configurable(monkeypatch):
+    captured = {}
+
+    class FakeLiteLlm:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    monkeypatch.setattr("infrastructure.providers.LiteLlm", FakeLiteLlm)
+    build_litellm_model(model_settings(llm_max_retries=1))
+    assert captured["num_retries"] == 1 and captured["max_retries"] == 1
 
 
 def test_model_alias_from_local_proxy_gets_openai_prefix(monkeypatch):

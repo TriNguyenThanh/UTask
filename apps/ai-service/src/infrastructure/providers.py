@@ -49,7 +49,7 @@ def build_litellm_model(settings: Settings) -> LiteLlm:
         model=f"openai/{model_name}",
         api_base=settings.llm_api_base,
         api_key=settings.llm_api_key.get_secret_value(),
-        num_retries=0,
-        max_retries=0,
+        num_retries=settings.llm_max_retries,
+        max_retries=settings.llm_max_retries,
         response_format={"type": "json_object"},
     )

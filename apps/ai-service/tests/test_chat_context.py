@@ -305,7 +305,18 @@ async def test_pool_rejects_mismatched_or_unusable_adapter_evidence(
 
 async def test_progress_units_and_team_workload_remain_consistent(chat_pool):
     tasks = (await chat_pool.search_tasks())["data"]["items"]
+    assert all(
+        row["description"] == "" and row["acceptance_criteria"] == "" and row["dependencies"] == []
+        for row in tasks
+    )
+    detailed = (await chat_pool.search_tasks(include_details=True))["data"]["items"]
+    assert any(row["description"] and row["acceptance_criteria"] for row in detailed)
     team = (await chat_pool.get_team_context())["data"]
+    members = {row["user_id"]: row for row in team["members"]}
+    assert members["77777777-7777-4777-8777-777777777777"]["assigned_task_count"] == 1
+    assert members["77777777-7777-4777-8777-777777777777"]["in_progress_task_count"] == 1
+    assert members["88888888-8888-4888-8888-888888888888"]["blocked_task_count"] == 1
+    assert members["99999999-9999-4999-8999-999999999999"]["completed_task_count"] == 2
     progress = (await chat_pool.get_progress_context())["data"]
     remaining = sum(row["story_points"] for row in tasks if row["status"] != "COMPLETED")
     assert team["workload"] == sum(row["workload"] for row in team["members"]) == remaining == 11

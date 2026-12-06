@@ -96,6 +96,7 @@ class Settings(BaseSettings):
     app_name: str = "utask-ai-service"
     llm_provider: Literal["litellm"] = "litellm"
     jwt_algorithm: Literal["RS256"] = "RS256"
+    llm_max_retries: int = Field(default=2, ge=0, le=3)
 
     # Ngân sách workflow và giới hạn tiếp nhận yêu cầu (có thể ghi đè qua AI_* env).
     workflow_timeout_seconds: float = Field(default=300, gt=0, le=3600)

@@ -43,6 +43,7 @@ class ChatTaskSearch(ChatPagination):
     is_blocked: bool | None = Field(default=None, strict=True)
     due_date_from: str | None = None
     due_date_to: str | None = None
+    include_details: bool = Field(default=True, strict=True)
 
     @model_validator(mode="after")
     def valid_dates(self):
