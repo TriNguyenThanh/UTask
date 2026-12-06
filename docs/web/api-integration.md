@@ -186,7 +186,6 @@ cập nhật lạc quan; chỉ refetch sau thành công và cả khi gặp 409.
 | Tạo nhóm | `POST /groups/ {class_id, name}` | Chỉ nhập tên nhóm: cỡ nhóm cấu hình theo lớp; mô tả và kỹ năng cần tuyển chưa có API. Nút tạo bị vô hiệu khi lớp đã chốt nhóm hoặc không mở. Lỗi `name` hiện dưới ô nhập |
 | Tham gia nhóm | `POST /groups/join/ {code}` | Nút "Tham gia nhóm bằng mã" ở màn chưa có nhóm. Lỗi (`ACCESS_CODE_EXPIRED`, `GROUP_FULL`, `ALREADY_IN_GROUP`…) hiện lời của server |
 | Mã mời | `POST /groups/{id}/invite-code/ {version, enabled}` | Chỉ Trưởng nhóm thấy. Mã thô chỉ có trong kết quả lúc cấp: hiện một lần kèm nút sao chép và cảnh báo, không lưu; tải lại trang là mất. Trạng thái bật/tắt lấy từ `invite_expires_at` |
-| Rời nhóm | `POST /groups/{id}/leave/ {version, reason}` | Trưởng nhóm bị vô hiệu nút (backend trả `LEADER_SUCCESSOR_REQUIRED`); lớp đã chốt nhóm trả `GROUPING_LOCKED` |
 | Chuyển Trưởng nhóm / Loại thành viên | `POST .../transfer-leader/`, `.../remove-member/ {version, reason, user_id}` | Chỉ Trưởng nhóm thấy nút, trên hàng của thành viên khác |
 
 `version` = `Group.source_version` của nhóm đang hiển thị. `VERSION_CONFLICT`
@@ -536,8 +535,6 @@ Chưa smoke trình duyệt cho refresh khi 401 hoặc hết hạn 15 phút.
 - **Quản trị:** nhóm route `/admin/*` cần vai trò `SYSTEM_ADMIN` (`RequireSystemAdmin`); endpoint dưới
   `/api/auth/admin/` (người dùng, vai trò, phiên, `audit-logs`) trong `lib/api/identity/admin.ts`. Tài khoản
   chỉ có `SYSTEM_ADMIN` vào thẳng `/admin/users`. Handler MSW nạp khi `auth` không thật.
-- **Nhập sinh viên:** nhận `.xlsx` (SheetJS 0.20.3 từ CDN chính thức, nạp khi cần), dùng chung bước kiểm tra
-  dòng với CSV; sau khi nhập hiện tóm tắt theo `account_result` và `account_status`.
 
 ## Phase 3: Thành lập nhóm, đề tài và vòng đời lớp
 
