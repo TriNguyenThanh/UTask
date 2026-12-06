@@ -186,6 +186,7 @@ cập nhật lạc quan; chỉ refetch sau thành công và cả khi gặp 409.
 | Tạo nhóm | `POST /groups/ {class_id, name}` | Chỉ nhập tên nhóm: cỡ nhóm cấu hình theo lớp; mô tả và kỹ năng cần tuyển chưa có API. Nút tạo bị vô hiệu khi lớp đã chốt nhóm hoặc không mở. Lỗi `name` hiện dưới ô nhập |
 | Tham gia nhóm | `POST /groups/join/ {code}` | Nút "Tham gia nhóm bằng mã" ở màn chưa có nhóm. Lỗi (`ACCESS_CODE_EXPIRED`, `GROUP_FULL`, `ALREADY_IN_GROUP`…) hiện lời của server |
 | Mã mời | `POST /groups/{id}/invite-code/ {version, enabled}` | Chỉ Trưởng nhóm thấy. Mã thô chỉ có trong kết quả lúc cấp: hiện một lần kèm nút sao chép và cảnh báo, không lưu; tải lại trang là mất. Trạng thái bật/tắt lấy từ `invite_expires_at` |
+| Rời nhóm / Giải thể nhóm | `POST /groups/{id}/leave/ {version, reason[, dissolve_if_sole_member]}` | Thành viên thường: nút "Rời nhóm". Trưởng nhóm còn thành viên ACTIVE khác: nút "Rời nhóm" bị vô hiệu (backend trả `LEADER_SUCCESSOR_REQUIRED`), phải chuyển quyền trước. Trưởng nhóm là thành viên ACTIVE duy nhất: nút đổi thành "Giải thể nhóm", mở hộp thoại nêu hậu quả (nhóm bị lưu trữ, thu hồi mã mời, không hoàn tác) và xin lý do; chỉ sau khi xác nhận mới gửi `dissolve_if_sole_member: true`. Nhóm vừa có thêm người thì backend vẫn từ chối bằng `LEADER_SUCCESSOR_REQUIRED` (giao diện báo cần chuyển quyền); lớp đã chốt nhóm trả `GROUPING_LOCKED` (giữ nguyên chính sách). Thành công thì refetch và quay về màn chưa có nhóm |
 | Chuyển Trưởng nhóm / Loại thành viên | `POST .../transfer-leader/`, `.../remove-member/ {version, reason, user_id}` | Chỉ Trưởng nhóm thấy nút, trên hàng của thành viên khác |
 
 `version` = `Group.source_version` của nhóm đang hiển thị. `VERSION_CONFLICT`
@@ -535,6 +536,13 @@ Chưa smoke trình duyệt cho refresh khi 401 hoặc hết hạn 15 phút.
 - **Quản trị:** nhóm route `/admin/*` cần vai trò `SYSTEM_ADMIN` (`RequireSystemAdmin`); endpoint dưới
   `/api/auth/admin/` (người dùng, vai trò, phiên, `audit-logs`) trong `lib/api/identity/admin.ts`. Tài khoản
   chỉ có `SYSTEM_ADMIN` vào thẳng `/admin/users`. Handler MSW nạp khi `auth` không thật.
+- **Nhập sinh viên:** nhận `.xlsx` (SheetJS 0.20.3), dùng chung bước kiểm tra dòng với CSV; sau khi nhập hiện
+  tóm tắt theo `account_result` và `account_status`. Đọc `.xlsx` không chạy trên luồng chính: `xlsxContainerCheck.ts`
+  kiểm tra cấu trúc zip trước (thiếu End-of-Central-Directory, bảng thư mục ngoài phạm vi, khai báo giải nén
+  quá 64 MB hoặc hơn 4096 mục đều bị từ chối ngay), rồi `xlsxReader.ts` giao việc cho Web Worker
+  (`xlsxWorker.ts`) với hạn 8 giây và `terminate()` khi quá hạn. Lý do: SheetJS 0.20.3 không kiểm tra
+  EOCD nên file cắt dở hoặc luồng deflate không kết thúc làm vòng lặp giải nén chạy mãi, treo tab. Lỗi hiện
+  bằng thông báo tiếng Việt thay vì giữ ở "Đang đọc file…".
 
 ## Phase 3: Thành lập nhóm, đề tài và vòng đời lớp
 
