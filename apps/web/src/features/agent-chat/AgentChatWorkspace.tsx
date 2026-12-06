@@ -1,7 +1,7 @@
 import "./agentChat.css";
 
 import { Dialog } from "radix-ui";
-import { Maximize2, MessageSquare, Minimize2, Send, Square, X } from "lucide-react";
+import { MessageSquare, MessageSquarePlus, Send, Square, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
@@ -21,29 +21,82 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { myWorkKeys } from "@/features/my-work/queries";
 import { useApiClient } from "@/lib/api/ApiClientProvider";
 import { studentFlowKeys } from "@/lib/query/studentFlowHooks";
+import { cn } from "@/lib/utils";
 import { workKeys } from "@/lib/query/workHooks";
 import { ChatMessages } from "./ChatMessages";
 import { CHAT_MAX_MESSAGE_CHARACTERS, ChatSession } from "./chatSession";
-import type { ChatContextTarget } from "./types";
+import {
+  EMPTY_CHAT_ENTITY_LABELS,
+  type ChatContextTarget,
+  type ChatEntityLabels,
+} from "./types";
+import {
+  MIN_PANEL_HEIGHT,
+  MIN_PANEL_WIDTH,
+  usePanelResize,
+} from "./usePanelResize";
 
 interface ContextValue {
   open: boolean;
   setTargets: (targets: readonly ChatContextTarget[]) => void;
   setTarget: (target: ChatContextTarget | null) => void;
+  setEntityLabels: (labels: Partial<ChatEntityLabels>) => void;
 }
 const ChatContext = createContext<ContextValue | null>(null);
 export function useAgentChatContext() {
   return useContext(ChatContext);
 }
 
+function mergeRecord(
+  current: Readonly<Record<string, string>>,
+  incoming?: Readonly<Record<string, string>>,
+): Readonly<Record<string, string>> {
+  if (!incoming) return current;
+  let changed = false;
+  for (const [key, value] of Object.entries(incoming)) {
+    if (value && current[key] !== value) {
+      changed = true;
+      break;
+    }
+  }
+  if (!changed) return current;
+  const next: Record<string, string> = { ...current };
+  for (const [key, value] of Object.entries(incoming)) {
+    if (value) next[key] = value;
+  }
+  return next;
+}
+
+function mergeEntityLabels(
+  current: ChatEntityLabels,
+  patch?: Partial<ChatEntityLabels>,
+): ChatEntityLabels {
+  if (!patch) return current;
+  const states = mergeRecord(current.states, patch.states);
+  const sprints = mergeRecord(current.sprints, patch.sprints);
+  const tasks = mergeRecord(current.tasks, patch.tasks);
+  const members = mergeRecord(current.members, patch.members);
+  if (
+    states === current.states &&
+    sprints === current.sprints &&
+    tasks === current.tasks &&
+    members === current.members
+  ) {
+    return current;
+  }
+  return { states, sprints, tasks, members };
+}
+
 /** Auth/Project identity owns the session; navigating child routes never remounts it. */
 export function AgentChatWorkspace({
   projectId,
   projectName,
+  initialEntityLabels,
   children,
 }: {
   projectId: string;
   projectName: string;
+  initialEntityLabels?: Partial<ChatEntityLabels>;
   children: ReactNode;
 }) {
   const { user } = useAuth();
@@ -54,6 +107,7 @@ export function AgentChatWorkspace({
       projectId={projectId}
       projectName={projectName}
       userId={user.id}
+      initialEntityLabels={initialEntityLabels}
     >
       {children}
     </ChatWorkspace>
@@ -64,11 +118,13 @@ function ChatWorkspace({
   projectId,
   projectName,
   userId,
+  initialEntityLabels,
   children,
 }: {
   projectId: string;
   projectName: string;
   userId: string;
+  initialEntityLabels?: Partial<ChatEntityLabels>;
   children: ReactNode;
 }) {
   const client = useApiClient();
@@ -100,10 +156,37 @@ function ChatWorkspace({
     return () => session.dispose();
   }, [session]);
   const [targets, setTargets] = useState<readonly ChatContextTarget[]>([]);
-  const [expanded, setExpanded] = useState(false);
+  const [entityLabels, setEntityLabelsState] = useState<ChatEntityLabels>(
+    EMPTY_CHAT_ENTITY_LABELS,
+  );
+  const setEntityLabels = useCallback((labels: Partial<ChatEntityLabels>) => {
+    setEntityLabelsState((current) => mergeEntityLabels(current, labels));
+  }, []);
+  const resolvedEntityLabels = useMemo<ChatEntityLabels>(
+    () => ({
+      states: { ...(initialEntityLabels?.states ?? {}), ...entityLabels.states },
+      sprints: {
+        ...(initialEntityLabels?.sprints ?? {}),
+        ...entityLabels.sprints,
+      },
+      tasks: { ...(initialEntityLabels?.tasks ?? {}), ...entityLabels.tasks },
+      members: {
+        ...(initialEntityLabels?.members ?? {}),
+        ...entityLabels.members,
+      },
+    }),
+    [initialEntityLabels, entityLabels],
+  );
+  const panelRef = useRef<HTMLDivElement>(null);
+  const resize = usePanelResize(panelRef);
   const context = useMemo(
-    () => ({ open: state.open, setTargets, setTarget: session.setTarget }),
-    [state.open, session],
+    () => ({
+      open: state.open,
+      setTargets,
+      setTarget: session.setTarget,
+      setEntityLabels,
+    }),
+    [state.open, session, setEntityLabels],
   );
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -168,12 +251,17 @@ function ChatWorkspace({
         </Dialog.Trigger>
         <Dialog.Portal>
           <Dialog.Content
+            ref={panelRef}
             aria-describedby="agent-chat-description"
-            className={`fixed inset-y-3 right-3 z-[60] flex flex-col overflow-hidden rounded-xl border bg-background text-foreground shadow-[0_18px_48px_rgba(26,28,28,0.14)] outline-none motion-safe:animate-[agent-chat-enter_280ms_cubic-bezier(.32,.72,0,1)] motion-safe:transition-[width] motion-safe:duration-200 ${
-              expanded
-                ? "w-[min(880px,calc(100vw-24px))]"
-                : "w-[min(460px,calc(100vw-24px))]"
-            }`}
+            style={resize.panelStyle}
+            className={cn(
+              "fixed right-3 bottom-3 z-[60] flex flex-col overflow-hidden rounded-xl border bg-background text-foreground shadow-[0_18px_48px_rgba(26,28,28,0.14)] outline-none motion-safe:animate-[agent-chat-enter_280ms_cubic-bezier(.32,.72,0,1)]",
+              resize.activeAxis !== null
+                ? "transition-none select-none"
+                : "motion-safe:transition-[width,height] motion-safe:duration-200",
+              resize.widthClass,
+              resize.heightClass,
+            )}
             onOpenAutoFocus={(event) => {
               event.preventDefault();
               composer.current?.focus();
@@ -183,6 +271,58 @@ function ChatWorkspace({
               event.stopPropagation();
             }}
           >
+            <div
+              role="separator"
+              tabIndex={0}
+              aria-orientation="vertical"
+              aria-label="Kéo để thay đổi chiều rộng khung chat"
+              aria-valuemin={MIN_PANEL_WIDTH}
+              aria-valuemax={resize.maxWidth}
+              aria-valuenow={resize.effectiveWidth}
+              title="Kéo sang trái/phải để đổi chiều rộng; nhấp đúp để đặt lại"
+              data-dragging={
+                resize.activeAxis === "width" || resize.activeAxis === "both"
+              }
+              className="group absolute inset-y-4 left-0 z-30 flex w-2 cursor-ew-resize touch-none items-center justify-center focus-visible:outline-none"
+              onPointerDown={(event) => resize.startResize("width", event)}
+              onDoubleClick={() => resize.resetAxis("width")}
+              onKeyDown={resize.onWidthKeyDown}
+            >
+              <span
+                aria-hidden
+                className="h-12 w-1 rounded-full bg-border/80 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:bg-[#5645d4] group-focus-visible:opacity-100 group-data-[dragging=true]:bg-[#5645d4] group-data-[dragging=true]:opacity-100"
+              />
+            </div>
+            <div
+              role="separator"
+              tabIndex={0}
+              aria-orientation="horizontal"
+              aria-label="Kéo để thay đổi chiều cao khung chat"
+              aria-valuemin={MIN_PANEL_HEIGHT}
+              aria-valuemax={resize.maxHeight}
+              aria-valuenow={resize.effectiveHeight}
+              title="Kéo lên/xuống để đổi chiều cao; nhấp đúp để đặt lại"
+              data-dragging={
+                resize.activeAxis === "height" || resize.activeAxis === "both"
+              }
+              className="group absolute inset-x-4 top-0 z-30 flex h-2 cursor-ns-resize touch-none items-center justify-center focus-visible:outline-none"
+              onPointerDown={(event) => resize.startResize("height", event)}
+              onDoubleClick={() => resize.resetAxis("height")}
+              onKeyDown={resize.onHeightKeyDown}
+            >
+              <span
+                aria-hidden
+                className="h-1 w-12 rounded-full bg-border/80 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:bg-[#5645d4] group-focus-visible:opacity-100 group-data-[dragging=true]:bg-[#5645d4] group-data-[dragging=true]:opacity-100"
+              />
+            </div>
+            <div
+              aria-hidden
+              data-testid="chat-resize-corner"
+              title="Kéo góc để thay đổi kích thước khung chat; nhấp đúp để đặt lại"
+              className="absolute top-0 left-0 z-30 size-3.5 cursor-nwse-resize touch-none"
+              onPointerDown={(event) => resize.startResize("both", event)}
+              onDoubleClick={() => resize.resetAxis("both")}
+            />
             <header className="flex shrink-0 items-center justify-between gap-2 border-b bg-card px-4 py-[.85rem]">
               <div className="min-w-0">
                 <Dialog.Title className="flex items-center gap-2 text-[15px] font-semibold">
@@ -203,45 +343,29 @@ function ChatWorkspace({
                   {projectName}
                 </Dialog.Description>
               </div>
-              <div className="flex shrink-0 gap-1">
+              <div className="flex shrink-0 items-center gap-1">
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
-                  className="h-7 gap-1 px-2 text-xs"
-                  aria-label={
-                    expanded ? "Thu gọn khung chat" : "Mở rộng khung chat"
-                  }
-                  aria-pressed={expanded}
-                  onClick={() => setExpanded((current) => !current)}
-                >
-                  {expanded ? (
-                    <Minimize2 className="size-3.5" aria-hidden />
-                  ) : (
-                    <Maximize2 className="size-3.5" aria-hidden />
-                  )}
-                  <span className="hidden sm:inline">
-                    {expanded ? "Thu gọn" : "Mở rộng"}
-                  </span>
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7 px-2 text-xs"
+                  size="icon-sm"
+                  className="size-7 text-muted-foreground hover:text-foreground"
+                  aria-label="Phiên mới"
+                  title="Phiên mới"
                   disabled={busy}
                   onClick={session.newSession}
                 >
-                  Phiên mới
+                  <MessageSquarePlus className="size-4" aria-hidden />
                 </Button>
                 <Dialog.Close asChild>
                   <Button
+                    type="button"
                     variant="ghost"
-                    size="sm"
-                    className="h-7 gap-1 px-2 text-xs"
+                    size="icon-sm"
+                    className="size-7 text-muted-foreground hover:text-foreground"
                     aria-label="Ẩn UAssistant"
+                    title="Ẩn"
                   >
-                    <X className="size-3.5" aria-hidden />
-                    Ẩn
+                    <X className="size-4" aria-hidden />
                   </Button>
                 </Dialog.Close>
               </div>
@@ -299,6 +423,7 @@ function ChatWorkspace({
             >
               <ChatMessages
                 entries={state.entries}
+                entityLabels={resolvedEntityLabels}
                 onPrompt={prefill}
                 onRevise={session.revise}
                 onReload={session.reload}
@@ -306,8 +431,8 @@ function ChatWorkspace({
                 busyPlanId={state.busyPlanId}
                 disabled={busy}
                 now={now}
-                expanded={expanded}
-                onToggleExpand={() => setExpanded((current) => !current)}
+                expanded={resize.isExpanded}
+                onToggleExpand={resize.toggleExpanded}
               />
             </div>
             {state.notice ? (

@@ -7,7 +7,12 @@ import type {
 import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatPlanCard } from "./ChatPlanCard";
 import { ChatVisualizations } from "./ChatVisualizations";
-import type { ChatEntry } from "./types";
+import { sanitizeAgentText, sanitizeVisualizations } from "./displayText";
+import {
+  EMPTY_CHAT_ENTITY_LABELS,
+  type ChatEntityLabels,
+  type ChatEntry,
+} from "./types";
 
 const prompts = [
   {
@@ -46,6 +51,7 @@ const domains: Record<string, string> = {
 };
 export interface ChatMessagesProps {
   entries: readonly ChatEntry[];
+  entityLabels?: ChatEntityLabels;
   onPrompt(text: string): void;
   onRevise(
     messageId: string,
@@ -62,6 +68,7 @@ export interface ChatMessagesProps {
 }
 export function ChatMessages({
   entries,
+  entityLabels = EMPTY_CHAT_ENTITY_LABELS,
   onPrompt,
   onRevise,
   onReload,
@@ -106,19 +113,24 @@ export function ChatMessages({
               className={`w-full rounded-[10px] px-[0.85rem] py-[0.65rem] text-[0.84rem] break-words ${entry.role === "user" ? "rounded-br-[3px] bg-[#5645d4] text-white" : "rounded-bl-[3px] border bg-white text-foreground"}`}
             >
               {entry.role === "assistant" && !entry.error ? (
-                <ChatMarkdown text={entry.text} />
+                <ChatMarkdown text={sanitizeAgentText(entry.text, entityLabels)} />
               ) : (
                 <p
                   className={`whitespace-pre-wrap ${entry.error ? "text-destructive" : ""}`}
                   role={entry.error ? "alert" : undefined}
                 >
-                  {entry.text}
+                  {entry.role === "assistant"
+                    ? sanitizeAgentText(entry.text, entityLabels)
+                    : entry.text}
                 </p>
               )}
               {entry.result?.kind === "answer" &&
               entry.result.visualizations?.length ? (
                 <ChatVisualizations
-                  visualizations={entry.result.visualizations}
+                  visualizations={sanitizeVisualizations(
+                    entry.result.visualizations,
+                    entityLabels,
+                  )}
                   expanded={expanded}
                   onToggleExpand={onToggleExpand}
                 />
@@ -128,26 +140,28 @@ export function ChatMessages({
                   {entry.result.questions.map((question, index) => (
                     <div key={index}>
                       <p className="text-[0.8rem] font-medium">
-                        {question.question}
+                        {sanitizeAgentText(question.question, entityLabels)}
                       </p>
                       <div className="mt-1 flex flex-wrap gap-1.5">
-                        {(question.options ?? []).map((option) => (
-                          <Button
-                            key={option.value}
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            className="h-auto whitespace-normal rounded-full border px-2.5 py-1.5 text-left text-xs"
-                            disabled={disabled}
-                            onClick={() =>
-                              onPrompt(
-                                `Chọn "${option.label}" (giá trị: ${option.value}).`,
-                              )
-                            }
-                          >
-                            {option.label}
-                          </Button>
-                        ))}
+                        {(question.options ?? []).map((option) => {
+                          const label = sanitizeAgentText(
+                            option.label,
+                            entityLabels,
+                          );
+                          return (
+                            <Button
+                              key={option.value}
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              className="h-auto whitespace-normal rounded-full border px-2.5 py-1.5 text-left text-xs"
+                              disabled={disabled}
+                              onClick={() => onPrompt(`Chọn "${label}".`)}
+                            >
+                              {label}
+                            </Button>
+                          );
+                        })}
                       </div>
                     </div>
                   ))}
@@ -158,6 +172,7 @@ export function ChatMessages({
                   key={`${entry.result.plan.plan_id}:${entry.result.plan.version}:${entry.result.plan.digest}`}
                   messageId={entry.id}
                   plan={entry.result.plan}
+                  entityLabels={entityLabels}
                   applied={entry.applied}
                   onRevise={onRevise}
                   onReload={onReload}

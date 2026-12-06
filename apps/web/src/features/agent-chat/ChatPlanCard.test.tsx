@@ -238,7 +238,7 @@ describe("ChatPlanCard", () => {
       '<img src=x onerror="alert(1)">',
     );
     expect(
-      screen.getByText("Sau: <script>alert(1)</script>"),
+      screen.getByText("<script>alert(1)</script>"),
     ).toBeInTheDocument();
   });
   it.each([{ disabled: true }, { busy: true }, { now: now + 3600001 }])(
@@ -287,5 +287,189 @@ describe("ChatPlanCard", () => {
     expect(screen.getByText("UTASK-1 — Viết tài liệu")).toBeInTheDocument();
     expect(screen.getByLabelText("Tiêu đề")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Đã áp dụng" })).toBeDisabled();
+  });
+
+  it("renders compact creation preview without empty fields, raw HTML tags, or raw UUIDs", () => {
+    const stateId = "aaaaaaaa-0000-4000-8000-000000000001";
+    const sprintId = "33333333-3333-4333-8333-333333333333";
+    const memberId = "77777777-7777-4777-8777-777777777777";
+    const value = plan([
+      {
+        action_id: "create_meeting_task_1",
+        type: "create_task",
+        fields: {
+          title: "Họp giao ban sprint 1",
+          description_html: "<p>Tổ chức họp giao ban định kỳ cho Sprint 1.</p>",
+          acceptance_criteria: "",
+          type: "TASK",
+          priority: "MEDIUM",
+          story_points: 1,
+          due_date: "2026-12-10",
+          state_id: stateId,
+          assignee_ids: [memberId],
+          parent: null,
+          sprint: { kind: "sprint", sprint_id: sprintId, version: 4 },
+          scope_change_reason: "Bổ sung công việc họp giao ban theo yêu cầu.",
+        },
+      },
+    ]);
+    value.snapshots = [
+      {
+        action_id: "create_meeting_task_1",
+        before: {},
+        after: {
+          title: "Họp giao ban sprint 1",
+          description_html:
+            "<p>Tổ chức họp giao ban định kỳ cho Sprint 1.</p><ul><li>Chốt tiến độ</li></ul>",
+          acceptance_criteria: "",
+          type: "TASK",
+          priority: "MEDIUM",
+          story_points: 1,
+          due_date: "2026-12-10",
+          state_id: stateId,
+          assignee_ids: [memberId],
+          parent: null,
+          sprint: { kind: "sprint", sprint_id: sprintId, version: 4 },
+          scope_change_reason: "Bổ sung công việc họp giao ban theo yêu cầu.",
+        },
+      },
+    ];
+    const { container } = setup(value, {
+      entityLabels: {
+        states: { [stateId]: "Chờ xử lý" },
+        sprints: { [sprintId]: "Sprint 1" },
+        tasks: {},
+        members: { [memberId]: "Nam" },
+      },
+    });
+    expect(container.querySelector("ul,li")).toBeNull();
+    expect(screen.queryByText(/Trước:|Sau:|Chưa có/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Tiêu chí nghiệm thu")).not.toBeInTheDocument();
+    expect(screen.queryByText("Công việc cha")).not.toBeInTheDocument();
+    expect(screen.queryByText(stateId)).not.toBeInTheDocument();
+    expect(screen.queryByText(sprintId)).not.toBeInTheDocument();
+    expect(screen.getByText("Công việc")).toBeInTheDocument();
+    expect(screen.getByText("Ưu tiên: Trung bình")).toBeInTheDocument();
+    expect(screen.getByText("1 điểm")).toBeInTheDocument();
+    expect(screen.getByText("Trạng thái: Chờ xử lý")).toBeInTheDocument();
+    expect(screen.getByText("Hạn: 10/12/2026")).toBeInTheDocument();
+    expect(screen.getByText("Sprint 1")).toBeInTheDocument();
+    expect(screen.getByText("Nam")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Tổ chức họp giao ban định kỳ cho Sprint 1\.\s*• Chốt tiến độ/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Bổ sung công việc họp giao ban theo yêu cầu."),
+    ).toBeInTheDocument();
+  });
+
+  it("formats unresolved UUIDs concisely and resolves local references and update diffs", () => {
+    const unresolvedStateId = "bbbbbbbb-1111-4111-8111-111111111111";
+    const taskId = "22222222-2222-4222-8222-222222222222";
+    const oldSprintId = "33333333-3333-4333-8333-333333333333";
+    const newSprintId = "44444444-4444-4444-8444-444444444444";
+    const value = plan([
+      {
+        action_id: "new_sprint",
+        type: "create_sprint",
+        fields: { name: "Sprint 3" },
+      },
+      {
+        action_id: "new_task",
+        type: "create_task",
+        depends_on: ["new_sprint"],
+        fields: {
+          title: "Việc theo sprint mới",
+          state_id: unresolvedStateId,
+          sprint: { action_id: "new_sprint" },
+        },
+      },
+      {
+        action_id: "move_task",
+        type: "update_task",
+        target: { kind: "task", task_id: taskId, version: 2 },
+        fields: {
+          sprint: { kind: "sprint", sprint_id: newSprintId, version: 1 },
+          scope_change_reason: "Điều chỉnh kế hoạch",
+        },
+      },
+    ]);
+    value.snapshots = [
+      {
+        action_id: "new_task",
+        before: {},
+        after: {
+          title: "Việc theo sprint mới",
+          state_id: unresolvedStateId,
+          sprint: { action_id: "new_sprint" },
+        },
+      },
+      {
+        action_id: "move_task",
+        before: { sprint: oldSprintId, scope_change_reason: null },
+        after: {
+          sprint: { kind: "sprint", sprint_id: newSprintId, version: 1 },
+          scope_change_reason: "Điều chỉnh kế hoạch",
+        },
+      },
+    ];
+    setup(value, {
+      entityLabels: {
+        states: {},
+        sprints: { [oldSprintId]: "Sprint 1", [newSprintId]: "Sprint 2" },
+        tasks: { [taskId]: "UTASK-1 — Xây dựng API" },
+        members: {},
+      },
+    });
+    expect(screen.queryByText(unresolvedStateId)).not.toBeInTheDocument();
+    expect(screen.queryByText(/bbbbbbbb/i)).not.toBeInTheDocument();
+    expect(screen.getByText("Trạng thái: Trạng thái đã chọn")).toBeInTheDocument();
+    expect(screen.getByText("Chu kỳ mới: Sprint 3")).toBeInTheDocument();
+    expect(screen.getByText("UTASK-1 — Xây dựng API")).toBeInTheDocument();
+    expect(screen.getByText("Trước: Sprint 1")).toBeInTheDocument();
+    expect(screen.getByText("Sau: Sprint 2")).toBeInTheDocument();
+  });
+
+  it("never leaks raw UUIDs from generic object refs or unknown scalar values", () => {
+    const sprintId = "55555555-5555-4555-8555-555555555555";
+    const unknownId = "66666666-6666-4666-8666-666666666666";
+    const value = plan([
+      {
+        action_id: "upd_1",
+        type: "update_task",
+        target: { kind: "task", task_id: unknownId, version: 1 },
+        fields: {
+          title: `Cập nhật ${sprintId}`,
+          sprint: { kind: "sprint", sprint_id: sprintId, version: 1 },
+          scope_change_reason: "Bổ sung theo yêu cầu",
+        },
+      },
+    ]);
+    value.snapshots = [
+      {
+        action_id: "upd_1",
+        before: {
+          sprint: { sprint_id: unknownId },
+          scope_change_reason: unknownId,
+        },
+        after: {
+          sprint: { kind: "sprint", sprint_id: sprintId, version: 1 },
+          scope_change_reason: "Bổ sung theo yêu cầu",
+        },
+      },
+    ];
+    setup(value, {
+      entityLabels: {
+        states: {},
+        sprints: { [sprintId]: "Sprint 4" },
+        tasks: {},
+        members: {},
+      },
+    });
+    expect(screen.queryByText(new RegExp(unknownId, "i"))).not.toBeInTheDocument();
+    expect(screen.queryByText(/66666666/i)).not.toBeInTheDocument();
+    expect(screen.getByText("Trước: Chu kỳ đã chọn")).toBeInTheDocument();
+    expect(screen.getByText("Sau: Sprint 4")).toBeInTheDocument();
+    expect(screen.getByText("Trước: Thông tin liên quan")).toBeInTheDocument();
   });
 });

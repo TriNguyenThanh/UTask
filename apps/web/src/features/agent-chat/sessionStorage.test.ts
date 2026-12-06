@@ -1,9 +1,12 @@
 import { beforeEach, expect, it } from "vitest";
 import {
   clearAllChats,
+  clearOtherChats,
   readChat,
+  readPanelSize,
   storedEntries,
   writeChat,
+  writePanelSize,
 } from "./sessionStorage";
 import type { ChatEntry } from "./types";
 const projectId = "11111111-1111-4111-8111-111111111111";
@@ -231,4 +234,13 @@ it("persists and restores answer visualizations across page reloads", () => {
     type: "kpi_grid",
     title: "Chỉ số tiến độ",
   });
+});
+
+it("keeps panel resize preferences across project switches but clears them on logout", () => {
+  writePanelSize({ width: 720, height: 540 });
+  expect(readPanelSize()).toEqual({ width: 720, height: 540 });
+  clearOtherChats("user", projectId);
+  expect(readPanelSize()).toEqual({ width: 720, height: 540 });
+  clearAllChats();
+  expect(readPanelSize()).toEqual({ width: null, height: null });
 });

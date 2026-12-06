@@ -18,3 +18,17 @@ export interface ChatEntry {
 export interface ChatContextTarget extends InitialChatTarget {
   label: string;
 }
+
+export interface ChatEntityLabels {
+  states: Readonly<Record<string, string>>;
+  sprints: Readonly<Record<string, string>>;
+  tasks: Readonly<Record<string, string>>;
+  members: Readonly<Record<string, string>>;
+}
+
+export const EMPTY_CHAT_ENTITY_LABELS: ChatEntityLabels = {
+  states: {},
+  sprints: {},
+  tasks: {},
+  members: {},
+};

@@ -9,6 +9,13 @@ import type {
   PublicChatPlan,
 } from "@/lib/api/chat/dto";
 import { ChatSessionError, safeServerMessage } from "./chatSession";
+import {
+  lookupAnyEntityLabel,
+  resolveEntityLabel,
+  sanitizeAgentText,
+  UUID_RE,
+} from "./displayText";
+import { EMPTY_CHAT_ENTITY_LABELS, type ChatEntityLabels } from "./types";
 
 const actionLabels: Record<ChatAction["type"], string> = {
   create_task: "Tạo công việc",
@@ -40,6 +47,7 @@ const fieldLabels: Record<string, string> = {
   status: "Trạng thái",
   unfinished_tasks: "Công việc dang dở",
   target_sprint: "Chu kỳ nhận việc",
+  mentioned_user_ids: "Người được nhắc",
 };
 const valueLabels: Record<string, string> = {
   LOW: "Thấp",
@@ -59,24 +67,228 @@ const valueLabels: Record<string, string> = {
   active: "Đang diễn ra",
   completed: "Đã hoàn thành",
 };
-function displayValue(value: unknown): string {
-  if (value == null || value === "") return "Chưa có";
-  if (Array.isArray(value))
-    return value.length ? value.map(displayValue).join(", ") : "Chưa có";
-  if (typeof value === "object") {
-    const ref = value as Record<string, unknown>;
-    if (typeof ref.action_id === "string")
-      return "Theo hành động trong đề xuất";
-    return displayValue(
-      ref.title ??
-        ref.name ??
-        ref.task_id ??
-        ref.sprint_id ??
-        ref.project_id ??
-        "Có thông tin liên quan",
+const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const RICH_TEXT_KEYS = new Set([
+  "description_html",
+  "acceptance_criteria",
+  "content_html",
+  "goal",
+]);
+const CREATION_BADGE_KEYS = [
+  "type",
+  "priority",
+  "story_points",
+  "state_id",
+  "due_date",
+] as const;
+const LONG_TEXT_KEYS = new Set([
+  "description_html",
+  "acceptance_criteria",
+  "scope_change_reason",
+  "goal",
+  "content_html",
+]);
+
+function formatIsoDate(value: string): string {
+  const match = ISO_DATE_RE.exec(value.trim());
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : value;
+}
+
+/** Chỉ gỡ các thẻ định dạng cơ bản an toàn; thẻ lạ giữ nguyên dạng văn bản thuần. */
+function formatRichTextPreview(raw: string): string {
+  return raw
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<li(?:\s*)>/gi, "\n• ")
+    .replace(/<\/(?:p|div|li|h[1-6]|blockquote|pre|ul|ol)>/gi, "\n")
+    .replace(
+      /<\/?(?:p|div|ul|ol|li|strong|b|em|i|code|pre|h[1-6]|blockquote|span)(?:\s*)>/gi,
+      "",
+    )
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&amp;/gi, "&")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function isEmptyValue(value: unknown, key?: string): boolean {
+  if (value == null) return true;
+  if (typeof value === "string") {
+    return key && RICH_TEXT_KEYS.has(key)
+      ? formatRichTextPreview(value) === ""
+      : value.trim() === "";
+  }
+  if (Array.isArray(value)) return value.length === 0;
+  return false;
+}
+
+function resolveLocalActionLabel(
+  actionId: string,
+  actions: readonly ChatAction[],
+): string {
+  const match = actions.find((item) => item.action_id === actionId);
+  if (match?.type === "create_task" && match.fields.title.trim()) {
+    return `Công việc mới: ${match.fields.title.trim()}`;
+  }
+  if (match?.type === "create_sprint" && match.fields.name.trim()) {
+    return `Chu kỳ mới: ${match.fields.name.trim()}`;
+  }
+  return "Theo hành động trong đề xuất";
+}
+
+function resolveActionTarget(
+  action: ChatAction,
+  entityLabels: ChatEntityLabels,
+  actions: readonly ChatAction[],
+): string | null {
+  if (action.type === "update_task") {
+    return resolveEntityLabel("tasks", action.target.task_id, entityLabels);
+  }
+  if (
+    action.type === "update_sprint" ||
+    action.type === "start_sprint" ||
+    action.type === "complete_sprint"
+  ) {
+    return resolveEntityLabel("sprints", action.target.sprint_id, entityLabels);
+  }
+  if (action.type === "add_comment") {
+    if ("action_id" in action.target) {
+      return resolveLocalActionLabel(action.target.action_id, actions);
+    }
+    if ("task_id" in action.target) {
+      return resolveEntityLabel("tasks", action.target.task_id, entityLabels);
+    }
+    if ("project_id" in action.target) {
+      return "Toàn dự án";
+    }
+  }
+  return null;
+}
+
+function formatFieldValue(
+  key: string,
+  value: unknown,
+  entityLabels: ChatEntityLabels,
+  actions: readonly ChatAction[],
+): string {
+  if (isEmptyValue(value, key)) return "Chưa có";
+  if (RICH_TEXT_KEYS.has(key)) {
+    return sanitizeAgentText(
+      formatRichTextPreview(String(value)),
+      entityLabels,
+      "Chưa có",
     );
   }
-  return valueLabels[String(value)] ?? String(value);
+  if (key === "state_id") {
+    return resolveEntityLabel("states", String(value), entityLabels);
+  }
+  if (key === "sprint" || key === "target_sprint") {
+    if (typeof value === "object" && value !== null) {
+      const ref = value as Record<string, unknown>;
+      if (typeof ref.action_id === "string") {
+        return resolveLocalActionLabel(ref.action_id, actions);
+      }
+      if (typeof ref.name === "string" && ref.name.trim()) {
+        return sanitizeAgentText(ref.name, entityLabels, "Chu kỳ đã chọn");
+      }
+      if (typeof ref.sprint_id === "string") {
+        return resolveEntityLabel("sprints", ref.sprint_id, entityLabels);
+      }
+      return "Có thông tin liên quan";
+    }
+    return resolveEntityLabel("sprints", String(value), entityLabels);
+  }
+  if (key === "parent") {
+    if (typeof value === "object" && value !== null) {
+      const ref = value as Record<string, unknown>;
+      if (typeof ref.action_id === "string") {
+        return resolveLocalActionLabel(ref.action_id, actions);
+      }
+      if (typeof ref.title === "string" && ref.title.trim()) {
+        return sanitizeAgentText(ref.title, entityLabels, "Công việc đã chọn");
+      }
+      if (typeof ref.task_id === "string") {
+        return resolveEntityLabel("tasks", ref.task_id, entityLabels);
+      }
+      return "Có thông tin liên quan";
+    }
+    return resolveEntityLabel("tasks", String(value), entityLabels);
+  }
+  if (key === "assignee_ids" || key === "mentioned_user_ids") {
+    return Array.isArray(value)
+      ? value
+          .map((item) =>
+            resolveEntityLabel("members", String(item), entityLabels),
+          )
+          .join(", ")
+      : resolveEntityLabel("members", String(value), entityLabels);
+  }
+  if (key === "story_points" && typeof value === "number") {
+    return `${value} điểm`;
+  }
+  if (key === "due_date" || key === "start_date" || key === "end_date") {
+    return formatIsoDate(String(value));
+  }
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => formatFieldValue("", item, entityLabels, actions))
+      .join(", ");
+  }
+  if (typeof value === "object") {
+    const ref = value as Record<string, unknown>;
+    if (typeof ref.action_id === "string") {
+      return resolveLocalActionLabel(ref.action_id, actions);
+    }
+    const resolved =
+      ref.title ??
+      ref.name ??
+      (typeof ref.task_id === "string"
+        ? resolveEntityLabel("tasks", ref.task_id, entityLabels)
+        : undefined) ??
+      (typeof ref.sprint_id === "string"
+        ? resolveEntityLabel("sprints", ref.sprint_id, entityLabels)
+        : undefined) ??
+      (typeof ref.project_id === "string" ? "Dự án hiện tại" : undefined);
+    if (resolved !== undefined) {
+      return formatFieldValue("", resolved, entityLabels, actions);
+    }
+    return "Có thông tin liên quan";
+  }
+  const str = String(value);
+  const mapped = valueLabels[str];
+  if (mapped) return mapped;
+  const knownEntity = lookupAnyEntityLabel(str, entityLabels);
+  if (knownEntity) return knownEntity;
+  if (UUID_RE.test(str.trim())) return "Thông tin liên quan";
+  return typeof value === "string"
+    ? sanitizeAgentText(str, entityLabels, "Chưa có")
+    : str;
+}
+
+function creationBadgeText(key: string, formatted: string): string {
+  if (key === "priority") return `Ưu tiên: ${formatted}`;
+  if (key === "state_id") return `Trạng thái: ${formatted}`;
+  if (key === "due_date") return `Hạn: ${formatted}`;
+  return formatted;
+}
+
+function displayValue(
+  value: unknown,
+  entityLabels: ChatEntityLabels = EMPTY_CHAT_ENTITY_LABELS,
+): string {
+  if (value == null || value === "") return "Chưa có";
+  const str = String(value);
+  const mapped = valueLabels[str];
+  if (mapped) return mapped;
+  const knownEntity = lookupAnyEntityLabel(str, entityLabels);
+  if (knownEntity) return knownEntity;
+  if (UUID_RE.test(str.trim())) return "Thông tin liên quan";
+  return typeof value === "string"
+    ? sanitizeAgentText(str, entityLabels, "Chưa có")
+    : str;
 }
 function references(value: unknown, id: string): boolean {
   if (!value || typeof value !== "object") return false;
@@ -127,6 +339,7 @@ function editableField(action: ChatAction): {
 export interface ChatPlanCardProps {
   messageId: string;
   plan: PublicChatPlan;
+  entityLabels?: ChatEntityLabels;
   applied?: ApplyChatPlanResult;
   onRevise(
     messageId: string,
@@ -143,6 +356,7 @@ export interface ChatPlanCardProps {
 export function ChatPlanCard({
   messageId,
   plan,
+  entityLabels = EMPTY_CHAT_ENTITY_LABELS,
   applied,
   onRevise,
   onReload,
@@ -219,6 +433,7 @@ export function ChatPlanCard({
       {draft.map((action, index) => {
         const edit = editableField(action);
         const reason = removalReason(draft, action);
+        const targetLabel = resolveActionTarget(action, entityLabels, draft);
         const snapshot = plan.snapshots?.find(
           (item) => item.action_id === action.action_id,
         );
@@ -230,15 +445,55 @@ export function ChatPlanCard({
               ]),
             ].filter((key) => fieldLabels[key])
           : [];
+        const isCreation =
+          snapshot != null && Object.keys(snapshot.before).length === 0;
+        const creationKeys = isCreation
+          ? keys.filter(
+              (key) =>
+                !isEmptyValue(snapshot.after[key], key) &&
+                !(
+                  edit &&
+                  key === edit.key &&
+                  String(snapshot.after[key] ?? "") === edit.value
+                ),
+            )
+          : [];
+        const badgeKeys = CREATION_BADGE_KEYS.filter((key) =>
+          creationKeys.includes(key),
+        );
+        const detailKeys = creationKeys.filter(
+          (key) =>
+            !CREATION_BADGE_KEYS.includes(
+              key as (typeof CREATION_BADGE_KEYS)[number],
+            ),
+        );
+        const diffKeys =
+          snapshot && !isCreation
+            ? keys.filter(
+                (key) =>
+                  !isEmptyValue(snapshot.before[key], key) ||
+                  !isEmptyValue(snapshot.after[key], key),
+              )
+            : [];
+        const hasPreview = isCreation
+          ? badgeKeys.length > 0 || detailKeys.length > 0
+          : diffKeys.length > 0;
         return (
           <div
             key={action.action_id}
             className="grid gap-2 rounded-md border bg-background px-2.5 py-2 text-[0.78rem]"
           >
             <div className="flex items-center justify-between gap-2">
-              <strong>
-                {index + 1}. {actionLabels[action.type]}
-              </strong>
+              <div className="min-w-0">
+                <strong>
+                  {index + 1}. {actionLabels[action.type]}
+                </strong>
+                {targetLabel ? (
+                  <p className="truncate text-[0.7rem] text-muted-foreground">
+                    {targetLabel}
+                  </p>
+                ) : null}
+              </div>
               {draft.length > 1 ? (
                 <Button
                   type="button"
@@ -312,38 +567,111 @@ export function ChatPlanCard({
                 )}
               </label>
             ) : null}
-            {keys.length ? (
+            {hasPreview && snapshot ? (
               <div
-                className="grid gap-1 rounded bg-muted p-2 text-[0.72rem]"
+                className="grid gap-2 rounded bg-muted/70 p-2.5 text-[0.73rem]"
                 aria-label="Xem trước đã kiểm tra"
               >
-                {keys.map((key) => (
-                  <div key={key} className="grid gap-1 break-words">
-                    <strong>{fieldLabels[key]}</strong>
-                    <p className="whitespace-pre-wrap text-muted-foreground">
-                      Trước: {displayValue(snapshot!.before[key])}
-                    </p>
-                    <p className="whitespace-pre-wrap">
-                      Sau: {displayValue(snapshot!.after[key])}
-                    </p>
-                  </div>
-                ))}
+                {isCreation ? (
+                  <>
+                    {badgeKeys.length ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {badgeKeys.map((key) => (
+                          <span
+                            key={key}
+                            className="inline-flex items-center rounded-md border bg-background px-2 py-0.5 text-[0.7rem] font-medium text-foreground"
+                          >
+                            {creationBadgeText(
+                              key,
+                              formatFieldValue(
+                                key,
+                                snapshot.after[key],
+                                entityLabels,
+                                draft,
+                              ),
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                    {detailKeys.length ? (
+                      <dl className="grid gap-1.5">
+                        {detailKeys.map((key) => {
+                          const formatted = formatFieldValue(
+                            key,
+                            snapshot.after[key],
+                            entityLabels,
+                            draft,
+                          );
+                          return LONG_TEXT_KEYS.has(key) ? (
+                            <div key={key} className="grid gap-0.5 break-words">
+                              <dt className="text-[0.68rem] font-medium text-muted-foreground">
+                                {fieldLabels[key]}
+                              </dt>
+                              <dd className="whitespace-pre-wrap text-foreground">
+                                {formatted}
+                              </dd>
+                            </div>
+                          ) : (
+                            <div
+                              key={key}
+                              className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 break-words"
+                            >
+                              <dt className="text-muted-foreground">
+                                {fieldLabels[key]}:
+                              </dt>
+                              <dd className="font-medium text-foreground">
+                                {formatted}
+                              </dd>
+                            </div>
+                          );
+                        })}
+                      </dl>
+                    ) : null}
+                  </>
+                ) : (
+                  diffKeys.map((key) => (
+                    <div key={key} className="grid gap-0.5 break-words">
+                      <strong>{fieldLabels[key]}</strong>
+                      <p className="whitespace-pre-wrap text-muted-foreground">
+                        Trước:{" "}
+                        {formatFieldValue(
+                          key,
+                          snapshot.before[key],
+                          entityLabels,
+                          draft,
+                        )}
+                      </p>
+                      <p className="whitespace-pre-wrap">
+                        Sau:{" "}
+                        {formatFieldValue(
+                          key,
+                          snapshot.after[key],
+                          entityLabels,
+                          draft,
+                        )}
+                      </p>
+                    </div>
+                  ))
+                )}
               </div>
-            ) : (
+            ) : action.type === "start_sprint" ? (
+              <p className="text-muted-foreground">Bắt đầu chu kỳ đã chọn.</p>
+            ) : action.type === "complete_sprint" ? (
               <p className="text-muted-foreground">
-                {action.type === "start_sprint"
-                  ? "Bắt đầu chu kỳ đã chọn."
-                  : action.type === "complete_sprint"
-                    ? `Công việc dang dở: ${displayValue(action.unfinished_tasks)}.`
-                    : "Xem nội dung đề xuất trước khi lưu chỉnh sửa."}
+                Công việc dang dở: {displayValue(action.unfinished_tasks, entityLabels)}.
               </p>
-            )}
+            ) : !edit ? (
+              <p className="text-muted-foreground">
+                Xem nội dung đề xuất trước khi lưu chỉnh sửa.
+              </p>
+            ) : null}
           </div>
         );
       })}
       {dirty ? (
         <p role="status" className="text-muted-foreground">
-          Có chỉnh sửa chưa lưu. Phần Trước/Sau vẫn thuộc đề xuất đã kiểm tra;
+          Có chỉnh sửa chưa lưu. Phần xem trước vẫn thuộc đề xuất đã kiểm tra;
           bản nháp cần được kiểm tra lại khi lưu.
         </p>
       ) : null}

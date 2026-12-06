@@ -1,6 +1,10 @@
-import { AgentChatWorkspace } from "@/features/agent-chat/AgentChatWorkspace";
+import {
+  AgentChatWorkspace,
+  useAgentChatContext,
+} from "@/features/agent-chat/AgentChatWorkspace";
+import type { ChatEntityLabels } from "@/features/agent-chat/types";
 
-import { createContext, useContext, useMemo } from "react";
+import { createContext, useContext, useEffect, useMemo } from "react";
 import { Link, Outlet, useLocation, useParams } from "react-router-dom";
 
 import { EmptyState } from "@/components/feedback/EmptyState";
@@ -13,7 +17,8 @@ import { Breadcrumbs } from "@/components/navigation/Breadcrumbs";
 import { segmentedTabClass, segmentedTabsListClass } from "@/components/navigation/segmentedTabs";
 import { ApiError } from "@/lib/api/errors";
 import type { WorkProjectShell } from "@/lib/api/work/adapters";
-import { useWorkProject } from "@/lib/query/workHooks";
+import { useWorkProject, useWorkspaceReal } from "@/lib/query/workHooks";
+import { useUserNames } from "@/lib/query/teacherClassHooks";
 
 export interface RealProjectContextValue {
   projectId: string;
@@ -77,6 +82,58 @@ const REAL_TABS = [
   { id: "info", label: "Thông tin" },
 ] as const;
 
+function RealProjectChatLabels({ shell }: Readonly<{ shell: WorkProjectShell }>) {
+  const chat = useAgentChatContext();
+  const open = chat?.open ?? false;
+  const setEntityLabels = chat?.setEntityLabels;
+  const workspaceQuery = useWorkspaceReal(shell, open);
+  const missingMemberIds = useMemo(
+    () =>
+      open
+        ? shell.members
+            .filter((member) => member.display_name.trim() === "")
+            .map((member) => member.user_id)
+        : [],
+    [open, shell.members],
+  );
+  const namesQuery = useUserNames(missingMemberIds);
+
+  useEffect(() => {
+    if (!open || !setEntityLabels) return;
+    const members: Record<string, string> = {};
+    for (const member of shell.members) {
+      if (member.display_name.trim()) {
+        members[member.user_id] = member.display_name.trim();
+      }
+    }
+    if (namesQuery.data) {
+      for (const [id, name] of namesQuery.data) {
+        if (name.trim()) members[id] = name.trim();
+      }
+    }
+    const workspace = workspaceQuery.data;
+    if (!workspace) {
+      setEntityLabels({ members });
+      return;
+    }
+    for (const issue of workspace.issues) {
+      if (issue.assignee?.userId && issue.assignee.displayName.trim()) {
+        members[issue.assignee.userId] = issue.assignee.displayName.trim();
+      }
+    }
+    setEntityLabels({
+      states: Object.fromEntries(workspace.states.map((state) => [state.id, state.name])),
+      sprints: Object.fromEntries(workspace.sprints.map((sprint) => [sprint.id, sprint.name])),
+      tasks: Object.fromEntries(
+        workspace.issues.map((issue) => [issue.id, `${issue.key} — ${issue.title}`]),
+      ),
+      members,
+    });
+  }, [open, setEntityLabels, namesQuery.data, shell.members, workspaceQuery.data]);
+
+  return null;
+}
+
 function RealProjectLayoutInner({
   projectId,
   shell,
@@ -87,6 +144,16 @@ function RealProjectLayoutInner({
   const contextValue = useMemo<RealProjectContextValue>(
     () => ({ projectId, shell }),
     [projectId, shell],
+  );
+  const initialEntityLabels = useMemo<Partial<ChatEntityLabels>>(
+    () => ({
+      members: Object.fromEntries(
+        shell.members
+          .filter((member) => member.display_name.trim() !== "")
+          .map((member) => [member.user_id, member.display_name]),
+      ),
+    }),
+    [shell.members],
   );
 
   const { project } = shell;
@@ -102,7 +169,12 @@ function RealProjectLayoutInner({
 
   return (
     <RealProjectContext.Provider value={contextValue}>
-      <AgentChatWorkspace projectId={projectId} projectName={project.name}>
+      <AgentChatWorkspace
+        projectId={projectId}
+        projectName={project.name}
+        initialEntityLabels={initialEntityLabels}
+      >
+      <RealProjectChatLabels shell={shell} />
       <div className={onBoard ? "flex min-h-full flex-col lg:h-full" : "flex min-h-full flex-col"}>
         <header className="shrink-0 border-b px-4 pt-4 md:px-6">
           <Breadcrumbs

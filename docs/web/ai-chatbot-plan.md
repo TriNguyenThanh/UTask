@@ -56,7 +56,7 @@ luôn truy cập cùng cuộc hội thoại của Project hiện tại.
 | Trạng thái | Hành vi đã có trong source |
 | --- | --- |
 | Thu gọn | Hiển thị nút nổi mở chat cố định ở góc dưới bên phải workspace Project. Có báo lượt đang chạy. |
-| Đang mở | Panel trượt từ cạnh phải, giữ ngữ cảnh màn hình hiện tại và hiển thị hội thoại, trạng thái lượt cùng bản xem trước kế hoạch. |
+| Đang mở | Panel neo góc dưới-phải, giữ ngữ cảnh màn hình hiện tại và hiển thị hội thoại, trạng thái lượt cùng bản xem trước kế hoạch; header gọn với nút icon Phiên mới và nút icon đóng/ẩn, hỗ trợ kéo cạnh trái, cạnh trên, góc trên-trái hoặc dùng phím mũi tên trên thanh kéo để tùy chỉnh kích thước (nhấp đúp viền để đặt lại). |
 | Ẩn panel | Nút Ẩn thu panel về nút mở. Không xóa hội thoại, không hủy lượt và không thay đổi kế hoạch. |
 | Hủy lượt | Nút Hủy riêng gửi yêu cầu hủy lượt đang chạy theo API chat; giao diện theo kết quả server trả về. Hủy không đồng nghĩa hoàn tác dữ liệu Work đã commit. |
 | Phiên mới | Nút Phiên mới tạo `session_id` mới và làm sạch hội thoại đang hiển thị; không thay đổi dữ liệu Project. Không cần API xóa phiên vì contract hiện không khai báo endpoint này. |
@@ -111,11 +111,13 @@ dụng kế hoạch Work.
    `http`/`https`/`mailto`, không chuyển HTML thô thành DOM). Với câu trả lời
    thống kê, `answer` có thể kèm `visualizations` có cấu trúc (`kpi_grid`, `chart`
    SVG/Tailwind gồm `bar`/`horizontal_bar`/`donut`/`stacked_bar`, và `table`);
-   panel UAssistant có nút mở rộng/thu gọn khung chat để xem dashboard nhiều biểu
-   đồ. Câu hỏi làm rõ hoặc gợi ý chọn nhanh chỉ trở thành lượt tiếp theo
-   sau khi người dùng gửi. Không gọi API ghi Work từ kết quả làm rõ.
+   panel UAssistant hỗ trợ kéo viền đổi kích thước (chiều rộng/chiều cao, lưu tạm theo phiên `sessionStorage` chứ không đưa vào `localStorage`) để xem dashboard nhiều biểu đồ hoặc thu gọn nhường chỗ cho bảng Kanban/Backlog. Câu hỏi làm rõ hoặc gợi ý chọn nhanh chỉ trở thành lượt tiếp theo
+   sau khi người dùng gửi (prompt chọn gợi ý chỉ dùng nhãn hiển thị, không gắn giá trị ID nội bộ). Toàn bộ văn bản câu trả lời, bảng/biểu đồ và nhãn hiển thị của trợ lý đều đi qua lớp làm sạch để thay hoặc ẩn UUID kỹ thuật còn sót. Không gọi API ghi Work từ kết quả làm rõ.
 4. **Xem và sửa kế hoạch — Đã triển khai trong source:** tải kế hoạch hiện
-   hành; hiển thị hành động, snapshot Trước/Sau và thời hạn. Cho sửa tiêu đề
+   hành; hiển thị hành động, bản xem trước gọn cho thao tác tạo mới (ẩn trường
+   trống, phân giải tên trạng thái/chu kỳ/công việc/thành viên từ dữ liệu
+   workspace — `RealProjectLayout` đồng bộ thêm nhãn từ workspace khi mở chat ở ngoài Board/Backlog — và dùng nhãn tiếng Việt trung tính khi chưa tra được thay cho mã ID rút gọn, đồng thời gỡ thẻ HTML định dạng cơ bản sang văn bản thuần an toàn) cùng
+   so sánh Trước/Sau cho thao tác cập nhật, và thời hạn. Cho sửa tiêu đề
    công việc, tên chu kỳ, nội dung bình luận trong bản nháp; chỉ bấm **Lưu sửa**
    mới gọi `POST /api/ai/v1/chat/plans/{plan_id}/revisions`. Không bỏ hành động
    nếu còn phụ thuộc/tham chiếu hoặc nếu đó là hành động cuối. Phần Trước/Sau

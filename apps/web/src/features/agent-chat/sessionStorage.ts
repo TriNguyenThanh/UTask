@@ -7,6 +7,12 @@ import {
 import type { ChatEntry } from "./types";
 
 const PREFIX = "utask.agent-chat.";
+const PANEL_SIZE_KEY = PREFIX + "ui.panel-size";
+const panelSizeSchema = z.object({
+  width: z.number().int().min(360).max(2400).nullable(),
+  height: z.number().int().min(380).max(2400).nullable(),
+});
+export type PanelSizePreference = z.infer<typeof panelSizeSchema>;
 const MAX_ENTRY_TEXT_CHARACTERS = 64000;
 const MAX_HISTORY_MESSAGES = 200;
 const MAX_STORED_ENTRIES = 200;
@@ -226,10 +232,35 @@ export function clearOtherChats(userId: string, projectId: string) {
       sessionStorage.key(i),
     );
     for (const key of keys)
-      if (key?.startsWith(PREFIX) && key !== keep)
+      if (key?.startsWith(PREFIX) && key !== keep && key !== PANEL_SIZE_KEY)
         sessionStorage.removeItem(key);
   } catch {
     /* In-memory chat continues without persistence. */
+  }
+}
+
+export function readPanelSize(): PanelSizePreference {
+  try {
+    const raw = sessionStorage.getItem(PANEL_SIZE_KEY);
+    if (!raw) return { width: null, height: null };
+    const parsed = panelSizeSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : { width: null, height: null };
+  } catch {
+    return { width: null, height: null };
+  }
+}
+
+export function writePanelSize(size: PanelSizePreference): void {
+  try {
+    if (size.width === null && size.height === null) {
+      sessionStorage.removeItem(PANEL_SIZE_KEY);
+      return;
+    }
+    const parsed = panelSizeSchema.safeParse(size);
+    if (parsed.success)
+      sessionStorage.setItem(PANEL_SIZE_KEY, JSON.stringify(parsed.data));
+  } catch {
+    /* Storage may be unavailable. */
   }
 }
 

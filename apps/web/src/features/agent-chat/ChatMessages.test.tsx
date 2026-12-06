@@ -29,19 +29,26 @@ describe("ChatMessages", () => {
     );
     expect(props.onRevise).not.toHaveBeenCalled();
   });
-  it("prefills clarification label and value without automatically sending", async () => {
+  it("prefills clarification label cleanly without exposing internal option values", async () => {
+    const taskId = "bbbbbbbb-1111-4111-8111-111111111111";
     const { props } = setup({
+      entityLabels: {
+        states: {},
+        sprints: {},
+        tasks: { [taskId]: "UTASK-9 — Kiểm tra giao diện" },
+        members: {},
+      },
       entries: [
         {
           id: "one",
           role: "assistant",
-          text: "Bạn muốn chọn ai?",
+          text: `Bạn muốn chọn ai cho công việc ${taskId}?`,
           result: {
             kind: "clarification",
             message: "Chọn",
             questions: [
               {
-                question: "Thành viên",
+                question: `Thành viên phụ trách ${taskId}`,
                 options: [{ label: "Nguyễn An", value: "member-1" }],
               },
             ],
@@ -49,10 +56,12 @@ describe("ChatMessages", () => {
         },
       ],
     });
+    expect(screen.queryByText(new RegExp(taskId, "i"))).not.toBeInTheDocument();
+    expect(
+      screen.getAllByText(/UTASK-9 — Kiểm tra giao diện/),
+    ).toHaveLength(2);
     await userEvent.click(screen.getByRole("button", { name: "Nguyễn An" }));
-    expect(props.onPrompt).toHaveBeenCalledWith(
-      'Chọn "Nguyễn An" (giá trị: member-1).',
-    );
+    expect(props.onPrompt).toHaveBeenCalledWith('Chọn "Nguyễn An".');
   });
   it("renders malicious text safely and sources without internal versions", () => {
     const { container } = setup({

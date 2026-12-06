@@ -1,5 +1,5 @@
 import { StrictMode } from "react";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -84,6 +84,12 @@ describe("AgentChatWorkspace", () => {
     ).toBeInTheDocument();
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ project_id: projectId, history: [] });
+    expect(
+      screen.getByRole("button", { name: "Phiên mới" }).textContent,
+    ).toBe("");
+    expect(
+      screen.getByRole("button", { name: "Ẩn UAssistant" }).textContent,
+    ).toBe("");
     await user.click(screen.getByRole("button", { name: "Ẩn UAssistant" }));
     await user.click(screen.getByRole("button", { name: "Mở UAssistant" }));
     expect(
@@ -250,7 +256,7 @@ describe("AgentChatWorkspace", () => {
     expect(capturedBody).toEqual({ plan_id: planId, version: 1, digest });
   });
 
-  it("renders answer charts and supports expanding the chat panel", async () => {
+  it("renders answer charts inside the resizable chat panel", async () => {
     server.use(
       http.post(
         "http://localhost/api/ai/v1/chat/turns",
@@ -279,20 +285,11 @@ describe("AgentChatWorkspace", () => {
     setup();
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Mở UAssistant" }));
-    const expandButton = screen.getByRole("button", {
-      name: "Mở rộng khung chat",
-    });
-    expect(expandButton).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.queryByRole("button", { name: /Mở rộng khung chat|Thu gọn khung chat/ }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("dialog")).toHaveClass(
       "w-[min(460px,calc(100vw-24px))]",
-    );
-
-    await user.click(expandButton);
-    expect(
-      screen.getByRole("button", { name: "Thu gọn khung chat" }),
-    ).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("dialog")).toHaveClass(
-      "w-[min(880px,calc(100vw-24px))]",
     );
 
     await user.click(screen.getByRole("button", { name: "Biểu đồ thống kê" }));
@@ -300,6 +297,79 @@ describe("AgentChatWorkspace", () => {
     expect(
       await screen.findByRole("img", { name: "Phân bố trạng thái" }),
     ).toBeInTheDocument();
+  });
+
+  it("supports dragging edges and keyboard shortcuts to resize and collapse the chat panel", async () => {
+    const dispatchPointer = (
+      target: Element | Window,
+      type: "pointerdown" | "pointermove" | "pointerup",
+      clientX: number,
+      clientY: number,
+    ) => {
+      fireEvent(
+        target,
+        new MouseEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+          clientX,
+          clientY,
+        }),
+      );
+    };
+
+    setup();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Mở UAssistant" }));
+
+    const dialog = screen.getByRole("dialog");
+    const widthHandle = screen.getByRole("separator", {
+      name: "Kéo để thay đổi chiều rộng khung chat",
+    });
+    const heightHandle = screen.getByRole("separator", {
+      name: "Kéo để thay đổi chiều cao khung chat",
+    });
+    const cornerHandle = screen.getByTestId("chat-resize-corner");
+
+    dispatchPointer(widthHandle, "pointerdown", 500, 300);
+    dispatchPointer(window, "pointermove", 250, 300);
+    dispatchPointer(window, "pointerup", 250, 300);
+
+    expect(dialog.style.width).toBe("710px");
+    expect(dialog.style.maxWidth).toBe("calc(100vw - 24px)");
+    expect(widthHandle).toHaveAttribute("aria-valuenow", "710");
+    expect(localStorage.length).toBe(0);
+
+    dispatchPointer(heightHandle, "pointerdown", 700, 12);
+    dispatchPointer(window, "pointermove", 700, 212);
+    dispatchPointer(window, "pointerup", 700, 212);
+
+    const expectedHeight = window.innerHeight - 24 - 200;
+    expect(dialog.style.height).toBe(`${expectedHeight}px`);
+    expect(heightHandle).toHaveAttribute(
+      "aria-valuenow",
+      String(expectedHeight),
+    );
+
+    fireEvent.doubleClick(widthHandle);
+    expect(dialog).toHaveClass("w-[min(460px,calc(100vw-24px))]");
+
+    fireEvent.keyDown(widthHandle, { key: "ArrowLeft" });
+    expect(dialog.style.width).toBe("484px");
+    fireEvent.keyDown(widthHandle, { key: "ArrowRight", shiftKey: true });
+    expect(dialog.style.width).toBe("420px");
+    fireEvent.keyDown(widthHandle, { key: "ArrowRight", shiftKey: true });
+    expect(dialog.style.width).toBe("360px");
+
+    dispatchPointer(cornerHandle, "pointerdown", 500, 212);
+    dispatchPointer(window, "pointermove", 300, 162);
+    dispatchPointer(window, "pointerup", 300, 162);
+    expect(dialog.style.width).toBe("560px");
+    expect(dialog.style.height).toBe(`${expectedHeight + 50}px`);
+
+    fireEvent.doubleClick(cornerHandle);
+    expect(dialog).toHaveClass("w-[min(460px,calc(100vw-24px))]");
+    expect(dialog).toHaveClass("h-[calc(100dvh-24px)]");
   });
 });
 
