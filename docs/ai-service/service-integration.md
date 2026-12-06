@@ -22,8 +22,8 @@ sử Alembic hoặc bản ghi đã có.
 
 | Nơi đặt | Giá trị |
 | --- | --- |
-| `.env` root và `infra/env/ai-service.env` | `AI_DATABASE_URL`, model/LLM endpoint/key, issuer/audience JWT, `AI_IDENTITY_SERVICE_KEY`, `AI_WORK_SERVICE_KEY`, `MOCK_TEST` và cấu hình log. |
-| `src/config.py` | URL nội bộ Identity/Work, timeout, giới hạn context/model/history, TTL lượt và plan. |
+| `.env` root và `infra/env/ai-service.env` | `AI_DATABASE_URL`, model/LLM endpoint/key, issuer/audience JWT, `AI_IDENTITY_SERVICE_KEY`, `AI_WORK_SERVICE_KEY`, `MOCK_TEST`, cấu hình log và các biến hạn mức/quota chat (`AI_WORKFLOW_TIMEOUT_SECONDS`, `AI_CHAT_INPUT_TTL_SECONDS`, `AI_REQUESTS_PER_MINUTE`, `AI_MAX_ACTIVE_REQUESTS_PER_USER`, `AI_MAX_MODEL_CALLS`, `AI_MAX_CONTEXT_TOOL_CALLS`, `AI_MAX_OUTPUT_TOKENS`, `AI_MAX_REVISIONS`, `AI_MAX_CONTEXT_BYTES`, `AI_CHAT_MAX_HISTORY_MESSAGES`, `AI_CHAT_MAX_HISTORY_CHARACTERS`, `AI_CHAT_VALIDATION_MAX_CONTEXT_CALLS`). |
+| `src/config.py` | URL nội bộ Identity/Work, fallback mặc định của quota khi chạy không qua Compose, `http_timeout_seconds`, `context_max_age_seconds` và TTL lượt/plan. |
 
 AI→Work REST luôn gửi Bearer actor và `X-Service-Key: AI_WORK_SERVICE_KEY`;
 không có chế độ tắt service key. Khóa phải hợp lệ tối thiểu 32 ký tự ASCII.
@@ -87,7 +87,7 @@ Integration vẫn là service duy nhất gọi GitHub API.
 
 ## Lỗi và dữ liệu
 
-Adapter giới hạn timeout, response 65.536 byte, schema và độ mới context; từ
+Adapter giới hạn timeout, response theo `max_context_bytes`, schema và độ mới context; từ
 chối target, dữ liệu sai/cũ hoặc lỗi REST theo contract. Không ghi Bearer,
 service key, raw context hay transcript vào log. AI chỉ lưu plan cấu trúc có
 owner, Project, actions, version/digest và TTL; nguồn dữ liệu nghiệp vụ vẫn là

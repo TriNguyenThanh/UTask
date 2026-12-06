@@ -71,8 +71,10 @@ Giữ chính sách theo tab của kế hoạch backend tại
   tin nhắn, ngữ cảnh, lượt đang chạy, tham chiếu kế hoạch và yêu cầu chưa nhận
   phản hồi. Không lưu toàn bộ payload kế hoạch; khi phục hồi phải tải lại kế hoạch.
   Nếu trình duyệt không cho lưu, giao diện báo chỉ giữ cuộc trò chuyện trong bộ nhớ.
-- History gửi kèm hiện giới hạn 20 tin và 24.000 ký tự trong lớp phiên; giao diện
-  báo khi phải lược tin cũ. Giới hạn này không thay đổi schema backend.
+- History gửi kèm hiện giới hạn 100 tin và 200.000 ký tự (lưu tạm tối đa 200 mục,
+  64.000 ký tự mỗi tin và tổng 1.000.000 ký tự trong `sessionStorage`) ở lớp phiên,
+  nằm trong trần schema backend (200 tin / 64.000 ký tự mỗi tin); giao diện
+  báo khi phải lược tin cũ.
 - Không lưu chat vào `localStorage` hoặc `IndexedDB`; không gửi history như
   bằng chứng quyền hoặc xác nhận.
 - Khi tải lại cùng tab, tài khoản và Project: khôi phục panel/history; nếu có

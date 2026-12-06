@@ -17,7 +17,7 @@ from pydantic import (
 from models.common import StrictModel
 
 Nonblank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-MessageText = Annotated[Nonblank, Field(max_length=16000)]
+MessageText = Annotated[Nonblank, Field(max_length=64000)]
 ActionId = Annotated[str, Field(pattern=r"^[a-zA-Z][a-zA-Z0-9_-]{0,63}$")]
 Version = Annotated[int, Field(strict=True, ge=1)]
 
@@ -61,7 +61,7 @@ class ChatTurnInput(StrictModel):
     project_id: UUID
     session_id: UUID
     message: MessageText
-    history: list[ChatMessage] = Field(default_factory=list, max_length=40)
+    history: list[ChatMessage] = Field(default_factory=list, max_length=200)
     initial_target: InitialChatTarget | None = None
 
 

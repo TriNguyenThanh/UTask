@@ -14,6 +14,65 @@ code trong `apps/ai-service/**`, agent phải cập nhật file này trong cùng
 
 ## Đã hoàn thành
 
+### 2026-12-06 — Nâng trần cứng quota chat AI, đồng bộ contract và Web client
+
+- `apps/ai-service/src/config.py`: nới các trần kiểm tra trên `Settings`
+  (`workflow_timeout_seconds` và `chat_input_ttl_seconds` `<= 3600`,
+  `chat_turn_retention_seconds` `<= 86400`, `max_revisions` `<= 10`,
+  `max_context_bytes` `<= 10_485_760`, `chat_max_history_messages` `<= 200`,
+  `chat_max_history_characters` `<= 500_000`, `chat_validation_max_context_calls` `<= 500`).
+- `apps/ai-service/src/models/chat.py`: tăng `MessageText` `max_length` từ `16000`
+  lên `64000` và `ChatTurnInput.history` `max_length` từ `40` lên `200`; xuất lại
+  `contracts/api/ai-chat-v1.yaml` qua `scripts/export_chat_contract.py`.
+- `.env`, `.env.example` và `infra/env/ai-service.env`: bổ sung ánh xạ
+  `AI_CHAT_INPUT_TTL_SECONDS` và nâng mặc định hội thoại dài (`600` giây timeout/TTL,
+  `30` req/min, `4` active, `20` model calls, `25` tool calls, `32000` output tokens,
+  `2` revisions, `1048576` context bytes, `100` tin / `200000` ký tự history,
+  `100` validation calls).
+- Web (`apps/web/src/lib/api/chat/dto.ts`, `apps/web/src/features/agent-chat/chatSession.ts`,
+  `sessionStorage.ts`, `AgentChatWorkspace.tsx`) đồng bộ giới hạn client lên `64000`
+  ký tự mỗi tin, `100` tin / `200000` ký tự history, `200` entries / `1_000_000` ký tự
+  trong `sessionStorage`.
+- Cập nhật test & docs: `apps/ai-service/tests/{test_security.py,test_environment_modes.py,test_chat_plans.py}`,
+  `scripts/tests/test_ai_compose.py`, `apps/web/src/features/agent-chat/{chatSession.test.ts,sessionStorage.test.ts}`,
+  `docs/system/infrastructure/environment.md`, `docs/ai-service/{service-integration.md,request-lifecycle.md}`,
+  `docs/web/ai-chatbot-plan.md`.
+- Kiểm tra: Ruff check/format AI đạt (`64 files already formatted`),
+  AI pytest **417 passed, 2 skipped** (`TEST_DATABASE_URL` không đặt),
+  Web `tsc --noEmit`, `tsc -b && vite build` đạt và Vitest liên quan chat/auth
+  **176 passed** trong 6 file; `test_ai_compose.py` (**6 tests OK**) và
+  `docker compose config` (dev & staging) đạt; 4 file docs không thiếu link nội bộ;
+  đã build/recreate `utask-ai-service-1` (`/healthz` 200, container xác nhận đủ
+  giá trị cấu hình và `history_schema_max=200`).
+- Chưa xác minh luồng chat end-to-end với LLM thật qua UI và chưa chạy toàn bộ
+  suite Web ngoài 6 file chat/auth liên quan.
+
+### 2026-12-06 — Đưa các cấu hình quota/limit chat AI ra `.env` và mapping Compose
+
+- Cập nhật `.env.example`, `.env`, `infra/env/ai-service.env` và
+  `apps/ai-service/src/config.py` để đưa 11 biến hạn mức/quota chat AI ra môi trường
+  (`AI_WORKFLOW_TIMEOUT_SECONDS`, `AI_REQUESTS_PER_MINUTE`,
+  `AI_MAX_ACTIVE_REQUESTS_PER_USER`, `AI_MAX_MODEL_CALLS`,
+  `AI_MAX_CONTEXT_TOOL_CALLS`, `AI_MAX_OUTPUT_TOKENS`, `AI_MAX_REVISIONS`,
+  `AI_MAX_CONTEXT_BYTES`, `AI_CHAT_MAX_HISTORY_MESSAGES`,
+  `AI_CHAT_MAX_HISTORY_CHARACTERS`, `AI_CHAT_VALIDATION_MAX_CONTEXT_CALLS`).
+- Giữ fallback mặc định trong `Settings` (`src/config.py`) để bảo toàn hợp đồng unit test
+  cô lập; nới giới hạn kiểm tra trên `max_context_bytes` (`le=65_536` → `le=1_048_576`)
+  và đặt mặc định thực tế hơn trong `.env.example`/`.env`/`infra/env/ai-service.env`
+  (`10` model calls, `15` tool calls, `16000` output tokens, `262144` bytes context,
+  `20` req/min, `3` active req/user, `32000` history chars, `50` validation calls).
+- Cập nhật tài liệu `docs/system/infrastructure/environment.md`,
+  `docs/ai-service/service-integration.md`, `docs/ai-service/request-lifecycle.md`;
+  bổ sung kiểm thử ở `apps/ai-service/tests/test_environment_modes.py` và
+  `scripts/tests/test_ai_compose.py`.
+- Kiểm tra: Ruff check/format AI đạt (`64 files already formatted`),
+  AI pytest **416 passed, 2 skipped** (bỏ qua 2 ca PostgreSQL riêng vì không đặt
+  `TEST_DATABASE_URL`), `scripts/tests` **182 passed**, kiểm tra liên kết nội bộ
+  ở 3 tài liệu thay đổi đạt (`missing=0`), `docker compose config` (dev & staging) đạt,
+  đã build/recreate `utask-ai-service-1` local (`/healthz` trả `200`, container xác nhận
+  nạp đủ 11 giá trị quota từ `.env`).
+- Chưa xác minh luồng chat end-to-end với LLM thật qua UI sau khi tăng quota.
+
 ### 2026-12-06 — Giữ mã lỗi công khai đúng nguyên nhân
 
 - `src/errors.py` giữ mã gốc khi chuẩn hóa: `BUDGET_EXCEEDED`/422,

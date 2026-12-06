@@ -118,15 +118,18 @@ trả `BUDGET_EXCEEDED` kèm HTTP 429.
 
 | Dữ liệu | Nơi lưu | Hạn/lưu ý |
 | --- | --- | --- |
-| Lượt, idempotency và kết quả chat | RAM của process API | Input TTL 300 giây; trạng thái/kết quả giữ đến retention 900 giây; process dừng thì mất. |
+| Lượt, idempotency và kết quả chat | RAM của process API | Input TTL cấu hình qua `AI_CHAT_INPUT_TTL_SECONDS` (mẫu `.env.example` 600 giây, fallback code 300 giây, trần 3600 giây); trạng thái/kết quả giữ đến retention 900 giây (trần 86400 giây); process dừng thì mất. |
 | Plan cấu trúc và revision | PostgreSQL AI | TTL mặc định 1800 giây; dọn định kỳ theo lô. |
 | Transcript/raw context | Không lưu trong AI PostgreSQL | Không đưa vào log/trace hoặc background payload. |
 | Dữ liệu/migration pipeline cũ | PostgreSQL/Alembic hiện có | Giữ nguyên; việc loại route/process không xóa lịch sử migration hay bản ghi cũ. |
 
-Các giới hạn history hiện có: tối đa 20 tin nhắn, 24.000 ký tự tổng history;
-message hiện tại tối đa 16.000 ký tự. Tool context có ngân sách số lần đọc,
-65.536 byte và freshness 300 giây. Work vẫn phải tự xác minh quyền/version
-trong transaction apply sau khi chức năng đó được triển khai.
+Các giới hạn history và ngân sách có thể cấu hình qua `.env` (`infra/env/ai-service.env`)
+với giá trị fallback trong `src/config.py`: history mặc định mẫu `.env.example` tối đa
+100 tin nhắn, 200.000 ký tự (fallback code 20 tin / 24.000 ký tự, trần 200 tin / 500.000 ký tự);
+message hiện tại và câu trả lời tối đa 64.000 ký tự. Tool context có ngân sách số lần đọc
+(mẫu `.env.example` 25, fallback code 5), ngân sách dung lượng context (mẫu `.env.example`
+1.048.576 byte, fallback code 65.536 byte, trần tối đa 10.485.760 byte) và freshness 300 giây.
+Work vẫn phải tự xác minh quyền/version trong transaction apply sau khi chức năng đó được triển khai.
 
 Hiện trạng giao diện chat tích hợp và phạm vi kiểm tra được ghi tại
 [checkpoint](checkpoint.md); tài liệu này không khẳng định runtime thật đã

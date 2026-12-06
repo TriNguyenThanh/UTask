@@ -3,7 +3,7 @@ import { z } from "zod";
 // Nguồn: contracts/api/ai-chat-v1.yaml; không chuyển nội dung HTML thành DOM tại đây.
 const uuid = z.uuid();
 const version = z.number().int().min(1);
-const text = z.string().trim().min(1).max(16000);
+const text = z.string().trim().min(1).max(64000);
 const actionId = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/);
 const date = z.iso.date();
 const datetime = z.iso.datetime({ offset: true });

@@ -4,17 +4,21 @@ import { applyChatPlanResultSchema } from "@/lib/api/chat/dto";
 import type { ChatEntry } from "./types";
 
 const PREFIX = "utask.agent-chat.";
+const MAX_ENTRY_TEXT_CHARACTERS = 64000;
+const MAX_HISTORY_MESSAGES = 200;
+const MAX_STORED_ENTRIES = 200;
+const MAX_STORAGE_CHARACTERS = 1_000_000;
 const entrySchema = z.object({
   id: z.string().max(100),
   role: z.enum(["user", "assistant"]),
-  text: z.string().max(16000),
+  text: z.string().max(MAX_ENTRY_TEXT_CHARACTERS),
   error: z.boolean().optional(),
   planId: z.uuid().optional(),
   applied: applyChatPlanResultSchema.optional(),
   questions: z
     .array(
       z.object({
-        question: z.string().max(16000),
+        question: z.string().max(MAX_ENTRY_TEXT_CHARACTERS),
         options: z
           .array(
             z.object({
@@ -52,15 +56,15 @@ const pendingSchema = z.object({
   input: z.object({
     project_id: z.uuid(),
     session_id: z.uuid(),
-    message: z.string().max(16000),
+    message: z.string().max(MAX_ENTRY_TEXT_CHARACTERS),
     history: z
       .array(
         z.object({
           role: z.enum(["user", "assistant"]),
-          content: z.string().max(16000),
+          content: z.string().max(MAX_ENTRY_TEXT_CHARACTERS),
         }),
       )
-      .max(20),
+      .max(MAX_HISTORY_MESSAGES),
     initial_target: z
       .object({ type: z.enum(["task", "sprint"]), id: z.uuid() })
       .optional(),
@@ -79,8 +83,8 @@ const savedSchema = z.object({
   projectId: z.string().max(100),
   sessionId: z.uuid(),
   open: z.boolean(),
-  draft: z.string().max(16000),
-  entries: z.array(entrySchema).max(40),
+  draft: z.string().max(MAX_ENTRY_TEXT_CHARACTERS),
+  entries: z.array(entrySchema).max(MAX_STORED_ENTRIES),
   target: targetSchema.nullable(),
   activeTurnId: z.uuid().nullable(),
   pending: pendingSchema.nullable(),
@@ -101,7 +105,7 @@ export function readChat(userId: string, projectId: string): SavedChat | null {
     const key = storageKey(userId, projectId);
     const raw = sessionStorage.getItem(key);
     if (!raw) return null;
-    if (raw.length > 250000) {
+    if (raw.length > MAX_STORAGE_CHARACTERS) {
       sessionStorage.removeItem(key);
       return null;
     }
@@ -127,15 +131,15 @@ export function writeChat(value: SavedChat) {
   try {
     const compact = { ...value, entries: [...value.entries] };
     let serialized = JSON.stringify(compact);
-    while (serialized.length > 250000 && compact.entries.length) {
+    while (serialized.length > MAX_STORAGE_CHARACTERS && compact.entries.length) {
       compact.entries.shift();
       serialized = JSON.stringify(compact);
     }
-    if (serialized.length > 250000) {
+    if (serialized.length > MAX_STORAGE_CHARACTERS) {
       compact.draft = "";
       serialized = JSON.stringify(compact);
     }
-    if (serialized.length > 250000) return false;
+    if (serialized.length > MAX_STORAGE_CHARACTERS) return false;
     sessionStorage.setItem(
       storageKey(value.userId, value.projectId),
       serialized,
@@ -185,7 +189,7 @@ export function storedEntries(
   entries: readonly ChatEntry[],
 ): SavedChat["entries"] {
   return entries
-    .slice(-40)
+    .slice(-MAX_STORED_ENTRIES)
     .map(
       ({ id, role, text, error, result, restoringPlanId, sources, applied }) => ({
         id,

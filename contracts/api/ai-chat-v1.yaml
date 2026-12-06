@@ -684,7 +684,7 @@ components:
           title: Kind
         message:
           type: string
-          maxLength: 16000
+          maxLength: 64000
           minLength: 1
           title: Message
         sources:
@@ -707,7 +707,7 @@ components:
           title: Kind
         message:
           type: string
-          maxLength: 16000
+          maxLength: 64000
           minLength: 1
           title: Message
         questions:
@@ -772,7 +772,7 @@ components:
           title: Role
         content:
           type: string
-          maxLength: 16000
+          maxLength: 64000
           minLength: 1
           title: Content
       additionalProperties: false
@@ -895,14 +895,14 @@ components:
           title: Session Id
         message:
           type: string
-          maxLength: 16000
+          maxLength: 64000
           minLength: 1
           title: Message
         history:
           items:
             $ref: '#/components/schemas/ChatMessage'
           type: array
-          maxItems: 40
+          maxItems: 200
           title: History
         initial_target:
           anyOf:
@@ -1009,7 +1009,7 @@ components:
       properties:
         question:
           type: string
-          maxLength: 16000
+          maxLength: 64000
           minLength: 1
           title: Question
         options:

@@ -172,3 +172,51 @@ def test_real_context_requires_valid_shared_key_in_every_environment(environment
 def test_mock_context_does_not_require_remote_credentials():
     config = Settings(_env_file=None, environment="test", mock_test=True, work_service_key=None)
     assert config.work_service_key is None
+
+
+def test_quota_and_limit_settings_load_from_dotenv_and_validate_bounds(tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "AI_WORKFLOW_TIMEOUT_SECONDS=600\n"
+        "AI_CHAT_INPUT_TTL_SECONDS=600\n"
+        "AI_REQUESTS_PER_MINUTE=30\n"
+        "AI_MAX_ACTIVE_REQUESTS_PER_USER=4\n"
+        "AI_MAX_MODEL_CALLS=20\n"
+        "AI_MAX_CONTEXT_TOOL_CALLS=25\n"
+        "AI_MAX_OUTPUT_TOKENS=32000\n"
+        "AI_MAX_REVISIONS=10\n"
+        "AI_MAX_CONTEXT_BYTES=10485760\n"
+        "AI_CHAT_MAX_HISTORY_MESSAGES=200\n"
+        "AI_CHAT_MAX_HISTORY_CHARACTERS=500000\n"
+        "AI_CHAT_VALIDATION_MAX_CONTEXT_CALLS=500\n"
+    )
+    loaded = Settings(_env_file=env_file, mock_test=True, environment="test")
+    assert loaded.workflow_timeout_seconds == 600
+    assert loaded.chat_input_ttl_seconds == 600
+    assert loaded.requests_per_minute == 30
+    assert loaded.max_active_requests_per_user == 4
+    assert loaded.max_model_calls == 20
+    assert loaded.max_context_tool_calls == 25
+    assert loaded.max_output_tokens == 32000
+    assert loaded.max_revisions == 10
+    assert loaded.max_context_bytes == 10_485_760
+    assert loaded.chat_max_history_messages == 200
+    assert loaded.chat_max_history_characters == 500_000
+    assert loaded.chat_validation_max_context_calls == 500
+
+    for invalid in (
+        {"workflow_timeout_seconds": 3601},
+        {"chat_input_ttl_seconds": 3601},
+        {"max_context_bytes": 1023},
+        {"max_context_bytes": 10_485_761},
+        {"max_model_calls": 0},
+        {"max_output_tokens": 0},
+        {"requests_per_minute": 0},
+        {"max_active_requests_per_user": 0},
+        {"max_revisions": 11},
+        {"chat_max_history_messages": 201},
+        {"chat_max_history_characters": 500_001},
+        {"chat_validation_max_context_calls": 501},
+    ):
+        with pytest.raises(ValidationError):
+            Settings(_env_file=None, environment="test", mock_test=True, **invalid)

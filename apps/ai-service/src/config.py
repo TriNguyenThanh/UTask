@@ -1,4 +1,4 @@
-"""Cấu hình AI Service: secrets/triển khai từ env, hằng số vận hành mặc định tại đây."""
+"""Cấu hình AI Service: secrets/triển khai/quota từ env, fallback và URL nội bộ tại đây."""
 
 from functools import lru_cache
 from pathlib import Path
@@ -97,27 +97,27 @@ class Settings(BaseSettings):
     llm_provider: Literal["litellm"] = "litellm"
     jwt_algorithm: Literal["RS256"] = "RS256"
 
-    # Ngân sách workflow và giới hạn tiếp nhận yêu cầu.
-    workflow_timeout_seconds: float = Field(default=300, gt=0, le=300)
+    # Ngân sách workflow và giới hạn tiếp nhận yêu cầu (có thể ghi đè qua AI_* env).
+    workflow_timeout_seconds: float = Field(default=300, gt=0, le=3600)
     requests_per_minute: int = Field(default=5, ge=1)
     max_active_requests_per_user: int = Field(default=2, ge=1)
     max_model_calls: int = Field(default=4, ge=1)
     max_context_tool_calls: int = Field(default=5, ge=0)
     max_output_tokens: int = Field(default=4000, ge=1)
-    max_revisions: int = Field(default=1, ge=0, le=3)
+    max_revisions: int = Field(default=1, ge=0, le=10)
 
     # Giới hạn đọc context từ các service sở hữu dữ liệu.
     http_timeout_seconds: float = Field(default=3, gt=0, le=10)
-    max_context_bytes: int = Field(default=65_536, ge=1024, le=65_536)
+    max_context_bytes: int = Field(default=65_536, ge=1024, le=10_485_760)
     context_max_age_seconds: int = Field(default=300, ge=1)
 
     # Thời hạn dữ liệu chat và giới hạn lịch sử/xác minh kế hoạch.
-    chat_input_ttl_seconds: int = Field(default=300, ge=1, le=300)
-    chat_turn_retention_seconds: int = Field(default=900, ge=60, le=3600)
+    chat_input_ttl_seconds: int = Field(default=300, ge=1, le=3600)
+    chat_turn_retention_seconds: int = Field(default=900, ge=60, le=86400)
     chat_plan_ttl_seconds: int = Field(default=1800, ge=60, le=86400)
-    chat_max_history_messages: int = Field(default=20, ge=0, le=40)
-    chat_max_history_characters: int = Field(default=24000, ge=0, le=64000)
-    chat_validation_max_context_calls: int = Field(default=30, ge=1, le=100)
+    chat_max_history_messages: int = Field(default=20, ge=0, le=200)
+    chat_max_history_characters: int = Field(default=24000, ge=0, le=500_000)
+    chat_validation_max_context_calls: int = Field(default=30, ge=1, le=500)
 
     @model_validator(mode="after")
     def safe_configuration(self) -> "Settings":

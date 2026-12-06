@@ -68,6 +68,18 @@ class AIComposeTests(unittest.TestCase):
                     "AI_JWT_ISSUER": "https://issuer.example.invalid",
                     "AI_JWT_AUDIENCE": "fixture-audience",
                     "AI_DATABASE_URL": "postgresql+psycopg://fixture:fixture@database.invalid/chat",
+                    "AI_WORKFLOW_TIMEOUT_SECONDS": "900",
+                    "AI_CHAT_INPUT_TTL_SECONDS": "900",
+                    "AI_REQUESTS_PER_MINUTE": "35",
+                    "AI_MAX_ACTIVE_REQUESTS_PER_USER": "5",
+                    "AI_MAX_MODEL_CALLS": "25",
+                    "AI_MAX_CONTEXT_TOOL_CALLS": "30",
+                    "AI_MAX_OUTPUT_TOKENS": "48000",
+                    "AI_MAX_REVISIONS": "4",
+                    "AI_MAX_CONTEXT_BYTES": "2097152",
+                    "AI_CHAT_MAX_HISTORY_MESSAGES": "120",
+                    "AI_CHAT_MAX_HISTORY_CHARACTERS": "300000",
+                    "AI_CHAT_VALIDATION_MAX_CONTEXT_CALLS": "150",
                 },
             ):
                 with self.subTest(compose=filename, overrides=bool(overrides)):
@@ -155,6 +167,21 @@ class AIComposeTests(unittest.TestCase):
         mapping = (ROOT / "infra/env/ai-service.env").read_text()
         for key in ("AI_WORK_SERVICE_KEY", "AI_IDENTITY_SERVICE_KEY", "AI_LLM_API_KEY"):
             self.assertIn(f"{key}=${{{key}:-}}", mapping)
+        for key in (
+            "AI_WORKFLOW_TIMEOUT_SECONDS",
+            "AI_CHAT_INPUT_TTL_SECONDS",
+            "AI_REQUESTS_PER_MINUTE",
+            "AI_MAX_ACTIVE_REQUESTS_PER_USER",
+            "AI_MAX_MODEL_CALLS",
+            "AI_MAX_CONTEXT_TOOL_CALLS",
+            "AI_MAX_OUTPUT_TOKENS",
+            "AI_MAX_REVISIONS",
+            "AI_MAX_CONTEXT_BYTES",
+            "AI_CHAT_MAX_HISTORY_MESSAGES",
+            "AI_CHAT_MAX_HISTORY_CHARACTERS",
+            "AI_CHAT_VALIDATION_MAX_CONTEXT_CALLS",
+        ):
+            self.assertIn(f"{key}=${{{key}:-", mapping)
         self.assertIn("MOCK_TEST=${MOCK_TEST:-false}", mapping)
         self.assertNotIn("AI_REQUESTS_ENABLED", mapping)
         self.assertNotIn("AI_BROKER_URL", mapping)

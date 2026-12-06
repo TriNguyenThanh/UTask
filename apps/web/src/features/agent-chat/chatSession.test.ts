@@ -145,8 +145,8 @@ afterEach(async () => {
 });
 
 describe("chat history bounds", () => {
-  it("keeps the latest twenty nonempty messages and excludes failed entries", () => {
-    const entries: ChatEntry[] = Array.from({ length: 25 }, (_, i) => ({
+  it("keeps the latest 100 nonempty messages and excludes failed entries", () => {
+    const entries: ChatEntry[] = Array.from({ length: 105 }, (_, i) => ({
       id: String(i),
       role: "user",
       text: `Tin ${i}`,
@@ -162,15 +162,15 @@ describe("chat history bounds", () => {
     );
     const result = chatHistory(entries);
     expect(result.trimmed).toBe(true);
-    expect(result.history).toHaveLength(20);
+    expect(result.history).toHaveLength(100);
     expect(result.history[0].content).toBe("Tin 5");
-    expect(result.history.at(-1)?.content).toBe("Tin 24");
+    expect(result.history.at(-1)?.content).toBe("Tin 104");
   });
-  it("caps history at 24000 Unicode characters while retaining complete messages", () => {
+  it("caps history at 200000 Unicode characters while retaining complete messages", () => {
     const entries: ChatEntry[] = [
-      { id: "1", role: "user", text: "a".repeat(12000) },
-      { id: "2", role: "assistant", text: "😀".repeat(12000) },
-      { id: "3", role: "user", text: "b".repeat(12000) },
+      { id: "1", role: "user", text: "a".repeat(100000) },
+      { id: "2", role: "assistant", text: "😀".repeat(100000) },
+      { id: "3", role: "user", text: "b".repeat(100000) },
     ];
     const result = chatHistory(entries);
     expect(result.history).toHaveLength(2);
@@ -179,7 +179,7 @@ describe("chat history bounds", () => {
         (sum, entry) => sum + Array.from(entry.content).length,
         0,
       ),
-    ).toBe(24000);
+    ).toBe(200000);
     expect(result.trimmed).toBe(true);
   });
 });
@@ -782,7 +782,7 @@ describe("bounded browser persistence", () => {
       (_, i) => ({
         id: String(i),
         role: i % 2 ? "assistant" : "user",
-        text: "a".repeat(16000),
+        text: "a".repeat(32000),
       }),
     );
     expect(writeChat(saved({ entries, pending, activeTurnId: turnId }))).toBe(

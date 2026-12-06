@@ -33,6 +33,10 @@ import type { ChatContextTarget, ChatEntry } from "./types";
 
 export const CHAT_HTTP_TIMEOUT_MS = 15000;
 export const CHAT_STREAM_WINDOW_MS = 30000;
+export const CHAT_MAX_MESSAGE_CHARACTERS = 64000;
+export const CHAT_MAX_HISTORY_MESSAGES = 100;
+export const CHAT_MAX_HISTORY_CHARACTERS = 200000;
+export const CHAT_MAX_ENTRIES = 200;
 
 export interface ChatState {
   sessionId: string;
@@ -62,7 +66,11 @@ export function chatHistory(entries: readonly ChatEntry[]) {
   let characters = 0;
   for (const message of all.slice().reverse()) {
     const count = Array.from(message.content).length;
-    if (history.length >= 20 || characters + count > 24000) break;
+    if (
+      history.length >= CHAT_MAX_HISTORY_MESSAGES ||
+      characters + count > CHAT_MAX_HISTORY_CHARACTERS
+    )
+      break;
     history.unshift(message);
     characters += count;
   }
@@ -428,7 +436,7 @@ export class ChatSession {
       return;
     if (!z.uuid().safeParse(this.projectId).success) return;
     const message = this.state.draft.trim();
-    if (!message || Array.from(message).length > 16000) return;
+    if (!message || Array.from(message).length > CHAT_MAX_MESSAGE_CHARACTERS) return;
     const { history, trimmed } = chatHistory(this.state.entries);
     this.pending = {
       key: crypto.randomUUID(),
@@ -451,7 +459,7 @@ export class ChatSession {
       entries: [
         ...this.state.entries,
         { id: crypto.randomUUID(), role: "user" as const, text: message },
-      ].slice(-40),
+      ].slice(-CHAT_MAX_ENTRIES),
       draft: "",
       historyTrimmed: trimmed,
     });
@@ -565,7 +573,7 @@ export class ChatSession {
       entries: [
         ...this.state.entries.filter((item) => item.id !== id),
         entry,
-      ].slice(-40),
+      ].slice(-CHAT_MAX_ENTRIES),
     });
   }
 

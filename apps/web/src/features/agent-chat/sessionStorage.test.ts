@@ -78,3 +78,39 @@ it("restores clarification choices and safe source metadata without storing plan
   expect(saved?.entries[1].planId).toBe("33333333-3333-4333-8333-333333333333");
   expect(JSON.stringify(saved)).not.toContain("Private plan data");
 });
+
+it("persists extended conversations and long messages up to the raised bounds", () => {
+  const entries: ChatEntry[] = Array.from({ length: 80 }, (_, index) => ({
+    id: `entry-${index}`,
+    role: index % 2 === 0 ? "user" : "assistant",
+    text: index === 79 ? "x".repeat(20000) : `Tin nhắn ${index}`,
+  }));
+  expect(
+    writeChat({
+      version: 1,
+      userId: "user",
+      projectId,
+      sessionId,
+      open: true,
+      draft: "",
+      target: null,
+      activeTurnId: null,
+      pending: {
+        key: "pending-key",
+        input: {
+          project_id: projectId,
+          session_id: sessionId,
+          message: "y".repeat(20000),
+          history: entries
+            .slice(0, 60)
+            .map(({ role, text }) => ({ role, content: text })),
+        },
+      },
+      entries: storedEntries(entries),
+    }),
+  ).toBe(true);
+  const saved = readChat("user", projectId);
+  expect(saved?.entries).toHaveLength(80);
+  expect(saved?.entries[79].text).toHaveLength(20000);
+  expect(saved?.pending?.input.history).toHaveLength(60);
+});

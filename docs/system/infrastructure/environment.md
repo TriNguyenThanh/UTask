@@ -20,8 +20,8 @@ triển khai cần được duy trì qua mẫu, ánh xạ và đúng nơi tiêu 
 | Đặt ở đâu | Dùng cho |
 | --- | --- |
 | `.env` | Bí mật như mật khẩu, token, khóa ký/mã hóa và API key. Không ghi giá trị thật vào `.env.example`. |
-| `.env` | Thông tin phụ thuộc hạ tầng hoặc môi trường, như URL database/broker, địa chỉ API nhà cung cấp, model, tên database cần tạo, cổng host, chế độ chạy và cờ bật/tắt tính năng khi triển khai. |
-| `config.py` / `settings.py` | Hành vi ổn định của ứng dụng: thuật toán, chính sách, ngân sách, giới hạn, thời gian chờ, thời gian tồn tại (TTL) và thời gian lưu dữ liệu mặc định. Đổi các giá trị này đi cùng thay đổi mã nguồn. |
+| `.env` | Thông tin phụ thuộc hạ tầng, môi trường hoặc hạn mức vận hành cần chỉnh theo triển khai, như URL database/broker, địa chỉ API nhà cung cấp, model, tên database cần tạo, cổng host, chế độ chạy, cờ bật/tắt tính năng và các quota/limit của AI Service (`AI_MAX_*`, `AI_REQUESTS_PER_MINUTE`, `AI_WORKFLOW_TIMEOUT_SECONDS`, `AI_CHAT_*`). |
+| `config.py` / `settings.py` | Hành vi ổn định và giá trị fallback mặc định: thuật toán, chính sách, thời gian chờ HTTP nội bộ, độ mới dữ liệu, thời gian tồn tại (TTL) và thời gian lưu dữ liệu mặc định. |
 | `config.py` / `settings.py` | Địa chỉ nội bộ ổn định theo cách bố trí service và contract, như URL Identity/Work trong Compose. Không đưa URL vào `.env` chỉ vì nó có dạng URL. |
 
 Khi phân vân, hỏi: **giá trị này có khác giữa các môi trường hoặc cần được người
@@ -404,12 +404,15 @@ mapping và thêm `infra/env/database.env` cho PostgreSQL. Không đưa toàn b�
 | `AI_WORK_SERVICE_KEY` | Cùng secret ở AI và Core qua hai mapping, 32–4096 ký tự ASCII có thể in, không có khoảng trắng ở đầu/cuối. Mọi REST AI→Work và verify plan Work→AI đều cần key cùng Bearer actor; không có cờ tắt xác thực. |
 | `AI_MODEL`, `AI_LLM_API_BASE`, `AI_LLM_API_KEY` | Model, endpoint và credential nhà cung cấp LLM. Không dùng proxy development làm cấu hình staging mặc định. |
 | `AI_LOG_LEVEL`, `AI_GITHUB_CONTEXT_ENABLED` | Mức log và tool GitHub minh họa; chat REST chưa đọc GitHub, cờ GitHub chỉ gắn tool mock. |
+| `AI_WORKFLOW_TIMEOUT_SECONDS`, `AI_CHAT_INPUT_TTL_SECONDS`, `AI_REQUESTS_PER_MINUTE`, `AI_MAX_ACTIVE_REQUESTS_PER_USER`, `AI_MAX_MODEL_CALLS`, `AI_MAX_CONTEXT_TOOL_CALLS`, `AI_MAX_OUTPUT_TOKENS`, `AI_MAX_REVISIONS`, `AI_MAX_CONTEXT_BYTES`, `AI_CHAT_MAX_HISTORY_MESSAGES`, `AI_CHAT_MAX_HISTORY_CHARACTERS`, `AI_CHAT_VALIDATION_MAX_CONTEXT_CALLS` | Ngân sách thực thi mỗi lượt chat (timeout/TTL đến `3600` giây), giới hạn tần suất/số lượt đồng thời theo user, dung lượng context tích lũy tối đa (đến `10_485_760` byte) và giới hạn lịch sử (đến `200` tin / `500_000` ký tự) cùng xác minh kế hoạch (đến `500` lần gọi). Mapping `infra/env/ai-service.env` đặt sẵn giá trị mặc định cho hội thoại dài; `src/config.py` giữ giá trị fallback khi chạy trực tiếp ngoài Compose. |
 
 URL Identity và `WORK_TARGET_URL` nằm trong `src/config.py`; hostname
 `identity-service`/`work-service` là network alias của Core theo
 [ADR-006](../adr/006-consolidate-core-monolith.md). Đổi các URL nội bộ cần sửa
-config và build image. Ngân sách, timeout, giới hạn context, lịch sử và TTL
-cũng nằm trong config, không lặp lại trong `.env`.
+config và build image. Thời gian chờ HTTP (`http_timeout_seconds`), độ mới
+context (`context_max_age_seconds`) và các TTL phiên/lượt/plan tiếp tục nằm
+trong `src/config.py`. Sau khi sửa các biến quota AI trong `.env`, cần tạo lại
+container `ai-service` để nạp giá trị mới.
 
 `MOCK_TEST=false` chọn REST Work; lỗi quyền hoặc HTTP không fallback sang
 fixture. Work kiểm quyền theo dữ liệu hiện hành mỗi lần authorize/context.

@@ -90,7 +90,7 @@ async def test_auth_without_configuration_fails_closed(keypair):
         {"identity_base_url": "https://identity/{target_id}"},
         {"identity_base_url": "file:///etc/passwd"},
         {"workflow_timeout_seconds": 0},
-        {"workflow_timeout_seconds": 301},
+        {"workflow_timeout_seconds": 3601},
     ],
 )
 def test_settings_disallow_unsafe_or_unsupported_configuration(kwargs):
@@ -98,8 +98,8 @@ def test_settings_disallow_unsafe_or_unsupported_configuration(kwargs):
         Settings(**kwargs)
 
 
-@pytest.mark.parametrize("seconds", [31, 300])
-def test_workflow_timeout_accepts_up_to_five_minutes(seconds):
+@pytest.mark.parametrize("seconds", [31, 300, 3600])
+def test_workflow_timeout_accepts_up_to_one_hour(seconds):
     assert Settings(_env_file=None).workflow_timeout_seconds == 300
     assert (
         Settings(_env_file=None, workflow_timeout_seconds=seconds).workflow_timeout_seconds

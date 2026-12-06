@@ -23,7 +23,7 @@ import { useApiClient } from "@/lib/api/ApiClientProvider";
 import { studentFlowKeys } from "@/lib/query/studentFlowHooks";
 import { workKeys } from "@/lib/query/workHooks";
 import { ChatMessages } from "./ChatMessages";
-import { ChatSession } from "./chatSession";
+import { CHAT_MAX_MESSAGE_CHARACTERS, ChatSession } from "./chatSession";
 import type { ChatContextTarget } from "./types";
 
 interface ContextValue {
@@ -341,7 +341,7 @@ function ChatWorkspace({
                   id="agent-chat-message"
                   ref={composer}
                   value={state.draft}
-                  maxLength={16000}
+                  maxLength={CHAT_MAX_MESSAGE_CHARACTERS}
                   rows={2}
                   disabled={!projectAvailable}
                   placeholder="Nhập tin nhắn…"
