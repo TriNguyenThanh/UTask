@@ -84,8 +84,22 @@ lại yêu cầu. Không có API khôi phục transcript.
   minh version, digest, hạn dùng, quyền và context hiện hành. Xác minh không
   đồng nghĩa user đã duyệt hay Work đã ghi dữ liệu.
 
-**Work apply kế hoạch chat chưa triển khai.** Chưa có contract Work để apply
-plan và trả receipt. AI không ghi trực tiếp vào Work.
+AI không ghi trực tiếp vào Work; Work kiểm tra lại kế hoạch khi người dùng
+xác nhận áp dụng. Hiện trạng triển khai và nghiệm thu của luồng này nằm tại
+[checkpoint](checkpoint.md).
+
+## Thông báo lỗi
+
+Lỗi trước khi tạo lượt trả qua HTTP; lỗi thực thi được ghi vào `turn.error`
+để client đọc qua GET/SSE. Context thiếu hoặc không sẵn sàng không được dùng
+làm bằng chứng. Lỗi Work `422 CONTEXT_TOO_LARGE` được nhận diện từ body có
+giới hạn, giữ mã công khai và hướng dẫn người dùng thu gọn yêu cầu; chi tiết
+ánh xạ tại [kết nối service](service-integration.md#lỗi-và-dữ-liệu).
+
+Web giữ thông báo máy chủ đã qua bộ lọc an toàn cho lỗi gửi lượt, sửa/tải lại
+kế hoạch và SSE. Lỗi mất quyền hoặc hết phiên dùng thông báo cố định và dọn
+dữ liệu phiên theo [luồng Web](../web/ai-chatbot-plan.md); lỗi chẩn đoán thô
+không được đưa lên thẻ kế hoạch.
 
 ## Lưu trữ, thời hạn và migration
 
@@ -101,5 +115,6 @@ message hiện tại tối đa 16.000 ký tự. Tool context có ngân sách s�
 65.536 byte và freshness 300 giây. Work vẫn phải tự xác minh quyền/version
 trong transaction apply sau khi chức năng đó được triển khai.
 
-Web hiện chưa có giao diện chat tích hợp trong `apps/web`; tài liệu này không
-khẳng định luồng trình duyệt hoặc runtime thật đã được nghiệm thu.
+Hiện trạng giao diện chat tích hợp và phạm vi kiểm tra được ghi tại
+[checkpoint](checkpoint.md); tài liệu này không khẳng định runtime thật đã
+được nghiệm thu.

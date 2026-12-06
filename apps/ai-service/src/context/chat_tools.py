@@ -10,7 +10,7 @@ from uuid import UUID
 
 from pydantic import ValidationError
 
-from errors import ServiceError, failure
+from errors import CONTEXT_REJECTION_NOTE, ServiceError, failure
 from models.chat_context import ChatContextDocument, ChatPagination, ChatTaskSearch
 from models.logging_context import log_event
 from models.security import Principal
@@ -68,7 +68,8 @@ class ChatContextToolPool:
                     )
                 document = ChatContextDocument.model_validate(document)
             except TimeoutError as exc:
-                raise failure("CONTEXT_UNAVAILABLE", retryable=True) from exc
+                rejected = CONTEXT_REJECTION_NOTE in getattr(exc.__cause__, "__notes__", ())
+                raise failure("CONTEXT_UNAVAILABLE", retryable=not rejected) from exc
             except (ValidationError, TypeError, ValueError) as exc:
                 raise failure("CONTEXT_INVALID") from exc
             if document.domain != domain or document.data.get("project_id") != str(self.project_id):
@@ -88,7 +89,7 @@ class ChatContextToolPool:
                 raise failure("CONTEXT_STALE")
             if age < -5:
                 raise failure("CONTEXT_INVALID")
-            if document.status == "unavailable":
+            if document.status in {"missing", "unavailable"}:
                 raise failure("CONTEXT_UNAVAILABLE")
             context_status = document.status
             payload = document.model_dump(mode="json")

@@ -1,5 +1,6 @@
 """HTTP transport evidence with deterministic Work responses, without live services."""
 
+import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -9,6 +10,7 @@ import pytest
 from pydantic import ValidationError
 
 from config import Settings
+from context.chat_tools import ChatContextToolPool
 from errors import ServiceError
 from infrastructure.chat_context_fixtures import CHAT_FIXTURE_PATH, MockChatContextAdapter
 from infrastructure.chat_context_http import HttpChatContextAdapter
@@ -108,6 +110,137 @@ async def test_http_failure_fails_closed_without_fixture(status, code, retryable
             await HttpChatContextAdapter(settings(), client).fetch("project", PRINCIPAL, PROJECT)
     assert error.value.code == code
     assert error.value.retryable is retryable
+
+
+@pytest.mark.parametrize("failure_stage", ["authorize", "context"])
+async def test_context_too_large_preserves_actionable_error_without_upstream_message(failure_stage):
+    calls = []
+
+    def handler(request):
+        calls.append(request.method)
+        if request.method == "POST" and failure_stage == "context":
+            return httpx.Response(200, json=decision())
+        return httpx.Response(
+            422,
+            json={
+                "error": {"code": "CONTEXT_TOO_LARGE", "message": "private upstream diagnostics"}
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(ServiceError) as raised:
+            await HttpChatContextAdapter(settings(), client).fetch("project", PRINCIPAL, PROJECT)
+    assert raised.value.code == "CONTEXT_TOO_LARGE"
+    assert raised.value.status_code == 422
+    assert raised.value.retryable is False
+    assert raised.value.message == (
+        "Dữ liệu đọc quá lớn cho một lượt. Vui lòng thu gọn phạm vi hoặc giảm số mục mỗi trang."
+    )
+    assert calls == (["POST"] if failure_stage == "authorize" else ["POST", "GET"])
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        b"",
+        b"not json",
+        b"\xff",
+        b"[]",
+        b"null",
+        b'{"error": null}',
+        b'{"error": []}',
+        b'{"error": "CONTEXT_TOO_LARGE"}',
+        b'{"error": {"code": "OTHER_ERROR"}}',
+        b"[" * 2000,
+        b'{"error":{"code":"CONTEXT_TOO_LARGE"},"padding":"' + b"x" * 16384 + b'"}',
+    ],
+)
+async def test_unrecognized_422_body_remains_non_retryable_context_unavailable(content):
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _: httpx.Response(422, content=content))
+    ) as client:
+        with pytest.raises(ServiceError) as raised:
+            await HttpChatContextAdapter(settings(), client).fetch("project", PRINCIPAL, PROJECT)
+    assert raised.value.code == "CONTEXT_UNAVAILABLE"
+    assert raised.value.retryable is False
+
+
+@pytest.mark.parametrize("max_bytes", [1024, 65536])
+async def test_422_stream_stops_at_context_or_error_body_limit(max_bytes):
+    limit = min(max_bytes, 16384)
+    consumed = []
+    closed = []
+
+    class ErrorStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            for chunk in (b" " * limit, b" ", b'{"error":{"code":"CONTEXT_TOO_LARGE"}}'):
+                consumed.append(chunk)
+                yield chunk
+
+        async def aclose(self):
+            closed.append(True)
+
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _: httpx.Response(422, stream=ErrorStream()))
+    ) as client:
+        with pytest.raises(ServiceError) as raised:
+            await HttpChatContextAdapter(settings(max_context_bytes=max_bytes), client).fetch(
+                "project", PRINCIPAL, PROJECT
+            )
+    assert raised.value.code == "CONTEXT_UNAVAILABLE"
+    assert raised.value.retryable is False
+    assert len(consumed) == 2
+    assert closed == [True]
+
+
+async def test_422_body_read_failure_remains_non_retryable_context_unavailable():
+    class ErrorStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b'{"error":'
+            raise httpx.ReadError("private upstream diagnostics")
+
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _: httpx.Response(422, stream=ErrorStream()))
+    ) as client:
+        with pytest.raises(ServiceError) as raised:
+            await HttpChatContextAdapter(settings(), client).fetch("project", PRINCIPAL, PROJECT)
+    assert raised.value.code == "CONTEXT_UNAVAILABLE"
+    assert raised.value.retryable is False
+
+
+@pytest.mark.parametrize("cancel", [False, True])
+async def test_422_body_timeout_is_not_retryable_and_external_cancellation_propagates(cancel):
+    reading = asyncio.Event()
+
+    class SlowErrorStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            reading.set()
+            await asyncio.sleep(10)
+            yield b'{"error":{"code":"CONTEXT_TOO_LARGE"}}'
+
+    def handler(request):
+        if request.method == "POST":
+            return httpx.Response(200, json=decision())
+        return httpx.Response(422, stream=SlowErrorStream())
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        adapter = HttpChatContextAdapter(
+            settings(http_timeout_seconds=1 if cancel else 0.01), client
+        )
+        pool = ChatContextToolPool(adapter, PRINCIPAL, PROJECT, max_calls=1)
+        task = asyncio.create_task(pool.get_project_context())
+        await asyncio.wait_for(reading.wait(), timeout=1)
+        if cancel:
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+            assert task.cancelled()
+        else:
+            with pytest.raises(ServiceError) as raised:
+                await task
+            assert raised.value.code == "CONTEXT_UNAVAILABLE"
+            assert raised.value.retryable is False
+    assert pool.documents == {}
 
 
 @pytest.mark.parametrize("fault", ["scope", "version", "secret", "oversize", "stale", "partial"])

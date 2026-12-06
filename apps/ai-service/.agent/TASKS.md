@@ -14,6 +14,43 @@ code trong `apps/ai-service/**`, agent phải cập nhật file này trong cùng
 
 ## Đã hoàn thành
 
+### 2026-12-06 — Chặn context thiếu và giữ lỗi dữ liệu quá lớn
+
+- Phạm vi: Đợt 1–2 của
+  `docs/ai-service/plans/2026-12-06-chat-context-and-error-handling-fix-plan.md`,
+  chọn phương án A giữ ánh xạ `public_error`; Đợt 3–4 chưa thực hiện.
+- `src/context/chat_tools.py` từ chối `missing` trước khi ghi bằng chứng.
+  `src/infrastructure/context_http.py` đọc body lỗi 422 tối đa
+  `min(max_context_bytes, 16.384)` byte, chỉ nhận mã `CONTEXT_TOO_LARGE`, giữ
+  HTTP 422 và `retryable=false`, dùng thông báo tiếng Việt cố định. Body
+  không nhận diện được hoặc lỗi đọc vẫn là `CONTEXT_UNAVAILABLE` không thử lại.
+- Bổ sung kiểm thử trong `tests/test_chat_context.py`,
+  `tests/test_chat_context_http.py`, `tests/test_chat_api.py`: context thiếu,
+  authorize/read 422, body sai/rỗng/quá lớn, lỗi đọc, giới hạn byte và phản hồi
+  HTTP công khai. Đã thấy 5 ca hồi quy thất bại trước sửa, sau sửa đều đạt.
+  Review phát hiện timeout tổng khi đọc body 422 làm mất tính không thử lại;
+  thêm dấu chẩn đoán trên chính lỗi hủy để tool pool nhận diện timeout này,
+  giữ nguyên việc hủy từ người dùng. Ca timeout hồi quy đã thất bại trước sửa.
+- Cập nhật `scripts/export_chat_contract.py`, `contracts/api/ai-chat-v1.yaml`,
+  tài liệu kết nối/vòng đời chat; Web dùng thông báo đã lọc cho session/thẻ
+  kế hoạch và ánh xạ lỗi quyền SSE trong cùng đợt.
+- Kiểm tra AI: **400 passed, 2 skipped** (cần `TEST_DATABASE_URL` cho PostgreSQL);
+  Ruff check/format đạt. Không thay schema, dependency, cấu hình môi trường
+  hoặc ánh xạ công khai `AUTH_UNAVAILABLE`/`CONTEXT_STALE`.
+- Kiểm tra liên quan Web: **135 passed** trong 7 file; TypeScript và build
+  Vite đạt. Đã kiểm tra 34 liên kết nội bộ của ba tài liệu thay đổi, không có
+  đích thiếu hoặc file rỗng; `git diff --check` đạt. GitNexus nhận diện đủ
+  44 symbol/6 luồng chat, không `partial`/`truncated`; mức rủi ro tổng HIGH.
+- Bộ Web đầy đủ: chạy song song có 45 failed/1211 passed; chạy một worker
+  có **1255 passed, 1 failed** tại `TeacherWorkspace.test.tsx:146`
+  (mở dự án từ màn hình nhóm/giám sát). Cùng ca này cũng thất bại khi chạy
+  riêng trên bản HEAD chưa sửa trong thư mục đối chiếu; không sửa lỗi ngoài
+  phạm vi chat và không báo toàn bộ Web đã đạt.
+- Đã build/recreate riêng container AI có thay đổi; `/healthz` trả 200 và
+  container healthy. Core không đổi source/cấu hình nên giữ nguyên container.
+- Chưa xác minh luồng Web ↔ Identity ↔ AI ↔ Work với LLM thật và staging;
+  kiểm thử HTTP dùng phản hồi giả lập, không thay nghiệm thu liên service.
+
 ### 2026-12-05 — Loại bỏ pipeline request AI cũ
 
 - AI chỉ công bố hội thoại/plan; bỏ POST/GET requests, verify-proposal, request

@@ -1,5 +1,6 @@
 """Transport REST có giới hạn; domain tool không tự chọn HTTP hoặc credential."""
 
+import asyncio
 import json
 from typing import get_args, get_origin
 
@@ -7,7 +8,7 @@ import httpx
 from pydantic import BaseModel, SecretStr
 
 from config import Settings
-from errors import failure
+from errors import CONTEXT_REJECTION_NOTE, ServiceError, failure
 from models.security import Principal
 
 from .observability import configure_context_logging
@@ -61,6 +62,33 @@ class InternalContextAdapter:
             ) as response:
                 if response.status_code in {401, 403, 404}:
                     raise failure("TARGET_ACCESS_DENIED", 403)
+                if response.status_code == 422:
+                    error_bytes = bytearray()
+                    try:
+                        async for chunk in response.aiter_bytes():
+                            if len(error_bytes) + len(chunk) > min(
+                                self.settings.max_context_bytes, 16_384
+                            ):
+                                raise failure("CONTEXT_UNAVAILABLE", retryable=False)
+                            error_bytes.extend(chunk)
+                        error_payload = json.loads(error_bytes)
+                    except asyncio.CancelledError as error:
+                        # Keep the exact cancellation for user cancellation and asyncio.timeout.
+                        # The pool can still recognize a terminal 422 when its deadline expires.
+                        error.add_note(CONTEXT_REJECTION_NOTE)
+                        raise
+                    except (httpx.HTTPError, ValueError, UnicodeError, RecursionError):
+                        raise failure("CONTEXT_UNAVAILABLE", retryable=False) from None
+                    error = error_payload.get("error") if isinstance(error_payload, dict) else None
+                    if isinstance(error, dict) and error.get("code") == "CONTEXT_TOO_LARGE":
+                        raise ServiceError(
+                            "CONTEXT_TOO_LARGE",
+                            "Dữ liệu đọc quá lớn cho một lượt. "
+                            "Vui lòng thu gọn phạm vi hoặc giảm số mục mỗi trang.",
+                            422,
+                            retryable=False,
+                        )
+                    raise failure("CONTEXT_UNAVAILABLE", retryable=False)
                 if response.status_code != 200:
                     raise failure(
                         "CONTEXT_UNAVAILABLE",

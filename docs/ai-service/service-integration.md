@@ -74,9 +74,9 @@ Mọi lần gọi cần Bearer actor cùng service key. Work xác minh Project v
 trên mỗi lần đọc; AI không gửi actor ID để Work tin cậy, không tự mở rộng
 Project scope và không đọc `core_db`.
 
-Work gọi API verify plan của AI trước khi apply trong tương lai. **Contract
-Work apply kế hoạch chat chưa triển khai**; verify không phải biên nhận và
-không chứng minh thay đổi đã được ghi.
+Work gọi API verify plan của AI trước khi áp dụng kế hoạch; verify không phải
+biên nhận và không chứng minh thay đổi đã được ghi. Hiện trạng triển khai và
+giới hạn nghiệm thu được ghi tại [checkpoint](checkpoint.md).
 
 ## Integration và GitHub
 
@@ -92,3 +92,18 @@ chối target, dữ liệu sai/cũ hoặc lỗi REST theo contract. Không ghi B
 service key, raw context hay transcript vào log. AI chỉ lưu plan cấu trúc có
 owner, Project, actions, version/digest và TTL; nguồn dữ liệu nghiệp vụ vẫn là
 Work.
+
+Tool pool từ chối context có trạng thái `missing` hoặc `unavailable` với
+`CONTEXT_UNAVAILABLE`; trạng thái `stale` vẫn bị từ chối riêng. Khi Work trả
+HTTP `422`, transport chỉ đọc tối đa `min(max_context_bytes, 16.384)` byte để
+nhận diện `error.code == CONTEXT_TOO_LARGE`. Trường hợp này giữ mã và HTTP
+`422`, không thử lại tự động, kèm thông báo tiếng Việt cố định hướng dẫn thu
+gọn phạm vi hoặc giảm số mục mỗi trang. Không dùng thông báo thô của Work.
+Body rỗng, sai cấu trúc, vượt giới hạn hoặc không đọc được vẫn trả
+`CONTEXT_UNAVAILABLE` với `retryable=false`.
+
+Ánh xạ công khai hiện có được giữ: `CONTEXT_UNAVAILABLE`/`CONTEXT_STALE` thành
+`PROVIDER_UNAVAILABLE` (`502`), `AUTH_UNAVAILABLE` thành `INTERNAL_ERROR`
+(`500`), kèm nguyên nhân trong `details.reason`. `CONTEXT_TOO_LARGE` không bị
+đổi mã; lỗi trong khi chạy lượt được ghi vào `turn.error`, còn lỗi trước khi
+tạo lượt trả qua envelope HTTP. Xem [vòng đời chat](request-lifecycle.md).

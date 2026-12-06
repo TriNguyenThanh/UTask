@@ -21,8 +21,14 @@ def chat_contract():
         "Đầu vào và kết quả hội thoại chỉ giữ tạm trong bộ nhớ API process; "
         "chỉ kế hoạch có cấu trúc được lưu ở PostgreSQL AI. "
         "Xác minh kế hoạch không phải xác nhận của người dùng hoặc áp dụng thay đổi Work. "
-        "Adapter áp dụng kế hoạch của Work và nghiệm thu liên service "
-        "chưa triển khai trong phạm vi này."
+        "Nghiệm thu liên service chưa được xác minh trong phạm vi này. "
+        "Lỗi Work 422 CONTEXT_TOO_LARGE được giữ mã và HTTP 422 khi nhận diện được "
+        "từ body có giới hạn, retryable=false và thông báo tiếng Việt cố định; "
+        "không chuyển tiếp thông báo thô của Work. "
+        "Context missing/unavailable bị từ chối; ánh xạ công khai CONTEXT_UNAVAILABLE "
+        "và CONTEXT_STALE sang PROVIDER_UNAVAILABLE (502), AUTH_UNAVAILABLE sang "
+        "INTERNAL_ERROR (500) vẫn giữ nguyên với details.reason. "
+        "Lỗi trước khi tạo lượt trả qua HTTP; lỗi thực thi nằm trong turn.error qua GET/SSE."
     )
     document["x-context-mode"] = "owner-rest-or-development-fixture"
     document["x-context-tools"] = [

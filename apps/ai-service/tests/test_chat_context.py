@@ -201,6 +201,17 @@ async def test_timeout_never_falls_back_to_fixture(chat_adapter, chat_pool):
     assert not chat_pool.documents
 
 
+async def test_missing_context_is_rejected_without_recording_evidence(chat_adapter, chat_pool):
+    document = await chat_adapter.fetch("project", chat_pool.principal, PROJECT)
+    chat_adapter.fetch = AsyncMock(return_value=document.model_copy(update={"status": "missing"}))
+    with pytest.raises(ServiceError) as raised:
+        await chat_pool.get_project_context()
+    assert raised.value.code == "CONTEXT_UNAVAILABLE"
+    assert raised.value.retryable is False
+    assert chat_pool.calls == 1
+    assert chat_pool.documents == {}
+
+
 async def test_disabled_github_is_not_exposed_or_fetched(chat_adapter, chat_principal, chat_pool):
     assert "get_development_context" not in {tool.__name__ for tool in chat_pool.tools()}
     with pytest.raises(ServiceError):

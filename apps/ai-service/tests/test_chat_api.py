@@ -78,6 +78,51 @@ async def test_clarification_does_not_create_plan():
     await service.close()
 
 
+async def test_chat_http_context_too_large_returns_safe_non_retryable_422():
+    import httpx
+
+    from infrastructure.chat_context_http import HttpChatContextAdapter
+
+    service = chat_service()
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(
+            lambda _: httpx.Response(
+                422,
+                json={
+                    "error": {
+                        "code": "CONTEXT_TOO_LARGE",
+                        "message": "private upstream diagnostics",
+                    }
+                },
+            )
+        )
+    ) as upstream:
+        service.gateway = HttpChatContextAdapter(
+            Settings(_env_file=None, environment="test", work_service_key=WORK_SERVICE_KEY),
+            upstream,
+        )
+        async with AsyncClient(
+            transport=ASGITransport(app=chat_app(service)), base_url="http://test"
+        ) as client:
+            response = await client.post(
+                "/api/ai/v1/chat/turns",
+                headers=HEADERS,
+                json=chat_payload().model_dump(mode="json"),
+            )
+    assert response.status_code == 422
+    assert response.json()["error"] == {
+        "code": "CONTEXT_TOO_LARGE",
+        "message": (
+            "Dữ liệu đọc quá lớn cho một lượt. Vui lòng thu gọn phạm vi hoặc giảm số mục mỗi trang."
+        ),
+        "details": {},
+        "request_id": response.json()["error"]["request_id"],
+        "retryable": False,
+    }
+    assert not service.turns
+    await service.close()
+
+
 async def test_plan_revision_and_internal_verification_never_apply_business_changes():
     output = ChatPlanOutput(
         kind="plan", message="Đề xuất tạo công việc.", actions=[create_task_action()]

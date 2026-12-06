@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass, field
 
+CONTEXT_REJECTION_NOTE = "context_http_422"
+
 
 @dataclass
 class ServiceError(Exception):
