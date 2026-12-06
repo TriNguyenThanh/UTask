@@ -262,7 +262,7 @@ function duplicateIssue(
 
 /**
  * Reads CSV text into a preview. XLSX files must be handled separately via
- * `readXlsxRows` + `validateRowsFromRecords`; this function is CSV-only.
+ * `readXlsxRows` (xlsxReader.ts) + `validateRowsFromRecords`; this function is CSV-only.
  */
 export function readImportFile(fileName: string, size: number, text: string): ImportReadResult {
   const early = preflightImportFile(fileName, size);
@@ -281,7 +281,7 @@ export function readImportFile(fileName: string, size: number, text: string): Im
 
 /**
  * Core validation on a parsed 2D grid (header row + data rows). Called after
- * either `parseCsv` (for CSV) or `readXlsxRows` (for XLSX), so the same logic
+ * either `parseCsv` (for CSV) or `readXlsxRows` (xlsxReader.ts) (for XLSX), so the same logic
  * applies to both paths.
  */
 export function validateRowsFromRecords(
@@ -348,30 +348,4 @@ export function validateRowsFromRecords(
       duplicateCount: rows.filter((row) => row.issues.some((issue) => issue.code === "duplicate-in-file")).length,
     },
   };
-}
-
-/**
- * Reads the first sheet of an XLSX/XLS/XLSM buffer into a string grid.
- * Dynamic import keeps xlsx out of the main bundle (it is ~2 MB and only
- * needed when the user actually selects an xlsx file).
- */
-// dynamic import justified: xlsx is large; lazy-load only when user picks an xlsx file
-export async function readXlsxRows(buffer: ArrayBuffer): Promise<string[][]> {
-  const { read, utils } = await import("xlsx");
-  let workbook;
-  try {
-    workbook = read(buffer, { type: "array" });
-  } catch {
-    throw new Error(
-      "Không đọc được file Excel. Hãy lưu lại file dưới dạng .xlsx hoặc .csv rồi thử lại.",
-    );
-  }
-  const sheetName = workbook.SheetNames[0];
-  if (!sheetName) {
-    throw new Error(
-      "Không đọc được file Excel. Hãy lưu lại file dưới dạng .xlsx hoặc .csv rồi thử lại.",
-    );
-  }
-  const sheet = workbook.Sheets[sheetName];
-  return utils.sheet_to_json<string[]>(sheet, { header: 1, raw: false, defval: "" });
 }

@@ -12,6 +12,7 @@ import type { MockScenario } from "@/mocks/scenarios";
 import { renderAppRoutes, teacher2TestSession, teacherTestSession } from "@/test/render";
 import { FEEDBACK_MAX_LENGTH } from "@/features/teacher/components/FeedbackComposer";
 import { MAX_IMPORT_BYTES } from "@/features/teacher/lib/csvImport";
+import { InlineXlsxWorker } from "@/test/inlineXlsxWorker";
 
 /**
  * Phases 3–5 through the real route table: class form, settings, add student,
@@ -52,6 +53,8 @@ const pathname = (router: { state: { location: { pathname: string } } }) => rout
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  InlineXlsxWorker.created = [];
   sessionStorage.clear();
   toast.dismiss();
 });
@@ -322,6 +325,7 @@ describe("Import preview (T06)", () => {
   });
 
   it("reads a valid .xlsx file and shows a preview table", async () => {
+    vi.stubGlobal("Worker", InlineXlsxWorker);
     const ws = XLSX.utils.aoa_to_sheet([
       ["student_id", "email", "first_name", "last_name"],
       ["21000001", "a@truong.edu.vn", "Văn A", "Nguyễn"],
@@ -334,8 +338,21 @@ describe("Import preview (T06)", () => {
     expect(main.queryByText("Không dùng được file này")).not.toBeInTheDocument();
   });
 
+  it("shows a readable error for a truncated .xlsx instead of staying in the reading state", async () => {
+    vi.stubGlobal("Worker", InlineXlsxWorker);
+    const ws = XLSX.utils.aoa_to_sheet([["student_id", "email"], ["21000001", "a@truong.edu.vn"]]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
+    const full = new Uint8Array(XLSX.write(wb, { type: "array", bookType: "xlsx" }));
+    const { main } = await choose(new File([full.slice(0, 120)], "cat-dut.xlsx", { type: "text/csv" }));
+    expect(await main.findByText(/Không đọc được file Excel/)).toBeInTheDocument();
+    expect(main.queryByText("Đang đọc file…")).not.toBeInTheDocument();
+    expect(main.queryByRole("table")).not.toBeInTheDocument();
+    expect(InlineXlsxWorker.created).toHaveLength(0);
+  });
+
   it("shows an error when the .xlsx file is corrupt or unreadable", async () => {
-    // Binary data (PNG magic bytes, not a valid xlsx/zip) forces xlsx to throw.
+    vi.stubGlobal("Worker", InlineXlsxWorker);
     const pngMagic = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).buffer;
     const corruptXlsx = new File([pngMagic], "ds.xlsx", { type: "text/csv" });
     const { main } = await choose(corruptXlsx);

@@ -18,13 +18,13 @@ import {
   isSpreadsheetFile,
   preflightImportFile,
   readImportFile,
-  readXlsxRows,
   validateRowsFromRecords,
   type ImportIssue,
   type ImportIssueLevel,
   type ImportPreview,
   type ImportRow,
 } from "@/features/teacher/lib/csvImport";
+import { readXlsxRows } from "@/features/teacher/lib/xlsxReader";
 import { cn } from "@/lib/utils";
 
 export const IMPORT_UNAVAILABLE =
@@ -273,7 +273,7 @@ export function Component() {
               id={inputId}
               type="file"
               accept=".csv,text/csv,.xlsx"
-              disabled={importer.run.phase === "running"}
+              disabled={reading || importer.run.phase === "running"}
               onChange={(event) => {
                 void chooseFile(event.target.files?.[0]);
                 event.target.value = "";

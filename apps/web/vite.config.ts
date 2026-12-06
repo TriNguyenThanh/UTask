@@ -18,6 +18,8 @@ export default defineConfig(({ mode }) => {
         "@": path.resolve(__dirname, "./src"),
       },
     },
+    // Worker đọc file Excel dùng ES module, khớp `new Worker(..., { type: "module" })`.
+    worker: { format: "es" },
     server: {
       proxy: {
         // Gateway không bật CORS cho origin ngoài localhost nên trình duyệt phải gọi cùng origin.

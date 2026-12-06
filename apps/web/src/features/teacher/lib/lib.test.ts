@@ -16,7 +16,6 @@ import {
   isSpreadsheetFile,
   parseCsv,
   readImportFile,
-  readXlsxRows,
   validateRowsFromRecords,
   type ImportPreview,
 } from "@/features/teacher/lib/csvImport";
@@ -91,7 +90,7 @@ describe("CSV reading", () => {
   it("recognises spreadsheet extensions and no longer refuses them in preflight", () => {
     expect(isSpreadsheetFile("A.XLSX")).toBe(true);
     expect(isSpreadsheetFile("a.csv")).toBe(false);
-    // .xlsx passes preflight (readXlsxRows handles it); only unknown types are refused
+    // .xlsx passes preflight (xlsxReader.ts handles it); only unknown types are refused
     const pdf = readImportFile("ds.pdf", 100, "data");
     expect(pdf).toEqual({ ok: false, problem: expect.stringContaining("Chỉ nhận file CSV") });
   });
@@ -133,49 +132,7 @@ describe("CSV reading", () => {
   });
 });
 
-describe("XLSX reading", () => {
-  it("reads an in-memory xlsx buffer into a string grid", async () => {
-    const xlsx = await import("xlsx");
-    const ws = xlsx.utils.aoa_to_sheet([
-      ["email", "student_id"],
-      ["a@x.vn", "20210001"],
-      ["b@x.vn", "20210002"],
-    ]);
-    const wb = xlsx.utils.book_new();
-    xlsx.utils.book_append_sheet(wb, ws, "Sheet1");
-    const buffer: ArrayBuffer = xlsx.write(wb, { type: "array", bookType: "xlsx" });
-    const rows = await readXlsxRows(buffer);
-    expect(rows[0]).toEqual(["email", "student_id"]);
-    expect(rows[1]).toEqual(["a@x.vn", "20210001"]);
-    expect(rows.length).toBe(3);
-  });
-
-  it("validates an xlsx-sourced grid through validateRowsFromRecords", async () => {
-    const xlsx = await import("xlsx");
-    const ws = xlsx.utils.aoa_to_sheet([
-      ["email", "student_id", "last_name", "first_name"],
-      ["a@x.vn", "20210001", "Nguyễn", "An"],
-      ["", "", "", ""],
-      ["bad-email", "20210002", "", ""],
-    ]);
-    const wb = xlsx.utils.book_new();
-    xlsx.utils.book_append_sheet(wb, ws, "DS");
-    const buffer: ArrayBuffer = xlsx.write(wb, { type: "array", bookType: "xlsx" });
-    const rows = await readXlsxRows(buffer);
-    const result = validateRowsFromRecords("ds.xlsx", rows);
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.preview.readyCount).toBe(1);
-    expect(result.preview.errorCount).toBe(1);
-    expect(result.preview.rows[1].issues[0].code).toBe("invalid-email");
-  });
-
-  it("refuses a corrupt buffer with a Vietnamese error message", async () => {
-    // Partial ZIP header (PK\x03\x04 + corrupt bytes): SheetJS throws "Unsupported ZIP file"
-    const corrupt = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00, 0xff, 0xff]).buffer;
-    await expect(readXlsxRows(corrupt)).rejects.toThrow("Không đọc được file Excel");
-  });
-
+describe("XLSX grid validation", () => {
   it("refuses a grid over MAX_IMPORT_ROWS via validateRowsFromRecords", () => {
     const header = ["email"];
     const dataRows = Array.from({ length: MAX_IMPORT_ROWS + 1 }, (_, i) => [`u${i}@x.vn`]);
