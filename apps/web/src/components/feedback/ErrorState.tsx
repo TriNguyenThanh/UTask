@@ -14,9 +14,6 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
         <div>
           <h2 className="font-semibold">Không thể tải dữ liệu</h2>
           <p className="mt-1 text-sm text-muted-foreground">{message}</p>
-          {apiError?.requestId ? (
-            <p className="mt-1 text-xs text-muted-foreground">Request ID: {apiError.requestId}</p>
-          ) : null}
           {onRetry ? <Button className="mt-4" variant="outline" onClick={onRetry}>Thử lại</Button> : null}
         </div>
       </div>

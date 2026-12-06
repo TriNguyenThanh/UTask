@@ -24,7 +24,7 @@ import type { ProjectDto, ProjectMemberDto } from "@/lib/api/work/dto";
 /* ------------------------------------------------------------------ */
 
 function patchErrorMessage(error: unknown): string {
-  if (!(error instanceof ApiError)) return String(error);
+  if (!(error instanceof ApiError)) return "Không thể cập nhật thông tin dự án. Vui lòng thử lại.";
   const { code } = error;
   if (code === "VERSION_CONFLICT") {
     return "Dự án đã được cập nhật bởi thao tác khác. Dữ liệu đã được tải lại, hãy thử lại.";
@@ -39,7 +39,7 @@ function patchErrorMessage(error: unknown): string {
 }
 
 function archiveErrorMessage(error: unknown): string {
-  if (!(error instanceof ApiError)) return String(error);
+  if (!(error instanceof ApiError)) return "Không thể cập nhật trạng thái lưu trữ. Vui lòng thử lại.";
   const { code } = error;
   if (code === "VERSION_CONFLICT") {
     return "Dự án đã được cập nhật bởi thao tác khác. Dữ liệu đã được tải lại, hãy thử lại.";

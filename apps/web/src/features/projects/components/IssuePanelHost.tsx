@@ -10,6 +10,8 @@ import { useIssueParam } from "@/features/projects/hooks/useIssueParam";
 import type { ActivityLookup } from "@/features/projects/lib/activity";
 import { statusForGroup } from "@/features/projects/issueMeta";
 import { useProjectWorkspaceContext } from "@/features/projects/routes/ProjectWorkspaceLayout";
+import { isRealService } from "@/lib/config/services";
+import { useLabelsReal } from "@/lib/query/workMetaHooks";
 import {
   canUpdateTask,
   type ProjectPermissionContext,
@@ -38,15 +40,27 @@ export function IssuePanelHost({
   const { user } = useAuth();
   const { issueKey, closeIssue } = useIssueParam();
   const [editDirty, setEditDirty] = useState(false);
+  const projectLabelsQuery = useLabelsReal(projectId, issueKey !== null && isRealService("work"));
 
   useEffect(() => setEditDirty(false), [issueKey]);
 
   if (issueKey === null) return null;
 
-  const labelNames = new Map(workspace.issues.flatMap((issue) => (issue.labels ?? []).map((label) => [label.id, label.name] as const)));
+  const labelNames = new Map<string, string>([
+    ...workspace.issues.flatMap((issue) => (issue.labels ?? []).map((label) => [label.id, label.name] as const)),
+    ...(projectLabelsQuery.data ?? []).map((label) => [label.id, label.name] as const),
+  ]);
+  const issueLabelById = (id: string) => {
+    const task = workspace.issues.find((issue) => issue.id === id);
+    if (!task) return undefined;
+    return task.key ? `${task.key} — ${task.title}` : task.title;
+  };
   const activityLookup: ActivityLookup = {
     state_id: (id) => workspace.states.find((state) => state.id === id)?.name,
     epic_id: (id) => workspace.epics.find((epic) => epic.id === id)?.name,
+    sprint_id: (id) => workspace.sprints.find((sprint) => sprint.id === id)?.name,
+    parent_id: issueLabelById,
+    parent_task_id: issueLabelById,
     assignee_ids: (id) => assignees.find((person) => person.userId === id)?.name,
     label_ids: (id) => labelNames.get(id),
   };
