@@ -281,7 +281,6 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]):
         if tab is not None:
             SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
             prefix = "xfail" if getattr(report, "wasxfail", False) else "failure"
-            target = SCREENSHOT_DIR / f"{prefix}_{item.name}.png"
             safe_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", item.name)[:120]
             target = SCREENSHOT_DIR / f"{prefix}_{safe_name}.png"
             try:

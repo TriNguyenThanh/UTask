@@ -15,7 +15,6 @@ class ProjectBoardPage(BasePage):
     def open(self, project_id: str) -> None:
         """Open the board and wait for the toolbar, which renders with or without an active sprint."""
         self.goto(f"/projects/{project_id}/board")
-        expect(self.page.get_by_role("region", name="Cần làm")).to_be_visible(timeout=15_000)
         expect(self.page.get_by_label("Tìm kiếm issue")).to_be_visible(timeout=15_000)
 
     def column(self, state_name: str) -> Locator:

@@ -30,9 +30,6 @@ class LoginPage(BasePage):
 
     def expect_logged_in(self) -> None:
         expect(self.page).not_to_have_url(re.compile(r"/login(?:\?|$)"))
-        expect(self.page.get_by_role("navigation", name="Điều hướng chính")).to_be_visible(
-            timeout=15_000
-        )
         # The authenticated layout renders `<main>`. The sidebar is off-canvas below the `lg` breakpoint and
         # teacher/admin layouts name it differently, so the main landmark is the viewport-independent signal.
         expect(self.page.get_by_role("main").first).to_be_visible(timeout=15_000)

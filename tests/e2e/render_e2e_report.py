@@ -36,7 +36,6 @@ def scrub_text_file(path: Path) -> None:
 
 
 def _parse_testcase(tc: ET.Element) -> dict:
-    """Extract name, status, duration, and note from one JUnit `<testcase>` element."""
     """Extract name, case id, status, duration, and note from one JUnit `<testcase>`."""
     name = tc.attrib.get("name", "")
     duration = round(float(tc.attrib.get("time", "0") or 0), 2)
@@ -63,7 +62,6 @@ def _parse_testcase(tc: ET.Element) -> dict:
         status = "PASS"
         note = "Đạt kỳ vọng trên trình duyệt đã chạy"
 
-    return {"name": name, "status": status, "duration": duration, "note": note}
     return {
         "name": name,
         "case_id": props.get("case_id", ""),
@@ -79,7 +77,6 @@ def parse_junit(junit_path: Path) -> tuple[dict, list[dict]]:
     root = tree.getroot()
     suite = root.find("testsuite") if root.tag == "testsuites" else root
     if suite is None:
-        return {"tests": 0, "passed": 0, "xfail": 0, "failed": 0, "time": 0.0}, []
         return {
             "tests": 0,
             "definitions": 0,
@@ -181,10 +178,8 @@ def render_html(
 <body>
   <h1>Báo cáo Automation UI / E2E (Playwright + Page Object Model)</h1>
   <div class="meta">
-    Trình duyệt: <strong>Chromium</strong>
     Trình duyệt: <strong>Playwright</strong> &bull; Môi trường: Vite và Docker cục bộ
     &bull; Thời điểm xuất: {html.escape(generated_at)}
-    &bull; Trạng thái chạy: <span class="badge {"badge-pass" if overall_ok else "badge-fail"}">{"ĐẠT KẾ HOẠCH (phát hiện đúng BUG-01)" if overall_ok else "CÓ LỖI BẤT THƯỜNG"}</span>
     &bull; Trạng thái chạy: <span class="badge {overall_badge}">{overall_label}</span>
   </div>
 
@@ -192,7 +187,6 @@ def render_html(
     <div class="card"><div class="label">Tổng lượt E2E</div><div class="value">{summary["tests"]}</div></div>
     <div class="card"><div class="label">Định nghĩa kiểm thử</div><div class="value">{summary["definitions"]}</div></div>
     <div class="card"><div class="label">Pass</div><div class="value">{summary["passed"]}</div></div>
-    <div class="card"><div class="label">XFail (BUG-01)</div><div class="value">{summary["xfail"]}</div></div>
     <div class="card"><div class="label">XFail</div><div class="value">{summary["xfail"]}</div></div>
     <div class="card"><div class="label">Fail</div><div class="value">{summary["failed"]}</div></div>
     <div class="card"><div class="label">Bị chặn bởi môi trường</div><div class="value">{summary["blocked"]}</div></div>
@@ -202,7 +196,6 @@ def render_html(
 
   <h2>1. Kết quả từng kịch bản E2E</h2>
   <table>
-    <thead><tr><th>Test Case</th><th class="num">Thời gian</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead>
     <thead><tr><th>Test Case</th><th>Mã kịch bản</th><th class="num">Thời gian</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead>
     <tbody>{case_rows}</tbody>
   </table>

@@ -41,7 +41,6 @@ class ProjectBacklogPage(BasePage):
 
     def cancel_ai_proposals(self) -> None:
         dialog = self.page.get_by_role("dialog")
-        dialog.get_by_role("button", name="Hủy").click()
         # Footer "Đóng" (bỏ gợi ý) đứng trước nút X của hộp thoại trong DOM.
         dialog.get_by_role("button", name="Đóng").first.click()
         expect(dialog).to_be_hidden()
