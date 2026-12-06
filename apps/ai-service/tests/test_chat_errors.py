@@ -162,3 +162,73 @@ async def test_admission_limits_keep_429_with_specific_reason_and_next_step(limi
             assert "đang xử lý" in error["message"] and "hủy" in error["message"]
     executor.release.set()
     await service.close()
+
+
+async def test_failed_turn_keeps_status_details_and_original_request_id():
+    error = failure("CONTEXT_UNAVAILABLE", retryable=True)
+    error.details = {"reason": "CONTEXT_UNAVAILABLE", "retry_after_seconds": 7}
+    service = chat_service(ChatExecutorDouble(error=error))
+    request_id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    async with AsyncClient(
+        transport=ASGITransport(app=error_app(service)), base_url="http://test"
+    ) as client:
+        accepted = await client.post(
+            "/api/ai/v1/chat/turns",
+            headers={**HEADERS, "X-Request-ID": request_id},
+            json=chat_payload().model_dump(mode="json"),
+        )
+        await finish_chat(service, UUID(accepted.json()["turn_id"]))
+        response = await client.get(accepted.headers["Location"], headers=HEADERS)
+    assert response.json()["error"] == {
+        "code": "CONTEXT_UNAVAILABLE",
+        "message": error.message,
+        "status_code": 503,
+        "details": error.details,
+        "retryable": True,
+        "request_id": request_id,
+    }
+    await service.close()
+
+
+async def test_stream_error_keeps_metadata_after_headers_were_sent():
+    service = chat_service()
+    async with AsyncClient(
+        transport=ASGITransport(app=error_app(service)), base_url="http://test"
+    ) as client:
+        accepted = await client.post(
+            "/api/ai/v1/chat/turns", headers=HEADERS, json=chat_payload().model_dump(mode="json")
+        )
+        turn_id = UUID(accepted.json()["turn_id"])
+        await finish_chat(service, turn_id)
+        turn = service.turns[turn_id].response
+        service.get = AsyncMock(side_effect=[turn, failure("AUTH_UNAVAILABLE", retryable=True)])
+        response = await client.get(accepted.headers["Location"] + "/events", headers=HEADERS)
+    data = json.loads(
+        next(line[6:] for line in response.text.splitlines() if line.startswith("data: "))
+    )
+    assert data == {
+        "code": "AUTH_UNAVAILABLE",
+        "message": failure("AUTH_UNAVAILABLE").message,
+        "status_code": 503,
+        "details": {"reason": "AUTH_UNAVAILABLE"},
+        "retryable": True,
+        "request_id": response.headers["X-Request-ID"],
+    }
+    await service.close()
+
+
+@pytest.mark.parametrize("key", [None, "incorrect"])
+async def test_internal_key_rejection_does_not_blame_actor(key):
+    service = chat_service()
+    app = error_app(service)
+    app.state.work_service_key = "valid-internal-service-key" * 2
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post(
+            "/api/ai/v1/internal/chat/plans/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/verify",
+            headers={**HEADERS, **({"X-Service-Key": key} if key else {})},
+            json={"version": 1, "digest": "a" * 64},
+        )
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "SERVICE_AUTHENTICATION_FAILED"
+    assert response.json()["error"]["retryable"] is False
+    await service.close()

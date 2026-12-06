@@ -22,9 +22,15 @@ def failure(code: str, status: int = 503, *, retryable: bool = False) -> Service
     messages = {
         "AUTHENTICATION_REQUIRED": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.",
         "AUTH_UNAVAILABLE": "Chưa xác minh được phiên đăng nhập. Vui lòng thử lại sau.",
+        "SERVICE_AUTHENTICATION_FAILED": (
+            "Chưa thể xác minh yêu cầu xử lý. Vui lòng liên hệ người quản trị nếu lỗi tiếp diễn."
+        ),
         "TARGET_ACCESS_DENIED": "Không có quyền trên tài nguyên yêu cầu.",
         "CONTEXT_UNAVAILABLE": "Chưa lấy được dữ liệu cần thiết để phân tích.",
         "CONTEXT_INVALID": "Chưa xác minh được dữ liệu cần thiết để phân tích.",
+        "CONTEXT_TOO_LARGE": (
+            "Dữ liệu đọc quá lớn cho một lượt. Vui lòng thu gọn phạm vi hoặc giảm số mục mỗi trang."
+        ),
         "CONTEXT_STALE": "Dữ liệu đã quá cũ để phân tích. Vui lòng gửi lại yêu cầu.",
         "PROVIDER_UNAVAILABLE": "Nhà cung cấp mô hình không sẵn sàng.",
         "OUTPUT_VALIDATION_FAILED": "Chưa tạo được đề xuất hợp lệ. Vui lòng diễn đạt lại yêu cầu.",
@@ -58,3 +64,15 @@ def public_error(error: ServiceError) -> ServiceError:
         {**error.details, "reason": error.code},
         error.request_id,
     )
+
+
+def public_error_payload(error: ServiceError, request_id: str | None = None) -> dict[str, object]:
+    """Cùng thông tin chẩn đoán an toàn cho HTTP, trạng thái lượt và SSE."""
+    error = public_error(error)
+    return {
+        "code": error.code,
+        "message": error.message,
+        "details": error.details,
+        "request_id": error.request_id or request_id,
+        "retryable": error.retryable,
+    }

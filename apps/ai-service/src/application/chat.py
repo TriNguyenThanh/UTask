@@ -11,10 +11,10 @@ from datetime import UTC, datetime, timedelta
 from time import monotonic
 from uuid import UUID, uuid4
 
-from errors import ServiceError, public_error
+from errors import ServiceError, public_error, public_error_payload
 from models.chat import ChatTurnInput
 from models.chat_transport import ChatPlanResult, ChatReadSource, ChatTurnResponse
-from models.logging_context import log_event, traceback_frames
+from models.logging_context import log_event, request_id_context, traceback_frames
 from models.security import Principal
 
 from .chat_ports import ChatExecutor
@@ -214,6 +214,9 @@ class ChatApplicationService:
                 "code": "CHAT_INPUT_EXPIRED",
                 "message": "Lượt xử lý đã hết thời gian. Vui lòng gửi lại yêu cầu.",
                 "retryable": False,
+                "status_code": 410,
+                "details": {},
+                "request_id": request_id_context.get(),
             }
             log_event(
                 logger,
@@ -229,9 +232,8 @@ class ChatApplicationService:
             error = public_error(error)
             turn.response.status = "failed"
             turn.response.error = {
-                "code": error.code,
-                "message": error.message,
-                "retryable": error.retryable,
+                **public_error_payload(error, request_id_context.get()),
+                "status_code": error.status_code,
             }
             log_event(
                 logger,
@@ -252,6 +254,9 @@ class ChatApplicationService:
                 "code": "INTERNAL_ERROR",
                 "message": "Chưa hoàn thành được yêu cầu. Vui lòng gửi lại yêu cầu.",
                 "retryable": False,
+                "status_code": 500,
+                "details": {},
+                "request_id": request_id_context.get(),
             }
             log_event(
                 logger,

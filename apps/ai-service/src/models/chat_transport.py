@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import AwareDatetime, Field
+from typing_extensions import TypedDict
 
 from .chat import ChatAction, ChatAnswer, ChatClarification, PublicChatPlan
 from .common import StrictModel
@@ -29,6 +30,15 @@ ChatTurnResult = Annotated[
 ]
 
 
+class ChatTurnError(TypedDict, total=False):
+    code: str
+    message: str
+    status_code: Annotated[int, Field(ge=400, le=599)]
+    details: dict[str, object]
+    retryable: bool
+    request_id: str | None
+
+
 class ChatTurnResponse(StrictModel):
     turn_id: UUID
     session_id: UUID
@@ -39,7 +49,7 @@ class ChatTurnResponse(StrictModel):
     expires_at: datetime
     result: ChatTurnResult | None = None
     sources: list[ChatReadSource] = Field(default_factory=list)
-    error: dict[str, object] | None = None
+    error: ChatTurnError | None = None
 
 
 class VerifyChatPlan(StrictModel):

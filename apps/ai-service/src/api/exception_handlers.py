@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from errors import ServiceError, failure, public_error
+from errors import ServiceError, failure, public_error, public_error_payload
 from models.logging_context import log_event, traceback_frames
 
 logger = logging.getLogger(__name__)
@@ -34,15 +34,7 @@ def error_response(request: Request, error: ServiceError) -> JSONResponse:
     return JSONResponse(
         status_code=error.status_code,
         headers=headers,
-        content={
-            "error": {
-                "code": error.code,
-                "message": error.message,
-                "details": error.details,
-                "request_id": error.request_id or getattr(request.state, "trace_id", None),
-                "retryable": error.retryable,
-            }
-        },
+        content={"error": public_error_payload(error, getattr(request.state, "trace_id", None))},
     )
 
 

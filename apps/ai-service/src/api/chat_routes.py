@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Header, Request, Security
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import APIKeyHeader
 
-from errors import ServiceError
+from errors import ServiceError, public_error, public_error_payload
 from models.chat import ChatTurnInput, PublicChatPlan
 from models.chat_transport import (
     ChatErrorResponse,
@@ -123,6 +123,7 @@ async def stream_chat_turn(
                     )
                 response = await service.get(turn_id, current_principal)
             except ServiceError as error:
+                error = public_error(error)
                 log_event(
                     logger,
                     logging.WARNING,
@@ -131,10 +132,17 @@ async def stream_chat_turn(
                     status_code=error.status_code,
                     error_code=error.code,
                     reason=error.details.get("reason") if isinstance(error.details, dict) else None,
+                    retryable=error.retryable,
                 )
                 yield (
                     "event: error\ndata: "
-                    + json.dumps({"code": error.code, "message": error.message}, ensure_ascii=False)
+                    + json.dumps(
+                        {
+                            **public_error_payload(error, request.state.trace_id),
+                            "status_code": error.status_code,
+                        },
+                        ensure_ascii=False,
+                    )
                     + "\n\n"
                 )
                 return

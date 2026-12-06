@@ -14,6 +14,31 @@ code trong `apps/ai-service/**`, agent phải cập nhật file này trong cùng
 
 ## Đã hoàn thành
 
+### 2026-12-06 — Phân loại nguyên nhân lỗi và giữ metadata qua HTTP, lượt chat, SSE
+
+- `src/infrastructure/context_http.py`: phân biệt actor 401, caller 403 và
+  target 404 theo hợp đồng Work; body thành công quá lớn giữ
+  `CONTEXT_TOO_LARGE`/422. Chỉ timeout/kết nối và Work 429/503 được xác định
+  là có thể thử lại; giữ giới hạn đọc lỗi 422 và ngữ nghĩa hủy tác vụ.
+- `src/api/dependencies.py`, `src/errors.py`: lỗi khóa xác minh nội bộ dùng
+  `SERVICE_AUTHENTICATION_FAILED`, không quy lỗi cho phiên người dùng.
+- `src/api/exception_handlers.py`, `src/api/chat_routes.py`,
+  `src/application/chat.py`, `src/models/chat_transport.py`: dùng chung
+  payload lỗi công khai; lượt và SSE giữ status, details, retryable, request ID;
+  HTTP error giữ năm trường tương thích hiện có.
+- `tests/test_chat_context_http.py`, `tests/test_chat_errors.py`: tái hiện
+  lỗi trước sửa, kiểm tra phân loại, metadata GET/SSE và khóa nội bộ.
+- Xuất lại `contracts/api/ai-chat-v1.yaml` từ `scripts/export_chat_contract.py`;
+  cập nhật `docs/ai-service/{request-lifecycle,service-integration}.md` cùng
+  tài liệu Core/Web liên quan. Giữ nguyên thay đổi quota đang có trong worktree.
+- Kiểm tra: AI **423 passed, 2 skipped** (PostgreSQL chưa cấu hình), Ruff
+  check/format đạt. Kiểm thử HTTP dùng ASGI và Work giả lập; chưa nghiệm thu
+  provider, dữ liệu PostgreSQL hoặc luồng liên service thật.
+- Kiểm tra phối hợp: Core `tests/unit/common` **78 passed**; Web **343 passed**
+  trong 15 file liên quan chat/auth, TypeScript và production build đạt.
+  YAML/local references của bốn hợp đồng, link nội bộ Markdown và file tài
+  liệu rỗng trong phạm vi liên quan đã kiểm tra; không có migration mới.
+
 ### 2026-12-06 — Nâng trần cứng quota chat AI, đồng bộ contract và Web client
 
 - `apps/ai-service/src/config.py`: nới các trần kiểm tra trên `Settings`

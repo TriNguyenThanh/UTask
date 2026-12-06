@@ -93,11 +93,13 @@ async def test_http_chat_reads_validate_scope_headers_and_domain(domain, paramet
 @pytest.mark.parametrize(
     "status,code,retryable",
     [
-        (401, "TARGET_ACCESS_DENIED", False),
-        (403, "TARGET_ACCESS_DENIED", False),
+        (401, "AUTHENTICATION_REQUIRED", False),
+        (403, "CONTEXT_UNAVAILABLE", False),
         (404, "TARGET_ACCESS_DENIED", False),
         (429, "CONTEXT_UNAVAILABLE", True),
         (503, "CONTEXT_UNAVAILABLE", True),
+        (500, "CONTEXT_UNAVAILABLE", False),
+        (502, "CONTEXT_UNAVAILABLE", False),
         (422, "CONTEXT_UNAVAILABLE", False),
         (302, "CONTEXT_UNAVAILABLE", False),
     ],
@@ -267,7 +269,9 @@ async def test_malformed_or_unusable_context_is_rejected(fault):
             await HttpChatContextAdapter(settings(), client).fetch(
                 "task", PRINCIPAL, PROJECT, task_id=TASK
             )
-    assert error.value.code == ("CONTEXT_STALE" if fault == "stale" else "CONTEXT_INVALID")
+    assert error.value.code == {"stale": "CONTEXT_STALE", "oversize": "CONTEXT_TOO_LARGE"}.get(
+        fault, "CONTEXT_INVALID"
+    )
 
 
 @pytest.mark.parametrize(

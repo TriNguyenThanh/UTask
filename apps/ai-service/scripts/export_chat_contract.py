@@ -32,7 +32,14 @@ def chat_contract():
         "RATE_LIMITED (429) chỉ dành cho giới hạn tần suất hoặc số lượt đang chạy, "
         "phân biệt bằng REQUEST_RATE_LIMIT/ACTIVE_REQUEST_LIMIT trong details.reason. "
         "Retry-After chỉ có khi xác định được thời gian chờ. "
-        "Lỗi trước khi tạo lượt trả qua HTTP; lỗi thực thi nằm trong turn.error qua GET/SSE."
+        "Work 401 thành AUTHENTICATION_REQUIRED/401; Work 403 thành "
+        "CONTEXT_UNAVAILABLE/503 không thử lại; Work 404 thành TARGET_ACCESS_DENIED/403. "
+        "Phản hồi thành công vượt max_context_bytes thành CONTEXT_TOO_LARGE/422. "
+        "Khóa caller verify sai thành SERVICE_AUTHENTICATION_FAILED/403, "
+        "không quy lỗi cho phiên người dùng. "
+        "Lỗi trước khi tạo lượt trả qua HTTP; lỗi thực thi nằm trong turn.error qua GET/SSE. "
+        "turn.error và sự kiện SSE error giữ code/message, kèm status_code, details, "
+        "retryable và request_id; HTTP error giữ năm trường hiện có."
     )
     document["x-context-mode"] = "owner-rest-or-development-fixture"
     document["x-context-tools"] = [
@@ -66,7 +73,11 @@ def chat_contract():
                 operation["security"] = [{"HTTPBearer": [], "WorkCaller": []}]
             if path.endswith("/events"):
                 operation["responses"]["200"] = {
-                    "description": "Sự kiện status, error và heartbeat; không lưu để phát lại.",
+                    "description": (
+                        "Sự kiện status, error và heartbeat; không lưu để phát lại. "
+                        "Sự kiện error là object phẳng có code, message, status_code, "
+                        "details, retryable, request_id; không đổi HTTP 200 đã gửi."
+                    ),
                     "content": {"text/event-stream": {"schema": {"type": "string"}}},
                 }
     return document

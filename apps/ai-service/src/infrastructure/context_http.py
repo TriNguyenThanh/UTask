@@ -8,7 +8,7 @@ import httpx
 from pydantic import BaseModel, SecretStr
 
 from config import Settings
-from errors import CONTEXT_REJECTION_NOTE, ServiceError, failure
+from errors import CONTEXT_REJECTION_NOTE, failure
 from models.security import Principal
 
 from .observability import configure_context_logging
@@ -60,7 +60,11 @@ class InternalContextAdapter:
                 timeout=self.settings.http_timeout_seconds,
                 follow_redirects=False,
             ) as response:
-                if response.status_code in {401, 403, 404}:
+                if response.status_code == 401:
+                    raise failure("AUTHENTICATION_REQUIRED", 401)
+                if response.status_code == 403:
+                    raise failure("CONTEXT_UNAVAILABLE", retryable=False)
+                if response.status_code == 404:
                     raise failure("TARGET_ACCESS_DENIED", 403)
                 if response.status_code == 422:
                     error_bytes = bytearray()
@@ -81,23 +85,17 @@ class InternalContextAdapter:
                         raise failure("CONTEXT_UNAVAILABLE", retryable=False) from None
                     error = error_payload.get("error") if isinstance(error_payload, dict) else None
                     if isinstance(error, dict) and error.get("code") == "CONTEXT_TOO_LARGE":
-                        raise ServiceError(
-                            "CONTEXT_TOO_LARGE",
-                            "Dữ liệu đọc quá lớn cho một lượt. "
-                            "Vui lòng thu gọn phạm vi hoặc giảm số mục mỗi trang.",
-                            422,
-                            retryable=False,
-                        )
+                        raise failure("CONTEXT_TOO_LARGE", 422)
                     raise failure("CONTEXT_UNAVAILABLE", retryable=False)
                 if response.status_code != 200:
                     raise failure(
                         "CONTEXT_UNAVAILABLE",
-                        retryable=response.status_code == 429 or response.status_code >= 500,
+                        retryable=response.status_code in {429, 503},
                     )
                 body_bytes = bytearray()
                 async for chunk in response.aiter_bytes():
                     if len(body_bytes) + len(chunk) > self.settings.max_context_bytes:
-                        raise failure("CONTEXT_INVALID")
+                        raise failure("CONTEXT_TOO_LARGE", 422)
                     body_bytes.extend(chunk)
                 payload = json.loads(body_bytes)
                 if not isinstance(payload, dict):

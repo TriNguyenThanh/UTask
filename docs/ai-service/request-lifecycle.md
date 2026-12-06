@@ -103,6 +103,13 @@ gọn/chia nhỏ yêu cầu, không hướng dẫn chờ như khi gửi quá nha
 với HTTP 429 chỉ dành cho giới hạn tiếp nhận theo tần suất/số lượt đang chạy.
 Giới hạn thực thi không thay đổi khi chuẩn hóa mã lỗi.
 
+HTTP error giữ `code`, `message`, `details`, `retryable`, `request_id`.
+`turn.error` và sự kiện SSE `error` bổ sung `status_code` của nguyên nhân;
+SSE vẫn là object phẳng và không thay HTTP 200 đã gửi. Request ID của lượt
+thất bại trỏ về yêu cầu tạo lượt; lỗi xảy ra khi đọc stream dùng request ID
+của stream. Client chấp nhận các trường bổ sung này là tùy chọn khi đọc máy
+chủ cũ, không suy `retryable=true` khi metadata bị thiếu.
+
 Web giữ thông báo máy chủ đã qua bộ lọc an toàn cho lỗi gửi lượt, sửa/tải lại
 kế hoạch và SSE. Lỗi mất quyền hoặc hết phiên dùng thông báo cố định và dọn
 dữ liệu phiên theo [luồng Web](../web/ai-chatbot-plan.md); lỗi chẩn đoán thô

@@ -32,4 +32,4 @@ def require_work_service_key(request: Request, supplied: str | None) -> None:
         or not supplied
         or not hmac.compare_digest(expected.encode(), supplied.encode())
     ):
-        raise failure("TARGET_ACCESS_DENIED", 403)
+        raise failure("SERVICE_AUTHENTICATION_FAILED", 403)

@@ -14,8 +14,13 @@ info:
     thích. BUDGET_EXCEEDED không thử lại nguyên yêu cầu; cần thu gọn hoặc chia nhỏ.
     RATE_LIMITED (429) chỉ dành cho giới hạn tần suất hoặc số lượt đang chạy, phân
     biệt bằng REQUEST_RATE_LIMIT/ACTIVE_REQUEST_LIMIT trong details.reason. Retry-After
-    chỉ có khi xác định được thời gian chờ. Lỗi trước khi tạo lượt trả qua HTTP; lỗi
-    thực thi nằm trong turn.error qua GET/SSE.'
+    chỉ có khi xác định được thời gian chờ. Work 401 thành AUTHENTICATION_REQUIRED/401;
+    Work 403 thành CONTEXT_UNAVAILABLE/503 không thử lại; Work 404 thành TARGET_ACCESS_DENIED/403.
+    Phản hồi thành công vượt max_context_bytes thành CONTEXT_TOO_LARGE/422. Khóa caller
+    verify sai thành SERVICE_AUTHENTICATION_FAILED/403, không quy lỗi cho phiên người
+    dùng. Lỗi trước khi tạo lượt trả qua HTTP; lỗi thực thi nằm trong turn.error qua
+    GET/SSE. turn.error và sự kiện SSE error giữ code/message, kèm status_code, details,
+    retryable và request_id; HTTP error giữ năm trường hiện có.'
 paths:
   /api/ai/v1/chat/turns:
     post:
@@ -290,6 +295,8 @@ paths:
       responses:
         '200':
           description: Sự kiện status, error và heartbeat; không lưu để phát lại.
+            Sự kiện error là object phẳng có code, message, status_code, details,
+            retryable, request_id; không đổi HTTP 200 đã gửi.
           content:
             text/event-stream:
               schema:
@@ -883,6 +890,34 @@ components:
       - domain
       - as_of
       title: ChatSource
+    ChatTurnError:
+      properties:
+        code:
+          type: string
+          title: Code
+        message:
+          type: string
+          title: Message
+        status_code:
+          type: integer
+          maximum: 599.0
+          minimum: 400.0
+          title: Status Code
+        details:
+          additionalProperties: true
+          type: object
+          title: Details
+        retryable:
+          type: boolean
+          title: Retryable
+        request_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Request Id
+      additionalProperties: false
+      type: object
+      title: ChatTurnError
     ChatTurnInput:
       properties:
         project_id:
@@ -972,10 +1007,8 @@ components:
           title: Sources
         error:
           anyOf:
-          - additionalProperties: true
-            type: object
+          - $ref: '#/components/schemas/ChatTurnError'
           - type: 'null'
-          title: Error
       additionalProperties: false
       type: object
       required:

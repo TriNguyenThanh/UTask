@@ -102,6 +102,22 @@ gọn phạm vi hoặc giảm số mục mỗi trang. Không dùng thông báo t
 Body rỗng, sai cấu trúc, vượt giới hạn hoặc không đọc được vẫn trả
 `CONTEXT_UNAVAILABLE` với `retryable=false`.
 
+Transport phân biệt lỗi theo hợp đồng Work: `401` là Bearer actor không hợp
+lệ → `AUTHENTICATION_REQUIRED`/401; `403` là caller nội bộ không hợp lệ →
+`CONTEXT_UNAVAILABLE`/503, `retryable=false`; `404` →
+`TARGET_ACCESS_DENIED`/403 để không tiết lộ sự tồn tại của tài nguyên.
+Timeout/lỗi kết nối và Work `429`/`503` cho phép thử lại; trạng thái không
+được nhận diện không tự suy ra khả năng thử lại. Body thành công vượt giới
+hạn dung lượng trả `CONTEXT_TOO_LARGE`/422; JSON/schema sai trả
+`CONTEXT_INVALID`/502. Không gộp lỗi dung lượng vào lỗi cấu trúc dữ liệu.
+
+Endpoint xác minh kế hoạch trả `SERVICE_AUTHENTICATION_FAILED`/403 nếu khóa
+caller sai hoặc thiếu. Core chuyển mã này thành `AI_DEPENDENCY_UNAVAILABLE`/503,
+`retryable=false`; không yêu cầu người dùng đăng nhập lại vì lỗi kết nối nội bộ.
+Khi cập nhật các thành phần đang chạy, triển khai Core hỗ trợ mã mới trước,
+sau đó AI rồi Web; đây là thứ tự tương thích, không phải bằng chứng đã nghiệm
+thu liên service.
+
 Mã lỗi công khai giữ đúng nguyên nhân. Quy tắc sau thay thế việc gộp lỗi
 context vào `PROVIDER_UNAVAILABLE`/`INTERNAL_ERROR` và lỗi ngân sách vào
 `RATE_LIMITED`; `details.reason` vẫn giữ mã nguyên nhân để tương thích với
@@ -123,6 +139,9 @@ caller cũ, bao gồm bước xác minh kế hoạch của Core.
 hủy một lượt; không tự hứa thời điểm có thể gửi lại bằng `Retry-After`.
 
 `CONTEXT_TOO_LARGE` tiếp tục giữ mã và HTTP 422. Lỗi trong khi chạy lượt được
-ghi vào `turn.error` với cùng mã/thông báo/khả năng thử lại để GET/SSE đọc;
+ghi vào `turn.error` với `code`, `message`, `status_code`, `details`,
+`retryable`, `request_id` để GET/SSE đọc; sự kiện SSE `error` dùng cùng các
+trường trong object phẳng. HTTP error giữ năm trường hiện có, không thêm
+`status_code` vào body;
 HTTP 200 khi đọc một lượt thất bại không phải HTTP status của nguyên nhân lỗi.
 Lỗi trước khi tạo lượt trả qua envelope HTTP. Xem [vòng đời chat](request-lifecycle.md).
