@@ -205,36 +205,14 @@
       }
     },
     {
-      "model": "courses.enrollment",
-      "pk": "c58ac7b9-9b13-561b-9519-7b198ec37a95",
-      "fields": {
-        "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
-        "user_id": "cccccccc-0000-4000-8000-000000000005",
-        "source": "TEACHER",
-        "status": "ACTIVE",
-        "enrolled_at": "2026-11-15T01:00:00Z"
-      }
-    },
-    {
-      "model": "courses.enrollment",
-      "pk": "6ab60bff-83d7-5c68-abda-0fde66b38c76",
-      "fields": {
-        "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
-        "user_id": "e938f3a7-8d2b-54b2-897b-f8f62b5a43eb",
-        "source": "TEACHER",
-        "status": "ACTIVE",
-        "enrolled_at": "2026-11-15T01:00:00Z"
-      }
-    },
-    {
       "model": "groups.studygroup",
       "pk": "625fad5e-4d93-569a-809e-2f54b7e6e5f0",
       "fields": {
         "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
-        "name": "Nhóm phát triển UTask",
+        "name": "Nhóm Thư viện trực tuyến",
         "status": "ACTIVE",
         "is_recruiting": true,
-        "recruitment_note": "Tuyển thêm thành viên kiểm thử tự động.",
+        "recruitment_note": "Cùng xây dựng chức năng tìm sách và quản lý mượn trả.",
         "needed_skills": [
           "Python",
           "React",
@@ -314,51 +292,20 @@
       }
     },
     {
-      "model": "groups.groupmember",
-      "pk": "f31388b7-debb-58fa-8079-5641992ee6f6",
-      "fields": {
-        "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
-        "group": "625fad5e-4d93-569a-809e-2f54b7e6e5f0",
-        "enrollment": "c58ac7b9-9b13-561b-9519-7b198ec37a95",
-        "role": "MEMBER",
-        "status": "LEFT",
-        "skills": [
-          "Kiểm thử"
-        ],
-        "responsibility": "Phát triển và kiểm thử",
-        "joined_at": "2026-11-15T01:00:00Z",
-        "left_at": "2026-11-29T01:00:00Z"
-      }
-    },
-    {
-      "model": "groups.groupjoinrequest",
-      "pk": "d842bf3e-ff8f-57ab-beb5-06dc37628cb5",
-      "fields": {
-        "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
-        "group": "625fad5e-4d93-569a-809e-2f54b7e6e5f0",
-        "enrollment": "6ab60bff-83d7-5c68-abda-0fde66b38c76",
-        "user_id": "e938f3a7-8d2b-54b2-897b-f8f62b5a43eb",
-        "message": "Em muốn tham gia kiểm thử tự động cho dự án.",
-        "status": "PENDING",
-        "created_at": "2026-12-03T08:30:00Z",
-        "updated_at": "2026-12-03T08:30:00Z"
-      }
-    },
-    {
       "model": "groups.grouptopicproposal",
       "pk": "f5536db4-e9b7-5b83-be3b-67018ef572d7",
       "fields": {
         "class_section": "3ad1f342-4a3d-5f99-9237-567845246d81",
         "group": "625fad5e-4d93-569a-809e-2f54b7e6e5f0",
-        "title": "UTask - Nền tảng quản lý dự án nhóm",
-        "summary": "Sinh viên lập nhóm, chia công việc theo Sprint, theo dõi tiến độ và hoạt động GitHub.",
-        "objectives": "Hoàn thiện quản lý Task/Sprint/Comment; theo dõi rủi ro trễ hạn và tải thành viên bằng quy tắc.",
+        "title": "Thư viện trực tuyến",
+        "summary": "Website tra cứu sách, đặt mượn và theo dõi lịch trả sách cho sinh viên.",
+        "objectives": "Hoàn thiện danh mục sách, quản lý phiếu mượn và trang cá nhân của bạn đọc.",
         "status": "APPROVED",
         "submitted_by_user_id": "00000000-0000-4000-8000-000000000001",
         "submitted_at": "2026-11-15T01:00:00Z",
         "reviewed_by_user_id": "37aac2c1-d971-538e-8129-d1621c5d1c9c",
         "reviewed_at": "2026-11-15T02:00:00Z",
-        "teacher_feedback": "Đề tài phù hợp, cần theo dõi tiến độ theo từng chu kỳ.",
+        "teacher_feedback": "Đề tài phù hợp; trình bày rõ luồng tìm sách và mượn trả.",
         "version": 2,
         "created_at": "2026-11-15T01:00:00Z",
         "updated_at": "2026-12-03T08:30:00Z"
@@ -368,10 +315,10 @@
       "model": "projects.project",
       "pk": "11111111-1111-4111-8111-111111111111",
       "fields": {
-        "identifier": "UTASK",
-        "name": "UTask - Nền tảng quản lý dự án nhóm",
-        "description": "Sinh viên lập nhóm, chia công việc theo Sprint, theo dõi tiến độ và hoạt động GitHub.",
-        "target_goals": "Hoàn thiện quản lý Task/Sprint/Comment; theo dõi rủi ro trễ hạn và tải thành viên bằng quy tắc.",
+        "identifier": "BOOK",
+        "name": "Thư viện trực tuyến",
+        "description": "Website tra cứu sách, đặt mượn và theo dõi lịch trả sách cho sinh viên.",
+        "target_goals": "Hoàn thiện danh mục sách, quản lý phiếu mượn và trang cá nhân của bạn đọc.",
         "tech_stack": {
           "backend": "Django",
           "frontend": "React",
@@ -421,7 +368,7 @@
         "user_id": "77777777-7777-4777-8777-777777777777",
         "role": "MEMBER",
         "status": "ACTIVE",
-        "weekly_capacity": 12,
+        "weekly_capacity": 20,
         "group_source_version": 1,
         "joined_at": "2026-11-15T01:00:00Z",
         "left_at": null,
@@ -436,7 +383,7 @@
         "user_id": "88888888-8888-4888-8888-888888888888",
         "role": "MEMBER",
         "status": "ACTIVE",
-        "weekly_capacity": 12,
+        "weekly_capacity": 20,
         "group_source_version": 1,
         "joined_at": "2026-11-15T01:00:00Z",
         "left_at": null,
@@ -451,25 +398,10 @@
         "user_id": "99999999-9999-4999-8999-999999999999",
         "role": "MEMBER",
         "status": "ACTIVE",
-        "weekly_capacity": 10,
+        "weekly_capacity": 20,
         "group_source_version": 1,
         "joined_at": "2026-11-15T01:00:00Z",
         "left_at": null,
-        "updated_at": "2026-12-03T08:30:00Z"
-      }
-    },
-    {
-      "model": "projects.projectmember",
-      "pk": "29289e87-7ce6-5f2e-99cf-4490956d5bde",
-      "fields": {
-        "project": "11111111-1111-4111-8111-111111111111",
-        "user_id": "cccccccc-0000-4000-8000-000000000005",
-        "role": "MEMBER",
-        "status": "LEFT",
-        "weekly_capacity": 0,
-        "group_source_version": 1,
-        "joined_at": "2026-11-15T01:00:00Z",
-        "left_at": "2026-11-29T01:00:00Z",
         "updated_at": "2026-12-03T08:30:00Z"
       }
     },
@@ -562,8 +494,8 @@
       "pk": "8564ebb0-ba14-5247-8261-47c7b60373b7",
       "fields": {
         "project": "11111111-1111-4111-8111-111111111111",
-        "name": "Quản lý công việc",
-        "description": "Phạm vi mẫu phục vụ kiểm thử dự án.",
+        "name": "Danh mục và tìm kiếm sách",
+        "description": "Quản lý thông tin sách, thể loại và kết quả tìm kiếm.",
         "lead_user_id": "00000000-0000-4000-8000-000000000001",
         "status": "IN_PROGRESS",
         "start_date": "2026-11-15",
@@ -577,8 +509,8 @@
       "pk": "61e59369-1f41-5323-a4e2-0ad8d0fdbee6",
       "fields": {
         "project": "11111111-1111-4111-8111-111111111111",
-        "name": "Tích hợp và giao diện",
-        "description": "Phạm vi mẫu phục vụ kiểm thử dự án.",
+        "name": "Mượn trả và tài khoản bạn đọc",
+        "description": "Đặt mượn sách, theo dõi phiếu mượn và thông tin bạn đọc.",
         "lead_user_id": "00000000-0000-4000-8000-000000000001",
         "status": "IN_PROGRESS",
         "start_date": "2026-11-15",
@@ -626,7 +558,7 @@
       "fields": {
         "project": "11111111-1111-4111-8111-111111111111",
         "name": "Sprint 0",
-        "goal": "Dựng hạ tầng lõi, xác thực JWT và khởi tạo project",
+        "goal": "Khảo sát nhu cầu, phác thảo giao diện và chuẩn bị danh mục sách.",
         "status": "DRAFT",
         "start_date": "2026-11-15",
         "end_date": "2026-11-28",
@@ -643,7 +575,7 @@
       "fields": {
         "project": "11111111-1111-4111-8111-111111111111",
         "name": "Sprint 1",
-        "goal": "Hoàn thiện luồng quản lý task, Kanban và thông báo",
+        "goal": "Hoàn thiện tìm kiếm, danh mục sách và đặt mượn.",
         "status": "ACTIVE",
         "start_date": "2026-11-29",
         "end_date": "2026-12-12",
@@ -660,7 +592,7 @@
       "fields": {
         "project": "11111111-1111-4111-8111-111111111111",
         "name": "Sprint 2",
-        "goal": "Hoàn thiện tích hợp GitHub, giao diện xem trước AI và kiểm thử tải",
+        "goal": "Hoàn thiện trang cá nhân, lịch sử mượn và hướng dẫn sử dụng.",
         "status": "DRAFT",
         "start_date": "2026-12-13",
         "end_date": "2026-12-27",
@@ -682,14 +614,14 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Thành viên hợp lệ được thao tác; xung đột version trả 409.",
+        "acceptance_criteria": "Danh sách có phân trang và mở được trang chi tiết sách.",
         "version": 3,
-        "title": "Xây dựng API quản lý task",
-        "description_html": "<p>Kiểm tra thành viên, version và dữ liệu nhập tại Work.</p>",
-        "description_stripped": "Kiểm tra thành viên, version và dữ liệu nhập tại Work.",
-        "priority": "HIGH",
-        "story_points": 8,
-        "due_date": "2026-12-10",
+        "title": "Xây dựng trang danh mục sách",
+        "description_html": "<p>Hiển thị danh sách sách với ảnh bìa, tác giả và thể loại.</p>",
+        "description_stripped": "Hiển thị danh sách sách với ảnh bìa, tác giả và thể loại.",
+        "priority": "MEDIUM",
+        "story_points": 3,
+        "due_date": "2026-12-09",
         "is_blocked": false,
         "blocked_reason": null,
         "sort_order": 10000,
@@ -710,16 +642,16 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Migration chạy sạch hai chiều và có chỉ mục tìm kiếm.",
+        "acceptance_criteria": "Đổi thể loại cập nhật đúng danh sách và số kết quả.",
         "version": 2,
-        "title": "Chốt schema và migration Task",
-        "description_html": "<p>Chốt trường bắt buộc và khóa ngoại cho Task trong core_db.</p>",
-        "description_stripped": "Chốt trường bắt buộc và khóa ngoại cho Task trong core_db.",
-        "priority": "URGENT",
+        "title": "Thêm bộ lọc sách theo thể loại",
+        "description_html": "<p>Cho phép bạn đọc lọc sách theo thể loại đang chọn.</p>",
+        "description_stripped": "Cho phép bạn đọc lọc sách theo thể loại đang chọn.",
+        "priority": "MEDIUM",
         "story_points": 3,
-        "due_date": "2026-12-02",
-        "is_blocked": true,
-        "blocked_reason": "Chờ chốt ràng buộc quyền truy cập GitHub với Integration.",
+        "due_date": "2026-12-10",
+        "is_blocked": false,
+        "blocked_reason": null,
         "sort_order": 20000,
         "created_by_user_id": "00000000-0000-4000-8000-000000000001",
         "completed_at": null,
@@ -738,11 +670,11 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Hiển thị mã, trạng thái, hạn và người phụ trách.",
+        "acceptance_criteria": "Thông tin sách đầy đủ và hiển thị tốt trên điện thoại.",
         "version": 4,
-        "title": "Thiết kế màn hình danh sách task",
-        "description_html": "<p>Hiển thị danh sách công việc theo bảng và bộ lọc nhanh.</p>",
-        "description_stripped": "Hiển thị danh sách công việc theo bảng và bộ lọc nhanh.",
+        "title": "Thiết kế trang chi tiết sách",
+        "description_html": "<p>Trình bày mô tả, tác giả, nhà xuất bản và số bản còn có thể mượn.</p>",
+        "description_stripped": "Trình bày mô tả, tác giả, nhà xuất bản và số bản còn có thể mượn.",
         "priority": "MEDIUM",
         "story_points": 3,
         "due_date": "2026-12-01",
@@ -766,14 +698,14 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Token hết hạn hoặc phiên thu hồi bị từ chối 401.",
+        "acceptance_criteria": "Tìm kiếm trả đúng kết quả và có thông báo khi chưa tìm thấy sách.",
         "version": 2,
-        "title": "Tích hợp xác thực phiên Identity JWKS",
-        "description_html": "<p>Kiểm tra RS256 JWKS và trạng thái phiên trước khi thực thi.</p>",
-        "description_stripped": "Kiểm tra RS256 JWKS và trạng thái phiên trước khi thực thi.",
-        "priority": "HIGH",
+        "title": "Tạo chức năng tìm sách theo tên",
+        "description_html": "<p>Tìm sách bằng tên sách hoặc tên tác giả.</p>",
+        "description_stripped": "Tìm sách bằng tên sách hoặc tên tác giả.",
+        "priority": "MEDIUM",
         "story_points": 5,
-        "due_date": "2026-12-06",
+        "due_date": "2026-12-12",
         "is_blocked": false,
         "blocked_reason": null,
         "sort_order": 40000,
@@ -794,14 +726,14 @@
         "parent": "22222222-2222-4222-8222-222222222222",
         "type": "SUBTASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Trả lỗi tiếng Việt rõ ràng khi thiếu trường bắt buộc.",
+        "acceptance_criteria": "Thẻ sách có bố cục nhất quán và liên kết đến đúng sách.",
         "version": 2,
-        "title": "Viết serializer kiểm tra đầu vào tạo task",
-        "description_html": "<p>Subtask kiểm tra title, deadline, priority và assignee hợp lệ.</p>",
-        "description_stripped": "Subtask kiểm tra title, deadline, priority và assignee hợp lệ.",
-        "priority": "HIGH",
+        "title": "Tạo thẻ thông tin sách",
+        "description_html": "<p>Hiển thị ảnh bìa, tên sách và tác giả trên mỗi thẻ.</p>",
+        "description_stripped": "Hiển thị ảnh bìa, tên sách và tác giả trên mỗi thẻ.",
+        "priority": "MEDIUM",
         "story_points": 3,
-        "due_date": "2026-12-07",
+        "due_date": "2026-12-08",
         "is_blocked": false,
         "blocked_reason": null,
         "sort_order": 50000,
@@ -822,14 +754,14 @@
         "parent": "22222222-2222-4222-8222-222222222222",
         "type": "SUBTASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Member không được giao việc bị từ chối 403.",
+        "acceptance_criteria": "Chuyển trang giữ đúng bộ lọc và không lặp sách.",
         "version": 2,
-        "title": "Viết test quyền thành viên khi sửa task",
-        "description_html": "<p>Subtask kiểm chứng leader và assignee theo quy tắc Work.</p>",
-        "description_stripped": "Subtask kiểm chứng leader và assignee theo quy tắc Work.",
+        "title": "Kiểm thử phân trang danh mục sách",
+        "description_html": "<p>Kiểm tra chuyển trang và số lượng sách hiển thị.</p>",
+        "description_stripped": "Kiểm tra chuyển trang và số lượng sách hiển thị.",
         "priority": "MEDIUM",
         "story_points": 2,
-        "due_date": "2026-12-05",
+        "due_date": "2026-12-09",
         "is_blocked": false,
         "blocked_reason": null,
         "sort_order": 60000,
@@ -850,14 +782,14 @@
         "parent": "44444444-4444-4444-8444-444444444444",
         "type": "SUBTASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Không quét tuần tự toàn bảng khi lọc theo sprint_id.",
+        "acceptance_criteria": "Các nút dễ thao tác và danh sách không bị tràn ngang.",
         "version": 1,
-        "title": "Kiểm tra chỉ mục truy vấn task theo sprint",
-        "description_html": "<p>Subtask đo EXPLAIN cho truy vấn danh sách task theo sprint.</p>",
-        "description_stripped": "Subtask đo EXPLAIN cho truy vấn danh sách task theo sprint.",
-        "priority": "HIGH",
+        "title": "Điều chỉnh danh mục sách trên điện thoại",
+        "description_html": "<p>Sắp xếp thẻ sách và bộ lọc cho màn hình nhỏ.</p>",
+        "description_stripped": "Sắp xếp thẻ sách và bộ lọc cho màn hình nhỏ.",
+        "priority": "MEDIUM",
         "story_points": 2,
-        "due_date": "2026-12-04",
+        "due_date": "2026-12-10",
         "is_blocked": false,
         "blocked_reason": null,
         "sort_order": 70000,
@@ -878,14 +810,14 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Chuyển trạng thái hợp lệ và báo lỗi rõ khi stale version.",
+        "acceptance_criteria": "Phiếu mượn lưu đúng sách và thông tin bạn đọc.",
         "version": 3,
-        "title": "Kiểm thử luồng chuyển trạng thái Kanban",
-        "description_html": "<p>Xác minh kéo thả cột Kanban giữ đúng optimistic version.</p>",
-        "description_stripped": "Xác minh kéo thả cột Kanban giữ đúng optimistic version.",
-        "priority": "HIGH",
+        "title": "Kiểm thử luồng đặt mượn sách",
+        "description_html": "<p>Thực hiện các bước chọn sách, đặt mượn và xem phiếu mượn.</p>",
+        "description_stripped": "Thực hiện các bước chọn sách, đặt mượn và xem phiếu mượn.",
+        "priority": "MEDIUM",
         "story_points": 5,
-        "due_date": "2026-12-04",
+        "due_date": "2026-12-11",
         "is_blocked": false,
         "blocked_reason": null,
         "sort_order": 80000,
@@ -906,16 +838,16 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Gửi email thành công và không gửi trùng khi replay.",
+        "acceptance_criteria": "Ngày nhận và ghi chú được lưu đúng trong phiếu mượn.",
         "version": 2,
-        "title": "Cấu hình gửi email thông báo gán việc",
-        "description_html": "<p>Kết nối Notification outbox sang SMTP khi task đổi assignee.</p>",
-        "description_stripped": "Kết nối Notification outbox sang SMTP khi task đổi assignee.",
+        "title": "Tạo biểu mẫu đặt mượn sách",
+        "description_html": "<p>Cho bạn đọc chọn ngày nhận sách và nhập ghi chú.</p>",
+        "description_stripped": "Cho bạn đọc chọn ngày nhận sách và nhập ghi chú.",
         "priority": "MEDIUM",
         "story_points": 3,
-        "due_date": "2026-12-09",
-        "is_blocked": true,
-        "blocked_reason": "Thiếu dữ liệu mẫu SMTP khi kiểm thử gửi email.",
+        "due_date": "2026-12-12",
+        "is_blocked": false,
+        "blocked_reason": null,
         "sort_order": 90000,
         "created_by_user_id": "00000000-0000-4000-8000-000000000001",
         "completed_at": null,
@@ -934,14 +866,14 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Notification in-app ghi nhận đúng người được nhắc.",
+        "acceptance_criteria": "Bạn đọc xem được phiếu mượn của mình theo thứ tự mới nhất.",
         "version": 1,
-        "title": "Đồng bộ sự kiện bình luận qua outbox",
-        "description_html": "<p>Phát sự kiện mention khi người dùng nhắc thành viên trong comment.</p>",
-        "description_stripped": "Phát sự kiện mention khi người dùng nhắc thành viên trong comment.",
+        "title": "Hiển thị danh sách phiếu mượn cá nhân",
+        "description_html": "<p>Liệt kê sách đang mượn và ngày cần trả.</p>",
+        "description_stripped": "Liệt kê sách đang mượn và ngày cần trả.",
         "priority": "MEDIUM",
         "story_points": 2,
-        "due_date": "2026-12-11",
+        "due_date": "2026-12-08",
         "is_blocked": false,
         "blocked_reason": null,
         "sort_order": 100000,
@@ -962,12 +894,12 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Không lọt thông báo lỗi thô của framework ra client.",
+        "acceptance_criteria": "Mỗi trường nhập sai có hướng dẫn sửa rõ ràng.",
         "version": 3,
-        "title": "Chuẩn hóa thông báo lỗi validation tiếng Việt",
-        "description_html": "<p>Đồng bộ thông báo lỗi serializer giữa các app trong Core.</p>",
-        "description_stripped": "Đồng bộ thông báo lỗi serializer giữa các app trong Core.",
-        "priority": "LOW",
+        "title": "Hoàn thiện thông báo trên biểu mẫu",
+        "description_html": "<p>Viết thông báo dễ hiểu cho các trường cần bổ sung.</p>",
+        "description_stripped": "Viết thông báo dễ hiểu cho các trường cần bổ sung.",
+        "priority": "MEDIUM",
         "story_points": 2,
         "due_date": "2026-12-01",
         "is_blocked": false,
@@ -990,14 +922,14 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Trả đúng danh sách phân trang và cờ has_more.",
+        "acceptance_criteria": "Thứ tự hiển thị khớp lựa chọn và giữ nguyên bộ lọc.",
         "version": 1,
-        "title": "Bổ sung bộ lọc task theo hạn và người phụ trách",
-        "description_html": "<p>Hỗ trợ lọc khoảng ngày due_date_from..due_date_to và is_blocked.</p>",
-        "description_stripped": "Hỗ trợ lọc khoảng ngày due_date_from..due_date_to và is_blocked.",
-        "priority": "HIGH",
+        "title": "Thêm sắp xếp sách theo tên và ngày cập nhật",
+        "description_html": "<p>Cho phép đổi thứ tự danh sách sách.</p>",
+        "description_stripped": "Cho phép đổi thứ tự danh sách sách.",
+        "priority": "MEDIUM",
         "story_points": 3,
-        "due_date": "2026-12-08",
+        "due_date": "2026-12-10",
         "is_blocked": false,
         "blocked_reason": null,
         "sort_order": 120000,
@@ -1014,18 +946,18 @@
         "project": "11111111-1111-4111-8111-111111111111",
         "sequence_id": 13,
         "epic": "8564ebb0-ba14-5247-8261-47c7b60373b7",
-        "state": "aaaaaaaa-0000-4000-8000-000000000006",
+        "state": "aaaaaaaa-0000-4000-8000-000000000002",
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Đóng task và giữ lịch sử để tra cứu.",
+        "acceptance_criteria": "Trang giới thiệu hiển thị đầy đủ trên máy tính và điện thoại.",
         "version": 2,
-        "title": "Thử nghiệm webhook cũ không còn dùng",
-        "description_html": "<p>Tạm hủy đầu việc xử lý endpoint webhook bản nháp cũ.</p>",
-        "description_stripped": "Tạm hủy đầu việc xử lý endpoint webhook bản nháp cũ.",
-        "priority": "LOW",
+        "title": "Tạo trang giới thiệu thư viện",
+        "description_html": "<p>Giới thiệu giờ mở cửa, địa chỉ và cách liên hệ.</p>",
+        "description_stripped": "Giới thiệu giờ mở cửa, địa chỉ và cách liên hệ.",
+        "priority": "MEDIUM",
         "story_points": 2,
-        "due_date": "2026-12-05",
+        "due_date": "2026-12-11",
         "is_blocked": false,
         "blocked_reason": null,
         "sort_order": 130000,
@@ -1046,14 +978,14 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Cùng Idempotency-Key và digest trả lại kết quả cũ.",
+        "acceptance_criteria": "Danh sách yêu thích được cập nhật sau mỗi thao tác.",
         "version": 1,
-        "title": "Tạo biên nhận idempotency cho thao tác áp dụng kế hoạch AI",
-        "description_html": "<p>Bảo đảm bấm duyệt kế hoạch nhiều lần không tạo trùng task.</p>",
-        "description_stripped": "Bảo đảm bấm duyệt kế hoạch nhiều lần không tạo trùng task.",
+        "title": "Bổ sung danh sách sách yêu thích",
+        "description_html": "<p>Cho bạn đọc lưu và bỏ lưu các đầu sách quan tâm.</p>",
+        "description_stripped": "Cho bạn đọc lưu và bỏ lưu các đầu sách quan tâm.",
         "priority": "MEDIUM",
         "story_points": 5,
-        "due_date": "2026-12-12",
+        "due_date": "2026-12-17",
         "is_blocked": false,
         "blocked_reason": null,
         "sort_order": 140000,
@@ -1074,14 +1006,14 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Trình bày rõ hạn, số điểm còn lại và liên kết task.",
+        "acceptance_criteria": "Các số liệu khớp danh sách phiếu mượn của bạn đọc.",
         "version": 1,
-        "title": "Xây dựng màn hình tổng quan rủi ro Sprint",
-        "description_html": "<p>Hiển thị cảnh báo tiến độ, task chặn và tải thành viên.</p>",
-        "description_stripped": "Hiển thị cảnh báo tiến độ, task chặn và tải thành viên.",
+        "title": "Xây dựng trang tổng quan mượn trả",
+        "description_html": "<p>Hiển thị số sách đang mượn và phiếu mượn gần đây.</p>",
+        "description_stripped": "Hiển thị số sách đang mượn và phiếu mượn gần đây.",
         "priority": "MEDIUM",
         "story_points": 5,
-        "due_date": "2026-12-20",
+        "due_date": "2026-12-18",
         "is_blocked": false,
         "blocked_reason": null,
         "sort_order": 150000,
@@ -1102,14 +1034,14 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Gỡ liên kết hoặc thêm liên kết kiểm tra đúng quyền.",
+        "acceptance_criteria": "Bạn đọc xem được chi tiết các lần mượn trước.",
         "version": 1,
-        "title": "Gắn liên kết Pull Request vào chi tiết Task",
-        "description_html": "<p>Hiển thị danh sách PR và issue GitHub đã xác minh trên Task.</p>",
-        "description_stripped": "Hiển thị danh sách PR và issue GitHub đã xác minh trên Task.",
-        "priority": "HIGH",
+        "title": "Hiển thị lịch sử mượn sách",
+        "description_html": "<p>Liệt kê các phiếu mượn đã trả cùng ngày mượn và ngày trả.</p>",
+        "description_stripped": "Liệt kê các phiếu mượn đã trả cùng ngày mượn và ngày trả.",
+        "priority": "MEDIUM",
         "story_points": 3,
-        "due_date": "2026-12-22",
+        "due_date": "2026-12-19",
         "is_blocked": false,
         "blocked_reason": null,
         "sort_order": 160000,
@@ -1130,14 +1062,14 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Hiển thị trước/sau từng trường và gọi verify trước khi ghi.",
+        "acceptance_criteria": "Thông tin hợp lệ được lưu và hiển thị lại sau khi tải trang.",
         "version": 1,
-        "title": "Thêm hộp thoại xem trước kế hoạch chatbot AI",
-        "description_html": "<p>Cho phép sửa/bỏ từng action trong kế hoạch trước khi áp dụng.</p>",
-        "description_stripped": "Cho phép sửa/bỏ từng action trong kế hoạch trước khi áp dụng.",
-        "priority": "HIGH",
+        "title": "Tạo trang chỉnh sửa thông tin bạn đọc",
+        "description_html": "<p>Cho phép cập nhật họ tên, số điện thoại và thông tin liên hệ.</p>",
+        "description_stripped": "Cho phép cập nhật họ tên, số điện thoại và thông tin liên hệ.",
+        "priority": "MEDIUM",
         "story_points": 3,
-        "due_date": "2026-12-24",
+        "due_date": "2026-12-20",
         "is_blocked": false,
         "blocked_reason": null,
         "sort_order": 170000,
@@ -1158,14 +1090,14 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Đạt ngưỡng p95 ổn định và không lỗi 5xx.",
+        "acceptance_criteria": "Các trang hiển thị rõ ràng trên máy tính, máy tính bảng và điện thoại.",
         "version": 1,
-        "title": "Kiểm thử hiệu năng k6 cho danh sách dự án",
-        "description_html": "<p>Đo p95 với lưu lượng đồng thời trên Nginx gateway.</p>",
-        "description_stripped": "Đo p95 với lưu lượng đồng thời trên Nginx gateway.",
-        "priority": "LOW",
+        "title": "Kiểm tra giao diện trên các kích thước màn hình",
+        "description_html": "<p>Rà soát danh mục, chi tiết sách và biểu mẫu đặt mượn.</p>",
+        "description_stripped": "Rà soát danh mục, chi tiết sách và biểu mẫu đặt mượn.",
+        "priority": "MEDIUM",
         "story_points": 2,
-        "due_date": "2026-12-26",
+        "due_date": "2026-12-21",
         "is_blocked": false,
         "blocked_reason": null,
         "sort_order": 180000,
@@ -1186,12 +1118,12 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Toàn bộ container lõi khởi động healthy.",
+        "acceptance_criteria": "Có danh sách nhu cầu và các chức năng được ưu tiên.",
         "version": 2,
-        "title": "Khởi tạo hạ tầng Docker Compose và Postgres",
-        "description_html": "<p>Thiết lập PostgreSQL 16, Redis 7 và Nginx gateway local.</p>",
-        "description_stripped": "Thiết lập PostgreSQL 16, Redis 7 và Nginx gateway local.",
-        "priority": "HIGH",
+        "title": "Khảo sát nhu cầu tra cứu sách của sinh viên",
+        "description_html": "<p>Tổng hợp nhu cầu tìm sách và đặt mượn tại thư viện.</p>",
+        "description_stripped": "Tổng hợp nhu cầu tìm sách và đặt mượn tại thư viện.",
+        "priority": "MEDIUM",
         "story_points": 3,
         "due_date": "2026-11-20",
         "is_blocked": false,
@@ -1214,12 +1146,12 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "JWKS công bố public key đúng định dạng.",
+        "acceptance_criteria": "Tài liệu mô tả đầy đủ các trường và quan hệ cần thiết.",
         "version": 3,
-        "title": "Xây dựng luồng đăng nhập và cấp JWT RS256",
-        "description_html": "<p>Phát hành access token RS256 và refresh cookie HttpOnly.</p>",
-        "description_stripped": "Phát hành access token RS256 và refresh cookie HttpOnly.",
-        "priority": "HIGH",
+        "title": "Thiết kế cấu trúc dữ liệu sách và phiếu mượn",
+        "description_html": "<p>Xác định thông tin sách, bạn đọc và phiếu mượn cần quản lý.</p>",
+        "description_stripped": "Xác định thông tin sách, bạn đọc và phiếu mượn cần quản lý.",
+        "priority": "MEDIUM",
         "story_points": 5,
         "due_date": "2026-11-23",
         "is_blocked": false,
@@ -1242,11 +1174,11 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Sinh viên gia nhập đúng lớp và nhóm được duyệt.",
+        "acceptance_criteria": "Nhóm thống nhất bố cục các màn hình chính.",
         "version": 2,
-        "title": "Quản lý lớp học và mã mời tham gia nhóm",
-        "description_html": "<p>Sinh mã mời HMAC và kiểm duyệt thành viên nhóm học phần.</p>",
-        "description_stripped": "Sinh mã mời HMAC và kiểm duyệt thành viên nhóm học phần.",
+        "title": "Phác thảo giao diện thư viện trực tuyến",
+        "description_html": "<p>Phác thảo trang chủ, danh mục sách và trang cá nhân.</p>",
+        "description_stripped": "Phác thảo trang chủ, danh mục sách và trang cá nhân.",
         "priority": "MEDIUM",
         "story_points": 5,
         "due_date": "2026-11-26",
@@ -1270,11 +1202,11 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Mỗi project mới có đúng 1 state mặc định BACKLOG.",
+        "acceptance_criteria": "Danh mục có đủ thông tin để dùng khi phát triển giao diện.",
         "version": 2,
-        "title": "Khởi tạo cấu trúc project và workflow mặc định",
-        "description_html": "<p>Tạo tự động 6 trạng thái Kanban khi lập project mới.</p>",
-        "description_stripped": "Tạo tự động 6 trạng thái Kanban khi lập project mới.",
+        "title": "Chuẩn bị dữ liệu sách mẫu",
+        "description_html": "<p>Tổng hợp tên sách, tác giả, thể loại và ảnh bìa.</p>",
+        "description_stripped": "Tổng hợp tên sách, tác giả, thể loại và ảnh bìa.",
         "priority": "MEDIUM",
         "story_points": 3,
         "due_date": "2026-11-28",
@@ -1298,14 +1230,14 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Xuất đúng số liệu theo múi giờ Asia/Ho_Chi_Minh.",
+        "acceptance_criteria": "Tệp xuất có tiêu đề cột rõ ràng và dữ liệu đúng bộ lọc.",
         "version": 1,
-        "title": "Bổ sung xuất báo cáo tiến độ nhóm theo tuần",
-        "description_html": "<p>Tổng hợp số task xong và điểm tồn đọng theo tuần học.</p>",
-        "description_stripped": "Tổng hợp số task xong và điểm tồn đọng theo tuần học.",
+        "title": "Xuất danh sách phiếu mượn ra bảng tính",
+        "description_html": "<p>Cho thủ thư xuất danh sách phiếu mượn theo khoảng ngày.</p>",
+        "description_stripped": "Cho thủ thư xuất danh sách phiếu mượn theo khoảng ngày.",
         "priority": "MEDIUM",
         "story_points": 5,
-        "due_date": null,
+        "due_date": "2026-12-26",
         "is_blocked": false,
         "blocked_reason": null,
         "sort_order": 230000,
@@ -1326,14 +1258,14 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Từ chối tệp vượt dung lượng cho phép.",
+        "acceptance_criteria": "Ảnh hợp lệ được lưu và hiển thị tại danh mục, chi tiết sách.",
         "version": 1,
-        "title": "Hỗ trợ đính kèm tệp đặc tả lên Cloudflare R2",
-        "description_html": "<p>Tải tệp đính kèm có kiểm tra kích thước và quyền tải xuống.</p>",
-        "description_stripped": "Tải tệp đính kèm có kiểm tra kích thước và quyền tải xuống.",
-        "priority": "LOW",
+        "title": "Cho phép cập nhật ảnh bìa sách",
+        "description_html": "<p>Bổ sung thao tác chọn và xem trước ảnh bìa.</p>",
+        "description_stripped": "Bổ sung thao tác chọn và xem trước ảnh bìa.",
+        "priority": "MEDIUM",
         "story_points": 3,
-        "due_date": null,
+        "due_date": "2026-12-15",
         "is_blocked": false,
         "blocked_reason": null,
         "sort_order": 240000,
@@ -1354,14 +1286,14 @@
         "parent": null,
         "type": "TASK",
         "source": "MANUAL",
-        "acceptance_criteria": "Truy vấn dưới 50ms khi có hơn 1000 bản ghi.",
+        "acceptance_criteria": "Bạn đọc có thể mở hướng dẫn từ trang chủ.",
         "version": 1,
-        "title": "Tối ưu truy vấn lịch sử hoạt động của dự án",
-        "description_html": "<p>Thêm phân trang con trỏ cho danh sách activity log.</p>",
-        "description_stripped": "Thêm phân trang con trỏ cho danh sách activity log.",
-        "priority": "LOW",
+        "title": "Bổ sung hướng dẫn sử dụng thư viện",
+        "description_html": "<p>Viết hướng dẫn tìm sách, đặt mượn và xem lịch trả.</p>",
+        "description_stripped": "Viết hướng dẫn tìm sách, đặt mượn và xem lịch trả.",
+        "priority": "MEDIUM",
         "story_points": 2,
-        "due_date": null,
+        "due_date": "2026-12-16",
         "is_blocked": false,
         "blocked_reason": null,
         "sort_order": 250000,
@@ -1398,16 +1330,6 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "label": "59247f1a-0ea0-5db2-8e17-1e2ac901bb96",
-        "created_at": "2026-11-15T01:00:00Z"
-      }
-    },
-    {
-      "model": "tasks.taskrelation",
-      "pk": "066a87ba-d5da-57b2-bd47-cc5d2c83e348",
-      "fields": {
-        "task": "44444444-4444-4444-8444-444444444444",
-        "related_task": "22222222-2222-4222-8222-222222222222",
-        "relation_type": "BLOCKS",
         "created_at": "2026-11-15T01:00:00Z"
       }
     },
@@ -1532,16 +1454,6 @@
       }
     },
     {
-      "model": "tasks.taskrelation",
-      "pk": "dd763aae-7ca2-5a48-9296-8e72bf0e739d",
-      "fields": {
-        "task": "44444444-4444-4444-8444-444444444444",
-        "related_task": "22222222-2222-4222-8222-222222222205",
-        "relation_type": "BLOCKS",
-        "created_at": "2026-11-15T01:00:00Z"
-      }
-    },
-    {
       "model": "sprints.sprinttask",
       "pk": "4496385c-ed7d-528a-bbe5-4e0ad4075c44",
       "fields": {
@@ -1568,16 +1480,6 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222206",
         "label": "3293b367-2372-599d-a7c5-88987c7fdb78",
-        "created_at": "2026-11-15T01:00:00Z"
-      }
-    },
-    {
-      "model": "tasks.taskrelation",
-      "pk": "3248f30c-50bd-58dd-b629-a92ba0f92827",
-      "fields": {
-        "task": "22222222-2222-4222-8222-222222222205",
-        "related_task": "22222222-2222-4222-8222-222222222206",
-        "relation_type": "BLOCKS",
         "created_at": "2026-11-15T01:00:00Z"
       }
     },
@@ -1795,16 +1697,6 @@
       }
     },
     {
-      "model": "tasks.taskrelation",
-      "pk": "f1c8b57f-5762-5dd0-bc9b-372d28e25882",
-      "fields": {
-        "task": "22222222-2222-4222-8222-222222222222",
-        "related_task": "22222222-2222-4222-8222-222222222214",
-        "relation_type": "BLOCKS",
-        "created_at": "2026-11-15T01:00:00Z"
-      }
-    },
-    {
       "model": "sprints.sprinttask",
       "pk": "9e8ba8a1-df4c-5e66-86e6-a9e5021f759e",
       "fields": {
@@ -1864,16 +1756,6 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222217",
         "label": "6d192f3c-4342-56eb-a3b4-e3d13a4a5f42",
-        "created_at": "2026-11-15T01:00:00Z"
-      }
-    },
-    {
-      "model": "tasks.taskrelation",
-      "pk": "860615e5-203b-5394-941c-0682a6dd3e5c",
-      "fields": {
-        "task": "22222222-2222-4222-8222-222222222214",
-        "related_task": "22222222-2222-4222-8222-222222222217",
-        "relation_type": "BLOCKS",
         "created_at": "2026-11-15T01:00:00Z"
       }
     },
@@ -1959,16 +1841,6 @@
       }
     },
     {
-      "model": "tasks.taskrelation",
-      "pk": "d3d99858-5cdb-5683-87c8-257b48b823a8",
-      "fields": {
-        "task": "22222222-2222-4222-8222-222222222219",
-        "related_task": "22222222-2222-4222-8222-222222222220",
-        "relation_type": "BLOCKS",
-        "created_at": "2026-11-15T01:00:00Z"
-      }
-    },
-    {
       "model": "sprints.sprinttask",
       "pk": "74286d5f-de14-5774-a189-2491a1bc01b3",
       "fields": {
@@ -1995,16 +1867,6 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222221",
         "label": "3293b367-2372-599d-a7c5-88987c7fdb78",
-        "created_at": "2026-11-15T01:00:00Z"
-      }
-    },
-    {
-      "model": "tasks.taskrelation",
-      "pk": "48282dd0-403c-5bc9-b5d9-728093a8721a",
-      "fields": {
-        "task": "22222222-2222-4222-8222-222222222220",
-        "related_task": "22222222-2222-4222-8222-222222222221",
-        "relation_type": "BLOCKS",
         "created_at": "2026-11-15T01:00:00Z"
       }
     },
@@ -2066,23 +1928,13 @@
       }
     },
     {
-      "model": "tasks.taskrelation",
-      "pk": "e1a8f411-2044-5fcc-91da-9e1733948857",
-      "fields": {
-        "task": "22222222-2222-4222-8222-222222222208",
-        "related_task": "22222222-2222-4222-8222-222222222222",
-        "relation_type": "RELATES_TO",
-        "created_at": "2026-11-15T01:00:00Z"
-      }
-    },
-    {
       "model": "collaboration.comment",
       "pk": "bbbbbbbb-0000-4000-8000-000000000001",
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "77777777-7777-4777-8777-777777777777",
-        "content_html": "<p>Cần chốt schema Task ở UTASK-2 trước khi khóa validation đầu vào.</p>",
-        "content_stripped": "Cần chốt schema Task ở UTASK-2 trước khi khóa validation đầu vào.",
+        "content_html": "<p>Đã thống nhất bố cục danh mục sách trong buổi họp nhóm.</p>",
+        "content_stripped": "Đã thống nhất bố cục danh mục sách trong buổi họp nhóm.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-01T01:00:00Z",
         "updated_at": "2026-12-01T01:00:00Z"
@@ -2103,8 +1955,8 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "88888888-8888-4888-8888-888888888888",
-        "content_html": "<p>Đang chờ xác nhận trường liên kết GitHub từ nhóm Integration.</p>",
-        "content_stripped": "Đang chờ xác nhận trường liên kết GitHub từ nhóm Integration.",
+        "content_html": "<p>Mình đã bổ sung ảnh bìa cho các đầu sách trong danh mục.</p>",
+        "content_stripped": "Mình đã bổ sung ảnh bìa cho các đầu sách trong danh mục.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-01T02:00:00Z",
         "updated_at": "2026-12-01T02:00:00Z"
@@ -2116,8 +1968,8 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "00000000-0000-4000-8000-000000000001",
-        "content_html": "<p>Đã thống nhất dùng trường version kiểu integer cho optimistic locking.</p>",
-        "content_stripped": "Đã thống nhất dùng trường version kiểu integer cho optimistic locking.",
+        "content_html": "<p>Bộ lọc thể loại đã hiển thị đầy đủ các mục cần dùng.</p>",
+        "content_stripped": "Bộ lọc thể loại đã hiển thị đầy đủ các mục cần dùng.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-01T03:00:00Z",
         "updated_at": "2026-12-01T03:00:00Z"
@@ -2138,8 +1990,8 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "99999999-9999-4999-8999-999999999999",
-        "content_html": "<p>Đã bổ sung bộ test kiểm tra member chưa được gán việc bị trả 403.</p>",
-        "content_stripped": "Đã bổ sung bộ test kiểm tra member chưa được gán việc bị trả 403.",
+        "content_html": "<p>Danh sách hiện hiển thị 12 sách trên mỗi trang.</p>",
+        "content_stripped": "Danh sách hiện hiển thị 12 sách trên mỗi trang.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-01T04:00:00Z",
         "updated_at": "2026-12-01T04:00:00Z"
@@ -2151,8 +2003,8 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "77777777-7777-4777-8777-777777777777",
-        "content_html": "<p>Cập nhật thông báo lỗi tiếng Việt khi thiếu tiêu đề hoặc ngày sai định dạng.</p>",
-        "content_stripped": "Cập nhật thông báo lỗi tiếng Việt khi thiếu tiêu đề hoặc ngày sai định dạng.",
+        "content_html": "<p>Mình đã kiểm tra liên kết từ thẻ sách đến trang chi tiết.</p>",
+        "content_stripped": "Mình đã kiểm tra liên kết từ thẻ sách đến trang chi tiết.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-01T05:00:00Z",
         "updated_at": "2026-12-01T05:00:00Z"
@@ -2164,8 +2016,8 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "00000000-0000-4000-8000-000000000001",
-        "content_html": "<p>Kiểm tra lại điều kiện due_date không được đặt trước start_date của project.</p>",
-        "content_stripped": "Kiểm tra lại điều kiện due_date không được đặt trước start_date của project.",
+        "content_html": "<p>Tên tác giả được đặt ngay dưới tên sách để dễ đọc.</p>",
+        "content_stripped": "Tên tác giả được đặt ngay dưới tên sách để dễ đọc.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-01T06:00:00Z",
         "updated_at": "2026-12-01T06:00:00Z"
@@ -2177,8 +2029,8 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "77777777-7777-4777-8777-777777777777",
-        "content_html": "<p>Đã mở PR #42 triển khai API quản lý task và kiểm tra quyền.</p>",
-        "content_stripped": "Đã mở PR #42 triển khai API quản lý task và kiểm tra quyền.",
+        "content_html": "<p>Giao diện điện thoại đã chuyển sang hai cột sách.</p>",
+        "content_stripped": "Giao diện điện thoại đã chuyển sang hai cột sách.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-02T01:00:00Z",
         "updated_at": "2026-12-02T01:00:00Z"
@@ -2199,8 +2051,8 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "99999999-9999-4999-8999-999999999999",
-        "content_html": "<p>Xác nhận PR #42 chạy pass các ca unit test serializer.</p>",
-        "content_stripped": "Xác nhận PR #42 chạy pass các ca unit test serializer.",
+        "content_html": "<p>Ô tìm kiếm đã có gợi ý nhập tên sách hoặc tác giả.</p>",
+        "content_stripped": "Ô tìm kiếm đã có gợi ý nhập tên sách hoặc tác giả.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-02T02:00:00Z",
         "updated_at": "2026-12-02T02:00:00Z"
@@ -2212,8 +2064,8 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "88888888-8888-4888-8888-888888888888",
-        "content_html": "<p>Cần thêm test cho trường hợp đổi sprint và lý do scope_change_reason.</p>",
-        "content_stripped": "Cần thêm test cho trường hợp đổi sprint và lý do scope_change_reason.",
+        "content_html": "<p>Đã cập nhật khoảng cách giữa ảnh bìa và tên sách.</p>",
+        "content_stripped": "Đã cập nhật khoảng cách giữa ảnh bìa và tên sách.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-02T03:00:00Z",
         "updated_at": "2026-12-02T03:00:00Z"
@@ -2234,8 +2086,8 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "77777777-7777-4777-8777-777777777777",
-        "content_html": "<p>Đã thêm validation yêu cầu scope_change_reason khi đổi sprint đang ACTIVE.</p>",
-        "content_stripped": "Đã thêm validation yêu cầu scope_change_reason khi đổi sprint đang ACTIVE.",
+        "content_html": "<p>Mình đã thêm trường nhà xuất bản vào trang chi tiết.</p>",
+        "content_stripped": "Mình đã thêm trường nhà xuất bản vào trang chi tiết.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-02T04:00:00Z",
         "updated_at": "2026-12-02T04:00:00Z"
@@ -2247,8 +2099,8 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "00000000-0000-4000-8000-000000000001",
-        "content_html": "<p>Đề nghị tách phần kiểm tra subtask lồng nhau tối đa theo quy tắc Core.</p>",
-        "content_stripped": "Đề nghị tách phần kiểm tra subtask lồng nhau tối đa theo quy tắc Core.",
+        "content_html": "<p>Các nút chuyển trang đã dùng cùng kích thước.</p>",
+        "content_stripped": "Các nút chuyển trang đã dùng cùng kích thước.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-02T05:00:00Z",
         "updated_at": "2026-12-02T05:00:00Z"
@@ -2260,8 +2112,8 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "77777777-7777-4777-8777-777777777777",
-        "content_html": "<p>Đã chặn tạo subtask con dưới một subtask khác để khớp hợp đồng Core.</p>",
-        "content_stripped": "Đã chặn tạo subtask con dưới một subtask khác để khớp hợp đồng Core.",
+        "content_html": "<p>Nhóm đã xem thử giao diện với danh mục sách mẫu.</p>",
+        "content_stripped": "Nhóm đã xem thử giao diện với danh mục sách mẫu.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-02T06:00:00Z",
         "updated_at": "2026-12-02T06:00:00Z"
@@ -2273,8 +2125,8 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "99999999-9999-4999-8999-999999999999",
-        "content_html": "<p>Kiểm tra lại thông báo khi task phụ thuộc chưa hoàn thành.</p>",
-        "content_stripped": "Kiểm tra lại thông báo khi task phụ thuộc chưa hoàn thành.",
+        "content_html": "<p>Kết quả tìm kiếm đã hiển thị tổng số sách phù hợp.</p>",
+        "content_stripped": "Kết quả tìm kiếm đã hiển thị tổng số sách phù hợp.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-02T07:00:00Z",
         "updated_at": "2026-12-02T07:00:00Z"
@@ -2286,8 +2138,8 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "77777777-7777-4777-8777-777777777777",
-        "content_html": "<p>Cảnh báo rõ task đang phụ thuộc UTASK-2 chưa hoàn thành.</p>",
-        "content_stripped": "Cảnh báo rõ task đang phụ thuộc UTASK-2 chưa hoàn thành.",
+        "content_html": "<p>Mình đã bổ sung mô tả khi danh mục chưa có sách.</p>",
+        "content_stripped": "Mình đã bổ sung mô tả khi danh mục chưa có sách.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-02T08:00:00Z",
         "updated_at": "2026-12-02T08:00:00Z"
@@ -2299,8 +2151,8 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "00000000-0000-4000-8000-000000000001",
-        "content_html": "<p>Nhờ Linh chạy thêm integration test với Postgres local cổng 55432.</p>",
-        "content_stripped": "Nhờ Linh chạy thêm integration test với Postgres local cổng 55432.",
+        "content_html": "<p>Bộ lọc vẫn được giữ khi chuyển sang trang tiếp theo.</p>",
+        "content_stripped": "Bộ lọc vẫn được giữ khi chuyển sang trang tiếp theo.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-02T09:00:00Z",
         "updated_at": "2026-12-02T09:00:00Z"
@@ -2321,8 +2173,8 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "99999999-9999-4999-8999-999999999999",
-        "content_html": "<p>Đã chạy integration test với Postgres local: toàn bộ case CRUD đều đạt.</p>",
-        "content_stripped": "Đã chạy integration test với Postgres local: toàn bộ case CRUD đều đạt.",
+        "content_html": "<p>Ảnh bìa đã được căn giữa trong khung hiển thị.</p>",
+        "content_stripped": "Ảnh bìa đã được căn giữa trong khung hiển thị.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-02T10:00:00Z",
         "updated_at": "2026-12-02T10:00:00Z"
@@ -2334,8 +2186,8 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "88888888-8888-4888-8888-888888888888",
-        "content_html": "<p>Sẽ cập nhật lại schema UTASK-2 ngay sau khi chốt boundary với Integration.</p>",
-        "content_stripped": "Sẽ cập nhật lại schema UTASK-2 ngay sau khi chốt boundary với Integration.",
+        "content_html": "<p>Các tiêu đề dài đã xuống dòng gọn trên điện thoại.</p>",
+        "content_stripped": "Các tiêu đề dài đã xuống dòng gọn trên điện thoại.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-02T11:00:00Z",
         "updated_at": "2026-12-02T11:00:00Z"
@@ -2347,8 +2199,8 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "77777777-7777-4777-8777-777777777777",
-        "content_html": "<p>Đã đồng bộ format OpenAPI cho endpoint chuyển trạng thái.</p>",
-        "content_stripped": "Đã đồng bộ format OpenAPI cho endpoint chuyển trạng thái.",
+        "content_html": "<p>Mình đã rà soát chính tả ở danh mục và chi tiết sách.</p>",
+        "content_stripped": "Mình đã rà soát chính tả ở danh mục và chi tiết sách.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-03T01:00:00Z",
         "updated_at": "2026-12-03T01:00:00Z"
@@ -2360,8 +2212,8 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "00000000-0000-4000-8000-000000000001",
-        "content_html": "<p>Lưu ý không để khối lượng của Nam vượt quá capacity 12 points trong tuần.</p>",
-        "content_stripped": "Lưu ý không để khối lượng của Nam vượt quá capacity 12 points trong tuần.",
+        "content_html": "<p>Phần số bản sách còn lại đã được trình bày rõ hơn.</p>",
+        "content_stripped": "Phần số bản sách còn lại đã được trình bày rõ hơn.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-03T02:00:00Z",
         "updated_at": "2026-12-03T02:00:00Z"
@@ -2382,8 +2234,8 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "77777777-7777-4777-8777-777777777777",
-        "content_html": "<p>Đã đẩy commit kiểm tra optimistic locking lên nhánh feature.</p>",
-        "content_stripped": "Đã đẩy commit kiểm tra optimistic locking lên nhánh feature.",
+        "content_html": "<p>Nhóm sẽ giới thiệu danh mục sách ở buổi báo cáo tuần này.</p>",
+        "content_stripped": "Nhóm sẽ giới thiệu danh mục sách ở buổi báo cáo tuần này.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-03T03:30:00Z",
         "updated_at": "2026-12-03T03:30:00Z"
@@ -2395,8 +2247,8 @@
       "fields": {
         "task": "22222222-2222-4222-8222-222222222222",
         "user_id": "00000000-0000-4000-8000-000000000001",
-        "content_html": "<p>Sau khi UTASK-2 mở khóa sẽ merge PR #42 để bắt đầu kiểm thử tổng thể.</p>",
-        "content_stripped": "Sau khi UTASK-2 mở khóa sẽ merge PR #42 để bắt đầu kiểm thử tổng thể.",
+        "content_html": "<p>Đã hoàn thành kiểm tra hiển thị trên máy tính bảng.</p>",
+        "content_stripped": "Đã hoàn thành kiểm tra hiển thị trên máy tính bảng.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-03T08:15:00Z",
         "updated_at": "2026-12-03T08:15:00Z"
@@ -2426,8 +2278,8 @@
       "fields": {
         "task": "44444444-4444-4444-8444-444444444444",
         "user_id": "88888888-8888-4888-8888-888888888888",
-        "content_html": "<p>Task bị trễ hạn 2026-12-02 do cần chốt thêm quyền đọc PR với Integration.</p>",
-        "content_stripped": "Task bị trễ hạn 2026-12-02 do cần chốt thêm quyền đọc PR với Integration.",
+        "content_html": "<p>Bộ lọc thể loại đã sẵn sàng để nhóm cùng kiểm tra.</p>",
+        "content_stripped": "Bộ lọc thể loại đã sẵn sàng để nhóm cùng kiểm tra.",
         "is_teacher_feedback": false,
         "created_at": "2026-12-03T08:30:00Z",
         "updated_at": "2026-12-03T08:30:00Z"
@@ -2448,11 +2300,992 @@
       "fields": {
         "project": "11111111-1111-4111-8111-111111111111",
         "user_id": "37aac2c1-d971-538e-8129-d1621c5d1c9c",
-        "content_html": "<p>Nhóm cần ưu tiên xử lý công việc quá hạn và cập nhật kế hoạch.</p>",
-        "content_stripped": "Nhóm cần ưu tiên xử lý công việc quá hạn và cập nhật kế hoạch.",
+        "content_html": "<p>Nhóm trình bày rõ chức năng tìm sách và đặt mượn; tiếp tục hoàn thiện trang cá nhân.</p>",
+        "content_stripped": "Nhóm trình bày rõ chức năng tìm sách và đặt mượn; tiếp tục hoàn thiện trang cá nhân.",
         "is_teacher_feedback": true,
         "created_at": "2026-12-03T08:30:00Z",
         "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "courses.classsection",
+      "pk": "e2cfc3b4-4728-55f8-b815-ed50b5f09433",
+      "fields": {
+        "course": "9efd019d-d4f1-5b22-939a-85fa5103c913",
+        "code": "MOCKSE2026TH",
+        "name": "Lớp thực hành ứng dụng web",
+        "term": "2026-HK1",
+        "starts_on": "2026-11-01",
+        "ends_on": "2026-12-31",
+        "status": "OPEN",
+        "grouping_phase": "FORMING",
+        "group_min_size": 2,
+        "group_max_size": 6,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "courses.classteacher",
+      "pk": "c85c393c-9df3-5589-b6ec-f968bc4127eb",
+      "fields": {
+        "class_section": "e2cfc3b4-4728-55f8-b815-ed50b5f09433",
+        "user_id": "37aac2c1-d971-538e-8129-d1621c5d1c9c",
+        "role": "PRIMARY",
+        "status": "ACTIVE",
+        "assigned_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "courses.enrollment",
+      "pk": "9e8cbe57-039e-54a4-87b4-9c3f3fc310b7",
+      "fields": {
+        "class_section": "e2cfc3b4-4728-55f8-b815-ed50b5f09433",
+        "user_id": "cccccccc-0000-4000-8000-000000000005",
+        "source": "TEACHER",
+        "status": "ACTIVE",
+        "enrolled_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "courses.enrollment",
+      "pk": "f7848b75-112c-58b2-af4b-f8012b0130e4",
+      "fields": {
+        "class_section": "e2cfc3b4-4728-55f8-b815-ed50b5f09433",
+        "user_id": "e938f3a7-8d2b-54b2-897b-f8f62b5a43eb",
+        "source": "TEACHER",
+        "status": "ACTIVE",
+        "enrolled_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "groups.studygroup",
+      "pk": "61c00b01-f977-5929-bcd7-b7bf702fb446",
+      "fields": {
+        "class_section": "e2cfc3b4-4728-55f8-b815-ed50b5f09433",
+        "name": "Nhóm Cổng sự kiện sinh viên",
+        "status": "ACTIVE",
+        "is_recruiting": false,
+        "recruitment_note": "",
+        "needed_skills": [],
+        "source_version": 1,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "groups.groupmember",
+      "pk": "127fbfed-b463-5b31-8208-3eb34ee2bdbe",
+      "fields": {
+        "class_section": "e2cfc3b4-4728-55f8-b815-ed50b5f09433",
+        "group": "61c00b01-f977-5929-bcd7-b7bf702fb446",
+        "enrollment": "9e8cbe57-039e-54a4-87b4-9c3f3fc310b7",
+        "role": "LEADER",
+        "status": "ACTIVE",
+        "skills": [
+          "React"
+        ],
+        "responsibility": "Điều phối và phát triển chức năng",
+        "joined_at": "2026-11-15T01:00:00Z",
+        "left_at": null
+      }
+    },
+    {
+      "model": "groups.groupmember",
+      "pk": "a47a675f-3de3-54d0-976b-0600f37c81d8",
+      "fields": {
+        "class_section": "e2cfc3b4-4728-55f8-b815-ed50b5f09433",
+        "group": "61c00b01-f977-5929-bcd7-b7bf702fb446",
+        "enrollment": "f7848b75-112c-58b2-af4b-f8012b0130e4",
+        "role": "MEMBER",
+        "status": "ACTIVE",
+        "skills": [
+          "Python"
+        ],
+        "responsibility": "Kiểm thử và tài liệu",
+        "joined_at": "2026-11-15T01:00:00Z",
+        "left_at": null
+      }
+    },
+    {
+      "model": "projects.project",
+      "pk": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+      "fields": {
+        "identifier": "EVENT",
+        "name": "Cổng đăng ký sự kiện sinh viên",
+        "description": "Website giới thiệu sự kiện trong trường, đăng ký tham gia và xem lịch cá nhân.",
+        "target_goals": "Hoàn thiện danh sách sự kiện, đăng ký tham gia và quản lý danh sách người đăng ký.",
+        "tech_stack": {
+          "backend": "Django",
+          "frontend": "React",
+          "database": "PostgreSQL"
+        },
+        "start_date": "2026-11-15",
+        "end_date": "2026-12-31",
+        "classroom_group_id": "61c00b01-f977-5929-bcd7-b7bf702fb446",
+        "class_id": "e2cfc3b4-4728-55f8-b815-ed50b5f09433",
+        "group_source_version": 1,
+        "version": 1,
+        "current_task_sequence": 12,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "groups.grouptopicproposal",
+      "pk": "5b230840-41cb-5a82-bcbe-18eca1545928",
+      "fields": {
+        "class_section": "e2cfc3b4-4728-55f8-b815-ed50b5f09433",
+        "group": "61c00b01-f977-5929-bcd7-b7bf702fb446",
+        "title": "Cổng đăng ký sự kiện sinh viên",
+        "summary": "Website giới thiệu sự kiện trong trường, đăng ký tham gia và xem lịch cá nhân.",
+        "objectives": "Hoàn thiện danh sách sự kiện, đăng ký tham gia và quản lý danh sách người đăng ký.",
+        "status": "APPROVED",
+        "submitted_by_user_id": "cccccccc-0000-4000-8000-000000000005",
+        "submitted_at": "2026-11-15T01:00:00Z",
+        "reviewed_by_user_id": "37aac2c1-d971-538e-8129-d1621c5d1c9c",
+        "reviewed_at": "2026-11-15T02:00:00Z",
+        "teacher_feedback": "Đề tài phù hợp; tập trung vào luồng đăng ký tham gia sự kiện.",
+        "version": 2,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "groups.groupprojectlink",
+      "pk": "a60c8e77-c1e2-5489-8c4c-4b95503e6e0f",
+      "fields": {
+        "class_section": "e2cfc3b4-4728-55f8-b815-ed50b5f09433",
+        "group": "61c00b01-f977-5929-bcd7-b7bf702fb446",
+        "project_id": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "linked_at": "2026-11-15T02:30:00Z"
+      }
+    },
+    {
+      "model": "projects.projectmember",
+      "pk": "306df7ae-d1cb-5a51-8f29-c0ae8a8f9e7d",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "user_id": "cccccccc-0000-4000-8000-000000000005",
+        "role": "LEADER",
+        "status": "ACTIVE",
+        "weekly_capacity": 20,
+        "group_source_version": 1,
+        "joined_at": "2026-11-15T01:00:00Z",
+        "left_at": null,
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "projects.projectmember",
+      "pk": "cd64a6e4-2a1d-57e8-8117-294efb27b3ec",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "user_id": "e938f3a7-8d2b-54b2-897b-f8f62b5a43eb",
+        "role": "MEMBER",
+        "status": "ACTIVE",
+        "weekly_capacity": 20,
+        "group_source_version": 1,
+        "joined_at": "2026-11-15T01:00:00Z",
+        "left_at": null,
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "projects.state",
+      "pk": "b5ed20bf-60f2-5676-8961-001f1de86fca",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "name": "Chờ xử lý",
+        "slug": "backlog",
+        "color": "#64748B",
+        "group": "BACKLOG",
+        "sequence": 0,
+        "is_default": true,
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "projects.state",
+      "pk": "31a7439e-d9f9-573c-be66-65570f5f45c6",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "name": "Sẵn sàng",
+        "slug": "to-do",
+        "color": "#94A3B8",
+        "group": "UNSTARTED",
+        "sequence": 10000,
+        "is_default": false,
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "projects.state",
+      "pk": "fa0b4356-3b1e-575e-a4c7-e73fb93b4039",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "name": "Đang làm",
+        "slug": "in-progress",
+        "color": "#F59E0B",
+        "group": "STARTED",
+        "sequence": 20000,
+        "is_default": false,
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "projects.state",
+      "pk": "389e3eca-7575-52b4-bfbb-526c06171c3c",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "name": "Đang kiểm tra",
+        "slug": "code-review",
+        "color": "#8B5CF6",
+        "group": "REVIEW",
+        "sequence": 30000,
+        "is_default": false,
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "projects.state",
+      "pk": "dad1c3f6-68ca-52d4-8c1b-eb4711b803c8",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "name": "Hoàn thành",
+        "slug": "done",
+        "color": "#22C55E",
+        "group": "COMPLETED",
+        "sequence": 40000,
+        "is_default": false,
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "projects.state",
+      "pk": "0339982c-91ba-5ec9-b3e2-801366d03699",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "name": "Đã hủy",
+        "slug": "cancelled",
+        "color": "#EF4444",
+        "group": "CANCELLED",
+        "sequence": 50000,
+        "is_default": false,
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.epic",
+      "pk": "39d231e8-08f0-5d02-bf7d-c7f4764c58b0",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "name": "Thông tin và đăng ký sự kiện",
+        "description": "Xem thông tin sự kiện và quản lý đăng ký tham gia.",
+        "lead_user_id": "cccccccc-0000-4000-8000-000000000005",
+        "status": "IN_PROGRESS",
+        "start_date": "2026-11-15",
+        "target_date": "2026-12-31",
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.label",
+      "pk": "6d6885f6-76ec-53a3-9675-663ff469322c",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "name": "Backend",
+        "color": "#2563EB",
+        "description": "Nhãn công việc mẫu.",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.label",
+      "pk": "c97f9a1b-30a9-579d-834f-c3fde9a6853c",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "name": "Frontend",
+        "color": "#16A34A",
+        "description": "Nhãn công việc mẫu.",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.label",
+      "pk": "59afefd3-5f42-57d8-bbe6-e2d32252b277",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "name": "Kiểm thử",
+        "color": "#9333EA",
+        "description": "Nhãn công việc mẫu.",
+        "created_at": "2026-11-15T01:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprint",
+      "pk": "f5372ba6-6c05-52cf-9d02-77eb85b43100",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "name": "Sprint 1",
+        "goal": "Hoàn thiện danh sách sự kiện và biểu mẫu đăng ký tham gia.",
+        "status": "ACTIVE",
+        "start_date": "2026-11-29",
+        "end_date": "2026-12-12",
+        "sort_order": 10000,
+        "version": 1,
+        "started_at": "2026-11-29T01:00:00Z",
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "ac0eee87-0e5b-5759-90ec-bd6960b2b54d",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "sequence_id": 1,
+        "epic": "39d231e8-08f0-5d02-bf7d-c7f4764c58b0",
+        "state": "dad1c3f6-68ca-52d4-8c1b-eb4711b803c8",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Danh sách hiển thị đúng thông tin và mở được trang chi tiết.",
+        "version": 3,
+        "title": "Thiết kế trang danh sách sự kiện",
+        "description_html": "<p>Trình bày tên sự kiện, thời gian và địa điểm.</p>",
+        "description_stripped": "Trình bày tên sự kiện, thời gian và địa điểm.",
+        "priority": "MEDIUM",
+        "story_points": 2,
+        "due_date": "2026-12-09",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 10000,
+        "created_by_user_id": "cccccccc-0000-4000-8000-000000000005",
+        "completed_at": "2026-12-02T08:00:00Z",
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "a9d7b9c6-8cb9-54f1-9dcb-9332979579a6",
+      "fields": {
+        "task": "ac0eee87-0e5b-5759-90ec-bd6960b2b54d",
+        "user_id": "cccccccc-0000-4000-8000-000000000005",
+        "assigned_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "9386294b-1762-5bbc-add9-5c9e3956b79f",
+      "fields": {
+        "task": "ac0eee87-0e5b-5759-90ec-bd6960b2b54d",
+        "label": "6d6885f6-76ec-53a3-9675-663ff469322c",
+        "created_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "2f91f523-28b5-54e3-a27e-f7119fb10919",
+      "fields": {
+        "sprint": "f5372ba6-6c05-52cf-9d02-77eb85b43100",
+        "task": "ac0eee87-0e5b-5759-90ec-bd6960b2b54d",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Thực hiện chức năng đăng ký sự kiện trong chu kỳ này.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "ccef2ed9-f35c-5968-b44b-90f1075147b1",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "sequence_id": 2,
+        "epic": "39d231e8-08f0-5d02-bf7d-c7f4764c58b0",
+        "state": "dad1c3f6-68ca-52d4-8c1b-eb4711b803c8",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Nội dung sự kiện đầy đủ và dễ đọc trên điện thoại.",
+        "version": 3,
+        "title": "Tạo trang chi tiết sự kiện",
+        "description_html": "<p>Hiển thị chương trình, diễn giả và thông tin ban tổ chức.</p>",
+        "description_stripped": "Hiển thị chương trình, diễn giả và thông tin ban tổ chức.",
+        "priority": "MEDIUM",
+        "story_points": 3,
+        "due_date": "2026-12-10",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 20000,
+        "created_by_user_id": "cccccccc-0000-4000-8000-000000000005",
+        "completed_at": "2026-12-02T08:00:00Z",
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "bfeaad9d-e69e-5a33-8993-8d28aaa0833c",
+      "fields": {
+        "task": "ccef2ed9-f35c-5968-b44b-90f1075147b1",
+        "user_id": "e938f3a7-8d2b-54b2-897b-f8f62b5a43eb",
+        "assigned_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "3f11efe4-03c5-5ff1-a4f0-21e148cf0d46",
+      "fields": {
+        "task": "ccef2ed9-f35c-5968-b44b-90f1075147b1",
+        "label": "c97f9a1b-30a9-579d-834f-c3fde9a6853c",
+        "created_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "83a082f5-80cf-5198-8c98-017639e9a266",
+      "fields": {
+        "sprint": "f5372ba6-6c05-52cf-9d02-77eb85b43100",
+        "task": "ccef2ed9-f35c-5968-b44b-90f1075147b1",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Thực hiện chức năng đăng ký sự kiện trong chu kỳ này.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "4817dd9b-051e-58f9-9e3e-600392f38e36",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "sequence_id": 3,
+        "epic": "39d231e8-08f0-5d02-bf7d-c7f4764c58b0",
+        "state": "fa0b4356-3b1e-575e-a4c7-e73fb93b4039",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Thông tin hợp lệ được lưu vào danh sách đăng ký.",
+        "version": 3,
+        "title": "Xây dựng biểu mẫu đăng ký tham gia",
+        "description_html": "<p>Thu thập họ tên, email và số điện thoại người tham gia.</p>",
+        "description_stripped": "Thu thập họ tên, email và số điện thoại người tham gia.",
+        "priority": "MEDIUM",
+        "story_points": 2,
+        "due_date": "2026-12-11",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 30000,
+        "created_by_user_id": "cccccccc-0000-4000-8000-000000000005",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "8fc91798-8461-5119-868d-aa977cbe2b6d",
+      "fields": {
+        "task": "4817dd9b-051e-58f9-9e3e-600392f38e36",
+        "user_id": "cccccccc-0000-4000-8000-000000000005",
+        "assigned_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "272042f1-1981-54e8-820b-5dcd8e1c9198",
+      "fields": {
+        "task": "4817dd9b-051e-58f9-9e3e-600392f38e36",
+        "label": "59afefd3-5f42-57d8-bbe6-e2d32252b277",
+        "created_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "e1fe0582-1e93-5d65-b243-91154b65c6c6",
+      "fields": {
+        "sprint": "f5372ba6-6c05-52cf-9d02-77eb85b43100",
+        "task": "4817dd9b-051e-58f9-9e3e-600392f38e36",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Thực hiện chức năng đăng ký sự kiện trong chu kỳ này.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "462a244a-c287-5e50-81ce-4a94371063fa",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "sequence_id": 4,
+        "epic": "39d231e8-08f0-5d02-bf7d-c7f4764c58b0",
+        "state": "fa0b4356-3b1e-575e-a4c7-e73fb93b4039",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Danh sách kết quả phù hợp với từ khóa.",
+        "version": 3,
+        "title": "Thêm tìm kiếm sự kiện theo tên",
+        "description_html": "<p>Cho phép nhập từ khóa để tìm sự kiện.</p>",
+        "description_stripped": "Cho phép nhập từ khóa để tìm sự kiện.",
+        "priority": "MEDIUM",
+        "story_points": 3,
+        "due_date": "2026-12-12",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 40000,
+        "created_by_user_id": "cccccccc-0000-4000-8000-000000000005",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "95b89ea9-9ef7-5167-9b8c-9cb41e599507",
+      "fields": {
+        "task": "462a244a-c287-5e50-81ce-4a94371063fa",
+        "user_id": "e938f3a7-8d2b-54b2-897b-f8f62b5a43eb",
+        "assigned_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "ac6d3582-735b-5fe0-b783-4654840fa137",
+      "fields": {
+        "task": "462a244a-c287-5e50-81ce-4a94371063fa",
+        "label": "6d6885f6-76ec-53a3-9675-663ff469322c",
+        "created_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "3b92c947-336b-5f62-a9fc-e8a9d773ea74",
+      "fields": {
+        "sprint": "f5372ba6-6c05-52cf-9d02-77eb85b43100",
+        "task": "462a244a-c287-5e50-81ce-4a94371063fa",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Thực hiện chức năng đăng ký sự kiện trong chu kỳ này.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "e3042883-ad7b-5a10-b6c5-50a147c81fce",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "sequence_id": 5,
+        "epic": "39d231e8-08f0-5d02-bf7d-c7f4764c58b0",
+        "state": "389e3eca-7575-52b4-bfbb-526c06171c3c",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Danh sách chỉ gồm sự kiện trong khoảng ngày đã chọn.",
+        "version": 3,
+        "title": "Lọc sự kiện theo ngày tổ chức",
+        "description_html": "<p>Cho phép chọn khoảng ngày muốn tham gia.</p>",
+        "description_stripped": "Cho phép chọn khoảng ngày muốn tham gia.",
+        "priority": "MEDIUM",
+        "story_points": 2,
+        "due_date": "2026-12-08",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 50000,
+        "created_by_user_id": "cccccccc-0000-4000-8000-000000000005",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "7d67113c-2a6e-54bf-8947-0195a2054ba3",
+      "fields": {
+        "task": "e3042883-ad7b-5a10-b6c5-50a147c81fce",
+        "user_id": "cccccccc-0000-4000-8000-000000000005",
+        "assigned_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "cfe6ee6e-2df5-5963-87ac-adc90f3e875d",
+      "fields": {
+        "task": "e3042883-ad7b-5a10-b6c5-50a147c81fce",
+        "label": "c97f9a1b-30a9-579d-834f-c3fde9a6853c",
+        "created_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "89ac2b9c-5461-5b29-b7dc-4bde0c878e81",
+      "fields": {
+        "sprint": "f5372ba6-6c05-52cf-9d02-77eb85b43100",
+        "task": "e3042883-ad7b-5a10-b6c5-50a147c81fce",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Thực hiện chức năng đăng ký sự kiện trong chu kỳ này.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "097e670e-fecb-5ca6-9301-ca6b0bf8c302",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "sequence_id": 6,
+        "epic": "39d231e8-08f0-5d02-bf7d-c7f4764c58b0",
+        "state": "31a7439e-d9f9-573c-be66-65570f5f45c6",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Sinh viên xem được thời gian và địa điểm từng sự kiện.",
+        "version": 3,
+        "title": "Hiển thị lịch sự kiện cá nhân",
+        "description_html": "<p>Tổng hợp các sự kiện sinh viên đã đăng ký.</p>",
+        "description_stripped": "Tổng hợp các sự kiện sinh viên đã đăng ký.",
+        "priority": "MEDIUM",
+        "story_points": 3,
+        "due_date": "2026-12-09",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 60000,
+        "created_by_user_id": "cccccccc-0000-4000-8000-000000000005",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "b14cd1c9-bcf5-5ea9-8b93-79242a40554f",
+      "fields": {
+        "task": "097e670e-fecb-5ca6-9301-ca6b0bf8c302",
+        "user_id": "e938f3a7-8d2b-54b2-897b-f8f62b5a43eb",
+        "assigned_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "e619c92b-155b-5db2-9315-427ca51dd8b2",
+      "fields": {
+        "task": "097e670e-fecb-5ca6-9301-ca6b0bf8c302",
+        "label": "59afefd3-5f42-57d8-bbe6-e2d32252b277",
+        "created_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "9cff1b14-7ed0-5831-8ecd-373e91b3e18e",
+      "fields": {
+        "sprint": "f5372ba6-6c05-52cf-9d02-77eb85b43100",
+        "task": "097e670e-fecb-5ca6-9301-ca6b0bf8c302",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Thực hiện chức năng đăng ký sự kiện trong chu kỳ này.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "ac53cd27-d447-5d32-a078-7263e2c9fb51",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "sequence_id": 7,
+        "epic": "39d231e8-08f0-5d02-bf7d-c7f4764c58b0",
+        "state": "31a7439e-d9f9-573c-be66-65570f5f45c6",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Danh sách có phân trang và tìm được người đăng ký.",
+        "version": 3,
+        "title": "Tạo danh sách người đăng ký cho ban tổ chức",
+        "description_html": "<p>Hiển thị thông tin người tham gia theo từng sự kiện.</p>",
+        "description_stripped": "Hiển thị thông tin người tham gia theo từng sự kiện.",
+        "priority": "MEDIUM",
+        "story_points": 2,
+        "due_date": "2026-12-10",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 70000,
+        "created_by_user_id": "cccccccc-0000-4000-8000-000000000005",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "c3479544-1c2d-5968-92ce-4ab9446bf3e8",
+      "fields": {
+        "task": "ac53cd27-d447-5d32-a078-7263e2c9fb51",
+        "user_id": "cccccccc-0000-4000-8000-000000000005",
+        "assigned_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "6d83609c-b7cf-5afc-9ed3-479faa11b285",
+      "fields": {
+        "task": "ac53cd27-d447-5d32-a078-7263e2c9fb51",
+        "label": "6d6885f6-76ec-53a3-9675-663ff469322c",
+        "created_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "97f6e6c0-1ba6-559c-8172-f56d22aa1f3d",
+      "fields": {
+        "sprint": "f5372ba6-6c05-52cf-9d02-77eb85b43100",
+        "task": "ac53cd27-d447-5d32-a078-7263e2c9fb51",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Thực hiện chức năng đăng ký sự kiện trong chu kỳ này.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "3f2eb84b-8df9-5f98-97ed-3e87bef49b29",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "sequence_id": 8,
+        "epic": "39d231e8-08f0-5d02-bf7d-c7f4764c58b0",
+        "state": "31a7439e-d9f9-573c-be66-65570f5f45c6",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Thông báo có tên sự kiện và thời gian tham gia.",
+        "version": 3,
+        "title": "Bổ sung thông báo đăng ký thành công",
+        "description_html": "<p>Hiển thị kết quả sau khi gửi biểu mẫu đăng ký.</p>",
+        "description_stripped": "Hiển thị kết quả sau khi gửi biểu mẫu đăng ký.",
+        "priority": "MEDIUM",
+        "story_points": 3,
+        "due_date": "2026-12-11",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 80000,
+        "created_by_user_id": "cccccccc-0000-4000-8000-000000000005",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "07a78a4e-f34f-59d8-a2b9-98886d16b33e",
+      "fields": {
+        "task": "3f2eb84b-8df9-5f98-97ed-3e87bef49b29",
+        "user_id": "e938f3a7-8d2b-54b2-897b-f8f62b5a43eb",
+        "assigned_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "3f7740d2-3ff6-5449-985e-a2e004755166",
+      "fields": {
+        "task": "3f2eb84b-8df9-5f98-97ed-3e87bef49b29",
+        "label": "c97f9a1b-30a9-579d-834f-c3fde9a6853c",
+        "created_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "sprints.sprinttask",
+      "pk": "b094dd82-65ed-53f6-98b7-ee6773837205",
+      "fields": {
+        "sprint": "f5372ba6-6c05-52cf-9d02-77eb85b43100",
+        "task": "3f2eb84b-8df9-5f98-97ed-3e87bef49b29",
+        "added_at": "2026-11-29T02:00:00Z",
+        "scope_change_reason": "Thực hiện chức năng đăng ký sự kiện trong chu kỳ này.",
+        "ended_at": null,
+        "end_reason": null
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "eb8d660b-a4d9-5d04-82e7-8f4b6211d9c9",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "sequence_id": 9,
+        "epic": "39d231e8-08f0-5d02-bf7d-c7f4764c58b0",
+        "state": "b5ed20bf-60f2-5676-8961-001f1de86fca",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Các trang không tràn ngang và nút đăng ký dễ thao tác.",
+        "version": 3,
+        "title": "Điều chỉnh giao diện sự kiện trên điện thoại",
+        "description_html": "<p>Sắp xếp ảnh, nội dung và nút đăng ký cho màn hình nhỏ.</p>",
+        "description_stripped": "Sắp xếp ảnh, nội dung và nút đăng ký cho màn hình nhỏ.",
+        "priority": "MEDIUM",
+        "story_points": 2,
+        "due_date": "2026-12-12",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 90000,
+        "created_by_user_id": "cccccccc-0000-4000-8000-000000000005",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "1087bc52-b195-56d0-bcad-7fec81912881",
+      "fields": {
+        "task": "eb8d660b-a4d9-5d04-82e7-8f4b6211d9c9",
+        "user_id": "cccccccc-0000-4000-8000-000000000005",
+        "assigned_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "3f2504a8-d8a7-5d47-b441-541d081a03d0",
+      "fields": {
+        "task": "eb8d660b-a4d9-5d04-82e7-8f4b6211d9c9",
+        "label": "59afefd3-5f42-57d8-bbe6-e2d32252b277",
+        "created_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "1dbc69f8-b55d-5e84-92ab-24fc8068b6ae",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "sequence_id": 10,
+        "epic": "39d231e8-08f0-5d02-bf7d-c7f4764c58b0",
+        "state": "b5ed20bf-60f2-5676-8961-001f1de86fca",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Thông tin đăng ký hiển thị đúng trong lịch cá nhân.",
+        "version": 3,
+        "title": "Kiểm thử luồng đăng ký tham gia",
+        "description_html": "<p>Kiểm tra từ trang danh sách đến đăng ký và lịch cá nhân.</p>",
+        "description_stripped": "Kiểm tra từ trang danh sách đến đăng ký và lịch cá nhân.",
+        "priority": "MEDIUM",
+        "story_points": 3,
+        "due_date": "2026-12-08",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 100000,
+        "created_by_user_id": "cccccccc-0000-4000-8000-000000000005",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "2813c80f-a5ae-5e07-9832-7714bb5001c1",
+      "fields": {
+        "task": "1dbc69f8-b55d-5e84-92ab-24fc8068b6ae",
+        "user_id": "e938f3a7-8d2b-54b2-897b-f8f62b5a43eb",
+        "assigned_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "2fbe3e36-611c-594c-b85a-06a94d866180",
+      "fields": {
+        "task": "1dbc69f8-b55d-5e84-92ab-24fc8068b6ae",
+        "label": "6d6885f6-76ec-53a3-9675-663ff469322c",
+        "created_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "7d2937dc-62ef-57a2-b406-9545cf11b049",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "sequence_id": 11,
+        "epic": "39d231e8-08f0-5d02-bf7d-c7f4764c58b0",
+        "state": "b5ed20bf-60f2-5676-8961-001f1de86fca",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Tài liệu có các bước và ảnh minh họa rõ ràng.",
+        "version": 3,
+        "title": "Viết hướng dẫn dành cho ban tổ chức",
+        "description_html": "<p>Mô tả cách cập nhật sự kiện và xem người đăng ký.</p>",
+        "description_stripped": "Mô tả cách cập nhật sự kiện và xem người đăng ký.",
+        "priority": "MEDIUM",
+        "story_points": 2,
+        "due_date": "2026-12-09",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 110000,
+        "created_by_user_id": "cccccccc-0000-4000-8000-000000000005",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "0b4ff5c8-7274-5774-8d32-5713eb71f83f",
+      "fields": {
+        "task": "7d2937dc-62ef-57a2-b406-9545cf11b049",
+        "user_id": "cccccccc-0000-4000-8000-000000000005",
+        "assigned_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "d73cd4ce-48eb-589c-ae25-b601f3544bb3",
+      "fields": {
+        "task": "7d2937dc-62ef-57a2-b406-9545cf11b049",
+        "label": "c97f9a1b-30a9-579d-834f-c3fde9a6853c",
+        "created_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.task",
+      "pk": "00864f8f-2863-533f-9e25-fb2db7bc617e",
+      "fields": {
+        "project": "51812694-b1fe-579f-b1af-4abb49c7cbdc",
+        "sequence_id": 12,
+        "epic": "39d231e8-08f0-5d02-bf7d-c7f4764c58b0",
+        "state": "b5ed20bf-60f2-5676-8961-001f1de86fca",
+        "parent": null,
+        "type": "TASK",
+        "source": "MANUAL",
+        "acceptance_criteria": "Mỗi sự kiện có đủ thông tin và ảnh giới thiệu.",
+        "version": 3,
+        "title": "Chuẩn bị nội dung các sự kiện trong tháng",
+        "description_html": "<p>Tổng hợp tên, mô tả, thời gian và địa điểm sự kiện.</p>",
+        "description_stripped": "Tổng hợp tên, mô tả, thời gian và địa điểm sự kiện.",
+        "priority": "MEDIUM",
+        "story_points": 3,
+        "due_date": "2026-12-10",
+        "is_blocked": false,
+        "blocked_reason": null,
+        "sort_order": 120000,
+        "created_by_user_id": "cccccccc-0000-4000-8000-000000000005",
+        "completed_at": null,
+        "created_at": "2026-11-15T01:00:00Z",
+        "updated_at": "2026-12-03T08:30:00Z"
+      }
+    },
+    {
+      "model": "tasks.taskassignment",
+      "pk": "f3966f28-4ccd-5300-8c1d-533409794c37",
+      "fields": {
+        "task": "00864f8f-2863-533f-9e25-fb2db7bc617e",
+        "user_id": "e938f3a7-8d2b-54b2-897b-f8f62b5a43eb",
+        "assigned_at": "2026-11-29T02:00:00Z"
+      }
+    },
+    {
+      "model": "tasks.tasklabel",
+      "pk": "f83d07ec-6ff0-50ca-9922-dfbeb8f4d6c8",
+      "fields": {
+        "task": "00864f8f-2863-533f-9e25-fb2db7bc617e",
+        "label": "59afefd3-5f42-57d8-bbe6-e2d32252b277",
+        "created_at": "2026-11-29T02:00:00Z"
       }
     }
   ],

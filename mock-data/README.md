@@ -9,6 +9,12 @@ Script tự gán mật khẩu mặc định thỏa mãn chính sách (`Developme
 cho các tài khoản mẫu, nạp trong một giao dịch và từ chối ghi đè khi trùng
 dữ liệu. Các lệnh kích hoạt AI dưới đây chỉ đọc `chat.json`.
 
+Bộ seed Core dùng các công việc thông thường, không có task bị chặn hay quan
+hệ phụ thuộc. Hai nhóm Core có các tập thành viên tách biệt để thử quyền truy
+cập chéo qua agent. Nội dung Core độc lập với các kịch bản kiểm thử đặc biệt trong
+`chat.json`; dùng [hướng dẫn seed Core](../docs/core-service/development-data.md)
+để xem nhóm, dự án và tài khoản hiện hành.
+
 ## 1. Thành phần trong thư mục
 
 - `chat.json`: dữ liệu mẫu cho `MockChatContextAdapter` (`POST /api/ai/v1/chat/turns`), phủ đầy đủ các kịch bản thực tế:
