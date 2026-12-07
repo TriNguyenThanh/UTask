@@ -378,7 +378,7 @@ def test_mixed_import_blocks_bad_rows_and_reimport_is_idempotent(
 
 
 def _member_page(browser, base: str, shots: Path, life: dict, key: str) -> Page:
-    context = browser.new_context(viewport={"width": 1440, "height": 900})
+    context = browser.new_context(viewport={"width": 1440, "height": 900}, timezone_id="Asia/Ho_Chi_Minh")
     member = context.new_page()
     member.set_default_timeout(15_000)
     _login(member, base, shots, life, key)

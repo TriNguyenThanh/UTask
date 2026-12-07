@@ -205,8 +205,11 @@ def test_valid_attachment_shows_storage_failure_and_leaves_the_list_empty_after_
     dialog = attachments.open_issue(project.id, task["code"])
     attachments.choose(dialog, name="ghi-chu.txt", mime="text/plain", content=b"noi dung kiem thu")
 
+    # Có R2 thật: trình duyệt không PUT được lên kho. Không có R2 (CI): backend báo kho chưa sẵn sàng ngay khi xin liên kết tải lên.
     expect(
-        dialog.get_by_role("alert").filter(has_text="Không tải được tệp lên kho lưu trữ")
+        dialog.get_by_role("alert").filter(
+            has_text=re.compile("Không tải được tệp lên kho lưu trữ|Kho lưu trữ chưa sẵn sàng")
+        )
     ).to_be_visible(timeout=30_000)
     expect(dialog.get_by_text("Chưa có tệp đính kèm.")).to_be_visible()
     expect(attachments.picker(dialog)).to_be_enabled()

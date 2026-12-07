@@ -89,7 +89,7 @@ def test_us04_leader_creates_and_assigns_issue_member_cannot(
     page.reload(wait_until="domcontentloaded")
     board.expect_card_assigned(created_title, e2e_fixtures["member1_name"])
 
-    member_context = browser.new_context(viewport={"width": 1440, "height": 900})
+    member_context = browser.new_context(viewport={"width": 1440, "height": 900}, timezone_id="Asia/Ho_Chi_Minh")
     try:
         member_tab = member_context.new_page()
         member_tab.set_default_timeout(15_000)
@@ -133,7 +133,7 @@ def test_us03_block_validation_red_badge_xss_and_unblock(
     assert page.evaluate("() => window.__utaskXssExecuted === undefined")
     member_board.save_screenshot("us03_blocked_red_badge.png")
 
-    leader_context = browser.new_context(viewport={"width": 1440, "height": 900})
+    leader_context = browser.new_context(viewport={"width": 1440, "height": 900}, timezone_id="Asia/Ho_Chi_Minh")
     try:
         leader_tab = leader_context.new_page()
         leader_tab.set_default_timeout(15_000)

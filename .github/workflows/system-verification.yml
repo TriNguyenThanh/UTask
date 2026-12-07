@@ -213,6 +213,7 @@ jobs:
           int_id_key="$(openssl rand -hex 24)"
           notif_id_key="$(openssl rand -hex 24)"
           ai_work_key="$(openssl rand -hex 24)"
+          mail_key="$(openssl rand -base64 32)"
 
           cp .env.example .env
           {
@@ -228,6 +229,8 @@ jobs:
             printf 'AI_WORK_SERVICE_KEY=%s\n' "$ai_work_key"
             printf 'IDENTITY_SERVICE_KEYS={"ai":"%s","integration":"%s","notification":"%s"}\n' "$ai_id_key" "$int_id_key" "$notif_id_key"
             printf 'WORK_SERVICE_KEYS={"ai":["%s"]}\n' "$ai_work_key"
+            printf 'IDENTITY_MAIL_KEY=%s\n' "$mail_key"
+            printf 'IDENTITY_MAIL_KEY_ID=ci-ephemeral\n'
           } >> .env
       - name: Start minimal verification Compose stack & probe Nginx gateway
         id: compose_up

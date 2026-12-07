@@ -222,6 +222,8 @@ def browser(request: pytest.FixtureRequest, playwright_driver) -> Browser:
 
 
 DESKTOP_VIEWPORT = {"width": 1440, "height": 900}
+# Sản phẩm tính "hôm nay" theo giờ trình duyệt; cố định múi giờ để kết quả không phụ thuộc máy chạy test.
+BROWSER_TIMEZONE = "Asia/Ho_Chi_Minh"
 
 
 @pytest.fixture
@@ -231,7 +233,7 @@ def page(browser: Browser, request: pytest.FixtureRequest) -> Page:
     `@pytest.mark.parametrize("page", [{"width": .., "height": ..}], indirect=True)` selects the viewport.
     """
     viewport = getattr(request, "param", None) or DESKTOP_VIEWPORT
-    context: BrowserContext = browser.new_context(viewport=viewport)
+    context: BrowserContext = browser.new_context(viewport=viewport, timezone_id=BROWSER_TIMEZONE)
     tab = context.new_page()
     tab.set_default_timeout(15_000)
     yield tab
@@ -250,7 +252,7 @@ def engine_page(request: pytest.FixtureRequest, playwright_driver: Playwright) -
         pytest.skip(f"ENVIRONMENT BLOCKED: thiếu tệp chạy của {engine}")
     launched = browser_type.launch(headless=True)
     try:
-        context = launched.new_context(viewport=DESKTOP_VIEWPORT)
+        context = launched.new_context(viewport=DESKTOP_VIEWPORT, timezone_id=BROWSER_TIMEZONE)
         tab = context.new_page()
         tab.set_default_timeout(15_000)
         yield tab
