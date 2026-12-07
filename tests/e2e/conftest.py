@@ -127,11 +127,17 @@ def _stop_process_tree(proc: subprocess.Popen[str]) -> None:
 
 
 def _serve_vite(real_services: str, port: str):
-    """Run the local Vite frontend against the Docker gateway with the given real-service list."""
+    """Phục vụ bản build của frontend (đã nối với Docker gateway) cho bộ E2E.
+
+    Dùng bản build thay vì dev server: dev server biên dịch từng module khi trình duyệt
+    yêu cầu, nên lần mở trang đầu tiên (và các chunk tải chậm như worker đọc Excel) có thể
+    vượt quá thời gian chờ của Playwright trên máy CI.
+    """
     base_url = f"http://127.0.0.1:{port}"
     vite_bin = WEB_DIR / "node_modules" / "vite" / "bin" / "vite.js"
     if not vite_bin.is_file():
         raise FileNotFoundError(f"Vite binary not found at {vite_bin}")
+    out_dir = REPORT_DIR / f"web-build-{port}"
 
     env = os.environ.copy()
     env.update(
@@ -142,8 +148,31 @@ def _serve_vite(real_services: str, port: str):
             "VITE_API_BASE_URL": "",
         }
     )
+    build = subprocess.run(
+        ["node", str(vite_bin), "build", "--outDir", str(out_dir), "--emptyOutDir"],
+        cwd=str(WEB_DIR),
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    if build.returncode != 0:
+        raise RuntimeError(f"Không build được frontend cho E2E:\n{build.stdout}\n{build.stderr}")
+
     proc = subprocess.Popen(
-        ["node", str(vite_bin), "--host", "127.0.0.1", "--port", port, "--strictPort"],
+        [
+            "node",
+            str(vite_bin),
+            "preview",
+            "--outDir",
+            str(out_dir),
+            "--host",
+            "127.0.0.1",
+            "--port",
+            port,
+            "--strictPort",
+        ],
         cwd=str(WEB_DIR),
         env=env,
         stdout=subprocess.DEVNULL,

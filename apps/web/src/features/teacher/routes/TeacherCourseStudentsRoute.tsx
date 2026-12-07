@@ -172,7 +172,9 @@ export function Component() {
             {visible.length} / {all.length} sinh viên
           </p>
 
-          <div className="hidden overflow-x-auto rounded-lg border bg-card md:block">
+          {/* `relative`: nhãn sr-only trong bảng là absolute, không có khối chứa thì chúng nong
+              chiều rộng của cả trang và làm trang cuộn ngang trên màn hình hẹp. */}
+          <div className="relative hidden overflow-x-auto rounded-lg border bg-card md:block">
             <table className="w-full text-left text-sm">
               <thead className="border-b bg-muted text-[11px] uppercase tracking-wider text-muted-foreground">
                 <tr>

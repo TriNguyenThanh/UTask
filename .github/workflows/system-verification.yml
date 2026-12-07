@@ -252,11 +252,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p tests/reports/api
-          python - <<'PY' | docker exec -i utask-core-service-1 /app/.venv/bin/python manage.py shell > tests/reports/api/seed.out
-          import base64, pathlib
-          payload = base64.b64encode(pathlib.Path("tests/api/seed_api_fixtures.py").read_bytes()).decode("ascii")
-          print(f"import base64; exec(base64.b64decode('{payload}').decode('utf-8'))")
-          PY
+          api_seed_payload="$(base64 -w0 tests/api/seed_api_fixtures.py)"
+          docker exec utask-core-service-1 /app/.venv/bin/python manage.py shell \
+            -c "import base64; exec(base64.b64decode('${api_seed_payload}').decode('utf-8'))" \
+            > tests/reports/api/seed.out
           python - <<'PY'
           import pathlib
           raw = pathlib.Path("tests/reports/api/seed.out").read_text(encoding="utf-8")
@@ -314,11 +313,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p tests/reports/e2e
-          python - <<'PY' | docker exec -i utask-core-service-1 /app/.venv/bin/python manage.py shell > tests/reports/e2e/seed.out
-          import base64, pathlib
-          payload = base64.b64encode(pathlib.Path("tests/e2e/seed_e2e_fixtures.py").read_bytes()).decode("ascii")
-          print(f"import base64; exec(base64.b64decode('{payload}').decode('utf-8'))")
-          PY
+          e2e_seed_payload="$(base64 -w0 tests/e2e/seed_e2e_fixtures.py)"
+          docker exec utask-core-service-1 /app/.venv/bin/python manage.py shell \
+            -c "import base64; exec(base64.b64decode('${e2e_seed_payload}').decode('utf-8'))" \
+            > tests/reports/e2e/seed.out
           python - <<'PY'
           import pathlib
           raw = pathlib.Path("tests/reports/e2e/seed.out").read_text(encoding="utf-8")
@@ -417,11 +415,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p tests/reports/performance
-          python - <<'PY' | docker exec -i utask-core-service-1 /app/.venv/bin/python manage.py shell > tests/reports/performance/seed.out
-          import base64, pathlib
-          payload = base64.b64encode(pathlib.Path("tests/api/seed_api_fixtures.py").read_bytes()).decode("ascii")
-          print(f"import base64; exec(base64.b64decode('{payload}').decode('utf-8'))")
-          PY
+          perf_seed_payload="$(base64 -w0 tests/api/seed_api_fixtures.py)"
+          docker exec utask-core-service-1 /app/.venv/bin/python manage.py shell \
+            -c "import base64; exec(base64.b64decode('${perf_seed_payload}').decode('utf-8'))" \
+            > tests/reports/performance/seed.out
           python - <<'PY'
           import json, os, pathlib, platform, urllib.request
           raw = pathlib.Path("tests/reports/performance/seed.out").read_text(encoding="utf-8")

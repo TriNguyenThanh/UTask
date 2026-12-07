@@ -1,6 +1,6 @@
 import { sectionPanelClass } from "@/components/layout/sectionPanel";
 import { ClipboardList } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { ErrorState } from "@/components/feedback/ErrorState";
@@ -46,26 +46,59 @@ const EMPTY_BUCKET_DESCRIPTIONS: Record<TaskBucketId, string> = {
   week: "Không có nhiệm vụ nào trong 7 ngày tới.",
 };
 
+const TAB_ID_PREFIX = "my-tasks-bucket";
+
 function TaskBucketTabs({
   bucket,
   overdueCount,
   onSelect,
 }: Readonly<{ bucket: TaskBucketId; overdueCount: number; onSelect: (id: TaskBucketId) => void }>) {
+  const tabsRef = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  // Bàn phím đi giữa các tab bằng phím mũi tên, Home và End (chuẩn WAI-ARIA tablist).
+  function moveTo(index: number) {
+    const next = buckets[(index + buckets.length) % buckets.length];
+    onSelect(next.id);
+    tabsRef.current[next.id]?.focus();
+  }
+
+  function onKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    const moves: Record<string, number | undefined> = {
+      ArrowRight: index + 1,
+      ArrowDown: index + 1,
+      ArrowLeft: index - 1,
+      ArrowUp: index - 1,
+      Home: 0,
+      End: buckets.length - 1,
+    };
+    const target = moves[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    moveTo(target);
+  }
+
   return (
     <div
       className="flex items-center gap-1 rounded-md bg-secondary p-0.5 text-xs font-medium"
       role="tablist"
       aria-label="Phạm vi thời gian nhiệm vụ"
     >
-      {buckets.map((item) => {
+      {buckets.map((item, index) => {
         const active = bucket === item.id;
         return (
           <button
             key={item.id}
+            id={`${TAB_ID_PREFIX}-${item.id}`}
+            ref={(node) => {
+              tabsRef.current[item.id] = node;
+            }}
             type="button"
             role="tab"
             aria-selected={active}
+            aria-controls={`${TAB_ID_PREFIX}-panel`}
+            tabIndex={active ? 0 : -1}
             onClick={() => onSelect(item.id)}
+            onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
               "flex items-center gap-1 rounded px-3 py-1 transition-colors",
               active
@@ -178,14 +211,21 @@ export function MyTasksSection({
         </div>
       </div>
 
-      <MyTasksContent
-        error={error}
-        isLoading={isLoading}
-        visibleTasks={visibleTasks}
-        bucket={bucket}
-        now={now}
-        onRetry={onRetry}
-      />
+      <div
+        id={`${TAB_ID_PREFIX}-panel`}
+        role="tabpanel"
+        aria-labelledby={`${TAB_ID_PREFIX}-${bucket}`}
+        tabIndex={0}
+      >
+        <MyTasksContent
+          error={error}
+          isLoading={isLoading}
+          visibleTasks={visibleTasks}
+          bucket={bucket}
+          now={now}
+          onRetry={onRetry}
+        />
+      </div>
     </section>
   );
 }
