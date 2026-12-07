@@ -177,9 +177,13 @@ describe("AI assistant deep navigation", () => {
 
     await ask(user, "mở thành viên dự án này");
 
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Đã mở trang nhưng chưa tìm thấy phần bạn cần."), {
-      timeout: 8000,
-    });
+    await waitFor(
+      () =>
+        expect(screen.getAllByRole("status").map((region) => region.textContent)).toContain(
+          "Đã mở trang nhưng chưa tìm thấy phần bạn cần.",
+        ),
+      { timeout: 8000 },
+    );
     expect(screen.queryByRole("dialog")).toBeNull();
   }, 15000);
 });

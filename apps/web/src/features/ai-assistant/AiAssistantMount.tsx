@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 import { AiChatLauncher } from "@/features/ai-assistant/components/AiChatLauncher";
 import { AiCourseDirectory } from "@/features/ai-assistant/data/AiCourseDirectory";
@@ -27,8 +27,24 @@ export function AiAssistantMount({ presentation }: Readonly<{ presentation: AiPr
   const navigation = useAiNavigation(presentation);
   // Hội thoại sống ở đây (trên `<Outlet />`, ngoài khung chat) nên không mất khi đổi route hay đổi dạng hiển thị.
   const chat = useAiChat(navigation);
+  // Tin báo của watcher cũng được đọc ra khi khung đã đóng; trả lời của trợ lý thì không (chúng chờ trong hội thoại).
+  const [notice, setNotice] = useState("");
+  const isOpenRef = useRef(isOpen);
+  const chatNotify = chat.notify;
+  const notify = useCallback(
+    (text: string) => {
+      if (!isOpenRef.current) setNotice(text);
+      chatNotify(text);
+    },
+    [chatNotify],
+  );
   // Sau khi trợ lý đổi route kèm khu vực đích: chờ, cuộn, focus và báo lại trong hội thoại nếu không tới được.
-  useAiFocusWatcher(chat.notify);
+  useAiFocusWatcher(notify);
+  // Mở lại khung thì vùng trong khung đảm nhiệm; xóa để lần đóng sau không đọc lại tin cũ.
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+    if (isOpen) setNotice("");
+  }, [isOpen]);
 
   // Alt+Shift+A mở/đóng. Dùng `code` vì trên macOS Option+Shift+A cho ra ký tự khác với `key`.
   useEffect(() => {
@@ -60,7 +76,7 @@ export function AiAssistantMount({ presentation }: Readonly<{ presentation: AiPr
         {/* Khung đóng thì vùng thông báo trong khung không còn: giữ một vùng ở đây để tin báo của watcher vẫn được đọc ra. Chưa mở chat lần nào thì không có gì để báo. */}
         {hasOpened && !isOpen ? (
           <div role="status" aria-atomic="true" className="sr-only">
-            {chat.announcement}
+            {notice}
           </div>
         ) : null}
       </AiChatContext.Provider>

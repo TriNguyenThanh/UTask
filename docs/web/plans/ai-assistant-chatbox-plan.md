@@ -577,7 +577,7 @@ Chạy ở **một nơi duy nhất**: gọi trong `AiAssistantMount`; trang đí
 `tabIndex={-1}`. Watcher **không** đóng/mở khung chat, chỉ chờ – cuộn – focus – highlight – dọn state.
 
 1. Đọc `location.state.aiNavigation`; bỏ qua nếu `requestId` đã xử lý (lưu trong `useRef`), hoặc
-   `focusTarget` không có trong allowlist.
+   `focusTarget` không có trong allowlist. Nhận yêu cầu thì gỡ khóa khỏi lịch sử ngay (bước 7).
 2. Chờ phần tử xuất hiện bằng `MutationObserver` trên `document.body` (`{ childList: true, subtree: true }`),
    hạn chót 5000ms — **không** dùng `setTimeout` cố định làm điều kiện duy nhất.
 3. **Trước khi cuộn, highlight và focus**, kiểm tra không còn hộp thoại nào trong trang:
@@ -595,8 +595,10 @@ Chạy ở **một nơi duy nhất**: gọi trong `AiAssistantMount`; trang đí
 5. `element.focus({ preventScroll: true })` trên phần tử có `tabIndex={-1}`.
 6. Highlight 1200ms bằng `data-ai-highlight="on"`, tự gỡ; `prefers-reduced-motion` thì hiện tĩnh
    rồi gỡ (kiểm `typeof window.matchMedia === "function"` trước khi gọi).
-7. Dọn state **chỉ xóa khóa của chat**, giữ nguyên các khóa khác của router (ví dụ
-   `issueOpenedInApp` mà `useIssueParam` dựa vào để đóng panel bằng `navigate(-1)`):
+7. Dọn state **ngay khi nhận yêu cầu** (bước 1), không đợi chờ xong, và **chỉ xóa khóa của chat**, giữ nguyên các
+   khóa khác của router (ví dụ `issueOpenedInApp` mà `useIssueParam` dựa vào để đóng panel bằng `navigate(-1)`).
+   Yêu cầu đang chờ nằm trong một `ref` (`pending`); `ref` này bị bỏ khi `pathname` đổi, nên người dùng rời trang
+   giữa chừng rồi Back hoặc tải lại không chạy lại việc focus:
    ```ts
    const rest = Object.fromEntries(Object.entries(location.state).filter(([key]) => key !== "aiNavigation"));
    navigate(location.pathname + location.search + location.hash, {
@@ -706,7 +708,7 @@ Mỗi đợt là một lần bàn giao riêng: mã + test + báo cáo, không g�
 - **Test quyền giảng viên** (mục 5.2): danh sách lớp còn `isLoading` → `needs_context`, không điều
   hướng; một lớp trong danh sách thiếu `courseId` → bỏ qua mục đó, không sinh URL hỏng; thẻ hành
   động tạo lúc còn quyền, sau đó MSW đổi sang `403`/danh sách rỗng → bấm thẻ **không** điều hướng
-  mà hiện câu `forbidden` (mục 5.6).
+  mà hiện câu `not_found` (lớp đã ghim không còn trong danh sách đã tải, mục 5.2; test ở `AiNavigation.test.tsx`).
 - **Test vòng đời yêu cầu** (mục 5.5): gửi ở hội thoại A, đổi sang B trước khi adapter trả →
   tin nhắn vào A, B không hiện "đang soạn", không điều hướng, và phiếu của A **không** bị hủy;
   `newConversation()` giữa chừng → phiếu cũ vẫn ghi vào hội thoại cũ; gửi lượt thứ hai trong cùng
