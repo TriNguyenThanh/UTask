@@ -50,6 +50,13 @@ export interface ProjectMemberDto {
   updated_at: string;
 }
 
+/** `PATCH .../members/{uid}/github/`: tên GitHub do thành viên khai báo và trạng thái xác minh OAuth. */
+export interface GitHubMappingDto {
+  user_id: string;
+  github_username: string | null;
+  is_github_verified: boolean;
+}
+
 export type StateGroupDto = "BACKLOG" | "UNSTARTED" | "STARTED" | "REVIEW" | "COMPLETED" | "CANCELLED";
 export type TaskTypeDto = "TASK" | "BUG" | "STORY" | "SUBTASK";
 export type TaskPriorityDto = "LOW" | "MEDIUM" | "HIGH" | "URGENT";

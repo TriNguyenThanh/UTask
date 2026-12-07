@@ -14,6 +14,7 @@ import { ApiError } from "@/lib/api/errors";
 import { UNKNOWN_NAME } from "@/lib/api/classroom/teacherLoaders";
 import { useRealProjectContext } from "@/features/projects/components/RealProjectLayout";
 import { RealAttachments } from "@/features/projects/components/RealCollab";
+import { MemberGithubCell } from "@/features/projects/components/MemberGithubCell";
 import { AiRiskButton } from "@/features/projects/components/ai/AiRiskDialog";
 import { isAiAvailable } from "@/lib/config/services";
 import { ProjectDashboardSection } from "@/features/projects/components/ProjectDashboard";
@@ -332,11 +333,16 @@ function MembersTable({
   members,
   projectId,
   canEditCapacity,
+  isLeader,
+  canWrite,
 }: {
   members: ProjectMemberDto[];
   projectId: string;
   canEditCapacity: boolean;
+  isLeader: boolean;
+  canWrite: boolean;
 }) {
+  const { user } = useAuth();
   const userIds = members.filter((m) => !m.display_name).map((m) => m.user_id);
   const namesQuery = useUserNames(userIds);
 
@@ -350,6 +356,7 @@ function MembersTable({
               <th className="px-4 py-2 text-left font-medium">Tên</th>
               <th className="px-4 py-2 text-left font-medium">Vai trò</th>
               <th className="px-4 py-2 text-left font-medium">Giờ/tuần</th>
+              <th className="px-4 py-2 text-left font-medium">GitHub</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -369,12 +376,21 @@ function MembersTable({
                   <td className="px-4 py-2">
                     {canEditCapacity ? <CapacityCell projectId={projectId} member={member} /> : member.weekly_capacity}
                   </td>
+                  <td className="px-4 py-2">
+                    <MemberGithubCell
+                      projectId={projectId}
+                      member={member}
+                      isSelf={member.user_id === user?.id}
+                      isLeader={isLeader}
+                      canWrite={canWrite}
+                    />
+                  </td>
                 </tr>
               );
             })}
             {members.length === 0 ? (
               <tr>
-                <td colSpan={3} className="px-4 py-6 text-center text-muted-foreground">
+                <td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">
                   Chưa có thành viên
                 </td>
               </tr>
@@ -484,7 +500,13 @@ function RealProjectInfo() {
           <h2 className="font-semibold">Thành viên</h2>
         </div>
         <div className="p-4">
-          <MembersTable members={members} projectId={projectId} canEditCapacity={isLeader && !isArchived} />
+          <MembersTable
+            members={members}
+            projectId={projectId}
+            canEditCapacity={isLeader && !isArchived}
+            isLeader={isLeader}
+            canWrite={myRole !== null && !isArchived}
+          />
         </div>
       </section>
 

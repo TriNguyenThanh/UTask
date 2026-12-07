@@ -139,6 +139,8 @@ Mã đã có sẵn từ Phase 5 nhưng mới test với MSW. Đợt này là b�
 | D-5 | **Mới:** khai báo `github_username` của thành viên và yêu cầu xác minh trong bảng thành viên | `PATCH /api/work/projects/{id}/members/{uid}/github/`, `POST .../request-verification/` |
 | D-6 | Bật lại chip lọc "Có Pull Request" trên Backlog sau khi có dữ liệu thật | — |
 
+Trạng thái D-5: `Đã triển khai` (MSW + test, chưa smoke backend thật). D-1 đến D-4 và D-6: `Chưa triển khai`, cần Integration Service chạy thật và một tài khoản GitHub để đăng nhập; chưa kiểm tra giá trị biến GitHub App trong `.env` có dùng được hay không (`Chưa xác minh`).
+
 Điều kiện: `WORK_GITHUB_CONNECTION_ENABLED=true`, GitHub App đã cài, và
 `INTEGRATION_GITHUB_REDIRECT_URI` trỏ đúng `<origin web>/settings/integrations/github/callback`.
 Cần xác nhận giả định `expected_connection_generation` lấy từ `connection_generation`.
@@ -167,6 +169,9 @@ Làm kèm đợt gần nhất chạm tới cùng khu vực mã:
 - **Độc lập, Classroom:** màn sửa/lưu trữ/mở lại môn học
   (`PATCH /api/classroom/courses/{id}/`, `archive/`, `unarchive/`) và sửa chú thích sai
   ở `lib/api/classroom/dto.ts:63` ("không có `GET /courses/{id}/`" — hợp đồng đã có từ Đợt 1).
+
+Trạng thái bổ sung (2026-12-07): `Đã triển khai` (MSW + test) việc "Kèm Đợt C" ở trên: người được giao sửa được
+`title` và `acceptance_criteria` (`issueForm.ts`, `IssueFormFields.tsx`).
 
 ## 7. Yêu cầu gửi Backend
 
