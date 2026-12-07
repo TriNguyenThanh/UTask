@@ -328,6 +328,25 @@ jobs:
           E2E_FIXTURES_FILE="$PWD/tests/reports/e2e/e2e-fixtures.json" \
           E2E_HEADED=0 \
           python -m pytest tests/e2e -c tests/e2e/pytest.ini --junitxml=tests/reports/e2e/e2e-junit.xml
+      - name: Annotate failed E2E tests
+        if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
+        run: |
+          python - <<'PY'
+          import pathlib
+          import xml.etree.ElementTree as ET
+          junit = pathlib.Path("tests/reports/e2e/e2e-junit.xml")
+          if not junit.is_file():
+              print("::error title=E2E::Không có e2e-junit.xml; pytest dừng trước khi ghi báo cáo.")
+              raise SystemExit(0)
+          for case in ET.parse(junit).getroot().iter("testcase"):
+              problem = case.find("failure")
+              if problem is None:
+                  problem = case.find("error")
+              if problem is None:
+                  continue
+              text = (problem.get("message", "") + " " + (problem.text or "")).replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+              print(f"::error title=E2E {case.get('classname')}::{case.get('name')} :: {text[:1500]}")
+          PY
       - name: Render & redact E2E HTML report
         if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
         run: |
