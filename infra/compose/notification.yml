@@ -103,3 +103,14 @@ services:
     command: ["python", "manage.py", "consume_notifications", "--source", "work"]
     x-deploy: *notification_worker
     healthcheck: *notification_consumer_health
+
+  notification-requests-consumer:
+    <<: *notification_runtime
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    depends_on: *notification_consumer_dependencies
+    command: ["python", "manage.py", "consume_notifications", "--source", "requests"]
+    x-deploy: *notification_worker
+    healthcheck: *notification_consumer_health

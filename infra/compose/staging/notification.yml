@@ -1,4 +1,4 @@
-# Notification Service on single-VPS staging: 1 pinned image, 4 runtime containers.
+# Notification Service on single-VPS staging: 1 pinned image, 5 runtime containers.
 # scripts/deploy_staging.sh runs `manage.py migrate --noinput` + `migrate --check`
 # explicitly before starting runtime containers, eliminating `notification-migrate`.
 # Worker embeds Beat (`-B`) for single-replica staging; split standalone Beat before
@@ -103,5 +103,16 @@ services:
           memory: 256M
     depends_on: *notification_consumer_dependencies
     command: ["python", "manage.py", "consume_notifications", "--source", "work"]
+    x-deploy: *notification_worker
+    healthcheck: *notification_consumer_health
+
+  notification-requests-consumer:
+    <<: *notification_runtime
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    depends_on: *notification_consumer_dependencies
+    command: ["python", "manage.py", "consume_notifications", "--source", "requests"]
     x-deploy: *notification_worker
     healthcheck: *notification_consumer_health
