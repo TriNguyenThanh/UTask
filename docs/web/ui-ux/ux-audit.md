@@ -3,8 +3,8 @@
 **Ngày đánh giá:** 2026-10-21 · **Phạm vi:** `apps/web` (React 18 + Vite) ·
 **Trạng thái tài liệu:** Ảnh chụp hiện trạng tại commit `ea23a69` cộng các thay
 đổi chưa commit trong `features/teacher/**`. Báo cáo này không thay thế các
-tài liệu luồng chuẩn ([student-flow.md](student-flow.md),
-[teacher-flow.md](teacher-flow.md), [kanban-board.md](kanban-board.md)); nó
+tài liệu luồng chuẩn ([student-flow.md](../workflows/student-flow.md),
+[teacher-flow.md](../workflows/teacher-flow.md), [kanban-board.md](../workflows/kanban-board.md)); nó
 đánh giá trải nghiệm người dùng của những gì đang chạy.
 
 Mỗi phát hiện ghi nguồn bằng chứng:

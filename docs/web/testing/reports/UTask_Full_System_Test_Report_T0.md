@@ -2,7 +2,7 @@
 
 > **Cập nhật phạm vi (cleanup UI/E2E):** chủ dự án đã chỉ giữ Browser E2E cho T0–T3. Báo cáo này gồm hai phần: (a) đợt T0 (6 Browser E2E + 15 lời gọi API thủ công bằng script tạm, **không phải test lưu trong repo**) — không có test nào bị loại; (b) phần T1 ở cuối tài liệu liệt kê cả **ca API-only** (số liệu lịch sử trước cleanup: 40 ca API + 44 ca trình duyệt), nay các ca API-only đã bị loại khỏi `tests/e2e`. Con số "toàn bộ E2E: 90/90" ở phần T1 là kết quả lịch sử lẫn hai tầng, **không phải** số Browser E2E hiện tại. Xem [UTask_UI_E2E_Test_Suite_Cleanup_Report.md](UTask_UI_E2E_Test_Suite_Cleanup_Report.md).
 
-Ngày chạy: 2026-12-06. Nguồn kế hoạch: [UTask_Full_System_Test_Plan_v1.md](UTask_Full_System_Test_Plan_v1.md).
+Ngày chạy: 2026-12-06. Nguồn kế hoạch: [UTask_Full_System_Test_Plan_v1.md](../plans/UTask_Full_System_Test_Plan_v1.md).
 
 ## 1. Trạng thái khi bắt đầu
 

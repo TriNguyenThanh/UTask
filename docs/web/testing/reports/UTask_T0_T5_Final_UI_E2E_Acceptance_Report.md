@@ -57,7 +57,7 @@ Chromium **2 PASS**; Firefox **2 BLOCKED**; WebKit **2 BLOCKED**. Cùng hai lu�
 
 | Mã | Phát hiện | Trạng thái |
 |---|---|---|
-| DEF-T3-01 | Mở lại dự án không đồng bộ lại danh sách thành viên Classroom; quyền cũ có thể quay lại. Nguồn: [`membership.py:112–113`](../../apps/core-service/apps/projects/services/membership.py#L112-L113). | **Cao**, ghi nhận từ T3; không có kiểm hồi quy Browser E2E sau dọn test. |
+| DEF-T3-01 | Mở lại dự án không đồng bộ lại danh sách thành viên Classroom; quyền cũ có thể quay lại. Nguồn: [`membership.py:112–113`](../../../../apps/core-service/apps/projects/services/membership.py#L112-L113). | **Cao**, ghi nhận từ T3; không có kiểm hồi quy Browser E2E sau dọn test. |
 | DEF-T4-01 | Nội dung HTML 503 bị hiện ở hộp thư, tùy chọn email và hộp thoại AI. | Mở, chưa có ca bảo vệ riêng; [bằng chứng T4](UTask_T4_Integrations_UI_E2E_Report.md#3-def-t4-01--lộ-nội-dung-lỗi-gateway). |
 | DEF-T5-01…04 | Mất tiêu điểm hộp thoại; phím mũi tên không di chuyển tab; tràn ngang ở 768 px; React báo trùng khóa. | **4 FAIL** giữ nguyên; [cách tái hiện và tác động](UTask_T5_UI_UX_Quality_E2E_Report.md#6-lỗi-và-quan-sát-đang-mở). |
 | OBS-T5-01 | axe báo tên trợ năng và cấu trúc danh sách. | Chưa xác minh tác động thủ công; không lẫn vào 4 FAIL. |
@@ -67,7 +67,7 @@ Chromium **2 PASS**; Firefox **2 BLOCKED**; WebKit **2 BLOCKED**. Cùng hai lu�
 
 - Tám kịch bản provider T4; Firefox/WebKit; Safari thật; thiết bị cảm ứng thật, trình đọc màn hình và theo dõi tiêu điểm sau liên kết bỏ qua. Phép đo thời gian T5 không phải kiểm tải hoặc SLA.
 - [Khoảng trống sau gỡ ca API-only](UTask_UI_E2E_Test_Suite_Cleanup_Report.md#8-khoảng-trống-phủ-sóng-mất-cùng-test-api-chưa-có-test-trình-duyệt-tương-đương): đồng bộ quyền thành viên khi mở lại, khóa lạc quan, chống thực thi lặp, xung đột sprint, thu hồi mã mời, ma trận quyền mức API. Oversight trả 200 với dữ liệu rỗng cho người không phải giảng viên là kết quả đã chấp nhận từ đợt trước, không ghi nhận như lỗi mới.
-- [`tests/e2e/README.md`](../../tests/e2e/README.md) lỗi thời: còn nhắc BUG-01/XFAIL và chưa nêu chỉ Browser E2E. Giữ nguyên theo phạm vi. Dữ liệu seed cục bộ tích lũy giữa phiên; kết quả không nói lên trạng thái production.
+- [`tests/e2e/README.md`](../../../../tests/e2e/README.md) lỗi thời: còn nhắc BUG-01/XFAIL và chưa nêu chỉ Browser E2E. Giữ nguyên theo phạm vi. Dữ liệu seed cục bộ tích lũy giữa phiên; kết quả không nói lên trạng thái production.
 
 ## 10. Tệp thay đổi trong T4/T5
 

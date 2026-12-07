@@ -2,7 +2,7 @@
 
 **Trạng thái tài liệu: Phase 0 (rà soát, chốt nền) hoàn tất; Phase 1 (nền quyền, graph mock dùng chung, giao diện đọc lớp) đã triển khai trên dữ liệu Demo MSW. Kết quả và bằng chứng ở [§13](#13-kết-quả-phase-1); giao diện được dựng lại theo thiết kế Stitch và thêm màn Giám sát ở [§14](#14-cập-nhật-theo-thiết-kế-stitch); Phase 2 (dashboard nhóm T08, workspace chỉ xem cho giảng viên) ở [§15](#15-kết-quả-phase-2--từ-nhóm-đến-workspace-chỉ-xem); Phase 3–5 (form tạo lớp, cài đặt lớp, import CSV, nháp phản hồi, xem trước điều chỉnh nhóm, tín hiệu rủi ro) ở [§16](#16-kết-quả-phase-3-4-5--tổ-chức-lớp-phản-hồiđiều-chỉnh-nhóm-rủi-ro), chỉ ở mức giao diện/demo. Chưa có backend, hợp đồng API hay thao tác ghi nào của Teacher.**
 
-> **Cập nhật tích hợp (Phase 7–8):** câu "chưa có backend … thao tác ghi" ở trên mô tả thiết kế và dữ liệu Demo MSW. Khi `VITE_REAL_SERVICES` chứa `classroom`, giảng viên đọc và ghi lớp, sinh viên, nhóm và lịch sử qua Classroom thật; phạm vi, hợp đồng, giới hạn và việc cần backend ở [api-integration.md](api-integration.md). Giám sát, tín hiệu và project của nhóm vẫn chờ Work.
+> **Cập nhật tích hợp (Phase 7–8):** câu "chưa có backend … thao tác ghi" ở trên mô tả thiết kế và dữ liệu Demo MSW. Khi `VITE_REAL_SERVICES` chứa `classroom`, giảng viên đọc và ghi lớp, sinh viên, nhóm và lịch sử qua Classroom thật; phạm vi, hợp đồng, giới hạn và việc cần backend ở [api-integration.md](../integrations/api-integration.md). Giám sát, tín hiệu và project của nhóm vẫn chờ Work.
 
 Căn cứ: nhánh `fix/frontend-student-flow`, HEAD `c9df96b` (08/10/2026); phần
 Phase 1 nằm trong working tree, chưa commit. Mọi kết
@@ -10,12 +10,12 @@ luận "hiện trạng" dưới đây dựa trên mã nguồn ở HEAD. Bằng c
 khác được ghi rõ dạng `nhánh:đường-dẫn`; các nhánh đó **chưa merge** vào nhánh
 hiện tại nên không được coi là tính năng đã chạy ở đây.
 
-Nguồn nghiệp vụ: [phân tích vai trò](utask-role-analysis.md) (US-1.2, US-1.4,
+Nguồn nghiệp vụ: [phân tích vai trò](../ui-ux/utask-role-analysis.md) (US-1.2, US-1.4,
 US-2.5, US-4.4, US-4.5, US-5.7 và ma trận quyền §2.2). Luồng sinh viên hiện có:
 [student-flow.md](student-flow.md). Ranh giới service:
-[kiến trúc](../system/architecture.md), [quyền sở hữu dữ liệu](../system/data-ownership.md).
+[kiến trúc](../../system/architecture.md), [quyền sở hữu dữ liệu](../../system/data-ownership.md).
 
-Nhãn trạng thái theo [quy ước](../system/README.md#quy-ước-trạng-thái).
+Nhãn trạng thái theo [quy ước](../../system/README.md#quy-ước-trạng-thái).
 Thuật ngữ: *capability* = khả năng dùng một không gian giao diện (ví dụ không
 gian giảng viên); *assignment* = quan hệ giảng viên phụ trách một lớp cụ thể;
 *viewer context* = tư cách của người xem đối với một project (thành viên nhóm
@@ -25,11 +25,11 @@ hay giảng viên của lớp).
 
 | Nguồn | Kết quả |
 | --- | --- |
-| `utask-role-analysis.md` | Có tại [docs/web/utask-role-analysis.md](utask-role-analysis.md) (chưa track trong git) |
+| `utask-role-analysis.md` | Có tại [docs/web/utask-role-analysis.md](../ui-ux/utask-role-analysis.md) (chưa track trong git) |
 | `UTask_Teacher_Flow_Plan.md` | **Không tồn tại** trong repo. Nội dung plan đã chốt nằm trong bản nháp trước của chính file này; tài liệu này thay thế bản nháp đó, giữ các quyết định và bổ sung bằng chứng |
-| HTML/asset thiết kế Teacher | **Không có.** Repo chỉ có [apps/web/index.html](../../apps/web/index.html); `.stitch-assets` nhắc trong README web không có trong repo. Bố cục ở §5 là **đề xuất** bám UI hiện có |
-| Backend trong HEAD | **Không có.** `apps/` chỉ có `web`; [docker-compose.yml](../../docker-compose.yml) và [nginx.conf](../../infra/nginx/nginx.conf) tham chiếu `identity-service`, `work-service`, `classroom-service`… nhưng thư mục không tồn tại |
-| `contracts/` | Chỉ có [api/README.md](../../contracts/api/README.md) và [events/README.md](../../contracts/events/README.md); không có hợp đồng máy đọc được |
+| HTML/asset thiết kế Teacher | **Không có.** Repo chỉ có [apps/web/index.html](../../../apps/web/index.html); `.stitch-assets` nhắc trong README web không có trong repo. Bố cục ở §5 là **đề xuất** bám UI hiện có |
+| Backend trong HEAD | **Không có.** `apps/` chỉ có `web`; [docker-compose.yml](../../../docker-compose.yml) và [nginx.conf](../../../infra/nginx/nginx.conf) tham chiếu `identity-service`, `work-service`, `classroom-service`… nhưng thư mục không tồn tại |
+| `contracts/` | Chỉ có [api/README.md](../../../contracts/api/README.md) và [events/README.md](../../../contracts/events/README.md); không có hợp đồng máy đọc được |
 | Identity Service | Có ở `origin/main` (`apps/identity-service`, `docs/identity-service/api-specification.md` v1.8, trạng thái tự ghi "Một phần") |
 | Classroom Service | Ở `origin/feat/classroom-service` chỉ có khung Django + `/healthz` (`config/urls.py`); tài liệu `docs/classroom-service/{data-model,objects,chuc-nang}.md` ghi "Thiết kế mục tiêu, cần review" |
 | Project/Work, Progress Service | Không có mã ở bất kỳ nhánh nào đã kiểm tra |
@@ -43,9 +43,9 @@ Trạng thái hiện tại của từng điểm nằm ở [§13](#13-kết-quả
 ### 2.1 Auth và biểu diễn Teacher — Chưa triển khai
 
 - `AuthUser` chỉ có `global_role: "USER"` và `capabilities: string[]`
-  ([types.ts:1-7](../../apps/web/src/features/auth/types.ts) (HEAD `c9df96b`, dòng 1–7)). Không có
+  ([types.ts:1-7](../../../apps/web/src/features/auth/types.ts) (HEAD `c9df96b`, dòng 1–7)). Không có
   giá trị nào biểu diễn Teacher. `capabilities` chỉ xuất hiện trong mock/test
-  ([database.ts:10-32](../../apps/web/src/mocks/data/database.ts) (HEAD `c9df96b`, dòng 10–32),
+  ([database.ts:10-32](../../../apps/web/src/mocks/data/database.ts) (HEAD `c9df96b`, dòng 10–32),
   `test/render.tsx`), không có mã nào đọc nó.
 - Ba tài khoản demo đều là sinh viên; không có tài khoản Teacher.
 - Identity (`origin/main`, ngoài HEAD) dùng mảng `roles` gồm `SYSTEM_ADMIN`,
@@ -57,99 +57,99 @@ Trạng thái hiện tại của từng điểm nằm ở [§13](#13-kết-quả
   (`apps/web/src/features/auth/api/auth.ts` — đã gỡ ở bản refactor sau HEAD `c9df96b`); Identity trả
   envelope `{success, message, data, meta, error}` với `data.access`,
   refresh qua cookie. `ApiClient` không bóc envelope
-  ([client.ts](../../apps/web/src/lib/api/client.ts)).
+  ([client.ts](../../../apps/web/src/lib/api/client.ts)).
 - Sau đăng nhập luôn về `/my-work`
-  ([LoginForm.tsx:33](../../apps/web/src/features/auth/components/LoginForm.tsx) (HEAD `c9df96b`, dòng 33),
-  [router.tsx:32](../../apps/web/src/app/router/router.tsx) (HEAD `c9df96b`, dòng 32)).
+  ([LoginForm.tsx:33](../../../apps/web/src/features/auth/components/LoginForm.tsx) (HEAD `c9df96b`, dòng 33),
+  [router.tsx:32](../../../apps/web/src/app/router/router.tsx) (HEAD `c9df96b`, dòng 32)).
 
 ### 2.2 Guard và permission — Một phần (chỉ Leader/Member)
 
 | Thành phần | Tái sử dụng cho Teacher? | Ghi chú |
 | --- | --- | --- |
-| [RequireAuth](../../apps/web/src/app/router/RequireAuth.tsx) | Có | Chỉ kiểm tra đăng nhập, giữ `returnTo` |
-| [ForbiddenPage](../../apps/web/src/components/feedback/ForbiddenPage.tsx), [EmptyState](../../apps/web/src/components/feedback/EmptyState.tsx), [ErrorState](../../apps/web/src/components/feedback/ErrorState.tsx), [PageSkeleton](../../apps/web/src/components/feedback/PageSkeleton.tsx) | Có | Dùng cho loading/empty/error/forbidden |
-| Xử lý 403/404 trong [ProjectWorkspaceLayout](../../apps/web/src/features/projects/routes/ProjectWorkspaceLayout.tsx) | Có | Quyết định theo phản hồi server, an toàn với deep link |
-| [RequireProjectManagePermission](../../apps/web/src/features/projects/routes/RequireProjectManagePermission.tsx#L13) | Có, giữ nguyên | Chỉ Leader; Teacher bị chặn Settings đúng ý |
-| [lib/permissions.ts](../../apps/web/src/lib/permissions.ts#L19) | Phải mở rộng | `ProjectPermissionContext.role: TeamRole \| null`; `canViewProject` = `role !== null` nên Teacher luôn bị từ chối |
-| [my-work/permissions.ts](../../apps/web/src/features/my-work/permissions.ts#L30) | Không dùng cho Teacher | `ROLE_PERMISSIONS` chỉ có `member`/`leader`; `task:comment` gắn với Member |
-| `ProjectWorkspace.myRole: TeamRole` | Phải mở rộng | Bắt buộc, không thể biểu diễn người xem không thuộc nhóm ([types.ts:80](../../apps/web/src/features/projects/types.ts#L80)) |
-| [AppSidebar](../../apps/web/src/components/navigation/AppSidebar.tsx) (HEAD `c9df96b`, dòng 99), `TopNavigation.tsx` (đã gỡ sau HEAD `c9df96b`) | Không dùng nguyên | Cả hai gọi `useMyWorkOverview()` (endpoint sinh viên); sidebar có "Môn học", "Dự án", "Điểm danh QR"; top bar có "Tạo task mới" |
+| [RequireAuth](../../../apps/web/src/app/router/RequireAuth.tsx) | Có | Chỉ kiểm tra đăng nhập, giữ `returnTo` |
+| [ForbiddenPage](../../../apps/web/src/components/feedback/ForbiddenPage.tsx), [EmptyState](../../../apps/web/src/components/feedback/EmptyState.tsx), [ErrorState](../../../apps/web/src/components/feedback/ErrorState.tsx), [PageSkeleton](../../../apps/web/src/components/feedback/PageSkeleton.tsx) | Có | Dùng cho loading/empty/error/forbidden |
+| Xử lý 403/404 trong [ProjectWorkspaceLayout](../../../apps/web/src/features/projects/routes/ProjectWorkspaceLayout.tsx) | Có | Quyết định theo phản hồi server, an toàn với deep link |
+| [RequireProjectManagePermission](../../../apps/web/src/features/projects/routes/RequireProjectManagePermission.tsx#L13) | Có, giữ nguyên | Chỉ Leader; Teacher bị chặn Settings đúng ý |
+| [lib/permissions.ts](../../../apps/web/src/lib/permissions.ts#L19) | Phải mở rộng | `ProjectPermissionContext.role: TeamRole \| null`; `canViewProject` = `role !== null` nên Teacher luôn bị từ chối |
+| [my-work/permissions.ts](../../../apps/web/src/features/my-work/permissions.ts#L30) | Không dùng cho Teacher | `ROLE_PERMISSIONS` chỉ có `member`/`leader`; `task:comment` gắn với Member |
+| `ProjectWorkspace.myRole: TeamRole` | Phải mở rộng | Bắt buộc, không thể biểu diễn người xem không thuộc nhóm ([types.ts:80](../../../apps/web/src/features/projects/types.ts#L80)) |
+| [AppSidebar](../../../apps/web/src/components/navigation/AppSidebar.tsx) (HEAD `c9df96b`, dòng 99), `TopNavigation.tsx` (đã gỡ sau HEAD `c9df96b`) | Không dùng nguyên | Cả hai gọi `useMyWorkOverview()` (endpoint sinh viên); sidebar có "Môn học", "Dự án", "Điểm danh QR"; top bar có "Tạo task mới" |
 
 ### 2.3 Workspace dùng chung — Một phần
 
 - Board chỉ hiển thị issue của Sprint `active`; không có Sprint thì hiện "Chưa
   có Sprint đang chạy… liên hệ Trưởng nhóm"
-  ([ProjectBoardRoute.tsx:365](../../apps/web/src/features/projects/routes/ProjectBoardRoute.tsx#L365),
-  [:390](../../apps/web/src/features/projects/routes/ProjectBoardRoute.tsx#L390)).
+  ([ProjectBoardRoute.tsx:365](../../../apps/web/src/features/projects/routes/ProjectBoardRoute.tsx#L365),
+  [:390](../../../apps/web/src/features/projects/routes/ProjectBoardRoute.tsx#L390)).
   Nhóm chỉ dùng Kanban chưa xem được trên Board.
 - Board không có kéo-thả; select trạng thái trong IssuePanel bị vô hiệu hóa.
 - IssuePanel chỉ **hiển thị** comment
-  ([IssuePanel.tsx:435](../../apps/web/src/features/projects/components/IssuePanel.tsx#L435));
+  ([IssuePanel.tsx:435](../../../apps/web/src/features/projects/components/IssuePanel.tsx#L435));
   không có composer, API wrapper hay mutation comment.
 - Checkbox subtask bật cho mọi người xem và chỉ đổi state cục bộ
-  ([IssuePanel.tsx:130](../../apps/web/src/features/projects/components/IssuePanel.tsx#L130)):
+  ([IssuePanel.tsx:130](../../../apps/web/src/features/projects/components/IssuePanel.tsx#L130)):
   trông như thao tác ghi nhưng không lưu.
 - Breadcrumb workspace luôn trỏ `/projects`
-  ([ProjectWorkspaceLayout.tsx:119](../../apps/web/src/features/projects/routes/ProjectWorkspaceLayout.tsx#L119));
+  ([ProjectWorkspaceLayout.tsx:119](../../../apps/web/src/features/projects/routes/ProjectWorkspaceLayout.tsx#L119));
   `ProjectWorkspace` không có `courseId`/`teamId`, nên không dựng được đường
   quay về lớp/nhóm từ dữ liệu khi mở deep link.
 - `Issue` không có hạn chót, trạng thái blocked hay cờ archived
-  ([types.ts:43](../../apps/web/src/features/projects/types.ts#L43)); `MyTask`
+  ([types.ts:43](../../../apps/web/src/features/projects/types.ts#L43)); `MyTask`
   có `dueAt` nhưng chỉ cho việc của chính sinh viên. `ProjectCode` không có thời
-  điểm đồng bộ gần nhất ([types.ts:171](../../apps/web/src/features/projects/types.ts#L171)).
+  điểm đồng bộ gần nhất ([types.ts:171](../../../apps/web/src/features/projects/types.ts#L171)).
 
 ### 2.4 API client, query key và cache — Một phần
 
 - Mọi wrapper đi qua `/api/work/api/v1/...`, kể cả course
-  ([studentFlow.ts](../../apps/web/src/lib/api/studentFlow.ts)). Theo kiến trúc,
+  ([studentFlow.ts](../../../apps/web/src/lib/api/studentFlow.ts)). Theo kiến trúc,
   lớp/nhóm thuộc Classroom Service (gateway `/api/classroom/`); đường hiện tại
   chỉ là đường demo, chưa có hợp đồng.
 - Client hiện gửi JSON qua `JSON.stringify`
-  ([client.ts:88](../../apps/web/src/lib/api/client.ts#L88)), phù hợp với ranh
+  ([client.ts:88](../../../apps/web/src/lib/api/client.ts#L88)), phù hợp với ranh
   giới mục tiêu thêm danh sách sinh viên. Chưa có wrapper gọi Classroom thật.
 - Query key không gắn danh tính: `["courses", id]`, `["projects"]`,
   `["my-work","overview"]`
-  ([studentFlowHooks.ts:23](../../apps/web/src/lib/query/studentFlowHooks.ts#L23),
-  [queries.ts:8](../../apps/web/src/features/my-work/queries.ts#L8)). Cache
+  ([studentFlowHooks.ts:23](../../../apps/web/src/lib/query/studentFlowHooks.ts#L23),
+  [queries.ts:8](../../../apps/web/src/features/my-work/queries.ts#L8)). Cache
   được xóa khi logout/401/khôi phục thất bại
-  ([AuthProvider.tsx:74-78](../../apps/web/src/features/auth/AuthProvider.tsx) (HEAD `c9df96b`, dòng 74–78));
+  ([AuthProvider.tsx:74-78](../../../apps/web/src/features/auth/AuthProvider.tsx) (HEAD `c9df96b`, dòng 74–78));
   `login()` không xóa cache
-  ([AuthProvider.tsx:120](../../apps/web/src/features/auth/AuthProvider.tsx) (HEAD `c9df96b`, dòng 120)).
+  ([AuthProvider.tsx:120](../../../apps/web/src/features/auth/AuthProvider.tsx) (HEAD `c9df96b`, dòng 120)).
 
 ### 2.5 Mock — Demo MSW, chỉ có quan hệ sinh viên
 
-- Graph quan hệ [relationships.ts](../../apps/web/src/mocks/data/relationships.ts)
+- Graph quan hệ [relationships.ts](../../../apps/web/src/mocks/data/relationships.ts)
   có enrollment theo user (dòng 28), team assignment (35), pending (45),
   team → project (50). **Không có**: giảng viên phụ trách lớp, team → lớp,
   danh sách sinh viên của lớp.
 - `GET /courses` luôn trả `courses: []`
-  ([handlers/studentFlow.ts:82](../../apps/web/src/mocks/handlers/studentFlow.ts) (HEAD `c9df96b`, dòng 82)).
+  ([handlers/studentFlow.ts:82](../../../apps/web/src/mocks/handlers/studentFlow.ts) (HEAD `c9df96b`, dòng 82)).
 - Guard mock chỉ theo enrollment/membership
-  ([:96](../../apps/web/src/mocks/handlers/studentFlow.ts) (HEAD `c9df96b`, dòng 96),
-  [:279](../../apps/web/src/mocks/handlers/studentFlow.ts) (HEAD `c9df96b`, dòng 279)).
+  ([:96](../../../apps/web/src/mocks/handlers/studentFlow.ts) (HEAD `c9df96b`, dòng 96),
+  [:279](../../../apps/web/src/mocks/handlers/studentFlow.ts) (HEAD `c9df96b`, dòng 279)).
 
 ## 3. Rủi ro lộ dữ liệu và lệch fixture đã phát hiện
 
 | # | Vấn đề | Bằng chứng | Hệ quả khi thêm Teacher |
 | --- | --- | --- | --- |
-| R1 | Workspace mock fallback `myRole … ?? "member"` | [studentFlow.ts:645](../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 645), [:671](../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 671) | Nếu chỉ nới guard handler, Teacher nhận quyền Member (cập nhật task được giao, link git) |
-| R2 | Handler trả 404 trước khi kiểm tra quyền | [handlers/studentFlow.ts:91-99](../../apps/web/src/mocks/handlers/studentFlow.ts) (HEAD `c9df96b`, dòng 91–99), [:275-282](../../apps/web/src/mocks/handlers/studentFlow.ts) (HEAD `c9df96b`, dòng 275–282) | Người ngoài quyền phân biệt được lớp/project có tồn tại hay không |
-| R3 | Thông báo cấp lớp (`team-hub`, `team-formation`, `join-request`, `course-deadline`) trả cho **mọi** user | [handlers/studentFlow.ts:335](../../apps/web/src/mocks/handlers/studentFlow.ts) (HEAD `c9df96b`, dòng 335) | Teacher và sinh viên lớp khác thấy thông báo SE330 |
-| R4 | Hoạt động GitHub Home giống nhau cho mọi user | [handlers/myWork.ts:84](../../apps/web/src/mocks/handlers/myWork.ts#L84) | Không dùng làm nguồn "hoạt động gần nhất" cho Teacher |
-| R5 | `isMine`, `isMe` tĩnh | [studentFlow.ts:625](../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 625), [:678](../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 678), [:804](../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 804) | Teacher thấy task "của tôi" và contributor "Bạn" sai |
-| R6 | Ba danh sách NEXUS khác nhau: roster lớp 5 người gồm SV01 là Leader thứ hai ([:42](../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 42)); assignee 4 người không có SV01 ([:552](../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 552)); contributor 4 người không có SV01 | — | Dashboard nhóm và workspace lệch nhau về thành viên |
-| R7 | Graph cho `leader@utask.test` là Member DELI ([relationships.ts:37](../../apps/web/src/mocks/data/relationships.ts) (HEAD `c9df96b`, dòng 37)) nhưng không có trong roster DELI ([studentFlow.ts:90](../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 90)) | — | Danh sách sinh viên/nhóm của Teacher sẽ mâu thuẫn với Student |
-| R8 | `classSize` hardcode (45/40/42) | [studentFlow.ts:147](../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 147) | Không khớp số sinh viên Teacher đếm được từ graph |
-| R9 | Tên team hardcode theo id | [myWork.ts:374](../../apps/web/src/mocks/data/myWork.ts) (HEAD `c9df96b`, dòng 374) | Thêm team mới sẽ hiển thị sai tên |
-| R10 | Code chỉ có cho NEXUS; DELI trả 404 "Không tìm thấy dự án" | [studentFlow.ts:780](../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 780) | Không phân biệt "chưa có repository" với "không tồn tại" |
-| R11 | Thời gian workspace/code tính từ `new Date()` | [studentFlow.ts:689](../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 689), [:705](../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 705) | "Hoạt động gần nhất" luôn trông mới; quá hạn khó kiểm thử ổn định |
-| R12 | Checkbox subtask đổi state cục bộ | [IssuePanel.tsx:130](../../apps/web/src/features/projects/components/IssuePanel.tsx#L130) | Teacher thấy có thể "hoàn thành" subtask dù không có quyền |
+| R1 | Workspace mock fallback `myRole … ?? "member"` | [studentFlow.ts:645](../../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 645), [:671](../../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 671) | Nếu chỉ nới guard handler, Teacher nhận quyền Member (cập nhật task được giao, link git) |
+| R2 | Handler trả 404 trước khi kiểm tra quyền | [handlers/studentFlow.ts:91-99](../../../apps/web/src/mocks/handlers/studentFlow.ts) (HEAD `c9df96b`, dòng 91–99), [:275-282](../../../apps/web/src/mocks/handlers/studentFlow.ts) (HEAD `c9df96b`, dòng 275–282) | Người ngoài quyền phân biệt được lớp/project có tồn tại hay không |
+| R3 | Thông báo cấp lớp (`team-hub`, `team-formation`, `join-request`, `course-deadline`) trả cho **mọi** user | [handlers/studentFlow.ts:335](../../../apps/web/src/mocks/handlers/studentFlow.ts) (HEAD `c9df96b`, dòng 335) | Teacher và sinh viên lớp khác thấy thông báo SE330 |
+| R4 | Hoạt động GitHub Home giống nhau cho mọi user | [handlers/myWork.ts:84](../../../apps/web/src/mocks/handlers/myWork.ts#L84) | Không dùng làm nguồn "hoạt động gần nhất" cho Teacher |
+| R5 | `isMine`, `isMe` tĩnh | [studentFlow.ts:625](../../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 625), [:678](../../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 678), [:804](../../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 804) | Teacher thấy task "của tôi" và contributor "Bạn" sai |
+| R6 | Ba danh sách NEXUS khác nhau: roster lớp 5 người gồm SV01 là Leader thứ hai ([:42](../../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 42)); assignee 4 người không có SV01 ([:552](../../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 552)); contributor 4 người không có SV01 | — | Dashboard nhóm và workspace lệch nhau về thành viên |
+| R7 | Graph cho `leader@utask.test` là Member DELI ([relationships.ts:37](../../../apps/web/src/mocks/data/relationships.ts) (HEAD `c9df96b`, dòng 37)) nhưng không có trong roster DELI ([studentFlow.ts:90](../../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 90)) | — | Danh sách sinh viên/nhóm của Teacher sẽ mâu thuẫn với Student |
+| R8 | `classSize` hardcode (45/40/42) | [studentFlow.ts:147](../../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 147) | Không khớp số sinh viên Teacher đếm được từ graph |
+| R9 | Tên team hardcode theo id | [myWork.ts:374](../../../apps/web/src/mocks/data/myWork.ts) (HEAD `c9df96b`, dòng 374) | Thêm team mới sẽ hiển thị sai tên |
+| R10 | Code chỉ có cho NEXUS; DELI trả 404 "Không tìm thấy dự án" | [studentFlow.ts:780](../../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 780) | Không phân biệt "chưa có repository" với "không tồn tại" |
+| R11 | Thời gian workspace/code tính từ `new Date()` | [studentFlow.ts:689](../../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 689), [:705](../../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 705) | "Hoạt động gần nhất" luôn trông mới; quá hạn khó kiểm thử ổn định |
+| R12 | Checkbox subtask đổi state cục bộ | [IssuePanel.tsx:130](../../../apps/web/src/features/projects/components/IssuePanel.tsx#L130) | Teacher thấy có thể "hoàn thành" subtask dù không có quyền |
 
 Khác biệt code ↔ analysis (ghi nhận, **không** sửa trong Teacher Flow): luồng
 duyệt đề tài (`TopicStatus`), mock "phân nhóm ngẫu nhiên"
-([studentFlow.ts:882](../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 882)), và
+([studentFlow.ts:882](../../../apps/web/src/mocks/data/studentFlow.ts) (HEAD `c9df96b`, dòng 882)), và
 câu "để giảng viên chấm điểm công bằng"
-([SettingsIntegrationsPage.tsx:54](../../apps/web/src/features/notifications/components/SettingsIntegrationsPage.tsx#L54))
+([SettingsIntegrationsPage.tsx:54](../../../apps/web/src/features/notifications/components/SettingsIntegrationsPage.tsx#L54))
 trái với US-5.3/§8.5 (không đánh giá đóng góp từ số commit).
 
 ## 4. Phạm vi
@@ -209,8 +209,8 @@ phản hồi server/MSW, không theo việc đã đi qua sidebar.
 ### 5.3 Bố cục từng màn (đề xuất, chưa có asset thiết kế)
 
 Khung chung: tái sử dụng `AuthenticatedLayout` (sidebar desktop, drawer mobile tự
-đóng khi đổi route), [PageHeader](../../apps/web/src/components/layout/PageHeader.tsx),
-[Breadcrumbs](../../apps/web/src/components/navigation/Breadcrumbs.tsx),
+đóng khi đổi route), [PageHeader](../../../apps/web/src/components/layout/PageHeader.tsx),
+[Breadcrumbs](../../../apps/web/src/components/navigation/Breadcrumbs.tsx),
 `components/ui/*`. Sidebar Teacher là nội dung riêng trong cùng khung: Trang chủ,
 Lớp phụ trách, Thông báo, Cài đặt tài khoản; dưới là danh sách lớp phụ trách. Không
 có "Môn học", "Dự án", "Điểm danh QR", "Tạo task mới".
@@ -290,7 +290,7 @@ Bằng chứng:
 
 | Nguồn | `courseId`/Course mang nghĩa | Trạng thái |
 | --- | --- | --- |
-| Frontend `CourseEnrollment`, `CourseDetail` ([my-work/types.ts:27](../../apps/web/src/features/my-work/types.ts#L27), [courses/types.ts:59](../../apps/web/src/features/courses/types.ts#L59)) | Có học kỳ, giảng viên, cấu hình thành lập nhóm, sĩ số lớp, giới hạn nhóm → **lớp mở trong học kỳ**; `courseCode` (SE330) là mã môn | Đã triển khai (UI + mock) |
+| Frontend `CourseEnrollment`, `CourseDetail` ([my-work/types.ts:27](../../../apps/web/src/features/my-work/types.ts#L27), [courses/types.ts:59](../../../apps/web/src/features/courses/types.ts#L59)) | Có học kỳ, giảng viên, cấu hình thành lập nhóm, sĩ số lớp, giới hạn nhóm → **lớp mở trong học kỳ**; `courseCode` (SE330) là mã môn | Đã triển khai (UI + mock) |
 | Fixture | Mỗi mã môn chỉ có một `course-*`, cùng học kỳ HK1 2026–2027 | Không có ca hai lớp cùng môn để phân biệt |
 | `docs/classroom-service/README.md` (HEAD) | Liệt kê riêng "môn học, lớp" | Thiết kế mục tiêu |
 | `origin/feat/classroom-service:docs/classroom-service/data-model.md` | Chỉ một tầng `Course` có `term`, `join_code`, `max_group_members`, `starts_on/ends_on`, `course_instructors.is_owner` → Course = lớp mở | Thiết kế mục tiêu, cần review, chưa merge |
@@ -347,7 +347,7 @@ Hiện **không có thao tác Teacher nào "Dùng ngay"**. Không đưa schema d
 
 ### 9.1 Mở rộng graph quan hệ
 
-Mở rộng [relationships.ts](../../apps/web/src/mocks/data/relationships.ts), không
+Mở rộng [relationships.ts](../../../apps/web/src/mocks/data/relationships.ts), không
 tạo bộ fixture Teacher riêng:
 
 | Bảng mới | Ý nghĩa | Nguồn dẫn xuất |
@@ -395,7 +395,7 @@ handler phải cập nhật graph dùng chung và gắn nhãn demo.
 
 | Chỉ số | Công thức | Thiếu dữ liệu |
 | --- | --- | --- |
-| Tiến độ nhóm | Có Sprint `active` và `totalPoints > 0`: `completedPoints / totalPoints` (cùng công thức [CourseSprintCard](../../apps/web/src/features/my-work/components/CourseSprintCard.tsx#L23-L26); card này hiện hiển thị 0% khi `totalPoints = 0`, Teacher thì không). Không có Sprint: số issue `done` / tổng issue của project, ghi rõ "theo số issue". Không tính subtask (subtask không nằm trong danh sách issue) | Mẫu số 0 → "Chưa có task", không phải 0% |
+| Tiến độ nhóm | Có Sprint `active` và `totalPoints > 0`: `completedPoints / totalPoints` (cùng công thức [CourseSprintCard](../../../apps/web/src/features/my-work/components/CourseSprintCard.tsx#L23-L26); card này hiện hiển thị 0% khi `totalPoints = 0`, Teacher thì không). Không có Sprint: số issue `done` / tổng issue của project, ghi rõ "theo số issue". Không tính subtask (subtask không nằm trong danh sách issue) | Mẫu số 0 → "Chưa có task", không phải 0% |
 | Task quá hạn | Có `dueAt`, `dueAt < now`, trạng thái ≠ `done` (như `taskFilters` hiện tại) | `Issue` chưa có `dueAt` → "Chưa có dữ liệu hạn chót". Đề xuất thêm `dueAt?: string \| null` vào `Issue` (tùy chọn, không phá Student) |
 | Blocked | Chưa có trong `IssueStatus` | Không hiển thị cho đến khi contract có |
 | Hoạt động gần nhất | Giá trị lớn nhất của `issue.updatedAt`, `comment.createdAt`, `commit.committedAt`; luôn kèm loại hoạt động và thời điểm | "Chưa ghi nhận hoạt động"; không dùng R4 |
@@ -555,23 +555,23 @@ tồn tại trong mock, **không** phải hợp đồng đã chốt và không �
 
 | Hạng mục | Nhãn | Bằng chứng |
 | --- | --- | --- |
-| Graph quan hệ dùng chung (giảng viên của lớp, nhóm → lớp, sinh viên của lớp, thành viên và vai trò nhóm) | Demo MSW | [relationships.ts](../../apps/web/src/mocks/data/relationships.ts) |
-| Danh bạ người, lớp, nhóm (tên, MSSV, email, mã tham gia, sĩ số tối đa) | Demo MSW | [directory.ts](../../apps/web/src/mocks/data/directory.ts) |
-| Roster, `classSize`, tên nhóm, giảng viên của Student dẫn xuất từ graph | Demo MSW | [studentFlow.ts](../../apps/web/src/mocks/data/studentFlow.ts), [myWork.ts](../../apps/web/src/mocks/data/myWork.ts) |
-| Read model Teacher dẫn xuất từ graph (không có số liệu viết tay) | Demo MSW | [mocks/data/teacherFlow.ts](../../apps/web/src/mocks/data/teacherFlow.ts) |
-| 4 endpoint đọc Teacher | Demo MSW | [mocks/handlers/teacherFlow.ts](../../apps/web/src/mocks/handlers/teacherFlow.ts) |
-| `roles` trong `AuthUser`; `canUseTeacherSpace`, `defaultLandingPath`, `resolveLoginTarget` | Đã triển khai (frontend); nguồn `roles` là mock, auth thật **Chưa xác minh** | [auth/utils.ts](../../apps/web/src/features/auth/utils.ts) |
-| Guard `/teacher/*` và chuyển `/` theo tài khoản | Đã triển khai | [RequireTeacherSpace.tsx](../../apps/web/src/app/router/RequireTeacherSpace.tsx) |
-| Sidebar, top bar, layout Teacher; liên kết "Không gian giảng viên/sinh viên" cho tài khoản kép | Đã triển khai | [TeacherSidebar.tsx](../../apps/web/src/components/navigation/TeacherSidebar.tsx), `TeacherTopNavigation.tsx` (đã refactor ở các đợt sau), [AuthenticatedLayout.tsx](../../apps/web/src/app/layouts/AuthenticatedLayout.tsx) |
-| T01 Home, T02 danh sách lớp, T04 tổng quan lớp, T05 sinh viên, T07 nhóm (chỉ đọc) | Đã triển khai trên dữ liệu Demo MSW | [features/teacher/](../../apps/web/src/features/teacher) |
-| Query key theo user và lớp; xóa cache khi đăng nhập/đăng xuất; bỏ cache con của lớp mất quyền | Đã triển khai | [teacherFlowHooks.ts](../../apps/web/src/lib/query/teacherFlowHooks.ts), [AuthProvider.tsx](../../apps/web/src/features/auth/AuthProvider.tsx), [TeacherCourseLayout.tsx](../../apps/web/src/features/teacher/routes/TeacherCourseLayout.tsx) |
-| Sửa R2 (không lộ sự tồn tại) và R3 (phạm vi thông báo) | Demo MSW | [handlers/studentFlow.ts](../../apps/web/src/mocks/handlers/studentFlow.ts) |
+| Graph quan hệ dùng chung (giảng viên của lớp, nhóm → lớp, sinh viên của lớp, thành viên và vai trò nhóm) | Demo MSW | [relationships.ts](../../../apps/web/src/mocks/data/relationships.ts) |
+| Danh bạ người, lớp, nhóm (tên, MSSV, email, mã tham gia, sĩ số tối đa) | Demo MSW | [directory.ts](../../../apps/web/src/mocks/data/directory.ts) |
+| Roster, `classSize`, tên nhóm, giảng viên của Student dẫn xuất từ graph | Demo MSW | [studentFlow.ts](../../../apps/web/src/mocks/data/studentFlow.ts), [myWork.ts](../../../apps/web/src/mocks/data/myWork.ts) |
+| Read model Teacher dẫn xuất từ graph (không có số liệu viết tay) | Demo MSW | [mocks/data/teacherFlow.ts](../../../apps/web/src/mocks/data/teacherFlow.ts) |
+| 4 endpoint đọc Teacher | Demo MSW | [mocks/handlers/teacherFlow.ts](../../../apps/web/src/mocks/handlers/teacherFlow.ts) |
+| `roles` trong `AuthUser`; `canUseTeacherSpace`, `defaultLandingPath`, `resolveLoginTarget` | Đã triển khai (frontend); nguồn `roles` là mock, auth thật **Chưa xác minh** | [auth/utils.ts](../../../apps/web/src/features/auth/utils.ts) |
+| Guard `/teacher/*` và chuyển `/` theo tài khoản | Đã triển khai | [RequireTeacherSpace.tsx](../../../apps/web/src/app/router/RequireTeacherSpace.tsx) |
+| Sidebar, top bar, layout Teacher; liên kết "Không gian giảng viên/sinh viên" cho tài khoản kép | Đã triển khai | [TeacherSidebar.tsx](../../../apps/web/src/components/navigation/TeacherSidebar.tsx), `TeacherTopNavigation.tsx` (đã refactor ở các đợt sau), [AuthenticatedLayout.tsx](../../../apps/web/src/app/layouts/AuthenticatedLayout.tsx) |
+| T01 Home, T02 danh sách lớp, T04 tổng quan lớp, T05 sinh viên, T07 nhóm (chỉ đọc) | Đã triển khai trên dữ liệu Demo MSW | [features/teacher/](../../../apps/web/src/features/teacher) |
+| Query key theo user và lớp; xóa cache khi đăng nhập/đăng xuất; bỏ cache con của lớp mất quyền | Đã triển khai | [teacherFlowHooks.ts](../../../apps/web/src/lib/query/teacherFlowHooks.ts), [AuthProvider.tsx](../../../apps/web/src/features/auth/AuthProvider.tsx), [TeacherCourseLayout.tsx](../../../apps/web/src/features/teacher/routes/TeacherCourseLayout.tsx) |
+| Sửa R2 (không lộ sự tồn tại) và R3 (phạm vi thông báo) | Demo MSW | [handlers/studentFlow.ts](../../../apps/web/src/mocks/handlers/studentFlow.ts) |
 | T03 tạo lớp, T06 import, T08 chi tiết nhóm, T09 workspace Teacher, T10 cài đặt lớp | **Chưa triển khai** (đúng phạm vi: Phase 2/3) | — |
 
 ### 13.2 Cách thử
 
 Mật khẩu mọi tài khoản demo: `demo1234`. Chạy `VITE_ENABLE_MOCKS=true` (xem
-[apps/web/README.md](../../apps/web/README.md)).
+[apps/web/README.md](../../../apps/web/README.md)).
 
 | Tài khoản | Role | Phụ trách |
 | --- | --- | --- |
@@ -636,7 +636,7 @@ có). ID ngoài phạm vi trả 404, không còn báo thành công giả.
 
 | Thay đổi | Lý do |
 | --- | --- |
-| Thêm [directory.ts](../../apps/web/src/mocks/data/directory.ts) (người, lớp, nhóm) | Người không có đăng nhập cần hồ sơ hiển thị; metadata lớp/nhóm trước đây nằm rải ở 3 file |
+| Thêm [directory.ts](../../../apps/web/src/mocks/data/directory.ts) (người, lớp, nhóm) | Người không có đăng nhập cần hồ sơ hiển thị; metadata lớp/nhóm trước đây nằm rải ở 3 file |
 | Thêm `section` ("Lớp 1/Lớp 2") | Hai lớp cùng mã SE330 cần phân biệt trên UI; `courseId` vẫn là khóa duy nhất |
 | ID Teacher đổi sang `…00f1`/`…00f2` | `…0004`/`…0005` trùng Bùi Quang Thắng/Trần Bảo Long ở NEXUS |
 | `teacher2` chỉ phụ trách CS402; SE331 và chủ lớp IT3090 là giảng viên không có đăng nhập | Khớp yêu cầu và `instructorName` mà Student đã hiển thị |
@@ -832,7 +832,7 @@ Trên nhánh `feat/frontend-teacher-flow`, chưa commit phần Phase 2.
 
 | Yêu cầu | Trạng thái | Cách làm / bằng chứng |
 | --- | --- | --- |
-| T08 dashboard nhóm | Đã triển khai (Demo MSW) | `/teacher/courses/:courseId/teams/:teamId` ([TeacherTeamDetailRoute.tsx](../../apps/web/src/features/teacher/routes/TeacherTeamDetailRoute.tsx)); mở từ thẻ nhóm và từ bảng Giám sát; thành viên, project, tiến độ + căn cứ, issue theo trạng thái, quá hạn, GitHub, tín hiệu, lối vào workspace |
+| T08 dashboard nhóm | Đã triển khai (Demo MSW) | `/teacher/courses/:courseId/teams/:teamId` ([TeacherTeamDetailRoute.tsx](../../../apps/web/src/features/teacher/routes/TeacherTeamDetailRoute.tsx)); mở từ thẻ nhóm và từ bảng Giám sát; thành viên, project, tiến độ + căn cứ, issue theo trạng thái, quá hạn, GitHub, tín hiệu, lối vào workspace |
 | `ProjectViewer` | Đã triển khai | `ProjectViewer = team-member{role} \| course-instructor{courseId}` trong `features/projects/types.ts`; `viewerRole`, `projectPermissionContext`, `canViewProject`, `isReadOnlyViewer` trong `lib/permissions.ts`; mọi helper ghi vẫn khóa theo `role === "leader"` nên giảng viên (role `null`) không qua được |
 | `courseId`/`teamId` trong workspace | Đã triển khai | `ProjectWorkspace` thêm `courseId`, `teamId`, `viewer`; breadcrumb Teacher dựng từ chính payload nên đúng khi mở thẳng URL hoặc refresh |
 | Bỏ fallback Teacher → Member (R1) | Đã sửa | `projectWorkspaceFor` trả `null` khi không có quan hệ viewer; `myRole` chỉ có với thành viên, vắng mặt với giảng viên |

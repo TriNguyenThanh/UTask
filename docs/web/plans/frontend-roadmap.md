@@ -1,12 +1,12 @@
 # Lộ trình frontend (Frontend Roadmap): tích hợp Identity trước
 
-> Cập nhật theo [ADR-006](../system/adr/006-consolidate-core-monolith.md): Ba dịch vụ lõi Identity, Classroom và Work đã được hợp nhất vào [`apps/core-service`](../../apps/core-service/README.md) dùng chung cơ sở dữ liệu `core_db` (các đường dẫn mã nguồn bên dưới đã cập nhật trỏ về `apps/core-service`; hợp đồng API công khai `/api/auth/`, `/api/classroom/`, `/api/work/` không thay đổi).
+> Cập nhật theo [ADR-006](../../system/adr/006-consolidate-core-monolith.md): Ba dịch vụ lõi Identity, Classroom và Work đã được hợp nhất vào [`apps/core-service`](../../../apps/core-service/README.md) dùng chung cơ sở dữ liệu `core_db` (các đường dẫn mã nguồn bên dưới đã cập nhật trỏ về `apps/core-service`; hợp đồng API công khai `/api/auth/`, `/api/classroom/`, `/api/work/` không thay đổi).
 >
 > Cập nhật 22/10/2026: phần khảo sát bên dưới là snapshot ngày 17/10, không
 > dùng để xác nhận trạng thái tích hợp hiện hành. Notification đã có backend,
 > producer Identity/Work và Web adapter trong source; xem
-> [hướng dẫn tích hợp](../notification-service/implementation.md) và
-> [bằng chứng, giới hạn nghiệm thu](../notification-service/verification.md).
+> [hướng dẫn tích hợp](../../notification-service/implementation.md) và
+> [bằng chứng, giới hạn nghiệm thu](../../notification-service/verification.md).
 > Đăng ký/import vẫn giữ chính sách tạm, không tự bật lại mail kích hoạt.
 
 **Trạng thái tài liệu: Kế hoạch (Thiết kế mục tiêu).** Phần hiện trạng (§2–§4)
@@ -22,18 +22,18 @@ lúc đó các màn của những service này tiếp tục chạy **Demo MSW**.
 chúng được giữ ở [Phụ lục A](#phụ-lục-a-hiện-trạng-các-service-làm-sau) để
 không phải khảo sát lại.
 
-Chi tiết màn hình nằm ở [student-flow.md](student-flow.md),
-[teacher-flow.md](teacher-flow.md) và [kanban-board.md](kanban-board.md); tài liệu
+Chi tiết màn hình nằm ở [student-flow.md](../workflows/student-flow.md),
+[teacher-flow.md](../workflows/teacher-flow.md) và [kanban-board.md](../workflows/kanban-board.md); tài liệu
 này chỉ trỏ tới.
 
 ## 1. Cách đọc
 
-- **Nguồn ranh giới service**: [kiến trúc](../system/architecture.md),
-  [quyền sở hữu dữ liệu](../system/data-ownership.md),
-  [giao tiếp REST và Kafka](../system/communication.md). Nguồn nghiệp vụ tài khoản:
-  [đặc tả API Identity](../core-service/identity/api-specification.md) (đối
+- **Nguồn ranh giới service**: [kiến trúc](../../system/architecture.md),
+  [quyền sở hữu dữ liệu](../../system/data-ownership.md),
+  [giao tiếp REST và Kafka](../../system/communication.md). Nguồn nghiệp vụ tài khoản:
+  [đặc tả API Identity](../../core-service/identity/api-specification.md) (đối
   chiếu với mã; khi lệch, mã nguồn là sự thật hiện tại).
-- **Nhãn trạng thái** theo [quy ước chung](../system/README.md): `Đã triển khai`,
+- **Nhãn trạng thái** theo [quy ước chung](../../system/README.md): `Đã triển khai`,
   `Một phần`, `Chưa triển khai`, `Thiết kế mục tiêu`, `Chưa xác minh`; thêm
   **Demo MSW** = chạy được với mock (MSW — Mock Service Worker, chặn request ngay
   trong trình duyệt), chưa có backend thật.
@@ -51,7 +51,7 @@ này chỉ trỏ tới.
   - *Persona demo*: tài khoản giả trong dữ liệu MSW (Leader, Member, Teacher…).
 - **Hợp đồng**: Identity sinh OpenAPI lúc chạy (`GET /api/auth/openapi/`), **chưa
   commit file spec** vào `contracts/`
-  ([contracts/api/README.md](../../contracts/api/README.md)). Nhu cầu gửi backend ở
+  ([contracts/api/README.md](../../../contracts/api/README.md)). Nhu cầu gửi backend ở
   §6 là yêu cầu, **không phải schema**.
 
 ### 1.1 Thay đổi so với bản trước
@@ -61,8 +61,8 @@ này chỉ trỏ tới.
 | HEAD `83af5e7`; Work, AI "chưa có mã" | HEAD `933f785`; Work và AI đã merge (Phụ lục A) | PR #17, #19 |
 | Identity là một trong nhiều mảng; Đợt 2 dựng P0 trên MSW | Identity là trọng tâm duy nhất của giai đoạn này; các service khác làm sau | Quyết định ưu tiên của đội |
 | "Chế độ lai" ghi là cần thử nghiệm | Có thiết kế cụ thể: cầu nối persona (§5, Đợt 0) | Handler MSW chỉ nhận token `mock-access:<id>:`; token Identity thật làm mọi trang mock trả 401 |
-| Đăng xuất phải chờ giải pháp CSRF | Đăng xuất thật bằng `DELETE /api/auth/sessions/{id}`, không cần CSRF | [views/devices.py](../../apps/core-service/apps/authentication/views/devices.py) |
-| Đăng ký → kích hoạt "chạy với Identity thật" | Chưa làm được end-to-end vì email chỉ ghi vào outbox mã hóa, không có bên gửi | [messaging/services/outbox.py](../../apps/core-service/apps/messaging/services/outbox.py) |
+| Đăng xuất phải chờ giải pháp CSRF | Đăng xuất thật bằng `DELETE /api/auth/sessions/{id}`, không cần CSRF | [views/devices.py](../../../apps/core-service/apps/authentication/views/devices.py) |
+| Đăng ký → kích hoạt "chạy với Identity thật" | Chưa làm được end-to-end vì email chỉ ghi vào outbox mã hóa, không có bên gửi | [messaging/services/outbox.py](../../../apps/core-service/apps/messaging/services/outbox.py) |
 
 Giữ lại: adapter riêng cho Identity, tách DTO khỏi UI model, MSW cho phần chưa
 nối, không thành công giả, backend quyết định quyền, test hồi quy theo từng bước.
@@ -72,20 +72,20 @@ nối, không thành công giả, backend quyết định quyền, test hồi qu
 ### 2.1 Bảng service
 
 Đường dẫn trình duyệt = tiền tố gateway + route của service, vì
-[nginx.conf](../../infra/nginx/nginx.conf) cắt tiền tố (`rewrite ^/api/<svc>/(.*)$ /$1`).
+[nginx.conf](../../../infra/nginx/nginx.conf) cắt tiền tố (`rewrite ^/api/<svc>/(.*)$ /$1`).
 
 | Service | Mức sẵn sàng | Mã nguồn | URL trình duyệt (ví dụ) | Test (đếm `def test_`) | Trong giai đoạn này |
 | --- | --- | --- | --- | --- | --- |
-| **Identity** | **Đã triển khai, có test** (đã hợp nhất vào `apps/core-service`) | [apps/core-service](../../apps/core-service) | `POST /api/auth/login` | 134 (snapshot 17/10) | **Nối thật** |
-| Work | Đã triển khai, xác minh một phần (đã hợp nhất vào `apps/core-service`) | [apps/core-service](../../apps/core-service) | `GET /api/work/projects/` | 276 (snapshot 17/10) | Làm sau, giữ Demo MSW |
-| AI | Một phần | [apps/ai-service](../../apps/ai-service) | — (gateway lệch path) | 122 | Làm sau |
+| **Identity** | **Đã triển khai, có test** (đã hợp nhất vào `apps/core-service`) | [apps/core-service](../../../apps/core-service) | `POST /api/auth/login` | 134 (snapshot 17/10) | **Nối thật** |
+| Work | Đã triển khai, xác minh một phần (đã hợp nhất vào `apps/core-service`) | [apps/core-service](../../../apps/core-service) | `GET /api/work/projects/` | 276 (snapshot 17/10) | Làm sau, giữ Demo MSW |
+| AI | Một phần | [apps/ai-service](../../../apps/ai-service) | — (gateway lệch path) | 122 | Làm sau |
 | Classroom, Integration, Notification | Snapshot 17/10 (nay Classroom thuộc `apps/core-service`; Integration & Notification đã có source) | — | — | — | Làm sau, giữ Demo MSW |
 
 ### 2.2 Identity — route và hợp đồng thực tế
 
 Các tuyến công khai hiện mount trực tiếp dưới `/api/auth/` trong `apps/core-service`;
-[authentication/urls.py](../../apps/core-service/apps/authentication/urls.py),
-[accounts/urls.py](../../apps/core-service/apps/accounts/urls.py). Bảng dưới ghi
+[authentication/urls.py](../../../apps/core-service/apps/authentication/urls.py),
+[accounts/urls.py](../../../apps/core-service/apps/accounts/urls.py). Bảng dưới ghi
 đường dẫn trình duyệt.
 
 | Nhóm | Endpoint | Body/tham số chính | Xác thực |
@@ -114,17 +114,17 @@ Quy tắc đã có trong mã:
 
 - **Envelope**: `{success, message, data, meta, error}`; lỗi có
   `error: {code, details: [{field, issue}]}`, `data` và `meta` bằng `null`
-  ([responses.py](../../apps/core-service/common/responses.py),
-  [exception_handler.py](../../apps/core-service/common/exception_handler.py)).
+  ([responses.py](../../../apps/core-service/common/responses.py),
+  [exception_handler.py](../../../apps/core-service/common/exception_handler.py)).
   Phân trang theo trang: `meta: {page, limit, total_count, total_pages, has_next}`,
   `limit` mặc định 20, tối đa 100
-  ([pagination.py](../../apps/core-service/common/pagination.py)).
+  ([pagination.py](../../../apps/core-service/common/pagination.py)).
 - **Mã lỗi frontend cần xử lý**:
   - Đăng nhập:
     - `INVALID_CREDENTIALS` (401).
     - `ACCOUNT_PENDING_ACTIVATION` (403), `ACCOUNT_SUSPENDED` (403).
     - `RATE_LIMIT_EXCEEDED` (429): khóa sau 5 lần sai, trong 15 phút (django-axes,
-      [settings/base.py](../../apps/core-service/config/settings/base.py)).
+      [settings/base.py](../../../apps/core-service/config/settings/base.py)).
   - Token và quyền: `TOKEN_EXPIRED`, `INVALID_TOKEN`, `TOKEN_REVOKED`,
     `AUTHENTICATION_REQUIRED`, `PERMISSION_DENIED`, `RESOURCE_NOT_FOUND`,
     `SESSION_NOT_FOUND`.
@@ -143,14 +143,14 @@ Quy tắc đã có trong mã:
     `session_id`, `token_family`.
 - **CSRF**:
   - `refresh` luôn đòi CSRF; `logout` và `logout-all` đòi CSRF khi request mang
-    cookie ([serializers/auth.py](../../apps/core-service/apps/authentication/serializers/auth.py),
-    [views/devices.py](../../apps/core-service/apps/authentication/views/devices.py)).
+    cookie ([serializers/auth.py](../../../apps/core-service/apps/authentication/serializers/auth.py),
+    [views/devices.py](../../../apps/core-service/apps/authentication/views/devices.py)).
   - Không endpoint nào cấp cookie `csrftoken`; `CSRF_TRUSTED_ORIGINS` chưa đặt.
   - Test của Identity tự gắn cookie CSRF, nên không phát hiện thiếu sót này.
 - **Email**:
   - `register`, `activation/resend`, `password-reset/request` gọi `mail_key()`; thiếu
     `IDENTITY_MAIL_KEY` thì trả 503 `IDENTITY_UNAVAILABLE`
-    ([mail_crypto.py](../../apps/core-service/apps/messaging/services/mail_crypto.py)).
+    ([mail_crypto.py](../../../apps/core-service/apps/messaging/services/mail_crypto.py)).
   - Nếu có khóa, nội dung email (link kích hoạt/đặt lại) được **mã hóa và ghi vào
     outbox**. Repo không có relay hay service gửi mail, nên **không email nào được
     gửi thật**.
@@ -170,34 +170,34 @@ Quy tắc đã có trong mã:
     cho preflight ở `/api/auth/`.
   - Chuyển `Host` gốc tới service.
 - **Compose**:
-  - [docker-compose.yml](../../docker-compose.yml) gốc build cả các service chưa có
+  - [docker-compose.yml](../../../docker-compose.yml) gốc build cả các service chưa có
     thư mục, và nginx chờ tất cả healthy, nên không dựng được gateway.
-  - [docker-compose.staging.yml](../../docker-compose.staging.yml) có nginx chỉ phụ
+  - [docker-compose.staging.yml](../../../docker-compose.staging.yml) có nginx chỉ phụ
     thuộc Identity (dùng image, không build).
   - Lệnh chạy Identity + nginx ở máy dev **Chưa xác minh** (G2).
   - Identity cũng mở `127.0.0.1:8001` trực tiếp.
 - **Cookie `Secure` trên `http://localhost`**: Chrome và Firefox thường chấp nhận vì
   coi localhost là ngữ cảnh an toàn; **Chưa xác minh** với cấu hình của dự án và
   Safari.
-- **CI**: [ci.yml](../../.github/workflows/ci.yml) chỉ chạy cho `main`; job web
+- **CI**: [ci.yml](../../../.github/workflows/ci.yml) chỉ chạy cho `main`; job web
   chạy `pnpm lint`, `typecheck`, `test`, `build`.
 
 ## 3. Hiện trạng frontend (phần xác thực)
 
 - **File liên quan**:
-  - API Identity: [endpoints.ts](../../apps/web/src/lib/api/identity/endpoints.ts),
-    [AuthProvider.tsx](../../apps/web/src/features/auth/AuthProvider.tsx),
-    [types.ts](../../apps/web/src/features/auth/types.ts),
-    [utils.ts](../../apps/web/src/features/auth/utils.ts).
+  - API Identity: [endpoints.ts](../../../apps/web/src/lib/api/identity/endpoints.ts),
+    [AuthProvider.tsx](../../../apps/web/src/features/auth/AuthProvider.tsx),
+    [types.ts](../../../apps/web/src/features/auth/types.ts),
+    [utils.ts](../../../apps/web/src/features/auth/utils.ts).
   - Màn auth: `features/auth/routes/{Login,ForgotPassword,ResetPassword}Route.tsx`
     và form tương ứng.
-  - Guard: [RequireAuth.tsx](../../apps/web/src/app/router/RequireAuth.tsx),
-    [RequireTeacherSpace.tsx](../../apps/web/src/app/router/RequireTeacherSpace.tsx).
+  - Guard: [RequireAuth.tsx](../../../apps/web/src/app/router/RequireAuth.tsx),
+    [RequireTeacherSpace.tsx](../../../apps/web/src/app/router/RequireTeacherSpace.tsx).
   - Màn cài đặt: `features/notifications/components/Settings{Profile,Security,Integrations}Page.tsx`.
-  - Client: [client.ts](../../apps/web/src/lib/api/client.ts),
-    [errors.ts](../../apps/web/src/lib/api/errors.ts),
-    [ApiClientProvider.tsx](../../apps/web/src/lib/api/ApiClientProvider.tsx).
-  - Mock: [mocks/handlers/auth.ts](../../apps/web/src/mocks/handlers/auth.ts).
+  - Client: [client.ts](../../../apps/web/src/lib/api/client.ts),
+    [errors.ts](../../../apps/web/src/lib/api/errors.ts),
+    [ApiClientProvider.tsx](../../../apps/web/src/lib/api/ApiClientProvider.tsx).
+  - Mock: [mocks/handlers/auth.ts](../../../apps/web/src/mocks/handlers/auth.ts).
 - **Hành vi hiện tại**:
   - Gọi `/api/auth/api/v1/auth/{login,refresh,logout}`, đọc `access_token`,
     `refresh_token`, `user` ở gốc JSON.
@@ -214,13 +214,13 @@ Quy tắc đã có trong mã:
 - **Ràng buộc của MSW** (quan trọng cho chế độ lai):
   - Mọi handler domain xác định người dùng bằng regex
     `^Bearer mock-access:([^:]+):`, viết lặp lại ở
-    [studentFlow.ts](../../apps/web/src/mocks/handlers/studentFlow.ts),
-    [myWork.ts](../../apps/web/src/mocks/handlers/myWork.ts),
-    [teacherFlow.ts](../../apps/web/src/mocks/handlers/teacherFlow.ts) và `auth.ts`.
+    [studentFlow.ts](../../../apps/web/src/mocks/handlers/studentFlow.ts),
+    [myWork.ts](../../../apps/web/src/mocks/handlers/myWork.ts),
+    [teacherFlow.ts](../../../apps/web/src/mocks/handlers/teacherFlow.ts) và `auth.ts`.
     Token JWT thật không khớp, nên mọi trang mock sẽ trả 401.
   - Persona demo đăng nhập bằng `leader@utask.test`, `member@utask.test`,
-    `student@utask.test`… ([mocks/data/database.ts](../../apps/web/src/mocks/data/database.ts)).
-  - [enableMocking.ts](../../apps/web/src/mocks/enableMocking.ts) bật toàn bộ hoặc
+    `student@utask.test`… ([mocks/data/database.ts](../../../apps/web/src/mocks/data/database.ts)).
+  - [enableMocking.ts](../../../apps/web/src/mocks/enableMocking.ts) bật toàn bộ hoặc
     tắt toàn bộ (`VITE_ENABLE_MOCKS`); request không có handler đi thẳng ra mạng.
 - **Kiểm thử**: Vitest, Testing Library, MSW node; 18 file, khoảng 375 khối
   `it(`/`test(`. `pnpm lint` chỉ là `tsc --noEmit`; không có ESLint, Prettier,
@@ -228,7 +228,7 @@ Quy tắc đã có trong mã:
 - **Nợ kỹ thuật liên quan**:
   - MSW có thể bật ở bản build production khi `VITE_ENABLE_MOCKS=true`, trái với
     `apps/web/README.md`.
-  - [HomeRoute.tsx](../../apps/web/src/app/routes/HomeRoute.tsx) không được tham
+  - [HomeRoute.tsx](../../../apps/web/src/app/routes/HomeRoute.tsx) không được tham
     chiếu.
   - `@vitejs/plugin-react` nằm ở `dependencies`.
 
@@ -248,7 +248,7 @@ Quy tắc đã có trong mã:
 | M8 | Đăng xuất | Body `{refresh_token}` | `logout` cần CSRF khi có cookie; `DELETE sessions/{id}` thì không | Đợt 1 |
 | M9 | Cùng origin | Không có proxy Vite; `credentials` mặc định | Cookie path `/api/auth`; CORS chỉ localhost | Đợt 0 |
 | M10 | Hồ sơ | `/api/work/api/v1/me/settings` (MSW) | `GET`/`PATCH /api/auth/users/me` | Đợt 2 |
-| M11 | Link email | `/reset-password` (đã thay bằng `/auth/reset`; xem [api-integration.md](api-integration.md)) | `/auth/activate?key=`, `/auth/reset?uid=&token=` | Đợt 4 |
+| M11 | Link email | `/reset-password` (đã thay bằng `/auth/reset`; xem [api-integration.md](../integrations/api-integration.md)) | `/auth/activate?key=`, `/auth/reset?uid=&token=` | Đợt 4 |
 | M12 | Mock dùng token giả | Handler chỉ nhận `mock-access:<id>:` | JWT RS256 thật | Đợt 0 (cầu nối persona) |
 
 ### 4.2 Ma trận năng lực
@@ -269,11 +269,11 @@ Phân loại: **Sẵn sàng** = nối thật được ngay; **Sau đổi nhỏ**
 | Đăng xuất mọi thiết bị | — | — | `POST logout-all` | Cần CSRF khi có cookie (G1) | **FE chưa có** — 3 |
 | Khôi phục phiên khi tải lại, tự refresh | `RequireAuth` | MSW `sessionStorage` | `POST refresh` | G1 | **Chặn backend** — 3 |
 | Đăng ký, kích hoạt, gửi lại kích hoạt | — | — | `register`, `activate`, `activation/resend` | G3 (không gửi được email) | **FE chưa có** + **Chặn backend** — 4 |
-| Quên/đặt lại mật khẩu | `/forgot-password`, `/auth/reset`, `/auth/activate`, `/register` | Đã gọi API thật (Phase 4, xem [api-integration.md](api-integration.md)) | `password-reset/request`, `confirm` | G3; M11 | **Sau đổi nhỏ** + **Chặn backend** — 4 |
+| Quên/đặt lại mật khẩu | `/forgot-password`, `/auth/reset`, `/auth/activate`, `/register` | Đã gọi API thật (Phase 4, xem [api-integration.md](../integrations/api-integration.md)) | `password-reset/request`, `confirm` | G3; M11 | **Sau đổi nhỏ** + **Chặn backend** — 4 |
 | Quản trị tài khoản | — | — | `admin/users`… | Quyết định nghiệp vụ Admin | **FE chưa có** — 5 |
 | Liên kết GitHub (OAuth), avatar | Nút ngắt GitHub (MSW) | MSW | OAuth/avatar sau cờ | Cờ tắt; cấu hình OAuth | **Chặn backend** (cấu hình) — 6 |
 | Project, Board, Backlog, task, Sprint, comment | Workspace | Demo MSW | — (Work) | Phụ lục A | **Làm sau** |
-| Lớp, nhóm, Teacher T01–T10 | `/courses`, `/teacher` | Demo MSW; `/courses` và `/teacher` (lớp, tạo lớp, cài đặt lớp, sinh viên, nhập danh sách, điều chỉnh nhóm, lịch sử) có chế độ Classroom thật (một phần, xem [api-integration](api-integration.md)) | — (Classroom) | Phụ lục A | **Làm sau** |
+| Lớp, nhóm, Teacher T01–T10 | `/courses`, `/teacher` | Demo MSW; `/courses` và `/teacher` (lớp, tạo lớp, cài đặt lớp, sinh viên, nhập danh sách, điều chỉnh nhóm, lịch sử) có chế độ Classroom thật (một phần, xem [api-integration](../integrations/api-integration.md)) | — (Classroom) | Phụ lục A | **Làm sau** |
 | Thông báo, My Work, GitHub, AI, khóa AI dự án | Nhiều màn | Demo MSW | — | Phụ lục A | **Làm sau** |
 
 ## 5. Lộ trình tích hợp Identity
@@ -293,11 +293,11 @@ sửa file hạ tầng dùng chung.
 
 **Quy tắc chung**
 
-- **File hạ tầng dùng chung** ([client.ts](../../apps/web/src/lib/api/client.ts),
-  [errors.ts](../../apps/web/src/lib/api/errors.ts),
-  [ApiClientProvider.tsx](../../apps/web/src/lib/api/ApiClientProvider.tsx),
-  `vite.config.ts`, [mocks/handlers.ts](../../apps/web/src/mocks/handlers.ts),
-  [AuthProvider.tsx](../../apps/web/src/features/auth/AuthProvider.tsx)) có một
+- **File hạ tầng dùng chung** ([client.ts](../../../apps/web/src/lib/api/client.ts),
+  [errors.ts](../../../apps/web/src/lib/api/errors.ts),
+  [ApiClientProvider.tsx](../../../apps/web/src/lib/api/ApiClientProvider.tsx),
+  `vite.config.ts`, [mocks/handlers.ts](../../../apps/web/src/mocks/handlers.ts),
+  [AuthProvider.tsx](../../../apps/web/src/features/auth/AuthProvider.tsx)) có một
   người phụ trách. Không hai PR song song cùng sửa.
 - **Không thành công giả**: khi Identity là thật, lỗi ghi phải hiện lỗi, không bao
   giờ rơi về MSW. Không hiển thị "đã gửi email" nếu backend trả 503.
@@ -306,7 +306,7 @@ sửa file hạ tầng dùng chung.
 - **Bảo mật**: access token chỉ giữ trong bộ nhớ. Không lưu token Identity vào
   `localStorage`/`sessionStorage`. Thông báo lỗi đăng nhập không cho biết email có
   tồn tại hay không.
-- **Kiểm tra bắt buộc** (theo [AGENTS.md](../../AGENTS.md)): `pnpm lint`,
+- **Kiểm tra bắt buộc** (theo [AGENTS.md](../../../AGENTS.md)): `pnpm lint`,
   `pnpm typecheck`, `pnpm test`, `pnpm build`; hàm mới có unit test cho đường thành
   công và các nhánh lỗi; tài liệu và nhãn trạng thái cập nhật cùng thay đổi.
 - Commit nhỏ dạng `feat(web): …`, `fix(web): …`, `docs(web): …`.
@@ -423,7 +423,7 @@ sửa file hạ tầng dùng chung.
    - Đổi kiểu `AuthUser` chạm khoảng 25 file; làm trong một PR có `tsc` bảo vệ.
    - Rollback: bỏ `auth` khỏi `VITE_REAL_SERVICES`.
 9. **Hoàn tất khi**: kiểm tra bắt buộc đạt; đã thử thủ công với Identity thật và ghi
-   lại môi trường đã thử; [student-flow.md](student-flow.md) cập nhật nhãn đăng nhập.
+   lại môi trường đã thử; [student-flow.md](../workflows/student-flow.md) cập nhật nhãn đăng nhập.
 
 ### Đợt 2 — Hồ sơ, đổi mật khẩu, thiết bị
 
@@ -543,7 +543,7 @@ sửa file hạ tầng dùng chung.
 4. **Phụ thuộc backend**: không (đã có); lệnh `bootstrap_identity_admin` để tạo Admin
    đầu tiên.
 5. **Ngoài phạm vi**: Admin xem nội dung project
-   ([phân tích vai trò](utask-role-analysis.md) §1.3); import sinh viên (thuộc
+   ([phân tích vai trò](../ui-ux/utask-role-analysis.md) §1.3); import sinh viên (thuộc
    Classroom).
 6. **Tiêu chí chấp nhận**:
    - Admin khóa một tài khoản → tài khoản đó đăng nhập nhận `ACCOUNT_SUSPENDED`.
@@ -571,7 +571,7 @@ sửa file hạ tầng dùng chung.
 | G1 | Cao | Khôi phục phiên, refresh, `logout-all` | Cách SPA lấy CSRF token; `CSRF_TRUSTED_ORIGINS` | `enforce_csrf` ở `serializers/auth.py`, `views/devices.py`; không view nào cấp `csrftoken` | Token CSRF do Django phát | Một GET cấp cookie `csrftoken` (ví dụ `ensure_csrf_cookie`), cấu hình trusted origins, test với cookie thật | Đợt 1–2 chạy được; tải lại thì mất phiên |
 | G2 | Cao | Mọi thử nghiệm với Identity thật | Cách chạy Identity + nginx ở dev; tài khoản demo đã kích hoạt (gồm `leader@utask.test`, `member@utask.test`, `student@utask.test` và một Teacher) | Compose gốc không dựng được gateway; chỉ có `bootstrap_identity_admin` | Frontend không cấu hình được backend và DB | Profile compose hoặc override chạy Identity + nginx; lệnh seed tài khoản demo và role | Admin tạo bằng lệnh, role gán qua API Admin (**Chưa xác minh**) |
 | G3 | Cao cho Đợt 4 | Đăng ký, kích hoạt, đặt lại mật khẩu | Bên gửi email; cách lấy link khi dev | `messaging/outbox.py` chỉ ghi sự kiện mã hóa; không có relay/consumer | Frontend không nhận được `key`, `uid`, `token` | Relay gửi mail (hoặc Notification), hoặc lệnh dev in link | Form gửi được; end-to-end chờ |
-| G4 | Trung bình | Kiểm tra hợp đồng | File OpenAPI Identity trong `contracts/api/` | [contracts/api/README.md](../../contracts/api/README.md) | Không có nguồn shape ổn định để đối chiếu | Chạy `export_api_contracts` trong `apps/core-service` (trước ADR-006 là `export_identity_api`) và commit | Đối chiếu `/api/auth/openapi/` lúc chạy |
+| G4 | Trung bình | Kiểm tra hợp đồng | File OpenAPI Identity trong `contracts/api/` | [contracts/api/README.md](../../../contracts/api/README.md) | Không có nguồn shape ổn định để đối chiếu | Chạy `export_api_contracts` trong `apps/core-service` (trước ADR-006 là `export_identity_api`) và commit | Đối chiếu `/api/auth/openapi/` lúc chạy |
 | G5 | Thấp | Ẩn/hiện OAuth, avatar | Endpoint công khai cho biết cờ nào bật | Cờ chỉ trong settings | Frontend không biết cấu hình server | Endpoint cấu hình công khai hoặc biến build chung | Ẩn mặc định |
 | G6 | Thấp | Chất lượng | CI không chạy trên `dev` | `ci.yml` chỉ `main` | — | Thêm `dev` vào trigger | Chạy kiểm tra cục bộ |
 
@@ -644,7 +644,7 @@ Checklist:
 | Gửi email (relay/Notification) hay lệnh dev in link | Đợt 4 | Identity + hạ tầng |
 | Cầu nối persona: ánh xạ theo email hay cách khác | Đợt 0–1 | Frontend |
 | Ý nghĩa của `preferences` trong hồ sơ | Đợt 2 | Identity |
-| Mâu thuẫn trong [phân tích vai trò](utask-role-analysis.md): §2.2 cho Admin mọi quyền, §1.3 nói Admin không mặc định đọc project | Đợt 5 | Nghiệp vụ |
+| Mâu thuẫn trong [phân tích vai trò](../ui-ux/utask-role-analysis.md): §2.2 cho Admin mọi quyền, §1.3 nói Admin không mặc định đọc project | Đợt 5 | Nghiệp vụ |
 | Cách deploy web (build tĩnh sau nginx cùng origin?) | Release | Đội phát triển |
 | Mock lệch khi Identity đổi shape | Mọi đợt | Frontend, đối chiếu OpenAPI mỗi PR |
 
@@ -655,8 +655,8 @@ Checklist:
 - Khi backend đóng một khoảng trống ở §6: xóa dòng đó, cập nhật ma trận §4.2.
 - Khi bắt đầu giai đoạn Work: chuyển phần liên quan ở Phụ lục A thành các đợt có đủ
   mục tiêu, điều kiện vào, tiêu chí chấp nhận, kiểm thử như §5.
-- Chi tiết từng màn ghi vào [student-flow.md](student-flow.md),
-  [teacher-flow.md](teacher-flow.md), [kanban-board.md](kanban-board.md) hoặc tài
+- Chi tiết từng màn ghi vào [student-flow.md](../workflows/student-flow.md),
+  [teacher-flow.md](../workflows/teacher-flow.md), [kanban-board.md](../workflows/kanban-board.md) hoặc tài
   liệu luồng mới (ví dụ `auth-flow.md`, `admin-flow.md`); không để roadmap phình ra.
 - Luôn kiểm tra lại hiện trạng theo mã nguồn; không suy ra từ thiết kế.
 
@@ -672,16 +672,16 @@ cần kiểm tra lại trước khi lập kế hoạch chi tiết.
   - Frontend hiện gọi `/api/work/api/v1/...`, và test
     `tests/contract/test_auth_contract.py:63` khẳng định đường này trả 404.
   - Danh mục chuẩn ở OpenAPI lúc chạy `/api/work/openapi/`, sinh từ
-    [config/urls.py](../../apps/core-service/config/urls.py) và:
-    - [projects/urls.py](../../apps/core-service/apps/projects/urls.py): project,
+    [config/urls.py](../../../apps/core-service/config/urls.py) và:
+    - [projects/urls.py](../../../apps/core-service/apps/projects/urls.py): project,
       thành viên, state, `kanban/`, `dashboard/`.
-    - [tasks/urls.py](../../apps/core-service/apps/tasks/urls.py): task,
+    - [tasks/urls.py](../../../apps/core-service/apps/tasks/urls.py): task,
       `transition/`, `block/`, subtask, epic/label, AI apply.
-    - [sprints/urls.py](../../apps/core-service/apps/sprints/urls.py): Sprint, scope,
+    - [sprints/urls.py](../../../apps/core-service/apps/sprints/urls.py): Sprint, scope,
       `close/`, `progress/`, `burndown/`.
-    - [collaboration/urls.py](../../apps/core-service/apps/collaboration/urls.py):
+    - [collaboration/urls.py](../../../apps/core-service/apps/collaboration/urls.py):
       comment, activity, attachment.
-    - [integrations/urls.py](../../apps/core-service/apps/integrations/urls.py):
+    - [integrations/urls.py](../../../apps/core-service/apps/integrations/urls.py):
       dữ kiện GitHub.
 - **Envelope** giống Identity; phân trang theo cursor
   (`meta.pagination.next_cursor`).
@@ -703,18 +703,18 @@ cần kiểm tra lại trước khi lập kế hoạch chi tiết.
   - Trước ADR-006, Classroom adapter mặc định `UnavailableClassroom` (dev dùng `LocalClassroom` + `apps/work-service/dev_data/classroom.json`, đã gỡ bỏ sau khi Classroom và Work hợp nhất vào `apps/core-service`).
   - GitHub và AI adapter mặc định trả 503 (`infra/env/core-service.env`, trước ADR-006 là `infra/env/work-service.env`).
 - **Test**: 29 unit, 218 integration, 27 contract, 2 external (snapshot 17/10).
-- **Tài liệu hiện hành**: xem [apps/core-service/README.md](../../apps/core-service/README.md) (thay cho `apps/work-service/README.md` trước ADR-006).
+- **Tài liệu hiện hành**: xem [apps/core-service/README.md](../../../apps/core-service/README.md) (thay cho `apps/work-service/README.md` trước ADR-006).
 
 ### A.2 AI
 
 - Route `POST /api/ai/v1/requests` (bắt buộc `Idempotency-Key`; 202 kèm `Location`) và
-  `GET /api/ai/v1/requests/{id}` ([routes.py](../../apps/ai-service/src/api/routes.py)).
+  `GET /api/ai/v1/requests/{id}` ([routes.py](../../../apps/ai-service/src/api/routes.py)).
 - Gateway cắt `/api/ai/` nên gọi từ trình duyệt bị 404.
 - Issuer/audience `utask-local-mock`/`utask-ai` khác Identity
-  ([ai-service.env](../../infra/env/ai-service.env)).
+  ([ai-service.env](../../../infra/env/ai-service.env)).
 - Lỗi dạng `{"error": {...}}` riêng; context URL để trống.
-- Hợp đồng [ai-service-v1.yaml](../../contracts/api/ai-service-v1.yaml)
-  (`partially-implemented`); tài liệu [docs/ai-service/api.md](../ai-service/api.md).
+- Hợp đồng [ai-service-v1.yaml](../../../contracts/api/ai-service-v1.yaml)
+  (`partially-implemented`); tài liệu [docs/ai-service/api.md](../../ai-service/api.md).
 
 ### A.3 Classroom, Integration, Notification
 

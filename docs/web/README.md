@@ -1,6 +1,6 @@
 # Web Application
 
-**Trạng thái tài liệu: Một phần đã triển khai; xem [student-flow.md](student-flow.md)
+**Trạng thái tài liệu: Một phần đã triển khai; xem [student-flow.md](workflows/student-flow.md)
 cho hiện trạng chi tiết của luồng sinh viên.**
 
 Web Application là giao diện cho người học, giảng viên và các vai trò được hệ
@@ -16,30 +16,36 @@ API client, cấu trúc feature và thư viện giao diện cần được đố
 
 Xem thêm:
 
-- [Luồng sinh viên (Student Flow)](student-flow.md) — hiện trạng từng màn
+- [Luồng sinh viên (Student Flow)](workflows/student-flow.md) — hiện trạng từng màn
   hình, phần demo MSW so với phần chưa có backend.
-- [Luồng giảng viên (Teacher Flow)](teacher-flow.md) — phạm vi, ma trận quyền,
+- [Luồng giảng viên (Teacher Flow)](workflows/teacher-flow.md) — phạm vi, ma trận quyền,
   API readiness, kế hoạch và kết quả Phase 1: các màn đọc lớp (Home, danh sách
   lớp, tổng quan, sinh viên, nhóm) chạy trên dữ liệu Demo MSW; chưa có thao tác
   ghi, workspace Teacher hay backend. Giao diện theo thiết kế Stitch và màn Giám sát
   (tín hiệu theo quy tắc cố định): xem mục 14 của tài liệu này; dashboard nhóm và workspace chỉ xem cho giảng viên: mục 15; form tạo lớp, import CSV, nháp phản hồi, xem trước điều chỉnh nhóm và tín hiệu rủi ro (mức giao diện, chưa có hợp đồng ghi): mục 16.
-- [Board và Backlog: kéo thả](kanban-board.md) — cách đổi trạng thái, thứ tự và
+- [Board và Backlog: kéo thả](workflows/kanban-board.md) — cách đổi trạng thái, thứ tự và
   Sprint của issue (Demo MSW), quyền theo vai trò, trợ năng, nhu cầu gửi Project
   Service.
-- [Tích hợp API thật](api-integration.md) — cách chạy với Identity thật, hiện
+- [Tích hợp API thật](integrations/api-integration.md) — cách chạy với Identity thật, hiện
   trạng từng Phase, việc cần backend.
-- [Lộ trình frontend](frontend-roadmap.md) — hiện trạng backend và frontend,
+- [Lộ trình frontend](plans/frontend-roadmap.md) — hiện trạng backend và frontend,
   các mảng công việc, thứ tự các đợt từ mock sang tích hợp thật.
-- [Phân tích vai trò](utask-role-analysis.md) — nguồn nghiệp vụ về vai trò,
+- [Phân tích vai trò](ui-ux/utask-role-analysis.md) — nguồn nghiệp vụ về vai trò,
   ma trận quyền và user story.
-- [Đánh giá UI/UX](ux-audit.md) — báo cáo hiện trạng trải nghiệm (2026-10-21):
+- [Đánh giá UI/UX](ui-ux/ux-audit.md) — báo cáo hiện trạng trải nghiệm (2026-10-21):
   luồng chính, kết quả axe/đo DOM/responsive, danh sách phát hiện có mức độ và
   lộ trình khắc phục.
-- [Kế hoạch cải thiện frontend](frontend-improvement-plan.md) — kế hoạch theo
-  Audit v1.6 (Phase 1–5 đã làm trong mã; phần GitHub bật bằng cờ `integrations` và chưa chạy với backend thật, xem [api-integration.md](api-integration.md)).
+- [Kế hoạch cải thiện frontend](plans/frontend-improvement-plan.md) — kế hoạch theo
+  Audit v1.6 (Phase 1–5 đã làm trong mã; phần GitHub bật bằng cờ `integrations` và chưa chạy với backend thật, xem [api-integration.md](integrations/api-integration.md)).
+- [Kế hoạch hoàn thiện frontend theo khoảng trống API](plans/frontend-completion-plan.md) —
+  rà soát 2026-12-06: phân loại API backend đã sẵn sàng mà web chưa nối, API backend chưa
+  bàn giao, và thứ tự làm Authentication → AI → Đính kèm → GitHub.
+- [Biên bản bàn giao Backend cho Team Web](handoff/backend-api-handoff-guide.md) — nguồn
+  chính thức về Đợt 0–7 và các thay đổi hợp đồng.
+- [Báo cáo kiểm thử giao diện](testing/reports/) — kết quả E2E T0–T5 và danh sách lỗi mở.
 - Hướng dẫn chạy ứng dụng và tài khoản demo: `apps/web/README.md`.
 - Khu quản trị `/admin` (danh sách người dùng, chi tiết tài khoản, vai trò, phiên, nhật ký kiểm toán):
-  xem mục Phase 2 trong [api-integration.md](api-integration.md).
+  xem mục Phase 2 trong [api-integration.md](integrations/api-integration.md).
 ## Notification với backend thật
 
 Adapter Notification, badge, phân trang, trạng thái đọc và tùy chọn email đã

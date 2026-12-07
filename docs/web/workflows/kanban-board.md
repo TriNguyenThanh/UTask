@@ -9,7 +9,7 @@ Tài liệu này là nguồn chuẩn cho cách người dùng đổi trạng th�
 của issue trên tab Bảng công việc (Board) và tab Backlog. Hiện trạng các màn
 khác nằm ở [student-flow.md](student-flow.md) và
 [teacher-flow.md](teacher-flow.md); kế hoạch tổng thể ở
-[frontend-roadmap.md](frontend-roadmap.md) (mảng E).
+[frontend-roadmap.md](../plans/frontend-roadmap.md) (mảng E).
 
 ## 1. Phạm vi và nhãn trạng thái
 
@@ -26,16 +26,16 @@ khác nằm ở [student-flow.md](student-flow.md) và
 | Cập nhật thời gian thực giữa nhiều người | **Chưa triển khai** | Chỉ có phát hiện xung đột (409) |
 
 **Cờ tính năng.** Các thao tác ghi chỉ bật khi `VITE_ENABLE_MOCKS=true`
-([featureFlags.ts](../../apps/web/src/lib/featureFlags.ts)). Với backend thật,
+([featureFlags.ts](../../../apps/web/src/lib/featureFlags.ts)). Với backend thật,
 Board và Backlog giữ chế độ chỉ đọc như trước, để không có nút nào giả vờ lưu.
 Đây là ngoại lệ có chủ đích cho nguyên tắc "không thành công giả / nút ghi chỉ bật khi có hợp đồng" ở
-[roadmap §5](frontend-roadmap.md#5-lộ-trình-tích-hợp-identity): ngoại lệ
+[roadmap §5](../plans/frontend-roadmap.md#5-lộ-trình-tích-hợp-identity): ngoại lệ
 này chỉ tồn tại ở lớp mock và phải gỡ khi Project Service có hợp đồng.
 
 ## 2. Ai được làm gì
 
 Quyền ở giao diện chỉ phản ánh; nơi quyết định cuối là backend (ở Demo MSW là
-handler mock). Nguồn nghiệp vụ: [utask-role-analysis.md](utask-role-analysis.md)
+handler mock). Nguồn nghiệp vụ: [utask-role-analysis.md](../ui-ux/utask-role-analysis.md)
 §2.1, US-3.1, US-3.3, US-3.4.
 
 | Vai trò | Board | Backlog |
@@ -46,7 +46,7 @@ handler mock). Nguồn nghiệp vụ: [utask-role-analysis.md](utask-role-analys
 | Cờ tắt | Như Teacher | Như Teacher |
 
 Quy tắc nằm ở một chỗ để kiểm thử được:
-[moveIntent.ts](../../apps/web/src/features/projects/lib/moveIntent.ts)
+[moveIntent.ts](../../../apps/web/src/features/projects/lib/moveIntent.ts)
 (`planMove`, `planReorderToEdge`). Giao diện chỉ gọi hàm này rồi hiển thị kết
 quả.
 
@@ -65,7 +65,7 @@ quả.
 
 Thêm một issue vào Sprint `active`, hoặc đưa nó ra khỏi Sprint `active`, bắt
 buộc nhập lý do (US-3.4). Hộp thoại
-([ReasonDialog.tsx](../../apps/web/src/components/feedback/ReasonDialog.tsx))
+([ReasonDialog.tsx](../../../apps/web/src/components/feedback/ReasonDialog.tsx))
 hiện ra trước khi gọi API; hủy hộp thoại thì không đổi gì. Chuyển giữa Sprint
 `upcoming` và Product Backlog không cần lý do. Lý do được ghi vào Lịch sử của
 issue. Handler mock cũng từ chối (422) nếu thiếu lý do.
@@ -77,7 +77,7 @@ issue. Handler mock cũng từ chối (422) nếu thiếu lý do.
   thẻ của mình.
 - **Quá hạn** là suy ra: có `dueAt`, đã qua ngày, và chưa `done`. Issue không
   có `dueAt` không bao giờ bị coi là quá hạn
-  ([issueMeta.ts](../../apps/web/src/features/projects/issueMeta.ts)).
+  ([issueMeta.ts](../../../apps/web/src/features/projects/issueMeta.ts)).
 - Merge Pull Request **không** tự chuyển thẻ sang Done (US-5.2).
 
 ## 6. Trợ năng (accessibility)
@@ -124,7 +124,7 @@ sau để chuyển sang thật chỉ phải đổi adapter:
 
 ## 8. Cách client xử lý ghi
 
-[studentFlowHooks.ts](../../apps/web/src/lib/query/studentFlowHooks.ts):
+[studentFlowHooks.ts](../../../apps/web/src/lib/query/studentFlowHooks.ts):
 `useMoveIssue`, `useSetIssueBlocked`.
 
 1. Chỉ ghi cache khi thả (`onMutate`), không ghi trong lúc rê qua các cột, để
@@ -135,7 +135,7 @@ sau để chuyển sang thật chỉ phải đổi adapter:
    lúc yêu cầu thật sự đi ra.
 4. Lỗi: trả lại bản chụp cũ, tải lại, hiện thông báo theo mã HTTP (403, 409, 422,
    mất kết nối), không theo nội dung `detail`
-   ([moveErrors.ts](../../apps/web/src/features/projects/lib/moveErrors.ts)).
+   ([moveErrors.ts](../../../apps/web/src/features/projects/lib/moveErrors.ts)).
 
 ## 9. Bộ lọc trên URL
 

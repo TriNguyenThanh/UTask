@@ -1,6 +1,6 @@
 # UTask — Full System Test Plan (v1.0)
 
-> **Cập nhật phạm vi (cleanup UI/E2E):** chủ dự án đã quyết định chỉ duy trì **UI Automation / Browser E2E (Playwright)** cho đợt T0–T3. Các dòng TC gắn nhãn `API` hoặc `API + E2E` trong tài liệu này **không còn được triển khai thành test API tự động trong `tests/e2e`**; nhãn tầng vẫn chỉ là đề xuất. Bộ Postman/Newman và test Backend sẵn có không thuộc quyết định này. Xem [UTask_UI_E2E_Test_Suite_Cleanup_Report.md](UTask_UI_E2E_Test_Suite_Cleanup_Report.md).
+> **Cập nhật phạm vi (cleanup UI/E2E):** chủ dự án đã quyết định chỉ duy trì **UI Automation / Browser E2E (Playwright)** cho đợt T0–T3. Các dòng TC gắn nhãn `API` hoặc `API + E2E` trong tài liệu này **không còn được triển khai thành test API tự động trong `tests/e2e`**; nhãn tầng vẫn chỉ là đề xuất. Bộ Postman/Newman và test Backend sẵn có không thuộc quyết định này. Xem [UTask_UI_E2E_Test_Suite_Cleanup_Report.md](../reports/UTask_UI_E2E_Test_Suite_Cleanup_Report.md).
 
 > **Trạng thái:** ĐỀ XUẤT / CHƯA THỰC THI. Đây là test plan mở rộng cho **toàn bộ hệ thống**, không thay thế test plan BTL hiện có.  
 > **Baseline được đối chiếu:** GitHub `TriNguyenThanh/UTask`, `dev@40027d95c31a45e487c57114f2b7846721050bdd` (02/12/2026). Khi chạy trên branch khác, phải rà lại HEAD, diff, OpenAPI và trạng thái feature flags trước khi quyết định pass/fail.  

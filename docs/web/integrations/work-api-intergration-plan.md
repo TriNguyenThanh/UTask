@@ -1,7 +1,7 @@
 # Phase 9 — Tích hợp Work Projects vào frontend
 
 > [!NOTE]
-> **Ghi chú sau [ADR-006](../system/adr/006-consolidate-core-monolith.md):** Tài liệu lập kế hoạch ngày 19/10/2026 này tham chiếu đường dẫn mã nguồn cũ `apps/work-service/...`, nay đã được hợp nhất vào [`apps/core-service`](../../apps/core-service/README.md) (trên `core_db`) với cùng cấu trúc `apps/{projects,tasks,sprints,collaboration,integrations}/` và giữ nguyên toàn bộ endpoint `/api/work/...`.
+> **Ghi chú sau [ADR-006](../../system/adr/006-consolidate-core-monolith.md):** Tài liệu lập kế hoạch ngày 19/10/2026 này tham chiếu đường dẫn mã nguồn cũ `apps/work-service/...`, nay đã được hợp nhất vào [`apps/core-service`](../../../apps/core-service/README.md) (trên `core_db`) với cùng cấu trúc `apps/{projects,tasks,sprints,collaboration,integrations}/` và giữ nguyên toàn bộ endpoint `/api/work/...`.
 
 ## Context
 

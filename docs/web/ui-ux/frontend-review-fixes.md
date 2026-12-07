@@ -2,7 +2,7 @@
 
 Ngày rà soát: 2026-12-05. Nhánh `feat/frontend-improvement`, phạm vi `apps/web` và `docs/web`.
 Mốc trước khi làm: `40027d9`. Tài liệu này chỉ ghi các việc **đã sửa trong đợt rà soát cuối**
-và các việc **chưa sửa**; kế hoạch gốc nằm ở [frontend-improvement-plan.md](frontend-improvement-plan.md).
+và các việc **chưa sửa**; kế hoạch gốc nằm ở [frontend-improvement-plan.md](../plans/frontend-improvement-plan.md).
 
 ## 1. Cách rà soát
 
