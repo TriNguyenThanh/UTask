@@ -37,12 +37,13 @@ pytestmark = [pytest.mark.integration, pytest.mark.django_db]
 
 MOCK_DATA = Path(__file__).resolve().parents[5] / "mock-data"
 SEED_SCRIPT = MOCK_DATA / "seed_core.py"
-PASSWORD = runpy.run_path(str(SEED_SCRIPT))["DEFAULT_PASSWORD"]
+SEED_MODULE = runpy.run_path(str(SEED_SCRIPT))
+PASSWORD = SEED_MODULE["DEFAULT_PASSWORD"]
 
 
 @pytest.fixture
 def seed_loader():
-    return runpy.run_path(str(SEED_SCRIPT))["seed_core"]
+    return SEED_MODULE["seed_core"]
 
 
 @pytest.fixture
@@ -318,11 +319,32 @@ def test_seed_rejects_non_development_settings(seed_loader, settings, module):
 
 
 def test_seed_entrypoint_assigns_default_password_without_prompt(capsys):
-    runpy.run_path(str(SEED_SCRIPT), run_name="__main__")
+    module = runpy.run_path(str(SEED_SCRIPT), run_name="__main__")
+    password = module["DEFAULT_PASSWORD"]
     captured = capsys.readouterr()
-    assert f"Mật khẩu mặc định: {PASSWORD}" in captured.out
+    assert f"Mật khẩu mặc định: {password}" in captured.out
     assert User.objects.count() == 8
-    assert all(user.check_password(PASSWORD) for user in User.objects.all())
+    assert all(user.check_password(password) for user in User.objects.all())
+
+
+def test_seed_default_password_is_fresh_for_each_execution():
+    other = runpy.run_path(str(SEED_SCRIPT))["DEFAULT_PASSWORD"]
+    assert other != PASSWORD
+    assert len(other) >= 32
+    validate_password(other)
+
+
+def test_seed_default_password_meets_policy_when_random_part_has_only_lowercase(monkeypatch):
+    monkeypatch.setattr("secrets.token_urlsafe", lambda _size: "x" * 43)
+    password = runpy.run_path(str(SEED_SCRIPT))["DEFAULT_PASSWORD"]
+    assert password.startswith("x" * 43)
+    validate_password(password)
+
+
+def test_seed_accepts_explicit_password(seed_loader):
+    password = runpy.run_path(str(SEED_SCRIPT))["DEFAULT_PASSWORD"]
+    seed_loader(password=password)
+    assert all(user.check_password(password) for user in User.objects.all())
 
 
 @pytest.mark.parametrize("bad_password", [None, "", "weak"])

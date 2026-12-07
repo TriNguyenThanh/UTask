@@ -14,6 +14,7 @@ Tách lựa chọn công nghệ trong baseline khỏi cấu hình runtime đã x
 - [Job nền và Celery worker](background-jobs.md)
 - [Lưu trữ file và Cloudflare R2](storage.md)
 - [CI/CD](ci-cd.md)
+- [Đối chiếu cảnh báo bảo mật SonarQube](security-analysis.md)
 - [Giao tiếp AI với các service](../../ai-service/service-integration.md)
 
 Tài liệu cơ sở dữ liệu nằm trong [quyền sở hữu dữ liệu](../data-ownership.md).

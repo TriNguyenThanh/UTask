@@ -61,8 +61,8 @@ thành có hạn từ ngày 08 đến 26/12/2026; các thành viên đang hoạt
 20 điểm/tuần. Bộ seed Core này độc lập với các tình huống kiểm thử đặc biệt của
 mock AI trong `chat.json`.
 
-Tám tài khoản dùng mật khẩu mặc định `DevelopmentSeed123!` do
-[`seed_core.py`](../../mock-data/seed_core.py) tự cấp (đáp ứng
+Tám tài khoản dùng chung mật khẩu ngẫu nhiên do
+[`seed_core.py`](../../mock-data/seed_core.py) tự cấp cho mỗi lần chạy (đáp ứng
 `AUTH_PASSWORD_VALIDATORS` của ứng dụng; chỉ dùng cho `development`/`test` và vẫn
 hỗ trợ truyền `password` khác khi gọi hàm trong kiểm thử). Username là `mock.`
 cộng phần trước `@` của email. Mỗi sinh viên có mã sinh viên bắt đầu bằng `MOCK`.
@@ -117,12 +117,17 @@ docker compose cp mock-data/seed_core.py core-service:/tmp/seed_core.py
 docker compose exec core-service python manage.py shell --settings=config.settings.development -c "import runpy; runpy.run_path('/tmp/seed_core.py', run_name='__main__')"
 ```
 
-Script tự gán mật khẩu mặc định `DevelopmentSeed123!` cho cả 8 tài khoản mà không
-yêu cầu nhập tay. Kết quả thành công:
-`Đã tạo 8 tài khoản và 219 đối tượng nghiệp vụ. Mật khẩu mặc định: DevelopmentSeed123!`
+Script tự sinh mật khẩu cho cả 8 tài khoản mà không yêu cầu nhập tay. Kết quả
+thành công có dạng:
+`Đã tạo 8 tài khoản và 219 đối tượng nghiệp vụ. Mật khẩu mặc định: <mật khẩu vừa sinh>`
+Mật khẩu giữ phần ngẫu nhiên mật mã từ `secrets.token_urlsafe(32)` và thêm hậu tố
+`aA1!` để luôn có chữ thường, chữ hoa, chữ số và ký tự đặc biệt theo chính sách.
+Giá trị được sinh khi nạp module và giữ nguyên giữa bước seed với dòng kết quả
+của cùng lần chạy; không lưu vào `.env` hay JSON.
 Không chạy bằng cấu hình development trỏ tới database staging/production. Sau khi
-nạp, đăng nhập qua Web hoặc API Identity bằng email mẫu và mật khẩu
-`DevelopmentSeed123!`; JWT mock của AI không thay phiên đăng nhập thật của Core.
+nạp, đăng nhập qua Web hoặc API Identity bằng email mẫu và mật khẩu vừa in trên
+terminal; không đưa dòng chứa mật khẩu vào log dùng chung. JWT mock của AI không
+thay phiên đăng nhập thật của Core.
 
 ## Nạp từ host
 

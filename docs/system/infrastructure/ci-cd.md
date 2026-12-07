@@ -180,14 +180,29 @@ Trong kiến trúc Modular Monolith ([ADR-006](../adr/006-consolidate-core-monol
 
 Các script CI là automation chung của repository, không phải Python service hoặc
 project triển khai riêng. Khi chạy script cần đọc YAML, workflow dùng
-`uv run --no-project --with PyYAML==6.0.3`: uv tạo môi trường tạm với dependency
+`uv run --no-project --no-build --with PyYAML==6.0.3`: uv tạo môi trường tạm với dependency
 được pin, không mượn dependency của Identity. Bộ test trong `scripts/tests` cần
 thêm `cryptography` và `jsonschema` nên dùng `scripts/pyproject.toml` và
 `scripts/uv.lock` (chỉ khai báo công cụ kiểm thử, không phải service) cùng
-`uv run --project scripts --locked`, để toàn bộ dependency gián tiếp được khóa
+`uv run --project scripts --locked --no-build`, để toàn bộ dependency gián tiếp được khóa
 phiên bản. `read_python_services` đọc manifest, `validate_runtime` kiểm tra
 Compose, `discover_services` xuất matrix; các hàm này không khởi động container
 hoặc đọc secret.
+
+Workflow Python kiểm thử dùng `uv sync --all-groups --locked`, còn image Core
+dùng `uv sync --frozen --no-dev --no-install-project`; cả hai giới hạn build bằng
+`--no-build --no-binary-package dj-rest-auth`. Ngoại lệ theo tên chỉ cho phép
+`dj-rest-auth` dựng từ source; các dependency khác phải có wheel dùng được.
+Build backend là mã Python thực hiện quá trình dựng gói.
+`apps/core-service/uv.lock` khóa `dj-rest-auth==7.2.0` cùng hash sdist, chưa có
+wheel cho gói này. Không bỏ ngoại lệ chỉ để đóng cảnh báo vì sẽ làm build sạch lỗi.
+
+**Một phần:** giới hạn này giảm phạm vi chạy build backend, chưa loại bỏ nó.
+Build của `dj-rest-auth` vẫn thực thi mã từ sdist; dependency của build backend
+không được khóa bởi lockfile runtime. Khi đổi dependency/lockfile cần kiểm tra lại
+ngoại lệ và thử build với cache rỗng. `docker:S8541` không đồng nghĩa đã an toàn
+hoàn toàn chỉ vì có `--no-build`; xem [cấu hình giới hạn build của uv](https://docs.astral.sh/uv/reference/settings/#no-build).
+Kiểm tra build cục bộ không chứng minh image đã được phát hành hoặc staging đã cập nhật.
 
 Workflow tự tạo matrix cho service bị thay đổi hoặc bị ảnh hưởng bởi cấu hình chung,
 không cần thêm job/path filter cho từng service. PostgreSQL/Redis dành test được chọn
