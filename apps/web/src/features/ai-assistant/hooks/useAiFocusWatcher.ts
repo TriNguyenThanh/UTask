@@ -40,12 +40,16 @@ function prefersReducedMotion(): boolean {
 
 type FocusAttempt = "missing" | "blocked" | "settling";
 
+/** Chỉ một khu vực được làm nổi tại một thời điểm; lần làm nổi mới hủy hẹn giờ gỡ của lần trước. */
+let highlightTimer: number | undefined;
+
 /** Cuộn, focus và làm nổi khu vực đích (ba bước này đổi màn hình, nên chỉ chạy khi không còn hộp thoại nào). */
 function revealTarget(element: HTMLElement): void {
   element.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
   element.focus({ preventScroll: true });
+  window.clearTimeout(highlightTimer);
   element.dataset.aiHighlight = "on";
-  window.setTimeout(() => {
+  highlightTimer = window.setTimeout(() => {
     delete element.dataset.aiHighlight;
   }, HIGHLIGHT_MS);
 }
@@ -118,7 +122,7 @@ export function useAiFocusWatcher(notify: (text: string) => void): void {
 
     const observer = new MutationObserver(attempt);
     const deadline = window.setTimeout(() => {
-      finish(lastAttempt === "blocked" ? FOCUS_BLOCKED_MESSAGE : FOCUS_MISSING_MESSAGE);
+      finish(lastAttempt === "missing" ? FOCUS_MISSING_MESSAGE : FOCUS_BLOCKED_MESSAGE);
     }, WAIT_LIMIT_MS);
     observer.observe(document.body, { childList: true, subtree: true });
     attempt();

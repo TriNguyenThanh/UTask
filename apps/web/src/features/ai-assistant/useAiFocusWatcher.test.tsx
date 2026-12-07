@@ -121,8 +121,10 @@ describe("useAiFocusWatcher", () => {
 
     // Hộp thoại đã đóng nhưng còn nằm trong trang (đang chạy hiệu ứng đóng) vẫn chưa được phép giành lại màn hình.
     dialog.setAttribute("data-state", "closed");
+    document.body.append(document.createElement("div")); // một thay đổi bất kỳ của trang buộc watcher thử lại
     await flush();
     expect(document.activeElement).not.toBe(target);
+    expect(scroll).not.toHaveBeenCalled();
 
     dialog.remove();
     await flush();

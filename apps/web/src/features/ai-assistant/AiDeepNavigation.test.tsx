@@ -155,4 +155,18 @@ describe("AI assistant deep navigation", () => {
     await waitFor(() => expect(router.state.location.state).toEqual({ issueOpenedInApp: true }));
     expect(router.state.location.pathname).toBe(BOARD);
   });
+
+  it("tells the user in the conversation when the section never shows up, instead of reporting success", async () => {
+    const original = document.getElementById.bind(document);
+    vi.spyOn(document, "getElementById").mockImplementation((id) => (id === "project-members" ? null : original(id)));
+    const { user, panel, router } = await openAssistant();
+
+    await ask(user, "mở thành viên dự án này");
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(INFO));
+    expect(
+      await within(panel).findByText("Đã mở trang nhưng chưa tìm thấy phần bạn cần.", BUBBLE, { timeout: 8000 }),
+    ).toBeInTheDocument();
+    expect(router.state.location.state).toBeNull();
+  }, 15000);
 });
