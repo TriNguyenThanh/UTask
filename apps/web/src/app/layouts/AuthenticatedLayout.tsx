@@ -31,6 +31,8 @@ import {
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useSignOut } from "@/features/auth/useSignOut";
 import { canUseTeacherSpace, isStudentAccount } from "@/features/auth/utils";
+import { AiAssistantMount } from "@/features/ai-assistant/AiAssistantMount";
+import { useAiPresentation } from "@/features/ai-assistant/hooks/useAiPresentation";
 import { TeacherChromeContext } from "@/app/layouts/TeacherChromeContext";
 import { PageTitleContext } from "@/app/layouts/PageTitleContext";
 import { cn } from "@/lib/utils";
@@ -185,6 +187,8 @@ function SidebarShell({
 export function AuthenticatedLayout() {
   const auth = useAuth();
   const signOut = useSignOut();
+  const aiPresentation = useAiPresentation();
+  const aiColumnOpen = aiPresentation.surface === "column" && aiPresentation.isOpen;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pinned, setPinned] = useState(readSidebarPinned);
   const [hovered, setHovered] = useState(false);
@@ -244,8 +248,12 @@ export function AuthenticatedLayout() {
       className={cn(
         "relative min-h-screen bg-background lg:grid lg:h-svh lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden lg:transition-[grid-template-columns] lg:duration-200 lg:ease-in-out",
         pinned
-          ? "lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]"
-          : "lg:grid-cols-[var(--sidebar-rail-width)_minmax(0,1fr)]",
+          ? aiColumnOpen
+            ? "lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)_25rem]"
+            : "lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]"
+          : aiColumnOpen
+            ? "lg:grid-cols-[var(--sidebar-rail-width)_minmax(0,1fr)_25rem]"
+            : "lg:grid-cols-[var(--sidebar-rail-width)_minmax(0,1fr)]",
       )}
     >
       <a
@@ -306,6 +314,9 @@ export function AuthenticatedLayout() {
           </footer>
         </div>
       </div>
+
+      {/* Trợ lý AI: nằm ngoài <Outlet /> nên giữ nguyên khi đổi route. Dạng cột là ô lưới thứ ba. */}
+      <AiAssistantMount presentation={aiPresentation} />
 
       {/* Mobile drawer */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>

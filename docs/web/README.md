@@ -40,6 +40,9 @@ Xem thêm:
 - [Kế hoạch hoàn thiện frontend theo khoảng trống API](plans/frontend-completion-plan.md) —
   rà soát 2026-12-06: phân loại API backend đã sẵn sàng mà web chưa nối, API backend chưa
   bàn giao, và thứ tự làm Authentication → AI → Đính kèm → GitHub.
+- [Kế hoạch trợ lý AI trong ứng dụng (Chatbox)](plans/ai-assistant-chatbox-plan.md) — thiết kế
+  và tiến độ từng đợt F1–F4 của khung chat frontend-only (dữ liệu giả lập, điều hướng thông minh
+  có kiểm quyền); không gọi AI Service và không cần endpoint mới.
 - [Biên bản bàn giao Backend cho Team Web](handoff/backend-api-handoff-guide.md) — nguồn
   chính thức về Đợt 0–7 và các thay đổi hợp đồng.
 - [Báo cáo kiểm thử giao diện](testing/reports/) — kết quả E2E T0–T5 và danh sách lỗi mở.
