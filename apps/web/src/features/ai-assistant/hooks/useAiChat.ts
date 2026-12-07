@@ -11,6 +11,7 @@ import {
   foundMessage,
   navigationCard,
   openingMessage,
+  systemStatus,
 } from "@/features/ai-assistant/lib/chatMessages";
 import { sendMockChatMessage, type MockChatReply } from "@/features/ai-assistant/mocks/mockChatAdapter";
 import { describeStaleContext, isSameContext, type ReadyResolution, type Resolution } from "@/features/ai-assistant/navigation/resolver";
@@ -155,7 +156,9 @@ export function aiChatReducer(state: AiChatState, action: AiChatAction): AiChatS
           ...conversation,
           messages: [...conversation.messages, ...action.messages],
         })),
-        announcement: `Trợ lý: ${action.messages.map(announcementOf).join(" ")}`,
+        announcement: action.messages.every((message) => message.role === "system")
+          ? action.messages.map(announcementOf).join(" ")
+          : `Trợ lý: ${action.messages.map(announcementOf).join(" ")}`,
       };
     }
   }
@@ -203,6 +206,8 @@ export interface AiChat {
    * `ready` thì không điều hướng và hội thoại nhận câu giải thích. Trả kết quả để thẻ tự vô hiệu khi bị từ chối.
    */
   activate: (intent: NavigationIntent) => Resolution;
+  /** Dòng trạng thái của hệ thống vào hội thoại đang mở; dùng cho kết quả sau khi trang đã đổi. */
+  notify: (text: string) => void;
 }
 
 /** Phần của `useAiNavigation` mà hội thoại cần: giải ý định, điều hướng và biết khung chat có đang mở. */
@@ -361,6 +366,9 @@ export function useAiChat(navigation: AiChatNavigation): AiChat {
     return result;
   }, []);
 
+  /** Ghi một dòng trạng thái của hệ thống (không phải lời trợ lý) vào hội thoại đang mở, ví dụ kết quả của lần điều hướng sâu. */
+  const notify = useCallback((text: string) => dispatch({ type: "append", messages: [systemStatus(text)] }), []);
+
   const activeConversation = state.conversations.find((conversation) => conversation.id === state.activeId) ?? state.conversations[0];
 
   return {
@@ -377,6 +385,7 @@ export function useAiChat(navigation: AiChatNavigation): AiChat {
     switchConversation,
     deleteConversation,
     activate,
+    notify,
   };
 }
 

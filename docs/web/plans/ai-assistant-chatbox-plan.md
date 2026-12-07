@@ -578,13 +578,14 @@ Chạy ở **một nơi duy nhất**: gọi trong `AiAssistantMount`; trang đí
 
 1. Đọc `location.state.aiNavigation`; bỏ qua nếu `requestId` đã xử lý (lưu trong `useRef`), hoặc
    `focusTarget` không có trong allowlist.
-2. Chờ phần tử xuất hiện bằng `MutationObserver` trên `document.body`
-   (`{ childList: true, subtree: true }`), hạn chót 5000ms — **không** dùng `setTimeout` cố định
-   làm điều kiện duy nhất.
-3. **Trước khi cuộn, highlight và focus**, kiểm tra không còn hộp thoại nào đang mở:
-   `document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')`
-   phải là `null` (lớp bảo vệ cho trường hợp người dùng tự mở một hộp thoại khác trong lúc chờ).
-   Còn hộp thoại thì tiếp tục chờ trong hạn chót, **không** làm bước nào trong ba bước nhìn thấy
+2. Chờ phần tử xuất hiện bằng `MutationObserver` trên `document.body` (`{ childList: true, subtree: true }`),
+   hạn chót 5000ms — **không** dùng `setTimeout` cố định làm điều kiện duy nhất.
+3. **Trước khi cuộn, highlight và focus**, kiểm tra không còn hộp thoại nào trong trang:
+   `document.querySelector('[role="dialog"][data-state], [role="alertdialog"][data-state]')` phải là `null`.
+   Tính cả hộp thoại đã đóng nhưng còn đang chạy hiệu ứng đóng, vì Radix trả focus về nút đã mở hộp thoại
+   bằng `setTimeout(0)` sau khi gỡ nó; vì vậy sau khi hộp thoại biến mất watcher chờ thêm một lượt
+   `setTimeout(0)` rồi mới focus. Đây là lớp bảo vệ cho trường hợp người dùng tự mở một hộp thoại khác trong
+   lúc chờ. Còn hộp thoại thì tiếp tục chờ trong hạn chót, **không** làm bước nào trong ba bước nhìn thấy
    được (cuộn, highlight, focus) vì chúng đổi màn hình phía sau hộp thoại. Hết hạn mà vẫn còn hộp
    thoại thì bỏ cả ba bước và chat thêm tin `status`
    `Đã mở trang, nhưng bạn đang mở một hộp thoại khác nên mình chưa đưa bạn tới đúng phần.`
@@ -597,8 +598,8 @@ Chạy ở **một nơi duy nhất**: gọi trong `AiAssistantMount`; trang đí
 7. Dọn state **chỉ xóa khóa của chat**, giữ nguyên các khóa khác của router (ví dụ
    `issueOpenedInApp` mà `useIssueParam` dựa vào để đóng panel bằng `navigate(-1)`):
    ```ts
-   const { aiNavigation: _drop, ...rest } = (location.state ?? {}) as Record<string, unknown>;
-   navigate(location.pathname + location.search, {
+   const rest = Object.fromEntries(Object.entries(location.state).filter(([key]) => key !== "aiNavigation"));
+   navigate(location.pathname + location.search + location.hash, {
      replace: true,
      preventScrollReset: true,
      state: Object.keys(rest).length > 0 ? rest : null,
@@ -615,8 +616,12 @@ lại dự án.
 
 ### 7.6. Khi điều hướng hỏng
 
-403/404/lỗi mạng ở trang đích: chat **không** báo thành công; hiện tin nhắn `error` có nút "Thử
-lại" (tối đa 1 lần cho mỗi yêu cầu) và nút "Về danh sách dự án". Không tự thử URL khác.
+**Chưa triển khai ở bản này.** Kế hoạch ban đầu là hiện tin `error` có nút "Thử lại" và "Về danh sách dự án"
+khi trang đích trả 403/404/lỗi mạng. Các trang đích không có tín hiệu lỗi thống nhất cho trợ lý đọc (mỗi
+layout tự chọn `EmptyState`, `ForbiddenPage` hoặc `ErrorState`), nên làm phần này đòi sửa từng layout, vượt
+phạm vi đợt này. Hiện có: quyền được kiểm **trước** khi điều hướng (mục 5.6, 7.2) nên các ca 403 do vai trò
+đã chặn từ đầu; khu vực focus không xuất hiện hoặc bị hộp thoại chặn thì trợ lý báo lại, không báo thành công.
+Không tự thử URL khác.
 
 ## 8. Hội thoại giả lập
 
@@ -770,6 +775,26 @@ Mỗi đợt là một lần bàn giao riêng: mã + test + báo cáo, không g�
   chat trên Board, ghi lại `getBoundingClientRect().width` của vùng board và số cột nhìn thấy; nếu
   số đo lệch bảng ở mục 3.1 thì sửa ngưỡng `1536px` theo số đo thật. Thêm 1024px và 390px.
 - **Xong khi**: đạt mục 10, báo cáo ghi rõ phần nào kiểm bằng test, phần nào chỉ smoke tay.
+- **Trạng thái F4: `Một phần`** (phần điều hướng sâu và focus `Đã triển khai` có test; mục 7.6 `Chưa triển khai`, xem 10.1).
+  - `navigation/focusTargets.ts` (allowlist ánh xạ khu vực → `id`), `hooks/useAiFocusWatcher.ts` chạy trong
+    `AiAssistantMount`; trang `/projects/:id/info` có `id` + `tabIndex={-1}` + `scroll-mt-24` cho 4 khu vực
+    (`project-overview`, `project-archive`, `project-risk`, `project-members`).
+  - Watcher chờ bằng `MutationObserver` (`childList`, `subtree`) với hạn 5 giây; hộp thoại còn trong trang, kể cả
+    đã đóng và đang chạy hiệu ứng đóng, vẫn chặn; sau khi gỡ thì chờ một lượt `setTimeout(0)` trước khi focus;
+    dọn khóa `aiNavigation` kể cả khi lần điều hướng không kèm khu vực focus; giữ `hash` của URL khi dọn state;
+    cờ "đã xử lý" chỉ đặt khi dọn state nên an toàn với `StrictMode`.
+  - `useAiChat` thêm `notify(text)` để watcher báo kết quả vào hội thoại dưới dạng tin hệ thống (`status`); câu
+    đọc ra không có tiền tố "Trợ lý:" vì đó không phải lời trợ lý. `systemStatus` nằm trong `lib/chatMessages.ts`.
+  - `src/test/setup.ts` thêm stub `window.matchMedia` và `Element.prototype.scrollIntoView` (jsdom không có).
+  - `globals.css` thêm kiểu `[data-ai-highlight="on"]` (vòng sáng bằng token `--ring`, chuyển 200ms; giảm chuyển
+    động đã được xử lý toàn cục).
+  - Test mới: `useAiFocusWatcher.test.tsx` (11), `AiDeepNavigation.test.tsx` (7, chế độ dịch vụ thật).
+  - **Rà soát F4**: bản Opus bị giới hạn lượt gọi (429) nên đã nhờ một lượt rà soát độc lập khác thay thế; chưa có
+    bản của Opus. Kết quả: không có P0/P1. Đã sửa (P2): watcher coi hộp thoại đã đóng nhưng chưa gỡ khỏi trang là
+    vẫn đang chặn, và sau khi gỡ thì chờ thêm một lượt `setTimeout(0)` để Radix trả focus về nút mở xong rồi mới
+    focus khu vực đích (test dùng `Dialog` thật có `DialogTrigger`; đã thử phá logic này thì test thất bại). Chưa sửa
+    (P2): vùng `role="status"` biến mất cùng khung chat modal, xem mục 10.1.
+- Chạy sau lần sửa cuối: `pnpm typecheck`, `pnpm lint`, vitest toàn bộ 144 tệp / 1602 test, `pnpm build`.
 
 ## 10. Tiêu chí nghiệm thu
 
@@ -792,6 +817,55 @@ Mỗi đợt là một lần bàn giao riêng: mã + test + báo cáo, không g�
 11. Không hồi quy: `pnpm typecheck`, `pnpm lint`, vitest toàn bộ, `pnpm build` đều sạch.
 12. Báo cáo phân biệt rõ `Đã triển khai` (có test) và `Chưa xác minh` (chỉ smoke tay), kèm số đo
     bề rộng board ở mục F4.
+
+### 10.1. Kết quả nghiệm thu (F4)
+
+| # | Tiêu chí | Trạng thái | Bằng chứng |
+|---|---|---|---|
+| 1 | Hai chế độ, chuyển qua lại không mất hội thoại | `Đã triển khai` | `AiChatPresentation.test.tsx`; `AiChatConversation.test.tsx` (giữ tin nhắn và bản nháp khi đổi chế độ) |
+| 2 | Hội thoại nhiều lượt, loading/lỗi/thử lại | `Đã triển khai` | `AiChatConversation.test.tsx`, `useAiChat.test.tsx`, `aiChatReducer.test.ts` |
+| 3 | Giữ hội thoại khi đổi route | `Đã triển khai` | `AiChatPresentation.test.tsx` (đổi route), `AiDeepNavigation.test.tsx` (sau điều hướng và đóng/mở lại) |
+| 4 | Registry khớp route thật, không URL dựng từ nội dung hội thoại | `Đã triển khai` | `resolver.test.ts` (mọi đường dẫn dựng ra đều qua kiểm tra đường dẫn an toàn) |
+| 5 | Bốn nhánh lệnh / câu hỏi / mơ hồ / phủ định, không nút Hoàn tác | `Đã triển khai` | `intentMatcher.test.ts`, `AiNavigation.test.tsx` |
+| 6 | Kiểm quyền frontend, fail closed, giải lại quyền khi bấm | `Đã triển khai` | `resolver.test.ts`, `AiNavigation.test.tsx`, `AiDeepNavigation.test.tsx` (thành viên không vào được khối lưu trữ) |
+| 7 | Yêu cầu bất đồng bộ đúng mục 5.5 | `Đã triển khai` | `useAiChat.test.tsx`, `AiNavigation.test.tsx` |
+| 8 | Mở đúng trang, focus đúng 4 khu vực, đóng khung modal trước, dọn state, deep link công việc | `Đã triển khai` | `AiDeepNavigation.test.tsx`, `useAiFocusWatcher.test.tsx` |
+| 9 | Bàn phím, vùng chạm ≥44px, `role="status"`, `prefers-reduced-motion` | `Một phần` | Có test: axe không lỗi, `Esc`, `Alt+Shift+A`, thông báo `role="status"`, cuộn không hiệu ứng khi giảm chuyển động. `Chưa xác minh`: vùng chạm 44px chỉ qua lớp `min-h-[var(--control-height)]`, chưa đo bằng trình duyệt; chưa thử bằng trình đọc màn hình |
+| 10 | Không sửa backend, AI Service, `contracts/`, Docker, `.env` | `Đã triển khai` | Các commit F1–F4 chỉ chạm `apps/web/` và `docs/web/` (kiểm bằng `git show --name-only`) |
+| 11 | Không hồi quy | `Đã triển khai` | `pnpm typecheck`, `pnpm lint`, vitest toàn bộ (144 tệp, 1602 test), `pnpm build` đều sạch; `build` chỉ còn cảnh báo kích thước chunk có từ trước |
+| 12 | Báo cáo phân biệt có test / chỉ smoke tay, kèm số đo board | `Đã triển khai` | Bảng này và bảng đo bên dưới |
+
+Đã **không** làm (lệch kế hoạch, có chủ ý): thông báo lỗi ở trang đích cho 403/404/lỗi mạng và nút "Thử lại"
+/ "Về danh sách dự án" (mục 7.6). Các trang đích chưa có tín hiệu lỗi thống nhất (mỗi layout tự dùng
+`EmptyState`, `ForbiddenPage` hoặc `ErrorState`), nên trợ lý không thể biết trang vừa mở có hỏng hay không
+mà không sửa từng trang. Phần thất bại hiện có: khu vực focus không xuất hiện sau 5 giây, và bị hộp thoại khác
+chặn tới hết hạn (cả hai đều báo lại trong hội thoại, không báo thành công). `Chưa triển khai` cho phần còn lại.
+
+Hạn chế đã biết: khi khung chat dạng modal (lớp phủ, toàn màn hình) đã đóng để điều hướng, tin báo thất bại của
+watcher chỉ nằm trong hội thoại và được thấy khi mở lại chat; vùng `role="status"` nằm trong khung chat nên
+không đọc ra lúc đó. Muốn đọc ngay cần một vùng thông báo đặt ngoài khung chat, thuộc đợt sau.
+
+### 10.2. Số đo bề rộng board (smoke trên dev server)
+
+Đo bằng Chromium headless (Windows) qua giao thức DevTools, dữ liệu mô phỏng, đăng nhập `leader@utask.test`,
+trang `/projects/project-nexus/board` (4 cột Kanban). "Board" là `getBoundingClientRect().width` của vùng
+chứa các cột; "đủ cột" là số cột nằm trọn trong vùng đó. Không có cửa sổ nào tràn ngang trang.
+
+| Bề rộng cửa sổ | Dạng chat | Board khi đóng chat | Board khi mở chat | Cột đủ (đóng → mở) |
+|---|---|---|---|---|
+| 1920px | cột 400px | 1632px | 1232px | 4 → 4 |
+| 1600px | cột 400px | 1312px | 912px | 4 → 3 |
+| **1536px** | cột 400px | 1248px | **848px** | 4 → 3 |
+| 1535px | lớp phủ | 1247px | 1247px | 4 → 4 |
+| 1440px | lớp phủ | 1152px | 1152px | 4 → 4 |
+| 1280px | lớp phủ | 992px | 992px | 3 → 3 |
+| 1024px | lớp phủ | 736px | 736px | 2 → 2 |
+| 1023px | toàn màn hình | 975px | 975px | 3 → 3 |
+| 390px | toàn màn hình | 327px | 327px | 1 → 1 |
+
+Kết luận: số đo khớp bảng ở mục 3.1 (1536px mở chat còn đúng 848px = 3 cột trọn vẹn; 1535px chuyển sang lớp
+phủ và board giữ nguyên), nên **giữ ngưỡng 1536px**. Chưa sửa gì theo số đo. Chưa xác minh: trình duyệt thật
+của người dùng, chạm trên thiết bị di động thật, và chế độ dịch vụ thật (chỉ đo ở chế độ dữ liệu mô phỏng).
 
 ## 11. Ngoài phạm vi
 

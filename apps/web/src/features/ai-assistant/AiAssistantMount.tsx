@@ -4,6 +4,7 @@ import { AiChatLauncher } from "@/features/ai-assistant/components/AiChatLaunche
 import { AiCourseDirectory } from "@/features/ai-assistant/data/AiCourseDirectory";
 import { AiProjectDirectory } from "@/features/ai-assistant/data/AiProjectDirectory";
 import { AiChatContext, useAiChat } from "@/features/ai-assistant/hooks/useAiChat";
+import { useAiFocusWatcher } from "@/features/ai-assistant/hooks/useAiFocusWatcher";
 import { useAiNavigation } from "@/features/ai-assistant/hooks/useAiNavigation";
 import { AiPresentationContext, type AiPresentation } from "@/features/ai-assistant/hooks/useAiPresentation";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -26,6 +27,8 @@ export function AiAssistantMount({ presentation }: Readonly<{ presentation: AiPr
   const navigation = useAiNavigation(presentation);
   // Hội thoại sống ở đây (trên `<Outlet />`, ngoài khung chat) nên không mất khi đổi route hay đổi dạng hiển thị.
   const chat = useAiChat(navigation);
+  // Sau khi trợ lý đổi route kèm khu vực đích: chờ, cuộn, focus và báo lại trong hội thoại nếu không tới được.
+  useAiFocusWatcher(chat.notify);
 
   // Alt+Shift+A mở/đóng. Dùng `code` vì trên macOS Option+Shift+A cho ra ký tự khác với `key`.
   useEffect(() => {

@@ -12,6 +12,19 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
+// jsdom thiếu `matchMedia` và `scrollIntoView`; trợ lý dùng cả hai khi đưa người dùng tới một khu vực của trang.
+window.matchMedia ??= (query: string) => ({
+  matches: false,
+  media: query,
+  onchange: null,
+  addEventListener() {},
+  removeEventListener() {},
+  addListener() {},
+  removeListener() {},
+  dispatchEvent: () => false,
+});
+Element.prototype.scrollIntoView ??= function scrollIntoView() {};
+
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 beforeEach(() => {
   vi.stubEnv("VITE_ENABLE_MOCKS", "true");

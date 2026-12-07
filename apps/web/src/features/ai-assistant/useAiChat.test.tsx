@@ -235,5 +235,17 @@ describe("useAiChat", () => {
       expect(navigation.go).not.toHaveBeenCalled();
       expect(result.current.activeConversation.messages.at(-1)).toMatchObject({ text: "Bạn không có quyền mở Bàn làm việc." });
     });
+
+    it("adds a status line that is read out without being presented as the assistant's words", () => {
+      const { result } = setup();
+      act(() => result.current.notify("Đã mở trang nhưng chưa tìm thấy phần bạn cần."));
+
+      expect(result.current.activeConversation.messages.at(-1)).toMatchObject({
+        role: "system",
+        kind: "status",
+        text: "Đã mở trang nhưng chưa tìm thấy phần bạn cần.",
+      });
+      expect(result.current.announcement).toBe("Đã mở trang nhưng chưa tìm thấy phần bạn cần.");
+    });
   });
 });

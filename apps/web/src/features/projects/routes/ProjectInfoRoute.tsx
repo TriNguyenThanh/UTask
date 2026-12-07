@@ -432,7 +432,7 @@ function RealProjectInfo() {
   return (
     <div className="space-y-6 p-4 md:p-6">
       {/* Info card */}
-      <section className="rounded-md border bg-card">
+      <section id="project-overview" tabIndex={-1} className="scroll-mt-24 rounded-md border bg-card">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <h2 className="font-semibold">Thông tin dự án</h2>
           {canEdit && !editing ? (
@@ -452,7 +452,7 @@ function RealProjectInfo() {
 
       {/* Archive / unarchive */}
       {isLeader ? (
-        <section className="rounded-md border bg-card">
+        <section id="project-archive" tabIndex={-1} className="scroll-mt-24 rounded-md border bg-card">
           <div className="px-4 py-3">
             <h2 className="font-semibold">{isArchived ? "Mở lại dự án" : "Lưu trữ dự án"}</h2>
           </div>
@@ -476,7 +476,7 @@ function RealProjectInfo() {
       <ProjectDashboardSection projectId={projectId} members={members} />
 
       {isAiAvailable() ? (
-        <section className="rounded-md border bg-card">
+        <section id="project-risk" tabIndex={-1} className="scroll-mt-24 rounded-md border bg-card">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
             <h2 className="font-semibold">Rủi ro dự án</h2>
             <AiRiskButton target={{ type: "project", id: projectId }} />
@@ -495,7 +495,7 @@ function RealProjectInfo() {
       />
 
       {/* Members */}
-      <section className="rounded-md border bg-card">
+      <section id="project-members" tabIndex={-1} className="scroll-mt-24 rounded-md border bg-card">
         <div className="border-b px-4 py-3">
           <h2 className="font-semibold">Thành viên</h2>
         </div>

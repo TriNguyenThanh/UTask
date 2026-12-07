@@ -12,6 +12,11 @@ export function navigationCard(text: string, target: ReadyResolution, intent: Na
   return { id: crypto.randomUUID(), role: "assistant", kind: "navigation", text, intent: pinnedIntent, at: new Date().toISOString() };
 }
 
+/** Dòng trạng thái của hệ thống chen giữa hội thoại (không phải lời trợ lý). */
+export function systemStatus(text: string): AiMessage {
+  return { id: crypto.randomUUID(), role: "system", kind: "status", text, at: new Date().toISOString() };
+}
+
 /** Danh sách lựa chọn khi có nhiều dự án/lớp trùng tên. Mỗi lựa chọn mang ý định đã đóng mã đã xác minh. */
 export function choiceMessage(text: string, options: ChoiceOption[]): AiMessage {
   return { id: crypto.randomUUID(), role: "assistant", kind: "choice", text, options, at: new Date().toISOString() };
