@@ -23,12 +23,66 @@ import tempfile
 import threading
 import time
 from datetime import datetime, timedelta, timezone
+from email import policy
+from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "apps/notification-service"
+OTP_FIXTURE_CODE = "731952"
+
+
+def account_email_request(template_key, user_id, key):
+    """Create an account-mail fixture using the canonical request envelope/AAD."""
+    if template_key not in {"login_alert", "otp"}:
+        raise ValueError("Unsupported smoke template")
+    now = datetime.now(timezone.utc).isoformat()
+    event_id = str(uuid4())
+    expiry = (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()
+    envelope = {
+        "event_id": event_id,
+        "event_type": "notification.email.requested",
+        "event_version": 1,
+        "producer": "identity-service",
+        "occurred_at": now,
+        "trace_id": str(uuid4()),
+        "data": {
+            "template_key": template_key,
+            "template_version": 1,
+            "user_id": user_id,
+            "email": "recipient@example.test",
+            "expires_at": expiry,
+            "context": {
+                "logged_in_at": now,
+                "ip_address": "192.0.2.1",
+                "device_name": "Smoke browser",
+            }
+            if template_key == "login_alert"
+            else {"purpose": "Xác thực thao tác kiểm thử"},
+            "secret": None,
+        },
+    }
+    if template_key == "otp":
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+        nonce = os.urandom(12)
+        aad = json.dumps(
+            [event_id, envelope["event_type"], user_id, expiry, template_key, 1],
+            separators=(",", ":"),
+        ).encode()
+        envelope["data"]["secret"] = {
+            "key_id": "smoke",
+            "expires_at": expiry,
+            "nonce": base64.b64encode(nonce).decode(),
+            "ciphertext": base64.b64encode(
+                AESGCM(key).encrypt(
+                    nonce, json.dumps({"code": OTP_FIXTURE_CODE}).encode(), aad
+                )
+            ).decode(),
+        }
+    return envelope
 
 
 def wait_for(check, label, seconds=60):
@@ -65,6 +119,9 @@ def main():
         ),
         NOTIFICATION_IDENTITY_ENABLED="true",
         NOTIFICATION_WORK_ENABLED="true",
+        NOTIFICATION_REQUESTS_ENABLED="true",
+        NOTIFICATION_DEADLETTER_ENABLED="true",
+        NOTIFICATION_OPERATIONS_EMAILS="operations@example.test",
         NOTIFICATION_EMAIL_ENABLED="true",
         SMTP_USERNAME="fixture",
         SMTP_PASSWORD="fixture",
@@ -235,10 +292,16 @@ def main():
         )
         django.setup()
         from django.core.management import call_command
-        from notifications.models import EmailDelivery, Inbox, Notification, Quarantine
+        from notifications.models import (
+            DeadLetterIncident,
+            EmailDelivery,
+            Inbox,
+            Notification,
+            Quarantine,
+        )
 
         call_command("migrate", verbosity=0)
-        if Inbox.objects.exists():
+        if Inbox.objects.exists() or DeadLetterIncident.objects.exists():
             raise RuntimeError(
                 "Smoke database must be empty; create a fresh isolated database"
             )
@@ -246,12 +309,20 @@ def main():
         os.environ.update(
             KAFKA_IDENTITY_TOPIC="smoke.identity." + topic_suffix,
             KAFKA_WORK_TOPIC="smoke.work." + topic_suffix,
+            KAFKA_REQUESTS_TOPIC="smoke.requests." + topic_suffix,
+            NOTIFICATION_IDENTITY_KAFKA_GROUP="smoke-identity-" + topic_suffix,
+            NOTIFICATION_WORK_KAFKA_GROUP="smoke-work-" + topic_suffix,
+            NOTIFICATION_REQUESTS_KAFKA_GROUP="smoke-requests-" + topic_suffix,
         )
         # Child settings load the isolated topic names; parent only uses ORM.
         admin = AdminClient(
             {"bootstrap.servers": os.environ["KAFKA_BOOTSTRAP_SERVERS"]}
         )
-        topics = [os.environ["KAFKA_IDENTITY_TOPIC"], os.environ["KAFKA_WORK_TOPIC"]]
+        topics = [
+            os.environ["KAFKA_IDENTITY_TOPIC"],
+            os.environ["KAFKA_WORK_TOPIC"],
+            os.environ["KAFKA_REQUESTS_TOPIC"],
+        ]
         for future in admin.create_topics(
             [NewTopic(topic, 1, 1) for topic in topics]
         ).values():
@@ -261,6 +332,7 @@ def main():
             for args in (
                 ["manage.py", "consume_notifications", "--source", "identity"],
                 ["manage.py", "consume_notifications", "--source", "work"],
+                ["manage.py", "consume_notifications", "--source", "requests"],
                 [
                     "-m",
                     "celery",
@@ -330,6 +402,16 @@ def main():
                 )
                 assert producer.flush(10) == 0 and not errors
 
+            def recipient_messages():
+                return [
+                    message
+                    for raw in state["messages"]
+                    if (message := BytesParser(policy=policy.default).parsebytes(raw))[
+                        "To"
+                    ]
+                    == "recipient@example.test"
+                ]
+
             def identity(expired=False):
                 event_id = str(uuid4())
                 expiry = (
@@ -378,11 +460,11 @@ def main():
                 ).exists(),
                 "Identity mail accepted",
             )
-            assert len(state["messages"]) == 1
+            assert len(recipient_messages()) == 1
             publish(first)
             time.sleep(6)
             assert (
-                len(state["messages"]) == 1
+                len(recipient_messages()) == 1
                 and Inbox.objects.filter(event_id=first["event_id"]).count() == 1
             )
             expired = identity(True)
@@ -395,7 +477,7 @@ def main():
                 ),
                 "expired mail terminal",
             )
-            assert len(state["messages"]) == 1
+            assert len(recipient_messages()) == 1
             state["drop_reply"] = True
             unknown = identity()
             publish(unknown)
@@ -407,7 +489,7 @@ def main():
             )
             state["drop_reply"] = False
             time.sleep(6)
-            assert len(state["messages"]) == 2
+            assert len(recipient_messages()) == 2
             work = {
                 "event_id": str(uuid4()),
                 "event_type": "task.assigned",
@@ -437,6 +519,115 @@ def main():
                     inbox__event_id=work["event_id"], status="accepted_by_smtp"
                 ).exists(),
                 "Work mail accepted",
+            )
+            login_alert = account_email_request("login_alert", user_id, key)
+            publish(login_alert, topics[2])
+            wait_for(
+                lambda: EmailDelivery.objects.filter(
+                    inbox__event_id=login_alert["event_id"], status="accepted_by_smtp"
+                ).exists(),
+                "request login-alert mail accepted",
+            )
+            delivered_count = len(recipient_messages())
+            publish(login_alert, topics[2])
+            time.sleep(6)
+            assert len(recipient_messages()) == delivered_count
+            assert (
+                EmailDelivery.objects.filter(
+                    inbox__event_id=login_alert["event_id"]
+                ).count()
+                == 1
+            )
+            otp = account_email_request("otp", user_id, key)
+            publish(otp, topics[2])
+            otp_delivery = wait_for(
+                lambda: EmailDelivery.objects.filter(
+                    inbox__event_id=otp["event_id"], status="accepted_by_smtp"
+                ).first(),
+                "OTP mail accepted",
+            )
+            wait_for(
+                lambda: (
+                    Inbox.objects.get(event_id=otp["event_id"]).envelope["data"][
+                        "secret"
+                    ]
+                    is None
+                ),
+                "OTP ciphertext redacted",
+            )
+            otp_message = next(
+                message
+                for message in recipient_messages()
+                if message["Message-ID"]
+                == f"<notification-{otp_delivery.pk}@utask.internal>"
+            )
+            assert (
+                OTP_FIXTURE_CODE
+                in otp_message.get_body(preferencelist=("plain",)).get_content()
+            )
+            assert OTP_FIXTURE_CODE not in json.dumps(
+                Inbox.objects.get(event_id=otp["event_id"]).envelope
+            )
+            logs.flush()
+            assert OTP_FIXTURE_CODE not in (path / "runtime.log").read_text()
+
+            # Advance only a fixture incident in the isolated smoke database.
+            # Delivery still goes through the real dispatcher, worker and TLS SMTP.
+            subprocess.run(
+                [
+                    sys.executable,
+                    "manage.py",
+                    "shell",
+                    "-c",
+                    (
+                        "from datetime import timedelta\n"
+                        "from django.utils import timezone\n"
+                        "from notifications.deadletters import record_incident, build_digests, window_start\n"
+                        "from notifications.models import DeadLetterIncident\n"
+                        "incident = record_incident('notification-service', 'smoke-runtime-digest', "
+                        "'smoke_delivery_failed', 'delivery:smoke-fixture', attempts=5)\n"
+                        "DeadLetterIncident.objects.filter(pk=incident.pk).update("
+                        "window_start=window_start(timezone.now()) - timedelta(minutes=5))\n"
+                        "build_digests()\n"
+                        "build_digests()\n"
+                    ),
+                ],
+                cwd=APP,
+                stdout=logs,
+                stderr=logs,
+                check=True,
+            )
+            digest_inbox_id = (
+                DeadLetterIncident.objects.select_related("digest")
+                .get(failure_id="smoke-runtime-digest")
+                .digest.inbox_id
+            )
+            digest_delivery = wait_for(
+                lambda: EmailDelivery.objects.filter(
+                    inbox_id=digest_inbox_id,
+                    recipient_email="operations@example.test",
+                    status="accepted_by_smtp",
+                ).first(),
+                "operational digest mail accepted",
+            )
+            assert (
+                EmailDelivery.objects.filter(inbox_id=digest_delivery.inbox_id).count()
+                == 1
+            )
+            digest_messages = [
+                message
+                for raw in state["messages"]
+                if (message := BytesParser(policy=policy.default).parsebytes(raw))[
+                    "Message-ID"
+                ]
+                == f"<notification-{digest_delivery.pk}@utask.internal>"
+            ]
+            assert len(digest_messages) == 1
+            digest_message = digest_messages[0]
+            assert digest_message["To"] == "operations@example.test"
+            assert (
+                "smoke_delivery_failed"
+                in digest_message.get_body(preferencelist=("plain",)).get_content()
             )
             pem = private.private_bytes(
                 serialization.Encoding.PEM,
@@ -487,6 +678,9 @@ def main():
                         "expired": "not_sent",
                         "ambiguous_smtp": "not_retried",
                         "work_mail": "accepted",
+                        "request_mail": "accepted_and_deduplicated",
+                        "otp": "accepted_plaintext_and_ciphertext_redacted",
+                        "deadletter_digest": "accepted_once",
                         "in_app": "read_and_revoked",
                         "malformed": "quarantined",
                         "real_dependencies": [
