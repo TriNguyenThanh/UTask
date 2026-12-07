@@ -91,7 +91,8 @@ const sameSet = (a: readonly string[], b: readonly string[]) =>
 
 /**
  * Chỉ khóa đã đổi so với `initial`; `null` khi không đổi gì. `allowed` giới hạn khóa gửi đi:
- * `"text"` (thành viên thường) chỉ được sửa mô tả, khớp `require_member_fields(.., {"description_html"})` của backend.
+ * `"text"` (thành viên thường) chỉ được sửa tiêu đề, mô tả và tiêu chí nghiệm thu, khớp
+ * `require_member_fields(.., {"title", "description_html", "acceptance_criteria"})` của backend.
  */
 export function toPatchInput(
   initial: IssueFormValues,
@@ -105,11 +106,9 @@ export function toPatchInput(
     patch[key] = value;
     changed = true;
   };
-  if (allowed === "all" && current.title.trim() !== initial.title.trim()) set("title", current.title.trim());
+  if (current.title.trim() !== initial.title.trim()) set("title", current.title.trim());
   if (current.description !== initial.description) set("descriptionHtml", current.description);
-  if (allowed === "all" && current.acceptanceCriteria !== initial.acceptanceCriteria) {
-    set("acceptanceCriteria", current.acceptanceCriteria);
-  }
+  if (current.acceptanceCriteria !== initial.acceptanceCriteria) set("acceptanceCriteria", current.acceptanceCriteria);
   if (allowed === "all") {
     if (current.priority !== initial.priority) set("priority", current.priority);
     if (current.storyPoints.trim() !== initial.storyPoints.trim()) set("storyPoints", storyPointsOf(current));
