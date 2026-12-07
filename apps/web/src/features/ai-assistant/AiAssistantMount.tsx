@@ -57,6 +57,12 @@ export function AiAssistantMount({ presentation }: Readonly<{ presentation: AiPr
             <AiChatSurface />
           </Suspense>
         ) : null}
+        {/* Khung đóng thì vùng thông báo trong khung không còn: giữ một vùng ở đây để tin báo của watcher vẫn được đọc ra. Chưa mở chat lần nào thì không có gì để báo. */}
+        {hasOpened && !isOpen ? (
+          <div role="status" aria-atomic="true" className="sr-only">
+            {chat.announcement}
+          </div>
+        ) : null}
       </AiChatContext.Provider>
     </AiPresentationContext.Provider>
   );

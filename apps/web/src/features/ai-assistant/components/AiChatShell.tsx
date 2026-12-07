@@ -15,7 +15,9 @@ import { cn } from "@/lib/utils";
  * khung tự làm hai việc đó: `Esc` đóng khi focus đang nằm trong khung, và khi vừa mở thì chuyển focus vào khung
  * (nút mở chat đã biến mất, nếu không thì focus rơi về `body` và người dùng bàn phím phải Tab qua cả trang).
  *
- * Vùng `role="status"` là nơi **duy nhất** thông báo trạng thái động của chat cho trình đọc màn hình.
+ * Khi khung đang mở, vùng `role="status"` ở đây là nơi **duy nhất** thông báo trạng thái động của chat. Khung modal
+ * làm mọi thứ ngoài nó thành `aria-hidden`, nên vùng này phải nằm trong khung; khi khung đóng, `AiAssistantMount`
+ * giữ một vùng thay thế để tin báo của watcher vẫn được đọc.
  */
 export function AiChatShell({
   TitleComponent,

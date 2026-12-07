@@ -169,4 +169,17 @@ describe("AI assistant deep navigation", () => {
     ).toBeInTheDocument();
     expect(router.state.location.state).toBeNull();
   }, 15000);
+
+  it("announces the failure to screen readers even though the full-screen chat closed for the navigation", async () => {
+    const original = document.getElementById.bind(document);
+    vi.spyOn(document, "getElementById").mockImplementation((id) => (id === "project-members" ? null : original(id)));
+    const { user } = await openAssistant(leaderTestSession, { width: 600 });
+
+    await ask(user, "mở thành viên dự án này");
+
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Đã mở trang nhưng chưa tìm thấy phần bạn cần."), {
+      timeout: 8000,
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  }, 15000);
 });

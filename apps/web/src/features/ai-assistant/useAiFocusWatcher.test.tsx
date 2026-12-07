@@ -1,6 +1,6 @@
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -83,13 +83,46 @@ describe("useAiFocusWatcher", () => {
   it("waits for a target that renders later", async () => {
     const { result } = setup(request("project-risk"));
     await flush();
-    expect(result.current.state).not.toBeNull();
+    // Khóa của trợ lý đã được gỡ khỏi lịch sử ngay, dù việc chờ còn đang chạy.
+    expect(result.current.state).toBeNull();
 
     const target = section("project-risk");
     await flush();
 
     expect(document.activeElement).toBe(target);
     expect(result.current.state).toBeNull();
+  });
+
+  it("drops the wait when the user leaves the page, and Back does not start it again", async () => {
+    function wrapper({ children }: Readonly<{ children: ReactNode }>) {
+      return (
+        <MemoryRouter initialEntries={[{ pathname: "/projects/p-1/info", state: request("project-members") }]}>{children}</MemoryRouter>
+      );
+    }
+    const { result } = renderHook(
+      () => {
+        useAiFocusWatcher(notify);
+        return { location: useLocation(), navigate: useNavigate() };
+      },
+      { wrapper },
+    );
+    await flush();
+    expect(result.current.location.state).toBeNull();
+
+    await act(async () => {
+      await result.current.navigate("/my-work");
+    });
+    await act(async () => {
+      await result.current.navigate(-1);
+    });
+    const target = section("project-members");
+    await flush();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+
+    expect(document.activeElement).not.toBe(target);
+    expect(notify).not.toHaveBeenCalled();
   });
 
   it("tells the user when the target never appears instead of reporting success", async () => {

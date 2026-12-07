@@ -788,13 +788,14 @@ Mỗi đợt là một lần bàn giao riêng: mã + test + báo cáo, không g�
   - `src/test/setup.ts` thêm stub `window.matchMedia` và `Element.prototype.scrollIntoView` (jsdom không có).
   - `globals.css` thêm kiểu `[data-ai-highlight="on"]` (vòng sáng bằng token `--ring`, chuyển 200ms; giảm chuyển
     động đã được xử lý toàn cục).
-  - Test mới: `useAiFocusWatcher.test.tsx` (11), `AiDeepNavigation.test.tsx` (8, chế độ dịch vụ thật; gồm ca khu vực không xuất hiện, kiểm tin báo hiện trong khung chat).
+  - Test mới: `useAiFocusWatcher.test.tsx` (12), `AiDeepNavigation.test.tsx` (9, chế độ dịch vụ thật; gồm ca khu vực không xuất hiện và thông báo khi chat toàn màn hình đã đóng).
   - **Rà soát F4**: bản Opus bị giới hạn lượt gọi (429) nên đã nhờ một lượt rà soát độc lập khác thay thế; chưa có
     bản của Opus. Kết quả: không có P0/P1. Đã sửa (P2): watcher coi hộp thoại đã đóng nhưng chưa gỡ khỏi trang là
     vẫn đang chặn, và sau khi gỡ thì chờ thêm một lượt `setTimeout(0)` để Radix trả focus về nút mở xong rồi mới
-    focus khu vực đích (test dùng `Dialog` thật có `DialogTrigger`; đã thử phá logic này thì test thất bại). Chưa sửa
-    (P2): vùng `role="status"` biến mất cùng khung chat modal, xem mục 10.1.
-- Chạy sau lần sửa cuối: `pnpm typecheck`, `pnpm lint`, vitest toàn bộ 144 tệp / 1603 test, `pnpm build`.
+    focus khu vực đích (test dùng `Dialog` thật có `DialogTrigger`; đã thử phá logic này thì test thất bại). Hai hạn
+    chế còn lại sau rà soát (vùng thông báo khi chat modal đóng; khóa `aiNavigation` còn trong lịch sử khi rời trang
+    giữa chừng) đã được sửa, xem mục 10.1.
+- Chạy sau lần sửa cuối: `pnpm typecheck`, `pnpm lint`, vitest toàn bộ 144 tệp / 1605 test, `pnpm build`.
 
 ## 10. Tiêu chí nghiệm thu
 
@@ -832,7 +833,7 @@ Mỗi đợt là một lần bàn giao riêng: mã + test + báo cáo, không g�
 | 8 | Mở đúng trang, focus đúng 4 khu vực, đóng khung modal trước, dọn state, deep link công việc | `Đã triển khai` | `AiDeepNavigation.test.tsx`, `useAiFocusWatcher.test.tsx` |
 | 9 | Bàn phím, vùng chạm ≥44px, `role="status"`, `prefers-reduced-motion` | `Một phần` | Có test: axe không lỗi, `Esc`, `Alt+Shift+A`, thông báo `role="status"`, cuộn không hiệu ứng khi giảm chuyển động. `Chưa xác minh`: vùng chạm 44px chỉ qua lớp `min-h-[var(--control-height)]`, chưa đo bằng trình duyệt; chưa thử bằng trình đọc màn hình |
 | 10 | Không sửa backend, AI Service, `contracts/`, Docker, `.env` | `Đã triển khai` | Các commit F1–F4 chỉ chạm `apps/web/` và `docs/web/` (kiểm bằng `git show --name-only`) |
-| 11 | Không hồi quy | `Đã triển khai` | `pnpm typecheck`, `pnpm lint`, vitest toàn bộ (144 tệp, 1603 test), `pnpm build` đều sạch; `build` chỉ còn cảnh báo kích thước chunk có từ trước |
+| 11 | Không hồi quy | `Đã triển khai` | `pnpm typecheck`, `pnpm lint`, vitest toàn bộ (144 tệp, 1605 test), `pnpm build` đều sạch; `build` chỉ còn cảnh báo kích thước chunk có từ trước |
 | 12 | Báo cáo phân biệt có test / chỉ smoke tay, kèm số đo board | `Đã triển khai` | Bảng này và bảng đo bên dưới |
 
 Đã **không** làm (lệch kế hoạch, có chủ ý): thông báo lỗi ở trang đích cho 403/404/lỗi mạng và nút "Thử lại"
@@ -841,13 +842,13 @@ Mỗi đợt là một lần bàn giao riêng: mã + test + báo cáo, không g�
 mà không sửa từng trang. Phần thất bại hiện có: khu vực focus không xuất hiện sau 5 giây, và bị hộp thoại khác
 chặn tới hết hạn (cả hai đều báo lại trong hội thoại, không báo thành công). `Chưa triển khai` cho phần còn lại.
 
-Hạn chế đã biết: khi khung chat dạng modal (lớp phủ, toàn màn hình) đã đóng để điều hướng, tin báo thất bại của
-watcher chỉ nằm trong hội thoại và được thấy khi mở lại chat; vùng `role="status"` nằm trong khung chat nên
-không đọc ra lúc đó. Muốn đọc ngay cần một vùng thông báo đặt ngoài khung chat, thuộc đợt sau.
+Đã xử lý hai hạn chế phát hiện khi rà soát F4:
 
-Hạn chế đã biết (2): nếu người dùng rời trang trong lúc watcher còn đang chờ, mục lịch sử đã đẩy vẫn giữ khóa
-`aiNavigation`; Back hoặc tải lại tới mục đó sẽ chạy lại việc chờ và focus. Không đánh dấu "đã xử lý" khi
-unmount được vì `StrictMode` chạy effect hai lần; cách sửa gọn cần tách việc dọn state khỏi vòng đời effect.
+- Khung chat modal đóng để điều hướng thì vùng `role="status"` trong khung biến mất. `AiAssistantMount` giữ một vùng
+  thay thế khi khung đóng (khung modal làm phần ngoài nó thành `aria-hidden`, nên khi mở vẫn phải dùng vùng trong
+  khung). Test: `AiDeepNavigation.test.tsx`, ca khung toàn màn hình.
+- Khóa `aiNavigation` được gỡ khỏi mục lịch sử ngay khi nhận yêu cầu; yêu cầu đang chờ nằm trong một `ref` và bị bỏ khi
+  người dùng sang trang khác, nên Back hay tải lại không chạy lại việc focus. Test: `useAiFocusWatcher.test.tsx`.
 
 ### 10.2. Số đo bề rộng board (smoke trên dev server)
 

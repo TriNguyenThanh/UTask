@@ -57,31 +57,34 @@ function revealTarget(element: HTMLElement): void {
 /**
  * Chạy sau khi route đổi: nếu lần điều hướng do trợ lý phát (`location.state.aiNavigation`) kèm khu vực focus trong danh sách
  * cho phép, chờ phần tử xuất hiện (tối đa 5 giây), cuộn, focus rồi làm nổi. Không đóng/mở khung chat; việc đó thuộc `go()`.
- * Luôn dọn khóa `aiNavigation` khỏi lịch sử để tải lại trang hay bấm Back không lặp lại việc focus.
+ *
+ * Khóa `aiNavigation` được gỡ khỏi mục lịch sử NGAY khi nhận yêu cầu, không đợi chờ xong: người dùng rời trang giữa chừng
+ * thì Back hay tải lại cũng không chạy lại việc focus. Yêu cầu đang chờ nằm trong `pending` (ref) nên việc gỡ khóa, và việc
+ * effect chạy lại do `StrictMode` hay do đổi `location`, không làm mất nó; nó chỉ bị bỏ khi người dùng sang trang khác.
  */
 export function useAiFocusWatcher(notify: (text: string) => void): void {
   const location = useLocation();
   const navigate = useNavigate();
   const handled = useRef<string | null>(null);
+  const pending = useRef<{ focusTarget: FocusTargetId; pathname: string } | null>(null);
 
   useEffect(() => {
     const request = readRequest(location.state);
-    if (!request || handled.current === request.requestId) return;
-
-    const clearState = () => {
+    if (request && handled.current !== request.requestId) {
       handled.current = request.requestId;
+      pending.current = request.focusTarget ? { focusTarget: request.focusTarget, pathname: location.pathname } : null;
       void navigate(`${location.pathname}${location.search}${location.hash}`, {
         replace: true,
         preventScrollReset: true,
         state: withoutAiNavigation(location.state),
       });
-    };
-
-    const { focusTarget } = request;
-    if (!focusTarget) {
-      clearState();
-      return;
+    } else if (pending.current && pending.current.pathname !== location.pathname) {
+      pending.current = null;
     }
+
+    const waiting = pending.current;
+    if (!waiting) return;
+    const { focusTarget } = waiting;
 
     let lastAttempt: FocusAttempt = "missing";
     let settleTimer: number | undefined;
@@ -89,11 +92,11 @@ export function useAiFocusWatcher(notify: (text: string) => void): void {
     const finish = (message: string | null) => {
       if (finished) return;
       finished = true;
+      pending.current = null;
       observer.disconnect();
       window.clearTimeout(deadline);
       window.clearTimeout(settleTimer);
       if (message) notify(message);
-      clearState();
     };
     const attempt = () => {
       if (settleTimer !== undefined) return;
