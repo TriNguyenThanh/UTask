@@ -23,7 +23,7 @@ describe("user journeys through the whole app (mock API)", () => {
 
     await user.click((await screen.findAllByRole("link", { name: "Vào Board" }, WAIT))[0]);
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/projects\/[^/]+\/board$/), WAIT);
-    expect(await screen.findByRole("heading", { level: 1 }, WAIT)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument(), WAIT);
   }, 30_000);
 
   it("teacher: signs in to the teaching workbench with the assigned classes", async () => {
