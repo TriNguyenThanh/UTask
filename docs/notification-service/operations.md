@@ -153,3 +153,36 @@ không phản hồi, dọn có thể chưa hoàn tất; giữ tên project in đ
 tra sau khi Docker phục hồi. Không chạy `down -v` trên project đang có dữ liệu
 của người dùng để sửa lỗi kiểm thử. Kết quả script không thay nghiệm thu Gmail,
 Inbox, giao diện trình duyệt hoặc VPS/staging.
+
+
+## Bật yêu cầu email chung và cảnh báo vận hành
+
+Đặt `NOTIFICATION_REQUESTS_ENABLED=true` để Core phát email đăng nhập/cảnh báo
+DLQ, Integration ghi/phát cảnh báo job FAILED, và Notification đọc consumer
+`notification-requests-consumer`. Cờ dùng chung mặc định false. Topic lấy từ
+`NOTIFICATION_REQUESTS_TOPIC` (mặc định `utask.notification.requests`), mapping
+Notification thành `KAFKA_REQUESTS_TOPIC`; group là
+`NOTIFICATION_REQUESTS_KAFKA_GROUP` (mặc định `notification-requests-v1`).
+
+Đặt `NOTIFICATION_DEADLETTER_ENABLED=true` và `NOTIFICATION_OPERATIONS_EMAILS`
+là danh sách địa chỉ vận hành phân tách dấu phẩy để ghi lỗi cục bộ/tổng hợp.
+Production kiểm định địa chỉ và yêu cầu danh sách không rỗng khi bật. Cờ email
+`NOTIFICATION_EMAIL_ENABLED` vẫn quyết định có thực sự gửi SMTP hay không.
+Không có người nhận thì không tạo digest; incident đã nhận vẫn giữ để xử lý sau.
+Quota ngày dùng chung cho email nghiệp vụ và cảnh báo, cần theo dõi khi bật.
+
+Deploy migrations Core/Integration/Notification, chuẩn bị topic và quyền Kafka
+cho các producer/consumer trước khi bật cờ. Recreate các process chịu ảnh hưởng
+sau thay env; không restart đơn thuần. Cờ mới tắt không thay luồng email cũ.
+Không tự replay sự kiện lịch sử đã bị bỏ qua trước khi consumer hỗ trợ.
+
+Xem thêm các incident chưa tổng hợp mà không xuất nội dung:
+
+```bash
+docker compose exec notification-service python manage.py notification_status --include-deadletters
+```
+
+Theo dõi thêm NotificationOutboxEvent còn chờ ở Integration và Outbox Core chưa
+publish. Lỗi phát cảnh báo chỉ thử lại, không sinh cảnh báo lặp. Không đưa payload
+lỗi hoặc secret vào log. Incident/digest đã bàn giao và kết thúc delivery giữ 90
+ngày; bản ghi còn chờ không tự xóa. AI không cần biến hay migration mới ở đợt này.
