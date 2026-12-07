@@ -127,4 +127,46 @@ describe("Real GitHub linking — consent and callback", () => {
     expect(await screen.findByText(/thiếu thông tin/, undefined, { timeout: 5000 })).toBeInTheDocument();
     expect(calls.filter((call) => call.method === "POST")).toHaveLength(0);
   });
+
+  it("tells the user GitHub did not grant permission when starting the link is refused", async () => {
+    const user = userEvent.setup();
+    redirectToExternal.mockClear();
+    setup({ account: buildGitHubAccount(), writeError: { status: 403, code: "FORBIDDEN", message: "app permission missing" } });
+    await user.click(await screen.findByRole("button", { name: "Kết nối GitHub" }, { timeout: 5000 }));
+    expect(await screen.findByText(/GitHub chưa cấp quyền cần thiết/, undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByText("app permission missing")).not.toBeInTheDocument();
+    expect(redirectToExternal).not.toHaveBeenCalled();
+  });
+
+  it("asks the user to wait when GitHub rate-limits the start of the link", async () => {
+    const user = userEvent.setup();
+    setup({ account: buildGitHubAccount(), writeError: { status: 429, code: "RATE_LIMITED", message: "slow down" } });
+    await user.click(await screen.findByRole("button", { name: "Kết nối GitHub" }, { timeout: 5000 }));
+    expect(await screen.findByText(/giới hạn số yêu cầu/, undefined, { timeout: 5000 })).toBeInTheDocument();
+  });
+
+  it("keeps the account linked and says why when revoking fails", async () => {
+    const user = userEvent.setup();
+    setup({ account: buildLinkedAccount(), writeError: { status: 503, code: "PROVIDER_UNAVAILABLE", message: "down" } });
+    await user.click(await screen.findByRole("button", { name: "Ngắt kết nối" }, { timeout: 5000 }));
+    await user.click(within_dialog());
+    expect(await screen.findByText(/Chưa kết nối được tới GitHub lúc này/, undefined, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByText("@My-Login")).toBeInTheDocument();
+  });
+
+  it("tells the user the request waits for the organisation owner when the install is only requested", async () => {
+    vi.stubEnv("VITE_REAL_SERVICES", "auth,integrations");
+    server.use(...integrationHandlers({}), ...createAuthHandlers("default", createMemoryRepository("default")));
+    renderAppRoutes("/settings/integrations/github/callback?installation_id=900&setup_action=request&state=" + "s".repeat(24), studentTestSession);
+    expect(await screen.findByText(/Chủ tổ chức GitHub cần duyệt/, undefined, { timeout: 5000 })).toBeInTheDocument();
+  });
+
+  it("sends the user back to the settings page when integrations is not enabled", async () => {
+    vi.stubEnv("VITE_REAL_SERVICES", "auth");
+    const calls: IntegrationCall[] = [];
+    server.use(...integrationHandlers({ calls }), ...createAuthHandlers("default", createMemoryRepository("default")));
+    const { router } = renderAppRoutes("/settings/integrations/github/callback?code=abc&state=" + "s".repeat(24), studentTestSession);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/settings/integrations"), { timeout: 5000 });
+    expect(calls).toHaveLength(0);
+  });
 });

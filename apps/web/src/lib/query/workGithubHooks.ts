@@ -58,7 +58,8 @@ export function useSelectRepository(projectId: string) {
 
 export function useDisconnectRepository(projectId: string) {
   const client = useApiClient();
-  return useRefetchingMutation((idempotencyKey: string) => disconnectRepository(client, projectId, idempotencyKey));
+  return useRefetchingMutation((input: { expectedConnectionGeneration: number; idempotencyKey: string }) =>
+    disconnectRepository(client, projectId, input));
 }
 
 /** Backend đã cache 45 giây cho trạng thái đã kết nối nên không cần hỏi dày hơn. */

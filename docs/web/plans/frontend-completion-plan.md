@@ -139,11 +139,38 @@ Mã đã có sẵn từ Phase 5 nhưng mới test với MSW. Đợt này là b�
 | D-5 | **Mới:** khai báo `github_username` của thành viên và yêu cầu xác minh trong bảng thành viên | `PATCH /api/work/projects/{id}/members/{uid}/github/`, `POST .../request-verification/` |
 | D-6 | Bật lại chip lọc "Có Pull Request" trên Backlog sau khi có dữ liệu thật | — |
 
-Trạng thái D-5: `Đã triển khai` (MSW + test, chưa smoke backend thật). D-1 đến D-4 và D-6: `Chưa triển khai`, cần Integration Service chạy thật và một tài khoản GitHub để đăng nhập; chưa kiểm tra giá trị biến GitHub App trong `.env` có dùng được hay không (`Chưa xác minh`).
+Trạng thái (rà soát nguồn Backend và bổ sung test, chưa commit):
 
-Điều kiện: `WORK_GITHUB_CONNECTION_ENABLED=true`, GitHub App đã cài, và
-`INTEGRATION_GITHUB_REDIRECT_URI` trỏ đúng `<origin web>/settings/integrations/github/callback`.
-Cần xác nhận giả định `expected_connection_generation` lấy từ `connection_generation`.
+| Mã | Mã nguồn | Test MSW | Chạy với GitHub thật |
+|---|---|---|---|
+| D-1 | `Đã triển khai` | `Đã triển khai`: thêm lỗi 403/429 khi bắt đầu liên kết, lỗi thu hồi, callback `PENDING_APPROVAL`, callback khi tắt `integrations` | `Chưa xác minh` (bị chặn, xem dưới) |
+| D-2 | `Đã triển khai`, đã sửa sai lệch với Backend (xem dưới) | `Đã triển khai`: thêm `VERSION_CONFLICT`, `OPERATION_CONFLICT`, 503, ngắt kết nối lỗi, `PENDING` khóa nút, dự án lưu trữ, thành viên bị chặn | `Chưa xác minh` |
+| D-3 | `Đã triển khai` | `Đã triển khai` (sáu trạng thái, lỗi và thử lại, tắt `integrations`) | `Chưa xác minh` |
+| D-4 | `Đã triển khai` | `Đã triển khai`: thêm dự án lưu trữ (không có nút), lỗi 404 khi gỡ, lỗi tải danh sách | `Chưa xác minh` |
+| D-6 | `Chưa triển khai` | — | cần dữ liệu PR thật trên Backlog |
+
+**Sai lệch đã sửa (D-2).** Đối chiếu nguồn `apps/core-service/apps/integrations/services/operations.py` và
+`views/repositories.py`:
+
+- Backend so `expected_connection_generation` với `command_generation` (lớn nhất giữa thế hệ lệnh và
+  `connection_generation`), không phải `connection_generation`. Mã cũ gửi sai giá trị và sẽ bị `409 VERSION_CONFLICT`.
+  Web nay gửi `command_generation`.
+- `DELETE /projects/{id}/github/repository/` bắt buộc body `{operation_id, expected_connection_generation}`
+  (`DisconnectRepositorySerializer`); mã cũ không gửi body nên sẽ bị 400. Web nay gửi body này.
+- `contracts/api/work-service.yaml` không mô tả body của lệnh `DELETE` này: lệch hợp đồng, cần Backend bổ sung (B33).
+- Mã lỗi thật là `VERSION_CONFLICT`, `OPERATION_CONFLICT` (409) và `INTEGRATION_UNAVAILABLE` (503); mock cũ tự đặt
+  `CONNECTION_GENERATION_MISMATCH` đã bỏ.
+
+**Điều kiện để nghiệm thu với GitHub thật (đang chặn, cần người dùng/Backend):**
+
+- `.env` đang đặt `WORK_GITHUB_CONNECTION_ENABLED=false`; cần `true` rồi tạo lại container `core-service`.
+- Chưa có Integration Service chạy (profile `integration-service`; môi trường WSL này không có lệnh `docker`, `Chưa xác minh` trạng thái container trên Windows).
+- `.env` có `INTEGRATION_GITHUB_REDIRECT_URI` đang trỏ `/api/integrations/healthz`, còn biến tên gần giống
+  `INTEGRATION_GITHUB_REDIRECT_URL` (không được ánh xạ vào service) mới có đường dẫn đúng. Cần
+  `INTEGRATION_GITHUB_REDIRECT_URI=<origin web>/settings/integrations/github/callback`. Cùng đó,
+  `INTEGRATION_GITHUB_SETUP_URI` đang là `.../github/setup`, web chưa có tuyến này (chỉ có `/callback`); cần trỏ về
+  `/callback`, và URL callback/setup khai báo trong GitHub App phải trùng.
+- Người dùng tự đăng nhập GitHub và cấp quyền trên trình duyệt của mình; không dùng tài khoản hay token của ai khác.
 
 ## 5. Không làm trong đợt này (Backend chưa bàn giao)
 
@@ -183,4 +210,5 @@ Trạng thái bổ sung (2026-12-07): `Đã triển khai` (MSW + test) việc "K
 | B3 | Xác nhận SMTP thật và định dạng link kích hoạt / đặt lại mật khẩu / đổi email |
 | B14 | Có kế hoạch cho khóa AI của dự án không; nếu không, gỡ mục đó khỏi giao diện Cài đặt |
 | Cờ | Xác nhận môi trường nào bật `IDENTITY_AVATAR_ENABLED`, `IDENTITY_GOOGLE_ENABLED`, `WORK_GITHUB_CONNECTION_ENABLED` |
+| B33 | Bổ sung body của `DELETE /projects/{id}/github/repository/` (`operation_id`, `expected_connection_generation`) vào `work-service.yaml` và ghi rõ giá trị là `command_generation`; web đã làm theo nguồn Backend |
 | Đợt 7 | Thời điểm bàn giao Work nâng cao và Classroom P2 |

@@ -11,6 +11,8 @@ export interface GitHubFixture {
   githubLinks?: Record<string, GitHubLinkDto[]>;
   /** Lệnh xác nhận/gỡ liên kết trả lỗi này. */
   linkWriteError?: WorkError;
+  /** Danh sách liên kết của task trả lỗi này. */
+  linksReadError?: WorkError;
   activityError?: WorkError;
   /** Lệnh ghi repository trả lỗi này. */
   repositoryWriteError?: WorkError;
@@ -39,7 +41,10 @@ export function githubHandlers(fixture: GitHubFixture & BaseWorkFixture) {
   const path = "/api/work/projects/:projectId/github/repository/";
   let pending = 0;
   return [
-    http.get("/api/work/tasks/:taskId/github-links/", ({ params }) => envelope(fixture.githubLinks?.[String(params.taskId)] ?? [])),
+    http.get("/api/work/tasks/:taskId/github-links/", ({ params }) => {
+      if (fixture.linksReadError) return failure(fixture.linksReadError);
+      return envelope(fixture.githubLinks?.[String(params.taskId)] ?? []);
+    }),
     http.post("/api/work/tasks/:taskId/github-links/:linkId/confirm/", async ({ request, params }) => {
       await record(request, fixture, `/tasks/${String(params.taskId)}/github-links/${String(params.linkId)}/confirm/`);
       if (fixture.linkWriteError) return failure(fixture.linkWriteError);
@@ -63,7 +68,7 @@ export function githubHandlers(fixture: GitHubFixture & BaseWorkFixture) {
       const current = fixture.repository ?? buildRepository();
       if (current.status === "PENDING" && pending > 0) {
         pending -= 1;
-        if (pending === 0) fixture.repository = { ...current, status: "CONNECTED" };
+        if (pending === 0) fixture.repository = { ...current, status: "CONNECTED", connection_generation: current.command_generation };
       }
       return envelope(fixture.repository ?? current);
     }),
@@ -71,8 +76,10 @@ export function githubHandlers(fixture: GitHubFixture & BaseWorkFixture) {
       const body = await record(request, fixture, `/projects/${String(params.projectId)}/github/repository/`);
       if (fixture.repositoryWriteError) return failure(fixture.repositoryWriteError);
       const current = fixture.repository ?? buildRepository();
-      if (body.expected_connection_generation !== (current.connection_generation ?? 0)) {
-        return envelopeError(409, "CONNECTION_GENERATION_MISMATCH", "Generation đã đổi.");
+      // Backend so `expected_connection_generation` với `command_generation` (thế hệ lệnh lớn nhất), không phải
+      // `connection_generation` (`services/operations.py: command_generation`).
+      if (body.expected_connection_generation !== current.command_generation) {
+        return envelopeError(409, "VERSION_CONFLICT", "Kết nối đã được cập nhật. Vui lòng tải lại dữ liệu.");
       }
       pending = fixture.repositoryPendingPolls ?? 1;
       fixture.repository = {
@@ -83,15 +90,31 @@ export function githubHandlers(fixture: GitHubFixture & BaseWorkFixture) {
         github_default_branch: "main",
         operation_id: String(body.operation_id),
         status: "PENDING",
-        connection_generation: (current.connection_generation ?? 0) + 1,
+        // Lệnh được nhận thì thế hệ lệnh tăng ngay; `connection_generation` chỉ đổi khi kết nối hoàn tất.
+        command_generation: current.command_generation + 1,
       };
       return envelope(fixture.repository, { status: 202 });
     }),
     http.delete(path, async ({ request, params }) => {
-      await record(request, fixture, `/projects/${String(params.projectId)}/github/repository/`);
+      const body = await record(request, fixture, `/projects/${String(params.projectId)}/github/repository/`);
       if (fixture.repositoryWriteError) return failure(fixture.repositoryWriteError);
+      // Backend (`DisconnectRepositorySerializer`) bắt buộc cả hai trường trong body.
+      if (typeof body.operation_id !== "string" || typeof body.expected_connection_generation !== "number") {
+        return envelopeError(400, "VALIDATION_ERROR", "Dữ liệu không hợp lệ.");
+      }
       const current = fixture.repository ?? buildRepository();
-      fixture.repository = { ...current, status: "DISCONNECTED", github_repo_owner: null, github_repo_name: null, github_default_branch: null };
+      if (body.expected_connection_generation !== current.command_generation) {
+        return envelopeError(409, "VERSION_CONFLICT", "Kết nối đã được cập nhật. Vui lòng tải lại dữ liệu.");
+      }
+      fixture.repository = {
+        ...current,
+        status: "DISCONNECTED",
+        github_repo_owner: null,
+        github_repo_name: null,
+        github_default_branch: null,
+        command_generation: current.command_generation + 1,
+        connection_generation: current.command_generation + 1,
+      };
       return envelope(fixture.repository, { status: 202 });
     }),
   ];

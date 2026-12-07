@@ -104,4 +104,31 @@ describe("Real issue panel — GitHub links", () => {
     expect(calls.filter((call) => call.path.includes("github-links"))).toHaveLength(0);
     expect(screen.queryByRole("list", { name: "Liên kết GitHub" })).not.toBeInTheDocument();
   });
+
+  it("shows links without confirm or remove buttons on an archived project", async () => {
+    setup({
+      projects: [buildProject({ id: "project-1", archived_at: "2026-11-01T00:00:00Z" })],
+      githubLinks: { t1: [buildGitHubLink({ confirmation_status: "PENDING" }), buildGitHubLink({ id: "link-2", github_ref_id: "42" })] },
+    });
+    const list = await screen.findByRole("list", { name: "Liên kết GitHub" }, { timeout: 5000 });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(list).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("says the link no longer exists when removing it fails with not found", async () => {
+    const user = userEvent.setup();
+    setup({
+      githubLinks: { t1: [buildGitHubLink()] },
+      linkWriteError: { status: 404, code: "RESOURCE_NOT_FOUND", message: "link gone" },
+    });
+    await user.click(await screen.findByRole("button", { name: "Gỡ liên kết Đăng nhập" }, { timeout: 5000 }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Gỡ liên kết" }));
+    expect(await screen.findByText(/Không tìm thấy mục cần dùng/)).toBeInTheDocument();
+    expect(screen.queryByText("link gone")).not.toBeInTheDocument();
+  });
+
+  it("says the links could not be loaded when the list request fails", async () => {
+    setup({ linksReadError: { status: 503, code: "SERVICE_UNAVAILABLE", message: "down" } });
+    expect(await screen.findByText("Không tải được liên kết GitHub.", undefined, { timeout: 5000 })).toBeInTheDocument();
+  });
 });

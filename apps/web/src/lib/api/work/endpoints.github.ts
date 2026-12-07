@@ -11,7 +11,10 @@ export async function getRepository(client: ApiClient, projectId: string): Promi
 
 export interface SelectRepositoryInput {
   githubRepoId: string;
-  /** Thế hệ kết nối đang thấy; lệch với backend thì 409 để không ghi đè kết nối người khác vừa đổi. */
+  /**
+   * Giá trị `command_generation` của `Repository` (không phải `connection_generation`): backend so với thế hệ lệnh
+   * lớn nhất của dự án và trả 409 `VERSION_CONFLICT` khi lệch, để không ghi đè kết nối người khác vừa đổi.
+   */
   expectedConnectionGeneration: number;
   /** Một khóa cho một ý định chọn; dùng làm cả `Idempotency-Key` lẫn `operation_id`. */
   idempotencyKey: string;
@@ -31,11 +34,22 @@ export async function selectRepository(client: ApiClient, projectId: string, inp
   return data;
 }
 
-/** Ngắt kết nối repository; cũng chạy nền (`202`). */
-export async function disconnectRepository(client: ApiClient, projectId: string, idempotencyKey: string) {
+/**
+ * Ngắt kết nối repository; cũng chạy nền (`202`). Backend bắt buộc `operation_id` và `expected_connection_generation`
+ * trong body (`DisconnectRepositorySerializer`), thiếu thì 400. `operation_id` dùng cùng khóa với `Idempotency-Key`.
+ */
+export async function disconnectRepository(
+  client: ApiClient,
+  projectId: string,
+  input: { expectedConnectionGeneration: number; idempotencyKey: string },
+) {
   const { data } = await client.requestEnvelope<RepositoryDto>(repository(projectId), {
     method: "DELETE",
-    idempotencyKey,
+    idempotencyKey: input.idempotencyKey,
+    body: {
+      operation_id: input.idempotencyKey,
+      expected_connection_generation: input.expectedConnectionGeneration,
+    },
   });
   return data;
 }

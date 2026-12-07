@@ -17,6 +17,8 @@ export interface IntegrationFixture {
   repositoryPageSize?: number;
   /** Mọi lệnh trả lỗi này (envelope riêng của Integration: `{success:false, error:{code,message}}`). */
   error?: { status: number; code: string; message: string };
+  /** Chỉ các lệnh ghi (thu hồi, bắt đầu liên kết/cài App) trả lỗi này; đọc vẫn thành công. */
+  writeError?: { status: number; code: string; message: string };
   calls?: IntegrationCall[];
 }
 
@@ -64,13 +66,13 @@ export function integrationHandlers(fixture: IntegrationFixture): HttpHandler[] 
     }),
     http.delete("/api/integrations/api/v1/github/account", () => {
       record("DELETE", "/account");
-      if (fixture.error) return fail(fixture.error);
+      if (fixture.error ?? fixture.writeError) return fail((fixture.error ?? fixture.writeError)!);
       fixture.account = buildGitHubAccount({ status: "REVOKED", revoked_at: "2026-10-19T00:00:00Z", source_version: 2, authorization_status: "REVOKED" });
       return ok(fixture.account);
     }),
     http.post("/api/integrations/api/v1/github/authorizations/start", () => {
       record("POST", "/authorizations/start");
-      if (fixture.error) return fail(fixture.error);
+      if (fixture.error ?? fixture.writeError) return fail((fixture.error ?? fixture.writeError)!);
       return ok({
         authorization_url: "https://github.com/login/oauth/authorize?client_id=app&state=abc",
         expires_at: "2026-10-19T00:10:00Z",
@@ -98,7 +100,7 @@ export function integrationHandlers(fixture: IntegrationFixture): HttpHandler[] 
     }),
     http.post("/api/integrations/api/v1/github/installations/start", () => {
       record("POST", "/installations/start");
-      if (fixture.error) return fail(fixture.error);
+      if (fixture.error ?? fixture.writeError) return fail((fixture.error ?? fixture.writeError)!);
       return ok({ installation_url: "https://github.com/apps/utask/installations/new?state=abc", expires_at: "2026-10-19T00:10:00Z" });
     }),
     http.post("/api/integrations/api/v1/github/installations/complete", async ({ request }) => {

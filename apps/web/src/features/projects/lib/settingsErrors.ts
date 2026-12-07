@@ -24,3 +24,17 @@ export function settingsWriteErrorMessage(error: unknown): string {
       return fallback;
   }
 }
+
+/**
+ * Lỗi khi chọn hoặc ngắt repository. Backend trả `VERSION_CONFLICT` khi thế hệ kết nối đã đổi, `OPERATION_CONFLICT`
+ * khi dự án còn yêu cầu kết nối chưa xong (câu của backend đã là tiếng Việt cho người dùng) và 503 khi Integration
+ * không dùng được.
+ */
+export function repositoryWriteErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code === "VERSION_CONFLICT") return "Kết nối repository vừa được thay đổi. Dữ liệu đã được tải lại, hãy thử lại.";
+    if (error.code === "OPERATION_CONFLICT" && error.message) return error.message;
+    if (error.status === 503) return "Chưa kết nối được tới GitHub lúc này. Vui lòng thử lại sau.";
+  }
+  return settingsWriteErrorMessage(error);
+}

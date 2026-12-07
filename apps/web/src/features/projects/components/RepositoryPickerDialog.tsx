@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { githubErrorMessage } from "@/features/notifications/lib/githubAccount";
 import { rememberGitHubReturnPath } from "@/features/notifications/lib/githubReturn";
-import { settingsWriteErrorMessage } from "@/features/projects/lib/settingsErrors";
+import { repositoryWriteErrorMessage } from "@/features/projects/lib/settingsErrors";
 import { newIdempotencyKey } from "@/lib/api/idempotency";
 import { redirectToExternal } from "@/lib/navigation/externalRedirect";
 import {
@@ -72,7 +72,7 @@ export function RepositoryPickerDialog({
         </DialogHeader>
 
         {select.error ? (
-          <p className="text-sm text-destructive" role="alert">{settingsWriteErrorMessage(select.error)}</p>
+          <p className="text-sm text-destructive" role="alert">{repositoryWriteErrorMessage(select.error)}</p>
         ) : null}
         {loadError ? (
           <p className="text-sm text-destructive" role="alert">{githubErrorMessage(loadError)}</p>

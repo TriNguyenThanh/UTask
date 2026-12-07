@@ -5,7 +5,7 @@ import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RepositoryPickerDialog } from "@/features/projects/components/RepositoryPickerDialog";
-import { settingsWriteErrorMessage } from "@/features/projects/lib/settingsErrors";
+import { repositoryWriteErrorMessage } from "@/features/projects/lib/settingsErrors";
 import { newIdempotencyKey } from "@/lib/api/idempotency";
 import type { RepositoryStatusDto } from "@/lib/api/work/dto";
 import { useDisconnectRepository, useRepository } from "@/lib/query/workGithubHooks";
@@ -28,10 +28,13 @@ export function ProjectRepositorySection({ projectId, canEdit }: Readonly<{ proj
   const connected = status === "CONNECTED" && data?.github_repo_owner && data.github_repo_name;
 
   function confirmDisconnect() {
-    disconnect.mutate(newIdempotencyKey(), {
-      onSuccess: () => toast.success("Đã gửi yêu cầu ngắt kết nối repository."),
-      onSettled: () => setConfirmOpen(false),
-    });
+    disconnect.mutate(
+      { expectedConnectionGeneration: data?.command_generation ?? 0, idempotencyKey: newIdempotencyKey() },
+      {
+        onSuccess: () => toast.success("Đã gửi yêu cầu ngắt kết nối repository."),
+        onSettled: () => setConfirmOpen(false),
+      },
+    );
   }
 
   return (
@@ -45,7 +48,7 @@ export function ProjectRepositorySection({ projectId, canEdit }: Readonly<{ proj
       </div>
       <div className="space-y-3 p-4 text-sm">
         {repository.isError ? <p className="text-destructive" role="alert">Không tải được trạng thái repository.</p> : null}
-        {disconnect.error ? <p className="text-destructive" role="alert">{settingsWriteErrorMessage(disconnect.error)}</p> : null}
+        {disconnect.error ? <p className="text-destructive" role="alert">{repositoryWriteErrorMessage(disconnect.error)}</p> : null}
         {connected ? (
           <p>
             <span className="font-medium">{data.github_repo_owner}/{data.github_repo_name}</span>
@@ -75,7 +78,7 @@ export function ProjectRepositorySection({ projectId, canEdit }: Readonly<{ proj
         <>
           <RepositoryPickerDialog
             projectId={projectId}
-            expectedGeneration={data?.connection_generation ?? 0}
+            expectedGeneration={data?.command_generation ?? 0}
             open={pickerOpen}
             onOpenChange={setPickerOpen}
           />
