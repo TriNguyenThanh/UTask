@@ -76,7 +76,7 @@ jobs:
           SERVICE: ${{ inputs.service }}
         run: uv run --no-project --no-build --with PyYAML==6.0.3 python scripts/discover_services.py --write-test-env "$SERVICE"
       - name: Install locked dependencies
-        run: uv sync --all-groups --locked --no-build
+        run: uv sync --all-groups --locked --no-build --no-binary-package dj-rest-auth
       - name: Lint
         run: uv run --frozen --no-sync --no-build ruff check .
       - name: Check formatting
