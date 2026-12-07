@@ -76,7 +76,7 @@ def test_deadletter_record_transaction_rollback(settings, record):
     assert not OutboxEvent.objects.exists()
 
 
-@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+@pytest.mark.django_db(transaction=True)
 def test_common_request_publish_failure_recovers_without_recursive_alert(settings, record):
     settings.NOTIFICATION_REQUESTS_ENABLED = True
     event = emit_deadletter_report(record, error_code="RETRY_EXHAUSTED", attempts=5)
