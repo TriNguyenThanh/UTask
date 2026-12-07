@@ -230,10 +230,11 @@ class InfrastructureStartupTests(unittest.TestCase):
         calls = (self.path / "topic_calls").read_text().splitlines()
         self.assertIn("--bootstrap-server localhost:9092 --list", calls[0])
         creates = [call for call in calls if "--create" in call]
-        self.assertEqual(len(creates), 4)
+        self.assertEqual(len(creates), 5)
         for call, topic in zip(
             creates,
             (
+                "utask.notification.requests",
                 "identity.custom",
                 "work.custom",
                 "utask.integration.events",
