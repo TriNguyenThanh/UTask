@@ -6,6 +6,7 @@ import { AiProjectDirectory } from "@/features/ai-assistant/data/AiProjectDirect
 import { AiChatContext, useAiChat } from "@/features/ai-assistant/hooks/useAiChat";
 import { useAiFocusWatcher } from "@/features/ai-assistant/hooks/useAiFocusWatcher";
 import { useAiNavigation } from "@/features/ai-assistant/hooks/useAiNavigation";
+import { subscribeDestinationFailure } from "@/features/ai-assistant/navigation/destinationFailure";
 import { AiPresentationContext, type AiPresentation } from "@/features/ai-assistant/hooks/useAiPresentation";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { canUseTeacherSpace } from "@/features/auth/utils";
@@ -45,6 +46,19 @@ export function AiAssistantMount({ presentation }: Readonly<{ presentation: AiPr
     isOpenRef.current = isOpen;
     if (isOpen) setNotice("");
   }, [isOpen]);
+  // Trang đích của lần điều hướng vừa rồi không tải được (404/403/lỗi tải): báo vào hội thoại kèm nút "Thử lại" và nút quay về danh sách.
+  const { claimFailure } = navigation;
+  const { reportNavigationFailure } = chat;
+  useEffect(
+    () =>
+      subscribeDestinationFailure((failure) => {
+        const claimed = claimFailure(failure.pathname);
+        if (!claimed) return;
+        const text = reportNavigationFailure(failure, claimed.intent, claimed.retried);
+        if (!isOpenRef.current) setNotice(text);
+      }),
+    [claimFailure, reportNavigationFailure],
+  );
 
   // Alt+Shift+A mở/đóng. Dùng `code` vì trên macOS Option+Shift+A cho ra ký tự khác với `key`.
   useEffect(() => {

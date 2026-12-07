@@ -21,6 +21,7 @@ const navigation = vi.hoisted(() => ({
   resolve: vi.fn<AiChatNavigation["resolve"]>(),
   go: vi.fn<AiChatNavigation["go"]>(() => Promise.resolve()),
   isOpen: vi.fn<AiChatNavigation["isOpen"]>(() => true),
+  retryFailedPage: vi.fn<AiChatNavigation["retryFailedPage"]>(() => false),
 }));
 
 function setup() {
@@ -246,6 +247,45 @@ describe("useAiChat", () => {
         text: "Đã mở trang nhưng chưa tìm thấy phần bạn cần.",
       });
       expect(result.current.announcement).toBe("Đã mở trang nhưng chưa tìm thấy phần bạn cần.");
+    });
+
+    describe("destination failure", () => {
+      const failure = { pathname: "/projects/p-1/board", reason: "load_failed" } as const;
+      const intent = { destinationId: "projectBoard", rawParams: { projectId: "p-1" } } as const;
+      const lastMessage = (chat: ReturnType<typeof useAiChat>) => chat.activeConversation.messages.at(-1);
+
+      it("allows one retry that reloads the failed page when the user is still on it", () => {
+        navigation.retryFailedPage.mockReturnValueOnce(true);
+        const { result } = setup();
+        act(() => void result.current.reportNavigationFailure(failure, intent, false));
+        const message = lastMessage(result.current);
+        expect(message).toMatchObject({ kind: "navigationFailure", canRetry: true });
+
+        act(() => result.current.retryNavigation(message?.id ?? ""));
+        act(() => result.current.retryNavigation(message?.id ?? ""));
+
+        expect(navigation.retryFailedPage).toHaveBeenCalledTimes(1);
+        expect(navigation.retryFailedPage).toHaveBeenCalledWith("/projects/p-1/board", intent);
+        expect(navigation.go).not.toHaveBeenCalled();
+        expect(lastMessage(result.current)).toMatchObject({ kind: "navigationFailure", canRetry: false });
+      });
+
+      it("re-resolves and opens the page again, marking it as retried, when the user has left the failed page", () => {
+        navigation.retryFailedPage.mockReturnValueOnce(false);
+        navigation.resolve.mockReturnValueOnce({ ...READY, destinationId: "projectBoard", path: "/projects/p-1/board" });
+        const { result } = setup();
+        act(() => void result.current.reportNavigationFailure(failure, intent, false));
+
+        act(() => result.current.retryNavigation(lastMessage(result.current)?.id ?? ""));
+
+        expect(navigation.go).toHaveBeenCalledWith(expect.objectContaining({ path: "/projects/p-1/board" }), { retried: true });
+      });
+
+      it("offers no retry for a failure that already came from a retry", () => {
+        const { result } = setup();
+        act(() => void result.current.reportNavigationFailure(failure, intent, true));
+        expect(lastMessage(result.current)).toMatchObject({ kind: "navigationFailure", canRetry: false });
+      });
     });
   });
 });

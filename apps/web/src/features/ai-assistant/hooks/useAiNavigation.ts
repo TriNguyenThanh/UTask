@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -16,9 +17,26 @@ export interface AiNavigation {
    * Điều hướng tới một đích đã `ready`. Khung chat dạng modal (lớp phủ, toàn màn hình) được đóng TRƯỚC, vì bẫy focus của nó
    * sẽ giữ focus và làm trang đích không nhận được focus; cột và cửa sổ nổi không bẫy focus nên chat vẫn mở.
    */
-  go: (target: ReadyResolution) => Promise<void>;
+  go: (target: ReadyResolution, options?: { retried?: boolean }) => Promise<void>;
   /** Khung chat có đang mở tại lúc gọi (đọc qua ref, không bị đóng băng theo lần render). */
   isOpen: () => boolean;
+  /**
+   * Trang `pathname` vừa báo lỗi tải: nếu đó là đích của lần điều hướng gần nhất do trợ lý phát (trong 15 giây) thì trả ý định
+   * đó và bỏ nhớ nó, để một lỗi chỉ được báo một lần. Trang không do trợ lý mở thì trả `null`.
+   */
+  claimFailure: (pathname: string) => { intent: NavigationIntent; retried: boolean } | null;
+  /** Tải lại các truy vấn đang lỗi nếu người dùng vẫn đang ở trang lỗi đó; `false` khi đã rời trang (khi đó phải điều hướng lại). */
+  retryFailedPage: (pathname: string, intent: NavigationIntent) => boolean;
+}
+
+const PLACEHOLDER_ORIGIN = "http://utask.local";
+const FAILURE_WINDOW_MS = 15_000;
+
+interface LastNavigation {
+  pathname: string;
+  intent: NavigationIntent;
+  retried: boolean;
+  at: number;
 }
 
 export function useAiNavigation(presentation: AiPresentation): AiNavigation {
@@ -27,6 +45,8 @@ export function useAiNavigation(presentation: AiPresentation): AiNavigation {
   const { user } = useAuth();
   const context = useAiPageContext();
   const live = useRef({ presentation, navigate, location, user, context });
+  const queryClient = useQueryClient();
+  const lastNavigation = useRef<LastNavigation | null>(null);
 
   useEffect(() => {
     live.current = { presentation, navigate, location, user, context };
@@ -37,7 +57,7 @@ export function useAiNavigation(presentation: AiPresentation): AiNavigation {
     return resolveDestination(intent, createResolverEnv(currentUser, snapshot ?? currentContext));
   }, []);
 
-  const go = useCallback(async (target: ReadyResolution) => {
+  const go = useCallback(async (target: ReadyResolution, options?: { retried?: boolean }) => {
     const requestId = crypto.randomUUID();
     if (live.current.presentation.isModalSurface) {
       await live.current.presentation.requestClose({ restoreFocus: false });
@@ -49,10 +69,34 @@ export function useAiNavigation(presentation: AiPresentation): AiNavigation {
       target.path,
       current,
     );
+    lastNavigation.current = {
+      pathname: new URL(target.path, PLACEHOLDER_ORIGIN).pathname,
+      intent: { destinationId: target.destinationId, rawParams: target.pinned, focusTarget: target.focusTarget },
+      retried: options?.retried === true,
+      at: Date.now(),
+    };
     void navigateTo(target.path, { state, replace });
   }, []);
 
   const isOpen = useCallback(() => live.current.presentation.isOpen, []);
 
-  return { resolve, go, isOpen };
+  const claimFailure = useCallback((pathname: string) => {
+    const last = lastNavigation.current;
+    if (!last || last.pathname !== pathname || Date.now() - last.at > FAILURE_WINDOW_MS) return null;
+    lastNavigation.current = null;
+    return { intent: last.intent, retried: last.retried };
+  }, []);
+
+  const retryFailedPage = useCallback(
+    (pathname: string, intent: NavigationIntent) => {
+      if (live.current.location.pathname !== pathname) return false;
+      // Trang đang đứng vẫn là trang lỗi: tải lại đúng các truy vấn đã lỗi; lỗi lại thì trang báo lỗi mới (`retried`).
+      lastNavigation.current = { pathname, intent, retried: true, at: Date.now() };
+      void queryClient.refetchQueries({ predicate: (query) => query.state.status === "error" });
+      return true;
+    },
+    [queryClient],
+  );
+
+  return { resolve, go, isOpen, claimFailure, retryFailedPage };
 }

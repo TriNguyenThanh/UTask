@@ -1,9 +1,30 @@
+import type { DestinationFailure, DestinationFailureReason } from "@/features/ai-assistant/navigation/destinationFailure";
 import type { ReadyResolution } from "@/features/ai-assistant/navigation/resolver";
 import type { AiMessage, ChoiceOption, NavigationIntent } from "@/features/ai-assistant/types";
 
 /** Dựng các loại tin nhắn của trợ lý. Id và thời điểm sinh tại đây, còn reducer chỉ nhận tin đã dựng sẵn. */
 export function assistantText(text: string): AiMessage {
   return { id: crypto.randomUUID(), role: "assistant", kind: "text", text, at: new Date().toISOString() };
+}
+
+const FAILURE_TEXT: Record<DestinationFailureReason, string> = {
+  not_found: "Mình đã mở trang nhưng không tìm thấy nội dung. Có thể nội dung đã bị xóa hoặc bạn không còn quyền truy cập.",
+  forbidden: "Mình đã mở trang nhưng bạn không có quyền xem nội dung này.",
+  load_failed: "Mình đã mở trang nhưng chưa tải được nội dung. Bạn có thể thử lại hoặc quay về danh sách.",
+};
+
+/** Tin báo trang đích không hiện được nội dung, kèm nút "Thử lại" (một lần) và nút quay về danh sách. */
+export function navigationFailure(failure: DestinationFailure, intent: NavigationIntent, retried: boolean): AiMessage {
+  return {
+    id: crypto.randomUUID(),
+    role: "assistant",
+    kind: "navigationFailure",
+    text: FAILURE_TEXT[failure.reason],
+    pathname: failure.pathname,
+    intent,
+    canRetry: !retried,
+    at: new Date().toISOString(),
+  };
 }
 
 /** Thẻ "Đi đến": chỉ lưu ý định (kèm mã đã xác minh), không lưu kết quả đã giải; bấm thì giải lại quyền (kế hoạch mục 5.6). */

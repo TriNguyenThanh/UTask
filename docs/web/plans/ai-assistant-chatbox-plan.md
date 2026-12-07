@@ -618,12 +618,16 @@ lại dự án.
 
 ### 7.6. Khi điều hướng hỏng
 
-**Chưa triển khai ở bản này.** Kế hoạch ban đầu là hiện tin `error` có nút "Thử lại" và "Về danh sách dự án"
-khi trang đích trả 403/404/lỗi mạng. Các trang đích không có tín hiệu lỗi thống nhất cho trợ lý đọc (mỗi
-layout tự chọn `EmptyState`, `ForbiddenPage` hoặc `ErrorState`), nên làm phần này đòi sửa từng layout, vượt
-phạm vi đợt này. Hiện có: quyền được kiểm **trước** khi điều hướng (mục 5.6, 7.2) nên các ca 403 do vai trò
-đã chặn từ đầu; khu vực focus không xuất hiện hoặc bị hộp thoại chặn thì trợ lý báo lại, không báo thành công.
-Không tự thử URL khác.
+**`Một phần`.** Khi trang đích do trợ lý vừa mở trả 403/404/lỗi tải, hội thoại hiện tin lỗi có nút "Thử lại" và
+"Về danh sách dự án" (giảng viên: "Về danh sách lớp"). Tín hiệu lấy từ `navigation/destinationFailure.ts`: ba layout
+(`RealProjectLayout`, `RealWorkspaceBoundary`, `TeacherCourseLayout`) báo lỗi truy vấn của mình; `useAiNavigation`
+chỉ nhận khi trùng đường dẫn với lần điều hướng của trợ lý trong 15 giây, nên lỗi ở trang người dùng tự mở bị bỏ qua.
+- "Thử lại" dùng được **một lần** cho mỗi yêu cầu (cả 403/404 vì quyền có thể vừa đổi). Nếu người dùng vẫn ở trang
+  đó thì tải lại các truy vấn đang lỗi; nếu đã rời đi thì giải lại quyền rồi mở lại. Lần thử lại vẫn lỗi thì tin mới
+  không còn nút "Thử lại". Trạng thái này nằm trong tin nhắn nên không bật lại khi mở lại khung chat.
+- Chưa phủ: các trang chặn quyền riêng (`RequireProjectManagePermission`, `RequireTeacherSpace`) và trang khác
+  ngoài ba layout trên. Không tự thử URL khác. Quyền vẫn được kiểm trước khi điều hướng (mục 5.6, 7.2); khu vực
+  focus không xuất hiện hoặc bị hộp thoại chặn thì trợ lý báo lại, không báo thành công.
 
 ## 8. Hội thoại giả lập
 
@@ -777,7 +781,7 @@ Mỗi đợt là một lần bàn giao riêng: mã + test + báo cáo, không g�
   chat trên Board, ghi lại `getBoundingClientRect().width` của vùng board và số cột nhìn thấy; nếu
   số đo lệch bảng ở mục 3.1 thì sửa ngưỡng `1536px` theo số đo thật. Thêm 1024px và 390px.
 - **Xong khi**: đạt mục 10, báo cáo ghi rõ phần nào kiểm bằng test, phần nào chỉ smoke tay.
-- **Trạng thái F4: `Một phần`** (phần điều hướng sâu và focus `Đã triển khai` có test; mục 7.6 `Chưa triển khai`, xem 10.1).
+- **Trạng thái F4: `Một phần`** (điều hướng sâu, focus và tin lỗi trang đích `Đã triển khai` có test; mục 7.6 chỉ phủ trang dự án và trang lớp của giảng viên, xem 10.1).
   - `navigation/focusTargets.ts` (allowlist ánh xạ khu vực → `id`), `hooks/useAiFocusWatcher.ts` chạy trong
     `AiAssistantMount`; trang `/projects/:id/info` có `id` + `tabIndex={-1}` + `scroll-mt-24` cho 4 khu vực
     (`project-overview`, `project-archive`, `project-risk`, `project-members`).
@@ -797,7 +801,7 @@ Mỗi đợt là một lần bàn giao riêng: mã + test + báo cáo, không g�
     focus khu vực đích (test dùng `Dialog` thật có `DialogTrigger`; đã thử phá logic này thì test thất bại). Hai hạn
     chế còn lại sau rà soát (vùng thông báo khi chat modal đóng; khóa `aiNavigation` còn trong lịch sử khi rời trang
     giữa chừng) đã được sửa, xem mục 10.1.
-- Chạy sau lần sửa cuối: `pnpm typecheck`, `pnpm lint`, vitest toàn bộ 144 tệp / 1605 test, `pnpm build`.
+- Chạy sau lần sửa cuối: `pnpm typecheck`, `pnpm lint`, vitest toàn bộ 144 tệp / 1611 test, `pnpm build`.
 
 ## 10. Tiêu chí nghiệm thu
 
@@ -835,14 +839,12 @@ Mỗi đợt là một lần bàn giao riêng: mã + test + báo cáo, không g�
 | 8 | Mở đúng trang, focus đúng 4 khu vực, đóng khung modal trước, dọn state, deep link công việc | `Đã triển khai` | `AiDeepNavigation.test.tsx`, `useAiFocusWatcher.test.tsx` |
 | 9 | Bàn phím, vùng chạm ≥44px, `role="status"`, `prefers-reduced-motion` | `Một phần` | Có test: axe không lỗi, `Esc`, `Alt+Shift+A`, thông báo `role="status"`, cuộn không hiệu ứng khi giảm chuyển động. `Chưa xác minh`: vùng chạm 44px chỉ qua lớp `min-h-[var(--control-height)]`, chưa đo bằng trình duyệt; chưa thử bằng trình đọc màn hình |
 | 10 | Không sửa backend, AI Service, `contracts/`, Docker, `.env` | `Đã triển khai` | Các commit F1–F4 chỉ chạm `apps/web/` và `docs/web/` (kiểm bằng `git show --name-only`) |
-| 11 | Không hồi quy | `Đã triển khai` | `pnpm typecheck`, `pnpm lint`, vitest toàn bộ (144 tệp, 1605 test), `pnpm build` đều sạch; `build` chỉ còn cảnh báo kích thước chunk có từ trước |
+| 11 | Không hồi quy | `Đã triển khai` | `pnpm typecheck`, `pnpm lint`, vitest toàn bộ (144 tệp, 1611 test), `pnpm build` đều sạch; `build` chỉ còn cảnh báo kích thước chunk có từ trước |
 | 12 | Báo cáo phân biệt có test / chỉ smoke tay, kèm số đo board | `Đã triển khai` | Bảng này và bảng đo bên dưới |
 
-Đã **không** làm (lệch kế hoạch, có chủ ý): thông báo lỗi ở trang đích cho 403/404/lỗi mạng và nút "Thử lại"
-/ "Về danh sách dự án" (mục 7.6). Các trang đích chưa có tín hiệu lỗi thống nhất (mỗi layout tự dùng
-`EmptyState`, `ForbiddenPage` hoặc `ErrorState`), nên trợ lý không thể biết trang vừa mở có hỏng hay không
-mà không sửa từng trang. Phần thất bại hiện có: khu vực focus không xuất hiện sau 5 giây, và bị hộp thoại khác
-chặn tới hết hạn (cả hai đều báo lại trong hội thoại, không báo thành công). `Chưa triển khai` cho phần còn lại.
+Mục 7.6 `Một phần` (xem mục 7.6): chỉ có tin lỗi cho trang dự án và trang lớp của giảng viên. Các trang khác
+(ví dụ trang chặn quyền riêng như quản lý dự án) chưa báo vào hội thoại. Phần thất bại có sẵn: khu vực focus
+không xuất hiện sau 5 giây, và bị hộp thoại khác chặn tới hết hạn (cả hai đều báo lại, không báo thành công).
 
 Đã xử lý hai hạn chế phát hiện khi rà soát F4:
 

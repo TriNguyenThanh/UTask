@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { AiChoiceMessage } from "@/features/ai-assistant/components/AiChoiceMessage";
 import { AiParagraphs } from "@/features/ai-assistant/components/AiParagraphs";
 import { NavigationActionCard } from "@/features/ai-assistant/components/NavigationActionCard";
+import { NavigationFailureMessage } from "@/features/ai-assistant/components/NavigationFailureMessage";
 import { useAiChatContext } from "@/features/ai-assistant/hooks/useAiChat";
 import { getQuickSuggestions } from "@/features/ai-assistant/mocks/chatFixtures";
 import type { AiMessage } from "@/features/ai-assistant/types";
@@ -59,6 +60,7 @@ function MessageBubble({ message, busy, onRetry }: Readonly<{ message: AiMessage
     );
   }
   if (message.kind === "navigation") return <NavigationActionCard message={message} />;
+  if (message.kind === "navigationFailure") return <NavigationFailureMessage message={message} />;
   if (message.kind === "choice") return <AiChoiceMessage message={message} />;
   return (
     <div className="flex justify-start">

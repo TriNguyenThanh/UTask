@@ -8,6 +8,7 @@ import { PageSkeleton } from "@/components/feedback/PageSkeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useRegisterAiPageContext } from "@/features/ai-assistant/context/pageContext";
+import { useReportDestinationFailure } from "@/features/ai-assistant/navigation/destinationFailure";
 import { Breadcrumbs } from "@/components/navigation/Breadcrumbs";
 import { segmentedTabClass, segmentedTabsListClass } from "@/components/navigation/segmentedTabs";
 import { ApiError } from "@/lib/api/errors";
@@ -31,6 +32,7 @@ export function useRealProjectContext(): RealProjectContextValue {
 export function RealProjectLayout() {
   const { projectId = "" } = useParams();
   const query = useWorkProject(projectId);
+  useReportDestinationFailure(query.error);
 
   if (query.isPending) {
     return <PageSkeleton label="Đang tải dự án" />;

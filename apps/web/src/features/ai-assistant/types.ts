@@ -38,6 +38,18 @@ export type AiMessage =
   | { id: string; role: "assistant"; kind: "navigation"; text: string; intent: NavigationIntent; at: string }
   | { id: string; role: "assistant"; kind: "choice"; text: string; options: ChoiceOption[]; at: string }
   | { id: string; role: "assistant"; kind: "error"; text: string; retryOf: string; at: string }
+  | {
+      id: string;
+      role: "assistant";
+      kind: "navigationFailure";
+      text: string;
+      /** Trang đã mở nhưng không tải được; `pathname` để "Thử lại" biết người dùng còn đứng ở đó không. */
+      pathname: string;
+      intent: NavigationIntent;
+      /** `false` khi đã thử lại một lần (kế hoạch mục 7.6: tối đa 1 lần cho mỗi yêu cầu). */
+      canRetry: boolean;
+      at: string;
+    }
   | { id: string; role: "system"; kind: "status"; text: string; at: string };
 
 export interface AiConversation {

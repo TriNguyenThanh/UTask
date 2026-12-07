@@ -7,6 +7,7 @@ import { Breadcrumbs } from "@/components/navigation/Breadcrumbs";
 import { segmentedTabClass, segmentedTabsListClass } from "@/components/navigation/segmentedTabs";
 import { Badge } from "@/components/ui/badge";
 import { useRegisterAiPageContext } from "@/features/ai-assistant/context/pageContext";
+import { useReportDestinationFailure } from "@/features/ai-assistant/navigation/destinationFailure";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { CopyJoinCodeButton } from "@/features/teacher/components/JoinCode";
 import {
@@ -37,6 +38,7 @@ export function Component() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const course = useTeacherCourse(courseId);
+  useReportDestinationFailure(course.error);
   const unavailable = isCourseUnavailable(course.error);
   const courseData = course.data;
   useRegisterAiPageContext(

@@ -10,9 +10,11 @@ import {
   choiceMessage,
   foundMessage,
   navigationCard,
+  navigationFailure,
   openingMessage,
   systemStatus,
 } from "@/features/ai-assistant/lib/chatMessages";
+import type { DestinationFailure } from "@/features/ai-assistant/navigation/destinationFailure";
 import { sendMockChatMessage, type MockChatReply } from "@/features/ai-assistant/mocks/mockChatAdapter";
 import { describeStaleContext, isSameContext, type ReadyResolution, type Resolution } from "@/features/ai-assistant/navigation/resolver";
 import type { AiChatState, AiConversation, AiMessage, NavigationIntent } from "@/features/ai-assistant/types";
@@ -53,7 +55,8 @@ export type AiChatAction =
     }
   | { type: "reply"; conversationId: string; requestId: string; messages: AiMessage[] }
   | { type: "fail"; conversationId: string; requestId: string; message: AiMessage }
-  | { type: "append"; messages: AiMessage[] };
+  | { type: "append"; messages: AiMessage[] }
+  | { type: "markRetried"; messageId: string };
 
 export function createConversation(): AiConversation {
   return { id: crypto.randomUUID(), title: NEW_CONVERSATION_TITLE, messages: [], createdAt: new Date().toISOString() };
@@ -161,6 +164,16 @@ export function aiChatReducer(state: AiChatState, action: AiChatAction): AiChatS
           : `Trợ lý: ${action.messages.map(announcementOf).join(" ")}`,
       };
     }
+    case "markRetried":
+      return {
+        ...state,
+        conversations: state.conversations.map((conversation) => ({
+          ...conversation,
+          messages: conversation.messages.map((message) =>
+            message.id === action.messageId && message.kind === "navigationFailure" ? { ...message, canRetry: false } : message,
+          ),
+        })),
+      };
   }
 }
 
@@ -208,10 +221,14 @@ export interface AiChat {
   activate: (intent: NavigationIntent) => Resolution;
   /** Dòng trạng thái của hệ thống vào hội thoại đang mở; dùng cho kết quả sau khi trang đã đổi. */
   notify: (text: string) => void;
+  /** Trang đích không tải được (xem `useReportDestinationFailure`): thêm tin lỗi có nút "Thử lại" và nút quay về danh sách. */
+  reportNavigationFailure: (failure: DestinationFailure, intent: NavigationIntent, retried: boolean) => string;
+  /** Bấm "Thử lại" trên tin lỗi điều hướng (chỉ một lần cho mỗi tin). */
+  retryNavigation: (messageId: string) => void;
 }
 
-/** Phần của `useAiNavigation` mà hội thoại cần: giải ý định, điều hướng và biết khung chat có đang mở. */
-export type AiChatNavigation = Pick<AiNavigation, "resolve" | "go" | "isOpen">;
+/** Phần của `useAiNavigation` mà hội thoại cần: giải ý định, điều hướng, tải lại trang lỗi và biết khung chat có đang mở. */
+export type AiChatNavigation = Pick<AiNavigation, "resolve" | "go" | "isOpen" | "retryFailedPage">;
 
 export function useAiChat(navigation: AiChatNavigation): AiChat {
   const userId = useAuth().user?.id ?? null;
@@ -369,6 +386,34 @@ export function useAiChat(navigation: AiChatNavigation): AiChat {
   /** Ghi một dòng trạng thái của hệ thống (không phải lời trợ lý) vào hội thoại đang mở, ví dụ kết quả của lần điều hướng sâu. */
   const notify = useCallback((text: string) => dispatch({ type: "append", messages: [systemStatus(text)] }), []);
 
+  /** Trang đích của lần điều hướng vừa rồi không tải được: báo vào hội thoại đang mở, kèm "Thử lại" (một lần) và nút quay về danh sách. */
+  const reportNavigationFailure = useCallback((failure: DestinationFailure, intent: NavigationIntent, retried: boolean) => {
+    const message = navigationFailure(failure, intent, retried);
+    dispatch({ type: "append", messages: [message] });
+    return announcementOf(message);
+  }, []);
+
+  /** "Thử lại" sau khi trang đích lỗi: tải lại trang lỗi nếu người dùng vẫn ở đó, không thì giải lại quyền rồi mở lại; chỉ dùng được một lần. */
+  const retryNavigation = useCallback((messageId: string) => {
+    const { activeId, conversations } = stateRef.current;
+    const messages = conversations.find((conversation) => conversation.id === activeId)?.messages ?? [];
+    const failure = messages.find((message) => message.id === messageId);
+    if (failure?.kind !== "navigationFailure" || !failure.canRetry) return;
+    dispatch({ type: "markRetried", messageId });
+    const { resolve, go, retryFailedPage } = navigationRef.current;
+    if (retryFailedPage(failure.pathname, failure.intent)) return;
+    const result = resolve(failure.intent);
+    if (result.status === "ready") {
+      dispatch({ type: "append", messages: [assistantText(openingMessage(result))] });
+      void go(result, { retried: true });
+    } else {
+      dispatch({
+        type: "append",
+        messages: [result.status === "needs_selection" ? choiceMessage(result.message, result.options) : assistantText(result.message)],
+      });
+    }
+  }, []);
+
   const activeConversation = state.conversations.find((conversation) => conversation.id === state.activeId) ?? state.conversations[0];
 
   return {
@@ -386,6 +431,8 @@ export function useAiChat(navigation: AiChatNavigation): AiChat {
     deleteConversation,
     activate,
     notify,
+    reportNavigationFailure,
+    retryNavigation,
   };
 }
 

@@ -1,5 +1,6 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LEADER_ID, MEMBER_ID } from "@/mocks/data/database";
@@ -186,4 +187,54 @@ describe("AI assistant deep navigation", () => {
     );
     expect(screen.queryByRole("dialog")).toBeNull();
   }, 15000);
+
+  describe("when the opened page cannot load its data", () => {
+    const STATES_URL = "/api/work/projects/:projectId/states/";
+    const failStates = () => http.get(STATES_URL, () => HttpResponse.json({ error: { code: "INTERNAL", message: "x" } }, { status: 500 }));
+    const TRY_AGAIN = { name: "Thử lại" } as const;
+
+    it("reports it in the conversation with a retry and a way back, and a successful retry removes the retry button", async () => {
+      const { user, panel, router } = await openAssistant();
+      server.use(http.get(STATES_URL, () => HttpResponse.json({ error: { code: "INTERNAL", message: "x" } }, { status: 500 }), { once: true }));
+
+      await ask(user, "mở backlog dự án này");
+
+      await waitFor(() => expect(router.state.location.pathname).toBe("/projects/project-1/backlog"));
+      expect(await within(panel).findByText(/chưa tải được nội dung/, BUBBLE, { timeout: 5000 })).toBeInTheDocument();
+      expect(within(panel).getByRole("button", { name: "Về danh sách dự án" })).toBeInTheDocument();
+
+      await user.click(within(panel).getByRole("button", TRY_AGAIN));
+
+      await waitFor(() => expect(within(panel).queryByRole("button", TRY_AGAIN)).toBeNull());
+      await waitFor(() => expect(screen.queryAllByRole("button", TRY_AGAIN)).toHaveLength(0), { timeout: 5000 });
+      expect(within(panel).getAllByText(/chưa tải được nội dung/, BUBBLE)).toHaveLength(1);
+    }, 20000);
+
+    it("offers no second retry when the retry fails again, and the way back opens the project list", async () => {
+      const { user, panel, router } = await openAssistant();
+      server.use(failStates());
+
+      await ask(user, "mở backlog dự án này");
+      expect(await within(panel).findByText(/chưa tải được nội dung/, BUBBLE, { timeout: 5000 })).toBeInTheDocument();
+
+      await user.click(within(panel).getByRole("button", TRY_AGAIN));
+      await waitFor(() => expect(within(panel).getAllByText(/chưa tải được nội dung/, BUBBLE)).toHaveLength(2), { timeout: 5000 });
+      expect(within(panel).queryByRole("button", TRY_AGAIN)).toBeNull();
+
+      const backButtons = within(panel).getAllByRole("button", { name: "Về danh sách dự án" });
+      await user.click(backButtons.at(-1) ?? panel);
+      await waitFor(() => expect(router.state.location.pathname).toBe("/projects"));
+    }, 15000);
+
+    it("does not report a page the assistant did not open", async () => {
+      const { panel, router } = await openAssistant();
+      server.use(failStates());
+
+      await act(() => router.navigate("/projects/project-1/backlog"));
+
+      await waitFor(() => expect(router.state.location.pathname).toBe("/projects/project-1/backlog"));
+      await screen.findAllByRole("button", { name: "Thử lại" }, { timeout: 5000 });
+      expect(within(panel).queryByText(/chưa tải được nội dung/, BUBBLE)).toBeNull();
+    }, 15000);
+  });
 });
