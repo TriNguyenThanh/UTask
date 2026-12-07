@@ -18,18 +18,17 @@ export function NavigationFailureMessage({ message }: Readonly<{ message: Naviga
         <span className="sr-only">Trợ lý: </span>
         <AiParagraphs text={message.text} />
         <div className="flex flex-wrap gap-2">
-          {message.canRetry ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-[var(--control-height)]"
-              onClick={() => retryNavigation(message.id)}
-            >
-              <RotateCcw aria-hidden="true" />
-              Thử lại
-            </Button>
-          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-[var(--control-height)]"
+            disabled={!message.canRetry}
+            onClick={() => retryNavigation(message.id)}
+          >
+            <RotateCcw aria-hidden="true" />
+            Thử lại
+          </Button>
           <Button
             type="button"
             variant="outline"

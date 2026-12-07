@@ -621,10 +621,10 @@ lại dự án.
 **`Một phần`.** Khi trang đích do trợ lý vừa mở trả 403/404/lỗi tải, hội thoại hiện tin lỗi có nút "Thử lại" và
 "Về danh sách dự án" (giảng viên: "Về danh sách lớp"). Tín hiệu lấy từ `navigation/destinationFailure.ts`: ba layout
 (`RealProjectLayout`, `RealWorkspaceBoundary`, `TeacherCourseLayout`) báo lỗi truy vấn của mình; `useAiNavigation`
-chỉ nhận khi trùng đường dẫn với lần điều hướng của trợ lý trong 15 giây, nên lỗi ở trang người dùng tự mở bị bỏ qua.
+chỉ nhận khi người dùng còn đứng đúng đường dẫn mà trợ lý vừa mở (không đặt hạn giờ, vì trang tải chậm vẫn phải được báo), nên lỗi ở trang người dùng tự mở bị bỏ qua. Lỗi đã có sẵn trong bộ nhớ đệm lúc trang vừa mở không được báo; chỉ báo lỗi của lần tải mới.
 - "Thử lại" dùng được **một lần** cho mỗi yêu cầu (cả 403/404 vì quyền có thể vừa đổi). Nếu người dùng vẫn ở trang
   đó thì tải lại các truy vấn đang lỗi; nếu đã rời đi thì giải lại quyền rồi mở lại. Lần thử lại vẫn lỗi thì tin mới
-  không còn nút "Thử lại". Trạng thái này nằm trong tin nhắn nên không bật lại khi mở lại khung chat.
+  có nút "Thử lại" bị vô hiệu. Trạng thái này nằm trong tin nhắn nên không bật lại khi mở lại khung chat.
 - Chưa phủ: các trang chặn quyền riêng (`RequireProjectManagePermission`, `RequireTeacherSpace`) và trang khác
   ngoài ba layout trên. Không tự thử URL khác. Quyền vẫn được kiểm trước khi điều hướng (mục 5.6, 7.2); khu vực
   focus không xuất hiện hoặc bị hộp thoại chặn thì trợ lý báo lại, không báo thành công.

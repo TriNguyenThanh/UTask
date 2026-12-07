@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 
 import { ApiError } from "@/lib/api/errors";
@@ -37,8 +37,12 @@ function reasonOf(error: unknown): DestinationFailureReason {
  */
 export function useReportDestinationFailure(error: unknown): void {
   const { pathname } = useLocation();
+  // Lỗi có sẵn trong bộ nhớ đệm ngay lúc gắn kết: dữ liệu đang được tải lại, chờ kết quả mới thay vì báo lỗi cũ.
+  const seen = useRef(false);
   useEffect(() => {
-    if (error === null || error === undefined) return;
+    const isFirstPass = !seen.current;
+    seen.current = true;
+    if (isFirstPass || error === null || error === undefined) return;
     const failure: DestinationFailure = { pathname, reason: reasonOf(error) };
     for (const listener of [...listeners]) listener(failure);
   }, [error, pathname]);

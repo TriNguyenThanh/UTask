@@ -30,13 +30,11 @@ export interface AiNavigation {
 }
 
 const PLACEHOLDER_ORIGIN = "http://utask.local";
-const FAILURE_WINDOW_MS = 15_000;
 
 interface LastNavigation {
   pathname: string;
   intent: NavigationIntent;
   retried: boolean;
-  at: number;
 }
 
 export function useAiNavigation(presentation: AiPresentation): AiNavigation {
@@ -73,7 +71,6 @@ export function useAiNavigation(presentation: AiPresentation): AiNavigation {
       pathname: new URL(target.path, PLACEHOLDER_ORIGIN).pathname,
       intent: { destinationId: target.destinationId, rawParams: target.pinned, focusTarget: target.focusTarget },
       retried: options?.retried === true,
-      at: Date.now(),
     };
     void navigateTo(target.path, { state, replace });
   }, []);
@@ -82,7 +79,8 @@ export function useAiNavigation(presentation: AiPresentation): AiNavigation {
 
   const claimFailure = useCallback((pathname: string) => {
     const last = lastNavigation.current;
-    if (!last || last.pathname !== pathname || Date.now() - last.at > FAILURE_WINDOW_MS) return null;
+    // Hết hạn theo đường dẫn, không theo đồng hồ: trang tải chậm vẫn được nhận khi người dùng còn đứng ở đó.
+    if (!last || last.pathname !== pathname || live.current.location.pathname !== pathname) return null;
     lastNavigation.current = null;
     return { intent: last.intent, retried: last.retried };
   }, []);
@@ -91,8 +89,8 @@ export function useAiNavigation(presentation: AiPresentation): AiNavigation {
     (pathname: string, intent: NavigationIntent) => {
       if (live.current.location.pathname !== pathname) return false;
       // Trang đang đứng vẫn là trang lỗi: tải lại đúng các truy vấn đã lỗi; lỗi lại thì trang báo lỗi mới (`retried`).
-      lastNavigation.current = { pathname, intent, retried: true, at: Date.now() };
-      void queryClient.refetchQueries({ predicate: (query) => query.state.status === "error" });
+      lastNavigation.current = { pathname, intent, retried: true };
+      void queryClient.refetchQueries({ type: "active", predicate: (query) => query.state.status === "error" });
       return true;
     },
     [queryClient],

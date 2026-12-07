@@ -205,8 +205,10 @@ describe("AI assistant deep navigation", () => {
 
       await user.click(within(panel).getByRole("button", TRY_AGAIN));
 
-      await waitFor(() => expect(within(panel).queryByRole("button", TRY_AGAIN)).toBeNull());
-      await waitFor(() => expect(screen.queryAllByRole("button", TRY_AGAIN)).toHaveLength(0), { timeout: 5000 });
+      await waitFor(() => expect(within(panel).getByRole("button", TRY_AGAIN)).toBeDisabled());
+      await waitFor(() => expect(screen.queryAllByRole("button", TRY_AGAIN).filter((button) => !button.hasAttribute("disabled"))).toHaveLength(0), {
+        timeout: 5000,
+      });
       expect(within(panel).getAllByText(/chưa tải được nội dung/, BUBBLE)).toHaveLength(1);
     }, 20000);
 
@@ -219,7 +221,7 @@ describe("AI assistant deep navigation", () => {
 
       await user.click(within(panel).getByRole("button", TRY_AGAIN));
       await waitFor(() => expect(within(panel).getAllByText(/chưa tải được nội dung/, BUBBLE)).toHaveLength(2), { timeout: 5000 });
-      expect(within(panel).queryByRole("button", TRY_AGAIN)).toBeNull();
+      for (const button of within(panel).getAllByRole("button", TRY_AGAIN)) expect(button).toBeDisabled();
 
       const backButtons = within(panel).getAllByRole("button", { name: "Về danh sách dự án" });
       await user.click(backButtons.at(-1) ?? panel);
