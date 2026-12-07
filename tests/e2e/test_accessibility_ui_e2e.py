@@ -112,7 +112,9 @@ def test_skip_link_is_first_in_tab_order_and_targets_an_existing_main_content(
     task = project.task(assignees=["member"])
     project.active_sprint(task_ids=[task["id"]])
     sign_in("member")
-    page.goto(f"{vite_base_url}/my-work")  # a direct page load, as a keyboard user opening the app would get
+    page.goto(
+        f"{vite_base_url}/my-work"
+    )  # a direct page load, as a keyboard user opening the app would get
     expect(page.get_by_role("heading", name="Bàn làm việc của tôi")).to_be_visible()
     page.keyboard.press("Tab")
     skip = page.get_by_role("link", name="Bỏ qua điều hướng")
@@ -136,10 +138,14 @@ def test_create_issue_dialog_traps_focus_and_returns_it_to_the_trigger_on_escape
     page.keyboard.press("Enter")
     dialog = page.get_by_role("dialog")
     expect(dialog).to_be_visible()
-    assert page.evaluate("() => !!document.activeElement.closest('[role=dialog]')"), "focus không vào hộp thoại"
+    assert page.evaluate("() => !!document.activeElement.closest('[role=dialog]')"), (
+        "focus không vào hộp thoại"
+    )
     for _ in range(30):
         page.keyboard.press("Tab")
-        assert page.evaluate("() => !!document.activeElement.closest('[role=dialog]')"), "focus thoát khỏi hộp thoại"
+        assert page.evaluate("() => !!document.activeElement.closest('[role=dialog]')"), (
+            "focus thoát khỏi hộp thoại"
+        )
     page.keyboard.press("Escape")
     expect(dialog).to_be_hidden()
     expect(trigger).to_be_focused()
@@ -147,7 +153,7 @@ def test_create_issue_dialog_traps_focus_and_returns_it_to_the_trigger_on_escape
 
 @pytest.mark.case_id("T5_QUALITY_A11Y_DIALOG")
 def test_notification_popover_opens_by_keyboard_and_escape_returns_focus_to_the_bell(
-    page: Page, vite_base_url: str, screenshot_dir: Path, sign_in
+    page: Page, sign_in
 ) -> None:
     sign_in("member")
     bell = page.get_by_role("button", name=re.compile(r"^Thông báo"))
@@ -201,9 +207,7 @@ def test_card_action_menu_is_operable_by_keyboard_and_escape_returns_focus(
 
 
 @pytest.mark.case_id("T5_QUALITY_A11Y_FORMS")
-def test_invalid_email_is_announced_and_linked_to_its_field(
-    page: Page, vite_base_url: str
-) -> None:
+def test_invalid_email_is_announced_and_linked_to_its_field(page: Page, vite_base_url: str) -> None:
     page.goto(f"{vite_base_url}/forgot-password")
     field = page.get_by_label("Email trường học")
     field.fill("khong-phai-email")
@@ -230,10 +234,16 @@ def test_failed_login_is_announced_as_an_alert_and_keeps_labels(
 
 @pytest.mark.case_id("T5_QUALITY_A11Y_SEMANTICS")
 def test_authenticated_screens_expose_one_main_landmark_and_a_banner(
-    page: Page, vite_base_url: str, screenshot_dir: Path, sign_in, project: WorkProject
+    page: Page, vite_base_url: str, sign_in, project: WorkProject
 ) -> None:
     sign_in("leader")
-    for route in ("/my-work", "/courses", "/projects", f"/projects/{project.id}/board", f"/projects/{project.id}/info"):
+    for route in (
+        "/my-work",
+        "/courses",
+        "/projects",
+        f"/projects/{project.id}/board",
+        f"/projects/{project.id}/info",
+    ):
         page.goto(f"{vite_base_url}{route}")
         expect(page.get_by_role("main").first).to_be_visible()
         assert page.get_by_role("main").count() == 1, route
@@ -256,10 +266,18 @@ def _open_audit_screens(
 
     for actor, screens in (
         ("leader", student_screens(project.id, class_id, task["code"])),
-        ("teacher", [
-            Screen("teacher-home", "/teacher", "region", "Danh sách lớp"),
-            Screen("teacher-oversight", f"/teacher/courses/{class_id}/oversight", "region", "Tóm tắt giám sát"),
-        ]),
+        (
+            "teacher",
+            [
+                Screen("teacher-home", "/teacher", "region", "Danh sách lớp"),
+                Screen(
+                    "teacher-oversight",
+                    f"/teacher/courses/{class_id}/oversight",
+                    "region",
+                    "Tóm tắt giám sát",
+                ),
+            ],
+        ),
     ):
         page.context.clear_cookies()
         login = LoginPage(page, base_url, screenshot_dir)
@@ -273,18 +291,28 @@ def _open_audit_screens(
 
 @pytest.mark.case_id("T5_QUALITY_A11Y_AXE")
 def test_axe_audit_runs_on_every_representative_screen_and_records_findings(
-    page: Page, vite_base_url: str, screenshot_dir: Path, work_world: WorkWorld, project: WorkProject
+    page: Page,
+    vite_base_url: str,
+    screenshot_dir: Path,
+    work_world: WorkWorld,
+    project: WorkProject,
 ) -> None:
     findings = {
         screen_id: run_axe(page)
-        for screen_id in _open_audit_screens(page, vite_base_url, screenshot_dir, work_world, project)
+        for screen_id in _open_audit_screens(
+            page, vite_base_url, screenshot_dir, work_world, project
+        )
     }
     record_findings("axe-findings", findings)
 
 
 @pytest.mark.case_id("T5_QUALITY_A11Y_AXE")
 def test_structural_accessibility_rules_have_no_violations_on_any_representative_screen(
-    page: Page, vite_base_url: str, screenshot_dir: Path, work_world: WorkWorld, project: WorkProject
+    page: Page,
+    vite_base_url: str,
+    screenshot_dir: Path,
+    work_world: WorkWorld,
+    project: WorkProject,
 ) -> None:
     violations = {}
     for screen_id in _open_audit_screens(page, vite_base_url, screenshot_dir, work_world, project):

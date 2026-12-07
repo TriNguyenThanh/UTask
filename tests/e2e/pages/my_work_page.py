@@ -15,7 +15,9 @@ class MyWorkPage(BasePage):
         self.expect_loaded()
 
     def expect_loaded(self) -> None:
-        expect(self.page.get_by_role("region", name="Nhiệm vụ của tôi")).to_be_visible(timeout=15_000)
+        expect(self.page.get_by_role("region", name="Nhiệm vụ của tôi")).to_be_visible(
+            timeout=15_000
+        )
 
     @property
     def tasks(self) -> Locator:
@@ -31,5 +33,7 @@ class MyWorkPage(BasePage):
 
     def open_sidebar_home(self) -> None:
         """In-app navigation to `Trang chủ`; keeps the client cache alive (no reload)."""
-        self.page.get_by_role("navigation", name="Điều hướng chính").get_by_role("link", name="Trang chủ").click()
+        self.page.get_by_role("navigation", name="Điều hướng chính").get_by_role(
+            "link", name="Trang chủ"
+        ).click()
         self.expect_loaded()

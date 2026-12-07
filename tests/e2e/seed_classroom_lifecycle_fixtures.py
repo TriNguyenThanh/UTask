@@ -66,11 +66,15 @@ def main():
                 code=code, defaults={"name": name, "description": description}
             )
         users = {
-            "teacher": _user("teacher", tag, password, role="TEACHER", first="Giảng Viên", last="TS."),
+            "teacher": _user(
+                "teacher", tag, password, role="TEACHER", first="Giảng Viên", last="TS."
+            ),
             "teacher_other": _user(
                 "teacherother", tag, password, role="TEACHER", first="Giảng Viên Khác", last="TS."
             ),
-            "admin": _user("admin", tag, password, role="SYSTEM_ADMIN", first="Quản Trị", last="Admin"),
+            "admin": _user(
+                "admin", tag, password, role="SYSTEM_ADMIN", first="Quản Trị", last="Admin"
+            ),
         }
         for index, (key, (last, first)) in enumerate(STUDENT_NAMES.items(), start=1):
             users[key] = _user(

@@ -104,10 +104,34 @@ def build_xlsx_with_unterminated_deflate_stream() -> bytes:
     )
     deflater = zlib.compressobj(9, zlib.DEFLATED, -15)
     stream = deflater.compress(content) + deflater.flush(zlib.Z_SYNC_FLUSH)
-    local = struct.pack("<IHHHHHIIIHH", 0x04034B50, 20, 0, 8, 0, 0, 0, len(stream), len(content), len(name), 0) + name
+    local = (
+        struct.pack(
+            "<IHHHHHIIIHH", 0x04034B50, 20, 0, 8, 0, 0, 0, len(stream), len(content), len(name), 0
+        )
+        + name
+    )
     central_offset = len(local) + len(stream)
     central = (
-        struct.pack("<IHHHHHHIIIHHHHHII", 0x02014B50, 20, 20, 0, 8, 0, 0, 0, len(stream), len(content), len(name), 0, 0, 0, 0, 0, 0)
+        struct.pack(
+            "<IHHHHHHIIIHHHHHII",
+            0x02014B50,
+            20,
+            20,
+            0,
+            8,
+            0,
+            0,
+            0,
+            len(stream),
+            len(content),
+            len(name),
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+        )
         + name
     )
     end = struct.pack("<IHHHHIIH", 0x06054B50, 0, 0, 1, 1, len(central), central_offset, 0)

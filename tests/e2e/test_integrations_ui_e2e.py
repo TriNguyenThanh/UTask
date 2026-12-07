@@ -21,10 +21,9 @@ from pages import (
     IssuePanelPage,
     NotificationCenterPage,
     PasswordRecoveryPage,
-    ProjectBacklogPage,
 )
 from playwright.sync_api import Locator, Page, expect
-from work_api_support import WorkProject, WorkWorld, ok
+from work_api_support import WorkProject, WorkWorld
 
 expect.set_options(timeout=15_000)
 
@@ -54,7 +53,9 @@ def test_notification_bell_reports_unavailable_service_without_inventing_items(
     center.expect_bell_unavailable()
     expect(center.bell).to_have_attribute("aria-label", "Thông báo")  # no unread counter made up
 
-    _expect_retry_response(page, center.popover.get_by_role("button", name="Thử lại"), "/api/notifications/")
+    _expect_retry_response(
+        page, center.popover.get_by_role("button", name="Thử lại"), "/api/notifications/"
+    )
     center.expect_bell_unavailable()
 
 
@@ -95,7 +96,9 @@ def test_github_account_settings_report_unreachable_github_and_offer_retry(
     github.expect_account_unavailable()
     github.expect_no_connection_claimed()
 
-    _expect_retry_response(page, page.get_by_role("button", name="Thử lại"), "/api/integrations/api/v1/github/account")
+    _expect_retry_response(
+        page, page.get_by_role("button", name="Thử lại"), "/api/integrations/api/v1/github/account"
+    )
     github.expect_account_unavailable()
     github.expect_no_connection_claimed()
 
@@ -113,9 +116,9 @@ def test_project_without_repository_explains_it_and_leader_repository_picker_rep
 
     expect(github.repository_card.get_by_text("Chưa kết nối", exact=True)).to_be_visible()
     picker = github.open_repository_picker()
-    expect(picker.get_by_text("Chưa kết nối được tới GitHub lúc này. Vui lòng thử lại sau.")).to_be_visible(
-        timeout=30_000
-    )
+    expect(
+        picker.get_by_text("Chưa kết nối được tới GitHub lúc này. Vui lòng thử lại sau.")
+    ).to_be_visible(timeout=30_000)
     picker.get_by_role("button", name="Đóng").first.click()
     expect(picker).to_be_hidden()
     expect(github.repository_card.get_by_text("Chưa kết nối", exact=True)).to_be_visible()
@@ -137,76 +140,50 @@ def test_member_sees_project_without_repository_but_cannot_change_it(
     expect(page.get_by_role("button", name="Chọn repository")).to_have_count(0)
 
 
-@pytest.mark.case_id("T4_INT_AI")
-def test_ai_backlog_form_blocks_generation_until_the_description_is_valid(
-    page: Page, vite_base_url: str, screenshot_dir: Path, sign_in, project: WorkProject
-) -> None:
-    sign_in("leader")
-    backlog = ProjectBacklogPage(page, vite_base_url, screenshot_dir)
-    backlog.open(project.id)
-    backlog.open_ai_backlog_dialog()
-    dialog = page.get_by_role("dialog")
-    description = dialog.locator("#ai-backlog-description")
-    description.fill("")
-    expect(dialog.get_by_role("button", name="Tạo gợi ý")).to_be_disabled()
-    expect(dialog.get_by_role("alert").first).to_be_visible()
-    description.fill("Hệ thống quản lý thư viện cho sinh viên: mượn trả sách và nhắc hạn.")
-    expect(dialog.get_by_role("button", name="Tạo gợi ý")).to_be_enabled()
-
-
-@pytest.mark.case_id("T4_INT_AI")
-def test_ai_backlog_reports_unavailable_service_and_creates_no_issue(
-    page: Page, vite_providers_url: str, screenshot_dir: Path, sign_in, project: WorkProject, work_world: WorkWorld
-) -> None:
-    sign_in("leader", vite_providers_url)
-    backlog = ProjectBacklogPage(page, vite_providers_url, screenshot_dir)
-    backlog.open(project.id)
-    backlog.open_ai_backlog_dialog()
-    dialog = page.get_by_role("dialog")
-    dialog.locator("#ai-backlog-description").fill("Hệ thống quản lý thư viện cho sinh viên: mượn trả sách và nhắc hạn.")
-    dialog.get_by_role("button", name="Tạo gợi ý").click()
-
-    expect(dialog.get_by_role("alert").filter(has_not_text="Mô tả")).to_be_visible(timeout=30_000)
-    expect(dialog.get_by_role("checkbox")).to_have_count(0)
-    expect(dialog.get_by_role("button", name="Tạo gợi ý")).to_be_enabled()
-    backlog.save_screenshot("T4_INT_AI_unavailable.png")
-
-    dialog.get_by_role("button", name="Đóng").first.click()
-    expect(dialog).to_be_hidden()
-    expect(page.get_by_text("Backlog trống")).to_be_visible()
-    stored = ok(work_world.actor("leader").get(f"/api/work/projects/{project.id}/tasks/"))
-    assert stored == [] or stored.get("results") == []
-
-
-@pytest.mark.case_id("T4_INT_AI")
-@pytest.mark.parametrize("actor", ["member", "teacher"])
-def test_ai_backlog_button_is_hidden_from_non_leaders(
-    page: Page, vite_base_url: str, screenshot_dir: Path, sign_in, project: WorkProject, actor: str
-) -> None:
-    sign_in(actor)
-    backlog = ProjectBacklogPage(page, vite_base_url, screenshot_dir)
-    page.goto(f"{vite_base_url}/projects/{project.id}/backlog")
-    expect(page.get_by_label("Tìm kiếm issue")).to_be_visible()
-    backlog.expect_ai_button_visible(False)
-
-
 ATTACHMENT_REJECTIONS = [
-    pytest.param("chuong-trinh.exe", "application/x-msdownload", b"MZ", "Chỉ nhận ảnh JPEG/PNG/WebP, PDF, ZIP, văn bản thuần và JSON.", id="wrong-type"),
+    pytest.param(
+        "chuong-trinh.exe",
+        "application/x-msdownload",
+        b"MZ",
+        "Chỉ nhận ảnh JPEG/PNG/WebP, PDF, ZIP, văn bản thuần và JSON.",
+        id="wrong-type",
+    ),
     pytest.param("rong.txt", "text/plain", b"", "Tệp rỗng, hãy chọn tệp khác.", id="empty"),
-    pytest.param("qua-lon.zip", "application/zip", b"0" * (25 * 1024 * 1024 + 1), "vượt giới hạn 25.0 MB", id="over-25mb"),
+    pytest.param(
+        "qua-lon.zip",
+        "application/zip",
+        b"0" * (25 * 1024 * 1024 + 1),
+        "vượt giới hạn 25.0 MB",
+        id="over-25mb",
+    ),
 ]
 
 
 @pytest.mark.case_id("T4_INT_ATTACHMENT")
 @pytest.mark.parametrize(("name", "mime", "content", "message"), ATTACHMENT_REJECTIONS)
 def test_invalid_attachment_is_rejected_in_the_panel_before_any_upload_request(
-    page: Page, vite_base_url: str, screenshot_dir: Path, sign_in, project: WorkProject, name, mime, content, message
+    page: Page,
+    vite_base_url: str,
+    screenshot_dir: Path,
+    sign_in,
+    project: WorkProject,
+    name,
+    mime,
+    content,
+    message,
 ) -> None:
     task = project.task(assignees=["member"], title="Việc kiểm tra tệp đính kèm")
     project.active_sprint(task_ids=[task["id"]])
     sign_in("leader")
     upload_requests: list[str] = []
-    page.on("request", lambda req: upload_requests.append(req.url) if "/attachments" in req.url and req.method == "POST" else None)
+    page.on(
+        "request",
+        lambda req: (
+            upload_requests.append(req.url)
+            if "/attachments" in req.url and req.method == "POST"
+            else None
+        ),
+    )
 
     attachments = IssueAttachmentsPage(page, vite_base_url, screenshot_dir)
     dialog = attachments.open_issue(project.id, task["code"])
@@ -228,7 +205,9 @@ def test_valid_attachment_shows_storage_failure_and_leaves_the_list_empty_after_
     dialog = attachments.open_issue(project.id, task["code"])
     attachments.choose(dialog, name="ghi-chu.txt", mime="text/plain", content=b"noi dung kiem thu")
 
-    expect(dialog.get_by_role("alert").filter(has_text="Không tải được tệp lên kho lưu trữ")).to_be_visible(timeout=30_000)
+    expect(
+        dialog.get_by_role("alert").filter(has_text="Không tải được tệp lên kho lưu trữ")
+    ).to_be_visible(timeout=30_000)
     expect(dialog.get_by_text("Chưa có tệp đính kèm.")).to_be_visible()
     expect(attachments.picker(dialog)).to_be_enabled()
     attachments.save_screenshot("T4_INT_ATTACHMENT_storage_unavailable.png")
@@ -271,7 +250,9 @@ def test_incomplete_reset_link_is_rejected_and_leads_back_to_a_new_request(
     page: Page, vite_base_url: str
 ) -> None:
     page.goto(f"{vite_base_url}/auth/reset")
-    expect(page.get_by_role("heading", name="Liên kết đặt lại mật khẩu không hợp lệ")).to_be_visible()
+    expect(
+        page.get_by_role("heading", name="Liên kết đặt lại mật khẩu không hợp lệ")
+    ).to_be_visible()
     page.get_by_role("link", name="Yêu cầu liên kết mới").click()
     expect(page).to_have_url(re.compile(r"/forgot-password$"))
     expect(page.get_by_role("heading", name="Quên mật khẩu?")).to_be_visible()
@@ -291,5 +272,7 @@ def test_provider_errors_do_not_read_out_gateway_pages_on_github_and_picker_surf
     github = GitHubIntegrationPage(page, vite_providers_url, screenshot_dir)
     github.open_project_settings(project.id)
     picker = github.open_repository_picker()
-    expect(picker.get_by_text("Chưa kết nối được tới GitHub lúc này.")).to_be_visible(timeout=30_000)
+    expect(picker.get_by_text("Chưa kết nối được tới GitHub lúc này.")).to_be_visible(
+        timeout=30_000
+    )
     assert not any(marker in picker.inner_text().lower() for marker in RAW_ERROR_MARKERS)

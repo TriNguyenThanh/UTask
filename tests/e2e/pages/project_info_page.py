@@ -12,7 +12,9 @@ class ProjectInfoPage(BasePage):
 
     def open(self, project_id: str) -> None:
         self.goto(f"/projects/{project_id}/info")
-        expect(self.page.get_by_role("heading", name="Thông tin dự án")).to_be_visible(timeout=15_000)
+        expect(self.page.get_by_role("heading", name="Thông tin dự án")).to_be_visible(
+            timeout=15_000
+        )
 
     @property
     def dashboard(self) -> Locator:
@@ -20,7 +22,9 @@ class ProjectInfoPage(BasePage):
 
     def metric(self, label: str) -> Locator:
         """The `<dd>` that follows the dashboard `<dt>` named `label`."""
-        return self.dashboard.locator("dt", has_text=label).locator("xpath=following-sibling::dd[1]")
+        return self.dashboard.locator("dt", has_text=label).locator(
+            "xpath=following-sibling::dd[1]"
+        )
 
     def archive_or_restore(self, *, archive: bool) -> None:
         """Press the archive (or restore) button and confirm in the dialog."""

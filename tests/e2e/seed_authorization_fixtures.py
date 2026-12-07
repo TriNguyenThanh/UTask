@@ -145,12 +145,16 @@ def main():
             "leader_b": _user("leaderb", tag, password, first="Trưởng B", last="Lê"),
             "outsider": _user("outsider", tag, password, first="Ngoài Nhóm", last="Phạm"),
             "stranger": _user("stranger", tag, password, first="Lạ Mặt", last="Võ"),
-            "teacher": _user("teacher", tag, password, role="TEACHER", first="Giảng Viên", last="TS."),
+            "teacher": _user(
+                "teacher", tag, password, role="TEACHER", first="Giảng Viên", last="TS."
+            ),
             "teacher_other": _user(
                 "teacherother", tag, password, role="TEACHER", first="Giảng Viên Khác", last="TS."
             ),
             "mixed": _user("mixed", tag, password, first="Vừa Dạy Vừa Học", last="Đặng"),
-            "admin": _user("admin", tag, password, role="SYSTEM_ADMIN", first="Quản Trị", last="Admin"),
+            "admin": _user(
+                "admin", tag, password, role="SYSTEM_ADMIN", first="Quản Trị", last="Admin"
+            ),
         }
         UserGlobalRole.objects.get_or_create(
             user=u["mixed"], role=GlobalRole.objects.get(code="TEACHER")

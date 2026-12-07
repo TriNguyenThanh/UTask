@@ -22,7 +22,11 @@ ENGINES = [pytest.param(name, id=name) for name in ("chromium", "firefox", "webk
 @pytest.mark.case_id("T5_QUALITY_CROSS_BROWSER")
 @pytest.mark.parametrize("engine_page", ENGINES, indirect=True)
 def test_member_signs_in_opens_the_board_and_reads_an_issue_on_each_engine(
-    engine_page: Page, vite_base_url: str, screenshot_dir: Path, work_world: WorkWorld, project: WorkProject
+    engine_page: Page,
+    vite_base_url: str,
+    screenshot_dir: Path,
+    work_world: WorkWorld,
+    project: WorkProject,
 ) -> None:
     task = project.task(assignees=["member"], title="Việc kiểm tra trình duyệt")
     project.active_sprint(task_ids=[task["id"]])
@@ -45,7 +49,11 @@ def test_member_signs_in_opens_the_board_and_reads_an_issue_on_each_engine(
 @pytest.mark.case_id("T5_QUALITY_CROSS_BROWSER")
 @pytest.mark.parametrize("engine_page", ENGINES, indirect=True)
 def test_leader_creates_an_issue_on_each_engine(
-    engine_page: Page, vite_base_url: str, screenshot_dir: Path, work_world: WorkWorld, project: WorkProject
+    engine_page: Page,
+    vite_base_url: str,
+    screenshot_dir: Path,
+    work_world: WorkWorld,
+    project: WorkProject,
 ) -> None:
     seed_task = project.task()
     project.active_sprint(task_ids=[seed_task["id"]])
@@ -57,6 +65,10 @@ def test_leader_creates_an_issue_on_each_engine(
     board.open(project.id)
     title = f"Issue tạo trên {engine_page.context.browser.browser_type.name}"
     board.create_issue_in_sprint(
-        title=title, description="Nhập bằng giao diện", points="2", assignee_name="Trần Thành Viên Được Giao", sprint_reason="Bổ sung"
+        title=title,
+        description="Nhập bằng giao diện",
+        points="2",
+        assignee_name="Trần Thành Viên Được Giao",
+        sprint_reason="Bổ sung",
     )
     expect(board.card_by_title(title)).to_be_visible()

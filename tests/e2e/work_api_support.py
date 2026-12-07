@@ -30,7 +30,9 @@ def ok(result: ApiResult, status: int = 200) -> Any:
     return result.data
 
 
-def eventually(fetch: Callable[[], Any], accept: Callable[[Any], bool], timeout: float = 10.0) -> Any:
+def eventually(
+    fetch: Callable[[], Any], accept: Callable[[Any], bool], timeout: float = 10.0
+) -> Any:
     """Poll `fetch()` until `accept(value)`; return the last value so the caller asserts with evidence.
 
     Browser actions update the screen optimistically, so the stored result may land a moment later.
@@ -74,7 +76,9 @@ class WorkProject:
         body: dict[str, Any] = {"title": f"Công việc {uuid.uuid4().hex[:6]}", **fields}
         if "assignees" in body:
             body["assignee_ids"] = [self.world.uid(key) for key in body.pop("assignees")]
-        return ok(self.world.actor(actor).write("POST", f"/api/work/projects/{self.id}/tasks/", body), 201)
+        return ok(
+            self.world.actor(actor).write("POST", f"/api/work/projects/{self.id}/tasks/", body), 201
+        )
 
     def sprint(self, *, actor: str = "leader", **fields: Any) -> dict[str, Any]:
         """Create a DRAFT Sprint dated today..+13 so it can be started without extra setup."""
@@ -85,7 +89,10 @@ class WorkProject:
             "end_date": (today + timedelta(days=13)).isoformat(),
             **fields,
         }
-        return ok(self.world.actor(actor).write("POST", f"/api/work/projects/{self.id}/sprints/", body), 201)
+        return ok(
+            self.world.actor(actor).write("POST", f"/api/work/projects/{self.id}/sprints/", body),
+            201,
+        )
 
     def active_sprint(self, *, task_ids: list[str] | None = None) -> dict[str, Any]:
         """Create a Sprint, add `task_ids` as initial scope and start it; returns the ACTIVE Sprint."""
@@ -134,7 +141,9 @@ class WorkWorld:
             self._sessions[key] = ApiSession(self.email(key), self.password)
         return self._sessions[key]
 
-    def project(self, *, group: dict[str, str] | None = None, actor: str = "leader", **fields: Any) -> WorkProject:
+    def project(
+        self, *, group: dict[str, str] | None = None, actor: str = "leader", **fields: Any
+    ) -> WorkProject:
         """Create a Project from `group` (default: the shared main group) as `actor`."""
         group = group or self.fixtures["main"]
         body = {

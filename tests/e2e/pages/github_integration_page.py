@@ -17,7 +17,9 @@ class GitHubIntegrationPage(BasePage):
         self.goto("/settings/integrations")
 
     def expect_account_unavailable(self) -> None:
-        expect(self.page.get_by_text(UNAVAILABLE_MESSAGE)).to_be_visible(timeout=UNAVAILABLE_TIMEOUT)
+        expect(self.page.get_by_text(UNAVAILABLE_MESSAGE)).to_be_visible(
+            timeout=UNAVAILABLE_TIMEOUT
+        )
         expect(self.page.get_by_role("button", name="Thử lại")).to_be_visible()
 
     def expect_no_connection_claimed(self) -> None:
@@ -30,7 +32,9 @@ class GitHubIntegrationPage(BasePage):
 
     @property
     def repository_card(self) -> Locator:
-        return self.page.locator("section", has=self.page.get_by_text("Repository GitHub", exact=True))
+        return self.page.locator(
+            "section", has=self.page.get_by_text("Repository GitHub", exact=True)
+        )
 
     def open_repository_picker(self) -> Locator:
         self.page.get_by_role("button", name="Chọn repository").click()

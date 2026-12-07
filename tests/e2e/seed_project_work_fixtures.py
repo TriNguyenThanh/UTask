@@ -84,11 +84,15 @@ def main():
             "ex_member": _user("exmember", tag, password, first="Đã Bị Loại", last="Phạm"),
             "outsider": _user("outsider", tag, password, first="Ngoài Nhóm", last="Võ"),
             "stranger": _user("stranger", tag, password, first="Lạ Mặt", last="Đặng"),
-            "teacher": _user("teacher", tag, password, role="TEACHER", first="Phụ Trách", last="TS."),
+            "teacher": _user(
+                "teacher", tag, password, role="TEACHER", first="Phụ Trách", last="TS."
+            ),
             "teacher_other": _user(
                 "teacherother", tag, password, role="TEACHER", first="Không Phụ Trách", last="TS."
             ),
-            "admin": _user("admin", tag, password, role="SYSTEM_ADMIN", first="Quản Trị", last="Admin"),
+            "admin": _user(
+                "admin", tag, password, role="SYSTEM_ADMIN", first="Quản Trị", last="Admin"
+            ),
         }
         course = Course.objects.create(code=f"WK_{tag.upper()}", name=f"Môn quản lý dự án ({tag})")
 

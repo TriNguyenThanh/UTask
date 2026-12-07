@@ -43,7 +43,8 @@ def _parse_testcase(tc: ET.Element) -> dict:
     error_el = tc.find("error")
     skipped_el = tc.find("skipped")
     props = {
-        p.attrib.get("name", ""): p.attrib.get("value", "") for p in tc.iterfind("properties/property")
+        p.attrib.get("name", ""): p.attrib.get("value", "")
+        for p in tc.iterfind("properties/property")
     }
 
     if failure_el is not None or error_el is not None:
@@ -91,10 +92,12 @@ def parse_junit(junit_path: Path) -> tuple[dict, list[dict]]:
     cases = [_parse_testcase(tc) for tc in suite.findall("testcase")]
     summary = {
         "tests": len(cases),
-        "definitions": len({
-            (tc.get("classname", ""), tc.get("name", "").split("[", 1)[0])
-            for tc in suite.findall("testcase")
-        }),
+        "definitions": len(
+            {
+                (tc.get("classname", ""), tc.get("name", "").split("[", 1)[0])
+                for tc in suite.findall("testcase")
+            }
+        ),
         "passed": sum(1 for c in cases if c["status"] == "PASS"),
         "xfail": sum(1 for c in cases if c["status"] == "XFAIL"),
         "failed": sum(1 for c in cases if c["status"] == "FAIL"),

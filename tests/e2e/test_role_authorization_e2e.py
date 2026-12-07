@@ -162,10 +162,21 @@ def test_direct_url_shows_the_right_state_and_leaks_nothing(
 @pytest.mark.case_id("AUTHZ_UI_SETTINGS_TAB")
 @pytest.mark.parametrize(
     ("role", "project", "visible"),
-    [("dual", "project_a", True), ("dual", "project_b", False), ("member_a", "project_a", False), ("leader_b", "project_b", True)],
+    [
+        ("dual", "project_a", True),
+        ("dual", "project_b", False),
+        ("member_a", "project_a", False),
+        ("leader_b", "project_b", True),
+    ],
 )
 def test_settings_tab_follows_the_role_in_that_project(
-    page: Page, vite_base_url: str, screenshot_dir: Path, authz: dict, role: str, project: str, visible: bool
+    page: Page,
+    vite_base_url: str,
+    screenshot_dir: Path,
+    authz: dict,
+    role: str,
+    project: str,
+    visible: bool,
 ) -> None:
     _login(page, vite_base_url, screenshot_dir, authz, role)
     page.goto(f"{vite_base_url}/projects/{authz[project]}/board", wait_until="domcontentloaded")
@@ -184,8 +195,16 @@ def test_guest_is_sent_to_login_and_returns_to_the_requested_route(
     expect(page.get_by_role("heading", name="Đăng nhập vào UTask")).to_be_visible()
     assert authz["tag"] not in page.inner_text("body")
     # After signing in with a permitted account the app returns to the requested route.
-    permitted = {"board_a": "dual", "settings_a": "dual", "teacher_s1": "teacher", "admin_users": "admin", "team_s1": "dual"}[route]
-    LoginPage(page, vite_base_url, screenshot_dir).login(_email(authz, permitted), authz["password"])
+    permitted = {
+        "board_a": "dual",
+        "settings_a": "dual",
+        "teacher_s1": "teacher",
+        "admin_users": "admin",
+        "team_s1": "dual",
+    }[route]
+    LoginPage(page, vite_base_url, screenshot_dir).login(
+        _email(authz, permitted), authz["password"]
+    )
     expect(page).to_have_url(re.compile(re.escape(path) + r"$"), timeout=15_000)
 
 
@@ -196,17 +215,23 @@ def test_switching_accounts_in_one_browser_does_not_show_previous_account_data(
     tag = authz["tag"].upper()
     _login(page, vite_base_url, screenshot_dir, authz, "dual")
     page.goto(f"{vite_base_url}/projects/{authz['project_a']}/board", wait_until="domcontentloaded")
-    expect(page.get_by_role("heading", name=re.compile(f"Dự án A {tag}")).first).to_be_visible(timeout=15_000)
+    expect(page.get_by_role("heading", name=re.compile(f"Dự án A {tag}")).first).to_be_visible(
+        timeout=15_000
+    )
 
     page.get_by_role("button", name=re.compile(re.escape(_email(authz, "dual")))).click()
     page.get_by_role("menuitem", name="Đăng xuất").click()
     expect(page).to_have_url(re.compile(r"/login(?:\?|$)"), timeout=15_000)
 
-    storage = page.evaluate("() => JSON.stringify([localStorage, sessionStorage].map(s => Object.entries(s)))")
+    storage = page.evaluate(
+        "() => JSON.stringify([localStorage, sessionStorage].map(s => Object.entries(s)))"
+    )
     assert _email(authz, "dual") not in storage
     assert authz["project_a"] not in storage
 
-    LoginPage(page, vite_base_url, screenshot_dir).login(_email(authz, "outsider"), authz["password"])
+    LoginPage(page, vite_base_url, screenshot_dir).login(
+        _email(authz, "outsider"), authz["password"]
+    )
     LoginPage(page, vite_base_url, screenshot_dir).expect_logged_in()
     page.goto(f"{vite_base_url}/projects", wait_until="domcontentloaded")
     expect(page.get_by_text("Chưa có dự án").first).to_be_visible(timeout=15_000)
@@ -231,7 +256,9 @@ def test_revoked_session_is_sent_to_login_on_next_navigation(
     assert revoked.status == 200
 
     # Client-side navigation: the next API call is rejected with a revoked token, refresh also fails.
-    page.get_by_role("navigation", name="Điều hướng chính").get_by_role("link", name="Môn học").click()
+    page.get_by_role("navigation", name="Điều hướng chính").get_by_role(
+        "link", name="Môn học"
+    ).click()
     expect(page).to_have_url(re.compile(r"/login(?:\?|$)"), timeout=15_000)
     expect(page.get_by_role("heading", name="Đăng nhập vào UTask")).to_be_visible()
 
@@ -242,7 +269,9 @@ def test_losing_the_session_cookie_ends_the_session_on_reload(
 ) -> None:
     _login(page, vite_base_url, screenshot_dir, authz, "leader_b")
     page.goto(f"{vite_base_url}/projects/{authz['project_b']}/board", wait_until="domcontentloaded")
-    expect(page.get_by_role("heading", name=re.compile("Dự án B")).first).to_be_visible(timeout=15_000)
+    expect(page.get_by_role("heading", name=re.compile("Dự án B")).first).to_be_visible(
+        timeout=15_000
+    )
     page.context.clear_cookies()
     page.reload(wait_until="domcontentloaded")
     expect(page).to_have_url(re.compile(r"/login(?:\?|$)"), timeout=15_000)

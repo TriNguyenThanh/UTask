@@ -24,7 +24,15 @@ def run_seed_script(script: Path, start: str, end: str) -> dict[str, Any]:
     encoded = base64.b64encode(script.read_bytes()).decode("ascii")
     loader = f"import base64; exec(base64.b64decode({encoded!r}).decode('utf-8'))"
     proc = subprocess.run(
-        ["docker", "exec", "-i", "utask-core-service-1", "/app/.venv/bin/python", "manage.py", "shell"],
+        [
+            "docker",
+            "exec",
+            "-i",
+            "utask-core-service-1",
+            "/app/.venv/bin/python",
+            "manage.py",
+            "shell",
+        ],
         input=loader,
         text=True,
         encoding="utf-8",
@@ -79,7 +87,9 @@ class ApiSession:
             assert result.status == 200, f"login failed: {result.label}"
             self._token = (result.body.get("data") or {}).get("access")
 
-    def request(self, method: str, path: str, body: Any = None, headers: dict[str, str] | None = None) -> ApiResult:
+    def request(
+        self, method: str, path: str, body: Any = None, headers: dict[str, str] | None = None
+    ) -> ApiResult:
         merged = {"Content-Type": "application/json", **(headers or {})}
         for cookie in self._jar:
             if cookie.name == "csrftoken":

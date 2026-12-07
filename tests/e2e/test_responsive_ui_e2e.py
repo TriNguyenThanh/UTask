@@ -23,13 +23,15 @@ MEMBER_NAME = "Trần Thành Viên Được Giao"
 
 
 def _wide(page: Page) -> bool:
-    return (page.viewport_size or DESKTOP)["width"] >= 1024  # Tailwind `lg`: sidebar is docked from here up.
+    return (page.viewport_size or DESKTOP)[
+        "width"
+    ] >= 1024  # Tailwind `lg`: sidebar is docked from here up.
 
 
 @pytest.mark.case_id("T5_QUALITY_RESPONSIVE_NAV")
 @pytest.mark.parametrize("page", RESPONSIVE, indirect=True)
 def test_primary_navigation_is_docked_on_desktop_and_a_drawer_on_smaller_screens(
-    page: Page, vite_base_url: str, screenshot_dir: Path, sign_in
+    page: Page, sign_in
 ) -> None:
     sign_in("member")
     sidebar = page.get_by_label("Điều hướng chính").first
@@ -46,13 +48,15 @@ def test_primary_navigation_is_docked_on_desktop_and_a_drawer_on_smaller_screens
     page.get_by_role("link", name="Môn học", exact=True).first.click()
     expect(page).to_have_url(re.compile(r"/courses$"))
     expect(page.get_by_role("heading", name="Môn học", level=1)).to_be_visible()
-    expect(page.get_by_label("Điều hướng chính").filter(visible=True)).to_have_count(0)  # the drawer closes
+    expect(page.get_by_label("Điều hướng chính").filter(visible=True)).to_have_count(
+        0
+    )  # the drawer closes
 
 
 @pytest.mark.case_id("T5_QUALITY_RESPONSIVE_LAYOUT")
 @pytest.mark.parametrize("page", RESPONSIVE, indirect=True)
 def test_student_screens_do_not_scroll_sideways_or_cut_off_controls(
-    page: Page, vite_base_url: str, screenshot_dir: Path, sign_in, work_world: WorkWorld, project: WorkProject
+    page: Page, vite_base_url: str, sign_in, work_world: WorkWorld, project: WorkProject
 ) -> None:
     task = project.task(assignees=["member"], title="Việc kiểm tra bố cục")
     project.active_sprint(task_ids=[task["id"]])
@@ -71,7 +75,7 @@ def test_student_screens_do_not_scroll_sideways_or_cut_off_controls(
 @pytest.mark.case_id("T5_QUALITY_RESPONSIVE_LAYOUT")
 @pytest.mark.parametrize("page", RESPONSIVE, indirect=True)
 def test_teacher_screens_do_not_scroll_sideways_or_cut_off_controls(
-    page: Page, vite_base_url: str, screenshot_dir: Path, work_world: WorkWorld, project: WorkProject
+    page: Page, vite_base_url: str, screenshot_dir: Path, work_world: WorkWorld
 ) -> None:
     login = LoginPage(page, vite_base_url, screenshot_dir)
     login.open()
@@ -93,7 +97,11 @@ def test_teacher_screens_do_not_scroll_sideways_or_cut_off_controls(
         found = layout_problems(page)
         if found:
             problems[screen.route] = found
-            page.screenshot(path=str(screenshot_dir / f"T5_QUALITY_{screen.key}_{page.viewport_size['width']}.png"))
+            page.screenshot(
+                path=str(
+                    screenshot_dir / f"T5_QUALITY_{screen.key}_{page.viewport_size['width']}.png"
+                )
+            )
     assert not problems, problems
 
 
@@ -110,7 +118,11 @@ def test_login_form_is_fully_reachable_and_submits_with_the_keyboard(
     for control in (email, password, submit):
         control.scroll_into_view_if_needed()
         box = control.bounding_box()
-        assert box is not None and box["x"] >= 0 and box["x"] + box["width"] <= page.viewport_size["width"] + 1
+        assert (
+            box is not None
+            and box["x"] >= 0
+            and box["x"] + box["width"] <= page.viewport_size["width"] + 1
+        )
     assert not layout_problems(page)
 
     email.fill(work_world.email("member"))
@@ -151,7 +163,12 @@ def test_board_card_opens_a_dialog_that_fits_the_screen_and_closes_with_escape(
 @pytest.mark.case_id("T5_QUALITY_RESPONSIVE_BOARD")
 @pytest.mark.parametrize("page", RESPONSIVE, indirect=True)
 def test_leader_creates_an_issue_from_the_board_and_the_backend_stores_it(
-    page: Page, vite_base_url: str, screenshot_dir: Path, sign_in, work_world: WorkWorld, project: WorkProject
+    page: Page,
+    vite_base_url: str,
+    screenshot_dir: Path,
+    sign_in,
+    work_world: WorkWorld,
+    project: WorkProject,
 ) -> None:
     seed_task = project.task()
     project.active_sprint(task_ids=[seed_task["id"]])
@@ -161,10 +178,18 @@ def test_leader_creates_an_issue_from_the_board_and_the_backend_stores_it(
     width = page.viewport_size["width"]
     title = f"Issue tạo ở màn hình {width}px"
     board.create_issue_in_sprint(
-        title=title, description="Nhập bằng giao diện", points="3", assignee_name=MEMBER_NAME, sprint_reason="Bổ sung đầu kỳ"
+        title=title,
+        description="Nhập bằng giao diện",
+        points="3",
+        assignee_name=MEMBER_NAME,
+        sprint_reason="Bổ sung đầu kỳ",
     )
     expect(board.card_by_title(title)).to_be_visible()
-    stored = [t for t in ok(work_world.actor("leader").get(f"/api/work/projects/{project.id}/tasks/")) if t["title"] == title]
+    stored = [
+        t
+        for t in ok(work_world.actor("leader").get(f"/api/work/projects/{project.id}/tasks/"))
+        if t["title"] == title
+    ]
     assert len(stored) == 1
 
 
@@ -188,7 +213,11 @@ def test_my_work_tabs_and_sprint_card_stay_operable(
 
 
 @pytest.mark.case_id("T5_QUALITY_RESPONSIVE_DIALOG")
-@pytest.mark.parametrize("page", [pytest.param({"width": 844, "height": 390}, id="mobile-landscape-844x390")], indirect=True)
+@pytest.mark.parametrize(
+    "page",
+    [pytest.param({"width": 844, "height": 390}, id="mobile-landscape-844x390")],
+    indirect=True,
+)
 def test_create_issue_dialog_can_be_scrolled_to_its_submit_button_on_a_short_screen(
     page: Page, vite_base_url: str, screenshot_dir: Path, sign_in, project: WorkProject
 ) -> None:

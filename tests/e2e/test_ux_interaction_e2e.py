@@ -33,7 +33,12 @@ def test_cancelling_the_archive_confirmation_keeps_the_project_active(
 
 @pytest.mark.case_id("T5_QUALITY_UX_DOUBLE_SUBMIT")
 def test_double_clicking_create_issue_creates_exactly_one_issue(
-    page: Page, vite_base_url: str, screenshot_dir: Path, sign_in, work_world: WorkWorld, project: WorkProject
+    page: Page,
+    vite_base_url: str,
+    screenshot_dir: Path,
+    sign_in,
+    work_world: WorkWorld,
+    project: WorkProject,
 ) -> None:
     seed_task = project.task()
     project.active_sprint(task_ids=[seed_task["id"]])
@@ -54,7 +59,11 @@ def test_double_clicking_create_issue_creates_exactly_one_issue(
     dialog.get_by_role("button", name="Tạo Issue").dblclick()
     expect(dialog).to_be_hidden()
     expect(board.card_by_title(title)).to_have_count(1)
-    stored = [t for t in ok(work_world.actor("leader").get(f"/api/work/projects/{project.id}/tasks/")) if t["title"] == title]
+    stored = [
+        t
+        for t in ok(work_world.actor("leader").get(f"/api/work/projects/{project.id}/tasks/"))
+        if t["title"] == title
+    ]
     assert len(stored) == 1, f"bấm đúp tạo {len(stored)} issue"
 
 
@@ -112,7 +121,13 @@ def test_issue_created_on_the_board_shows_in_the_backlog_without_a_reload(
     page.get_by_role("link", name="Bảng công việc", exact=True).click()
     expect(board.card(seed_task["code"])).to_be_visible()
     title = "Issue xem lại ở Backlog"
-    board.create_issue_in_sprint(title=title, description="Kiểm tra bộ nhớ đệm", points="2", assignee_name=MEMBER_NAME, sprint_reason="Bổ sung")
+    board.create_issue_in_sprint(
+        title=title,
+        description="Kiểm tra bộ nhớ đệm",
+        points="2",
+        assignee_name=MEMBER_NAME,
+        sprint_reason="Bổ sung",
+    )
     expect(board.card_by_title(title)).to_be_visible()
     page.get_by_role("link", name="Backlog", exact=True).click()
     expect(page.get_by_text(title, exact=True)).to_be_visible()

@@ -30,7 +30,9 @@ class NotificationCenterPage(BasePage):
 
     def expect_bell_unavailable(self) -> None:
         popover = self.popover
-        expect(popover.get_by_text("Không thể tải thông báo.")).to_be_visible(timeout=UNAVAILABLE_TIMEOUT)
+        expect(popover.get_by_text("Không thể tải thông báo.")).to_be_visible(
+            timeout=UNAVAILABLE_TIMEOUT
+        )
         expect(popover.get_by_role("button", name="Thử lại")).to_be_visible()
         expect(popover.get_by_text("Không có thông báo nào.")).to_be_hidden()
 

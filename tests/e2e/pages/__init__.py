@@ -9,7 +9,6 @@ from .login_page import LoginPage
 from .my_work_page import MyWorkPage
 from .notification_center_page import NotificationCenterPage
 from .password_recovery_page import PasswordRecoveryPage
-from .project_backlog_page import ProjectBacklogPage
 from .project_board_page import ProjectBoardPage
 from .project_info_page import ProjectInfoPage
 
@@ -23,7 +22,6 @@ __all__ = [
     "MyWorkPage",
     "NotificationCenterPage",
     "PasswordRecoveryPage",
-    "ProjectBacklogPage",
     "ProjectBoardPage",
     "ProjectInfoPage",
 ]

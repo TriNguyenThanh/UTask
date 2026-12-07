@@ -160,18 +160,19 @@ def _serve_vite(real_services: str, port: str):
 @pytest.fixture(scope="session")
 def vite_base_url() -> str:
     """Start local Vite frontend wired to real Docker Nginx Gateway on port 5174."""
-    yield from _serve_vite("auth,classroom,work,ai", os.environ.get("E2E_VITE_PORT", "5174"))
+    yield from _serve_vite("auth,classroom,work", os.environ.get("E2E_VITE_PORT", "5174"))
 
 
 @pytest.fixture(scope="session")
 def vite_providers_url() -> str:
     """Second Vite instance with notifications and integrations also wired to the real gateway (port 5175).
 
-    Notification, Integration and AI services are not part of the default Docker stack, so this is
-    the only place where their real-mode screens (and the gateway's answer when they are down) show up.
+    Notification and Integration are not part of the default Docker stack, so this is
+    where their real-mode screens show the gateway's response when they are down.
     """
     yield from _serve_vite(
-        "auth,classroom,work,ai,notifications,integrations", os.environ.get("E2E_VITE_PROVIDERS_PORT", "5175")
+        "auth,classroom,work,notifications,integrations",
+        os.environ.get("E2E_VITE_PROVIDERS_PORT", "5175"),
     )
 
 
