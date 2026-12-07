@@ -200,6 +200,13 @@ Làm kèm đợt gần nhất chạm tới cùng khu vực mã:
 Trạng thái bổ sung (2026-12-07): `Đã triển khai` (MSW + test) việc "Kèm Đợt C" ở trên: người được giao sửa được
 `title` và `acceptance_criteria` (`issueForm.ts`, `IssueFormFields.tsx`).
 
+Trạng thái bổ sung (2026-12-07): việc "Độc lập, Classroom" `Đã triển khai` (MSW + test, chưa smoke với Classroom thật):
+nút "Quản lý môn học" ở `/teacher/courses` mở `CourseCatalogDialog` (xem cả môn đã lưu trữ; sửa mã/tên, lưu trữ, mở
+lại chỉ hiện ở môn do mình tạo; backend vẫn kiểm quyền, trả 403 nếu không phải người tạo hoặc quản trị viên). Danh sách
+chọn môn khi tạo lớp chỉ lấy môn chưa lưu trữ (`GET /courses/?archived=false`). Chú thích sai ở `dto.ts` đã sửa.
+Chưa xác minh: quản trị viên hệ thống không có giao diện này (trang `/teacher` dành cho giảng viên); backend có chặn tạo
+lớp trên môn đã lưu trữ hay không (`Chưa xác minh`, chỉ ẩn ở giao diện).
+
 ## 7. Yêu cầu gửi Backend
 
 | Mã | Nội dung cần backend trả lời hoặc làm |

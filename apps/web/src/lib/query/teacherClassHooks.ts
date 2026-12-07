@@ -19,10 +19,12 @@ import {
   listClassActivities,
   listCourses,
   listGroupActivities,
+  patchCourse,
   lockGrouping,
   MAX_STUDENTS_PER_REQUEST,
   patchClass,
   setClassState,
+  setCourseArchived,
   transferLeader,
   type ClassFields,
 } from "@/lib/api/classroom/endpoints";
@@ -58,18 +60,40 @@ export function useTeacherCommand<V, R>(run: (client: ApiClient, variables: V) =
   });
 }
 
-/** Môn học hiện có (mọi vai trò đều thấy tất cả môn), để chọn khi tạo lớp. */
+/** Môn chưa lưu trữ, để chọn khi tạo lớp (môn đã lưu trữ chỉ xem được trong "Quản lý môn học"). */
 export function useCourseOptions() {
   const client = useApiClient();
   return useQuery({
     queryKey: ["classroom", "course-options"],
-    queryFn: () => listCourses(client),
+    queryFn: () => listCourses(client, "false"),
   });
 }
 
 export function useCreateCourse() {
   return useTeacherCommand((client, input: { code: string; name: string; idempotencyKey: string }) =>
     createCourse(client, input),
+  );
+}
+
+/** Toàn bộ môn, kể cả môn đã lưu trữ, cho hộp thoại quản lý môn học. */
+export function useCourseCatalog() {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: ["classroom", "course-catalog"],
+    queryFn: () => listCourses(client, "all"),
+  });
+}
+
+export function usePatchCourse() {
+  return useTeacherCommand(
+    (client, input: { courseId: string; fields: { code?: string; name?: string }; idempotencyKey: string }) =>
+      patchCourse(client, input.courseId, input),
+  );
+}
+
+export function useSetCourseArchived() {
+  return useTeacherCommand((client, input: { courseId: string; archived: boolean; idempotencyKey: string }) =>
+    setCourseArchived(client, input.courseId, input),
   );
 }
 

@@ -60,7 +60,7 @@ export interface ClassSummaryDto {
   group_ids: string[];
 }
 
-/** Môn học (code, name). Không có `GET /courses/{id}/`, chỉ có danh sách. */
+/** Môn học (code, name). Có `GET /courses/{id}/` nhưng web dùng danh sách `GET /courses/`. */
 export interface CourseDto {
   id: string;
   code: string;

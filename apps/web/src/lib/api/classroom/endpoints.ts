@@ -69,9 +69,10 @@ export async function getMyGroup(client: ApiClient, classId: string): Promise<My
   return data;
 }
 
-/** Danh sách môn không phân trang. */
-export async function listCourses(client: ApiClient) {
-  const { data } = await client.requestEnvelope<CourseDto[]>(`${ROOT}/courses/`);
+/** Danh sách môn không phân trang. `archived` lọc theo trạng thái lưu trữ; bỏ trống thì backend trả cả hai loại. */
+export async function listCourses(client: ApiClient, archived?: "true" | "false" | "all") {
+  const query = archived ? `?archived=${archived}` : "";
+  const { data } = await client.requestEnvelope<CourseDto[]>(`${ROOT}/courses/${query}`);
   return data;
 }
 
@@ -256,6 +257,34 @@ export async function createCourse(client: ApiClient, input: { code: string; nam
     body: { code: input.code, name: input.name },
     idempotencyKey: input.idempotencyKey,
   });
+  return data;
+}
+
+/** Sửa mã hoặc tên môn do mình tạo; chỉ gửi trường có trong `fields`. */
+export async function patchCourse(
+  client: ApiClient,
+  courseId: string,
+  input: { fields: { code?: string; name?: string } } & CommandOptions,
+) {
+  const { data } = await client.requestEnvelope<CourseDto>(`${ROOT}/courses/${encodeURIComponent(courseId)}/`, {
+    method: "PATCH",
+    body: input.fields,
+    idempotencyKey: input.idempotencyKey,
+  });
+  return data;
+}
+
+/** Lưu trữ (ngừng dùng) hoặc mở lại một môn; hai lệnh không có nội dung ngoài `{}`. */
+export async function setCourseArchived(
+  client: ApiClient,
+  courseId: string,
+  input: { archived: boolean } & CommandOptions,
+) {
+  const action = input.archived ? "archive" : "unarchive";
+  const { data } = await client.requestEnvelope<CourseDto>(
+    `${ROOT}/courses/${encodeURIComponent(courseId)}/${action}/`,
+    { method: "POST", body: {}, idempotencyKey: input.idempotencyKey },
+  );
   return data;
 }
 

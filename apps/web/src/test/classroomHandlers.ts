@@ -136,6 +136,10 @@ export function buildActivity(overrides: Partial<ActivityDto> = {}): ActivityDto
 export interface ClassroomFixture {
   classes: ClassDto[];
   courses: CourseDto[];
+  /** Ghi lại lệnh sửa/lưu trữ/mở lại môn học. */
+  courseWrites?: { action: "PATCH" | "ARCHIVE" | "UNARCHIVE"; courseId: string; key: string | null; body: Record<string, unknown> }[];
+  /** Lệnh ghi môn học trả lỗi này. */
+  courseWriteError?: { status: number; code: string; message: string };
   teachers?: Record<string, TeacherDto[]>;
   enrollments?: Record<string, EnrollmentDto[]>;
   groups?: Record<string, GroupDto[]>;
@@ -211,9 +215,37 @@ export function classroomHandlers(fixture: ClassroomFixture): HttpHandler[] {
     };
   }
 
+  async function writeCourse(request: Request, courseId: string, action: "PATCH" | "ARCHIVE" | "UNARCHIVE") {
+    const body = (await request.json()) as Record<string, unknown>;
+    fixture.courseWrites?.push({ action, courseId, key: request.headers.get("Idempotency-Key"), body });
+    if (fixture.courseWriteError) {
+      const { status, code, message } = fixture.courseWriteError;
+      return envelopeError(status, code, message);
+    }
+    const index = fixture.courses.findIndex((course) => course.id === courseId);
+    if (index < 0) return envelopeError(404, "RESOURCE_NOT_FOUND", "Không tìm thấy môn học.");
+    const current = fixture.courses[index];
+    fixture.courses[index] =
+      action === "PATCH"
+        ? { ...current, ...(body as Partial<CourseDto>) }
+        : { ...current, archived_at: action === "ARCHIVE" ? "2026-12-07T00:00:00Z" : null };
+    return envelope(fixture.courses[index]);
+  }
+
   return [
     http.get("/api/classroom/classes/", () => envelope(fixture.classes)),
-    http.get("/api/classroom/courses/", () => envelope(fixture.courses)),
+    http.get("/api/classroom/courses/", ({ request }) => {
+      const archived = new URL(request.url).searchParams.get("archived");
+      if (archived === "false") return envelope(fixture.courses.filter((course) => !course.archived_at));
+      if (archived === "true") return envelope(fixture.courses.filter((course) => course.archived_at));
+      return envelope(fixture.courses);
+    }),
+    http.patch("/api/classroom/courses/:courseId/", async ({ request, params }) =>
+      writeCourse(request, String(params.courseId), "PATCH")),
+    http.post("/api/classroom/courses/:courseId/archive/", async ({ request, params }) =>
+      writeCourse(request, String(params.courseId), "ARCHIVE")),
+    http.post("/api/classroom/courses/:courseId/unarchive/", async ({ request, params }) =>
+      writeCourse(request, String(params.courseId), "UNARCHIVE")),
     http.get("/api/classroom/teacher/classes/summary/", () =>
       envelope(fixture.classes.map(summaryFrom))),
     http.get("/api/classroom/classes/:classId/", ({ params }) => {

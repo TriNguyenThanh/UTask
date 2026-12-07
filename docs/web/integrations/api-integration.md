@@ -262,9 +262,9 @@ học đã thay đổi, hãy xem lại dữ liệu mới rồi thử lại."; l�
 `PERMISSION_DENIED` khi không phải giảng viên của lớp) giữ lời của server.
 Giao diện chỉ ẩn nút theo trạng thái; quyền do backend quyết định.
 
-Chưa làm trong Phase 7: sửa/lưu trữ/mở lại môn học (`PATCH /courses/{id}/`,
-`POST /courses/{id}/archive/`, `POST /courses/{id}/unarchive/` — cả ba đã có trong
-`contracts/api/classroom-service.yaml` từ Đợt 1, web mới chỉ gọi `POST /courses/`);
+Đã làm sau Phase 7 (xem FE-10): sửa/lưu trữ/mở lại môn học (`PATCH /courses/{id}/`,
+`POST /courses/{id}/archive/`, `POST /courses/{id}/unarchive/`).
+Chưa làm trong Phase 7:
 cho giảng viên nghỉ lớp
 (`assign` với `status: LEFT`, làm ở Phase 2 mục C2.7) và đổi giảng viên chính; chọn hạn của mã tham
 gia. Các thao tác thêm/nhập/điều chỉnh sinh viên và nhóm làm ở Phase 8.
@@ -524,7 +524,7 @@ Hợp nhất Core (ADR-006) **không đòi web sửa gì**: tiền tố `/api/au
 | FE-7 | Đính kèm cấp dự án `GET/POST /api/work/projects/{id}/attachments/` + presign/download/delete (`contracts/api/work-service.yaml:1214-1532`) | Một phần (Đợt C): khối "Tài liệu dự án" ở `/projects/:id/info` dùng chung `RealAttachments` với đính kèm cấp task; danh sách, tải xuống, xóa đã smoke trình duyệt với backend local; tải lên từ trình duyệt bị chặn bởi B30 | B30 |
 | FE-8 | `PATCH /api/work/projects/{id}/members/{uid}/github/` và `.../request-verification/` (`work-service.yaml:3115-3201`) | Đã nối (Đợt D, MSW + test; chưa smoke backend thật): cột GitHub trong bảng thành viên ở `/projects/:id/info` (`MemberGithubCell.tsx`). Thành viên tự khai báo tên của mình (backend từ chối khai hộ và từ chối đổi tên đã xác thực); Leader bấm "Nhắc xác minh", backend chỉ ghi nhận sự kiện, chưa gửi thông báo cho đến khi BE-6 xong | `WORK_GITHUB_CONNECTION_ENABLED=true`, BE-6 |
 | FE-9 | AI `intent: "risk_analysis"` trên `POST /api/ai/v1/requests` | Đã nối (Đợt B, MSW + test): `features/projects/components/ai/AiRiskDialog.tsx`; chỉ hiện khi `ai` và `work` cùng thật hoặc cùng mock | cờ `ai` |
-| FE-10 | `PATCH /api/classroom/courses/{id}/`, `archive/`, `unarchive/` (`classroom-service.yaml:2069-2296`) | web chỉ gọi `POST /courses/` | không |
+| FE-10 | `PATCH /api/classroom/courses/{id}/`, `archive/`, `unarchive/` (`classroom-service.yaml:2069-2296`) | Đã nối (MSW + test): `features/teacher/components/CourseCatalogDialog.tsx`, nút "Quản lý môn học" ở `/teacher/courses`; chưa smoke Classroom thật | không |
 | FE-11 | Tab Code, chọn repository, liên kết GitHub của task (Đợt 5 phần Work) | mã đã có; test MSW đã bổ sung lỗi/quyền/tắt Integration; đã sửa `expected_connection_generation` sang `command_generation` và gửi body cho lệnh ngắt kết nối (Đợt D). Chưa chạy với GitHub thật | `WORK_GITHUB_CONNECTION_ENABLED=true` + Integration chạy thật + `INTEGRATION_GITHUB_REDIRECT_URI`/`SETUP_URI` đúng đường dẫn `/callback` |
 | FE-12 | Thông báo: `contracts/api/notification-service-v1.yaml` và tuyến `/api/notifications/` trong `infra/nginx/nginx.conf:144` | web đã có nhánh `isRealService("notifications")` | cần notification-service chạy; bản local 2026-12-06 trả 503 (DEF-T4-01) |
 
