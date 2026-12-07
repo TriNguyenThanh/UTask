@@ -94,6 +94,29 @@ def certificates(directory):
     (directory / "smtp.pem").write_bytes(cert.public_bytes(serialization.Encoding.PEM))
 
 
+def loopback_endpoint(published_address):
+    """Accept only a single literal loopback address published by Docker."""
+    address = urlsplit("//" + published_address.strip())
+    if (
+        address.username is not None
+        or address.password is not None
+        or address.path
+        or address.query
+        or address.fragment
+        or address.port is None
+        or not 1 <= address.port <= 65535
+        or not ipaddress.ip_address(address.hostname).is_loopback
+    ):
+        raise ValueError("Smoke HTTP endpoint must use a published loopback port")
+    # HTTP is confined to the local test host; SMTP still uses STARTTLS.
+    return "http://" + address.netloc  # NOSONAR: validated literal loopback only
+
+
+def account_password():
+    """Keep cryptographic entropy and guarantee the account policy's character groups."""
+    return secrets.token_urlsafe(32) + "aA1!"
+
+
 def main():
     project = "utask-notification-smoke-" + uuid4().hex[:10]
     report = {"project": project, "gmail": "not_tested", "staging": "not_tested"}
@@ -126,7 +149,7 @@ def main():
             "NOTIFICATION_SMTP_HOST": "smtp",
             "NOTIFICATION_SMTP_PORT": "8025",
             "NOTIFICATION_SMTP_USERNAME": "fixture",
-            "NOTIFICATION_SMTP_PASSWORD": "fixture",
+            "NOTIFICATION_SMTP_PASSWORD": secrets.token_urlsafe(32),
             "NOTIFICATION_FROM_EMAIL": "fixture@example.test",
             "NOTIFICATION_FRONTEND_URL": "https://frontend.example.test",
             "IDENTITY_FRONTEND_URL": "https://frontend.example.test",
@@ -358,7 +381,7 @@ def main():
             return json.loads(line) if line.startswith("{") else None
 
         def endpoint(service, port):
-            return "http://" + command(compose + ["port", service, str(port)]).strip()
+            return loopback_endpoint(command(compose + ["port", service, str(port)]))
 
         try:
             print("Starting isolated real-domain Notification stack: " + project, flush=True)
@@ -377,7 +400,7 @@ def main():
                     raise AssertionError(f"{method} {urlsplit(path).path}: {response.status_code}")
                 return response.json()
 
-            password = "SmokeStrongPassword123!"
+            password = account_password()
             users = {}
             for role in ("leader", "member", "teacher", "pending"):
                 body = {
@@ -411,7 +434,7 @@ def post(path, body, headers=None):
     with urlopen(request, timeout=10) as response:
         return response.status, json.load(response)
 status, login = post('/login',
-    {'email': teacher.email, 'password': 'SmokeStrongPassword123!'})
+    {'email': teacher.email, 'password': SMOKE_LOGIN_PASSWORD})
 assert status == 200
 status, reply = post('/api/v1/internal/users/provision-students',
     {'students': [{'row_number': 1, 'email': '  IMPORTED@Example.EDU.VN  ',
@@ -426,7 +449,7 @@ assert user.check_password(user.email)
 assert not OutboxEvent.objects.filter(event_type__in=[
     'identity.activation.requested', 'identity.student.imported']).exists()
 print(json.dumps({'status': user.account_status}))
-""",
+""".replace("SMOKE_LOGIN_PASSWORD", json.dumps(password)),
             )
             assert imported["status"] == "ACTIVE"
             api(
@@ -584,13 +607,14 @@ ProjectMember.objects.filter(user_id='MEMBER').update(status='REMOVED', left_at=
             )
             assert link
             query = {k: v[0] for k, v in parse_qs(urlsplit(link[0]).query).items()}
+            changed_password = account_password()
             api(
                 "POST",
                 "/api/auth/password-reset/confirm",
                 {
                     **query,
-                    "new_password1": "ChangedSmokePassword456!",
-                    "new_password2": "ChangedSmokePassword456!",
+                    "new_password1": changed_password,
+                    "new_password2": changed_password,
                 },
             )
             api(
@@ -598,7 +622,7 @@ ProjectMember.objects.filter(user_id='MEMBER').update(status='REMOVED', left_at=
                 "/api/auth/login",
                 {
                     "email": "member@example.edu.vn",
-                    "password": "ChangedSmokePassword456!",
+                    "password": changed_password,
                 },
             )
             api("GET", "/api/notifications/", token=tokens["member"], expected=401)

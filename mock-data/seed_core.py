@@ -1,6 +1,7 @@
 """Load the local Core demo dataset through Django's configured connection."""
 
 import json
+import secrets
 from pathlib import Path
 
 from allauth.account.models import EmailAddress
@@ -17,7 +18,8 @@ from apps.accounts.roles import ROLE_SEEDS
 from apps.sprints.models import Sprint
 
 DATA_PATH = Path(__file__).with_name("core.json")
-DEFAULT_PASSWORD = "DevelopmentSeed123!"  # NOSONAR: dev/test seed only (guarded below)
+# One value per execution, shared by the loader and its local success output.
+DEFAULT_PASSWORD = secrets.token_urlsafe(32) + "aA1!"
 DOMAIN_MODELS = {
     "courses.course",
     "courses.classsection",
