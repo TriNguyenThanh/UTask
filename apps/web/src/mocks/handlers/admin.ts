@@ -51,7 +51,7 @@ function makeSeedAuditLogs(): AdminAuditLogDto[] {
       actor_id: null,
       action: "user.login.locked",
       target_user_id: "00000000-0000-4000-8000-000000000003",
-      ip_address: "10.0.0.5",
+      ip_address: "203.0.113.5",
       user_agent: "curl/7.68.0",
       details: { attempts: 5 },
       created_at: "2026-10-03T14:00:00Z",

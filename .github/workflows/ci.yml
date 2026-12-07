@@ -162,8 +162,7 @@ jobs:
       - uses: astral-sh/setup-uv@e58605a9b6da7c637471fab8847a5e5a6b8df081 # v5
       - name: Test deployment configuration and failure handling
         run: >-
-          uv run --no-project --no-build --with PyYAML==6.0.3
-          --with cryptography==46.0.7 --with jsonschema==4.26.0
+          uv run --project scripts --locked --no-build
           python -m unittest discover -s scripts/tests -p 'test_*.py'
       - run: cp .env.example .env
       - run: docker compose config --quiet
