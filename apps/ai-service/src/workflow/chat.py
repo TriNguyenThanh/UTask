@@ -37,6 +37,7 @@ from models.chat import (
     UpdateSprintAction,
     UpdateTaskAction,
 )
+from models.logging_context import validation_locs
 
 
 class ChatDocument(Protocol):
@@ -49,6 +50,19 @@ class ChatDocument(Protocol):
 
 class ChatEvidenceRequired(ValueError):
     """Kết quả có kiểu nhưng chưa có bằng chứng tool để hoàn thiện an toàn."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        reason: str = "evidence_required",
+        result_kind: str | None = None,
+        revision_instruction: str | None = None,
+    ):
+        super().__init__(message)
+        self.reason = reason
+        self.result_kind = result_kind
+        self.revision_instruction = revision_instruction
 
 
 class ChatPlanValidationError(ValueError):
@@ -608,11 +622,19 @@ def _sanitize_plan_output(
 def _validate_plan_evidence(result: ChatPlanOutput, records: dict) -> None:
     projects = records["project"]
     if not projects or type(projects[0].get("version")) is not int or projects[0]["version"] < 1:
-        raise ChatEvidenceRequired("Cần đọc phiên bản dự án trước khi lập kế hoạch.")
+        raise ChatEvidenceRequired(
+            "Cần đọc phiên bản dự án trước khi lập kế hoạch.",
+            reason="missing_project_version",
+            result_kind="plan",
+        )
     project = projects[0]
     permissions = records["permissions"]
     if not permissions:
-        raise ChatEvidenceRequired("Cần đọc quyền hiện hành bằng get_action_permissions.")
+        raise ChatEvidenceRequired(
+            "Cần đọc quyền hiện hành bằng get_action_permissions.",
+            reason="missing_permissions",
+            result_kind="plan",
+        )
     permitted = permissions[-1].get("actions", {})
     actions = {action.action_id: action for action in result.actions}
     if len(actions) != len(result.actions):
@@ -632,7 +654,11 @@ def _validate_plan_evidence(result: ChatPlanOutput, records: dict) -> None:
             return
         if isinstance(ref, ProjectTarget):
             if str(ref.project_id) != str(project.get("id")):
-                raise ChatEvidenceRequired("Đối tượng chưa được xác minh trong dự án hiện tại.")
+                raise ChatEvidenceRequired(
+                    "Đối tượng chưa được xác minh trong dự án hiện tại.",
+                    reason="unverified_project_target",
+                    result_kind="plan",
+                )
             return
         if isinstance(ref, (TaskTarget, SprintTarget)):
             domain = "task" if isinstance(ref, TaskTarget) else "sprint"
@@ -643,7 +669,9 @@ def _validate_plan_evidence(result: ChatPlanOutput, records: dict) -> None:
                 for row in matches
             ):
                 raise ChatEvidenceRequired(
-                    "Cần đọc đúng đối tượng và phiên bản hiện hành bằng công cụ trước khi đề xuất."
+                    "Cần đọc đúng đối tượng và phiên bản hiện hành bằng công cụ trước khi đề xuất.",
+                    reason="unverified_entity_target",
+                    result_kind="plan",
                 )
 
     states = {str(state.get("id")) for state in project.get("workflow_states", [])}
@@ -665,7 +693,11 @@ def _validate_plan_evidence(result: ChatPlanOutput, records: dict) -> None:
             if (state is not None and str(state) not in states) or (
                 action.type == "create_task" and state is None
             ):
-                raise ChatEvidenceRequired("Cần đọc trạng thái công việc hợp lệ của dự án.")
+                raise ChatEvidenceRequired(
+                    "Cần đọc trạng thái công việc hợp lệ của dự án.",
+                    reason="unverified_workflow_state",
+                    result_kind="plan",
+                )
             for name, expected in (("parent", "create_task"), ("sprint", "create_sprint")):
                 ref = getattr(fields, name, None)
                 if ref is not None:
@@ -676,7 +708,11 @@ def _validate_plan_evidence(result: ChatPlanOutput, records: dict) -> None:
         assigned = getattr(fields, "assignee_ids", None) or []
         mentioned = getattr(action, "mentioned_user_ids", [])
         if any(str(identifier) not in members for identifier in [*assigned, *mentioned]):
-            raise ChatEvidenceRequired("Cần đọc và xác minh thành viên bằng get_team_context.")
+            raise ChatEvidenceRequired(
+                "Cần đọc và xác minh thành viên bằng get_team_context.",
+                reason="unverified_team_member",
+                result_kind="plan",
+            )
         previous.add(action.action_id)
 
 
@@ -813,7 +849,9 @@ def _validate_plan_rules(
                         raise ChatEvidenceRequired(
                             "Cần đọc thông tin chu kỳ hiện tại của công việc bằng "
                             "get_sprint_context hoặc list_sprints trước khi gỡ công việc khỏi "
-                            "chu kỳ."
+                            "chu kỳ.",
+                            reason="missing_source_sprint",
+                            result_kind="plan",
                         )
                     source_status = source.get("status")
                     if source_status is not None and source_status not in {"DRAFT", "ACTIVE"}:
@@ -852,7 +890,9 @@ def _validate_plan_rules(
                 ):
                     raise ChatEvidenceRequired(
                         "Cần đọc đầy đủ danh sách chu kỳ bằng list_sprints (đến khi "
-                        "has_more=false) trước khi bắt đầu chu kỳ."
+                        "has_more=false) trước khi bắt đầu chu kỳ.",
+                        reason="incomplete_sprints_list",
+                        result_kind="plan",
                     )
                 if cur_status is not None and (
                     cur_status != "DRAFT"
@@ -1020,8 +1060,11 @@ def build_chat_instruction(payload: ChatTurnInput, now: datetime) -> str:
         "`horizontal_bar` khi tên dài hoặc nhiều mục; chỉ dùng `donut` cho các phần "
         "hợp thành tổng dương.\n"
         "- Thiếu/mâu thuẫn dữ kiện bắt buộc hoặc chưa rõ đối tượng cùng tên khi lập kế hoạch: "
-        "đọc dữ kiện lấy được trước rồi trả `clarification` gom các câu hỏi cần thiết; "
-        "lựa chọn phải từ dữ liệu thật.\n"
+        "đọc dữ kiện lấy được trước rồi trả `clarification` gom các câu hỏi cần thiết. "
+        "Chỉ đặt `options` khi chọn giữa các đối tượng thực tế đã đọc từ tool (`value` là đúng "
+        "UUID đã đọc); nếu là câu hỏi tự do hoặc lựa chọn không phải đối tượng thực thể (ví dụ "
+        "ngày, độ ưu tiên, lý do, xác nhận), để `options: []` và nêu rõ phương án trong "
+        "`question`.\n"
         "- Mọi `plan` bắt buộc đọc `get_action_permissions` trước, kèm đúng `task`/`sprint` "
         "và `team`; chỉ là bản đề xuất chờ người dùng duyệt.\n"
         "- Quy tắc nghiệp vụ bắt buộc khi lập `plan` cho Công việc & Chu kỳ (Sprint):\n"
@@ -1039,6 +1082,12 @@ def build_chat_instruction(payload: ChatTurnInput, now: datetime) -> str:
         "  - Chuyển công việc từ chu kỳ này sang chu kỳ khác phải tách thành 2 hành động "
         "`update_task` có `depends_on`: bước 1 đặt `sprint: null` (kèm `scope_change_reason` "
         "nếu chu kỳ cũ đang `ACTIVE`), bước 2 mới đặt `sprint` đích.\n"
+        "  - Khi gắn `sprint`, `parent`, `target_sprint` hoặc `target` vào đối tượng vừa tạo ở "
+        "action trước trong cùng `plan` (`create_sprint`/`create_task`), dùng đúng dạng "
+        '`{"action_id": "<action_id_trước>"}` (không kèm `kind`, `sprint_id`, `task_id`, '
+        "`version`) và bắt buộc thêm `<action_id_trước>` vào `depends_on` của action phụ thuộc.\n"
+        '  - Với `create_task`, chỉ đặt `fields.parent` khi `fields.type == "SUBTASK"`, và '
+        'khi `type == "SUBTASK"` bắt buộc có `fields.parent`.\n'
         "  - `start_sprint` cần đọc đủ `list_sprints`, chu kỳ ở `DRAFT` có đủ `start_date` và "
         "`end_date`, và không có chu kỳ `ACTIVE` khác (trừ khi đã `complete_sprint` trước đó "
         "trong `depends_on`). `complete_sprint` chỉ dùng cho chu kỳ `ACTIVE`; nếu "
@@ -1101,14 +1150,147 @@ def _validate_visualization_evidence(
     if not any(doc.domain in _VISUALIZATION_EVIDENCE_DOMAINS for doc in documents.values()):
         raise ChatEvidenceRequired(
             "Cần đọc dữ liệu thống kê (get_progress_context, get_team_context, "
-            "list_sprints hoặc search_tasks) trước khi tạo biểu đồ hoặc dashboard."
+            "list_sprints hoặc search_tasks) trước khi tạo biểu đồ hoặc dashboard.",
+            reason="missing_visualization_evidence",
+            result_kind="answer",
         )
+
+
+_UNVERIFIED_CLARIFICATION_REVISION = (
+    "Lựa chọn options[].value chỉ được dùng đúng UUID đối tượng đã đọc từ công cụ. "
+    "Nếu câu hỏi không chọn đối tượng cụ thể đã đọc (ví dụ hỏi ngày, độ ưu tiên, "
+    "lý do, xác nhận...), hãy để options: [] và ghi rõ các phương án trong văn bản question."
+)
+
+
+_DEFAULT_SCHEMA_REVISION = "Phản hồi chưa đúng cấu trúc. Hãy trả duy nhất JSON theo schema đã cấp."
+
+
+def schema_revision_instruction(error: ValidationError | ValueError) -> str:
+    """Sinh hướng dẫn sửa schema chỉ từ đường dẫn trường an toàn, không chứa dữ liệu đầu vào."""
+    if isinstance(error, ValidationError):
+        locs = validation_locs(error.errors(), limit=10)
+        hints = []
+        joined = "\n".join(locs)
+        if "LocalActionReference" in joined or (
+            ("SprintTarget" in joined or "TaskTarget" in joined)
+            and ("uuid_parsing" in joined or "missing" in joined)
+        ):
+            hints.append(
+                'Đối tượng đã có sẵn dùng {"kind": "sprint"|"task", '
+                '"sprint_id"|"task_id": "<UUID>", "version": <số nguyên>}; '
+                "đối tượng vừa tạo mới ở action trước trong cùng plan dùng đúng dạng "
+                '{"action_id": "<action_id_trước>"} (không kèm kind/sprint_id/task_id/version) '
+                "và liệt kê <action_id_trước> trong depends_on."
+            )
+        if "create_task.fields:value_error" in joined:
+            hints.append(
+                'Với create_task, chỉ đặt fields.parent khi fields.type == "SUBTASK", '
+                'và khi type == "SUBTASK" bắt buộc có fields.parent.'
+            )
+        if "complete_sprint" in joined and "value_error" in joined:
+            hints.append(
+                'Với complete_sprint, đặt target_sprint khi unfinished_tasks == "move"; '
+                'khi unfinished_tasks == "backlog" không đặt target_sprint.'
+            )
+        if not locs and not hints:
+            return _DEFAULT_SCHEMA_REVISION
+        prefix = (
+            f"Phản hồi chưa đúng cấu trúc schema tại: {', '.join(locs[:6])}."
+            if locs
+            else "Phản hồi chưa đúng cấu trúc schema."
+        )
+        return " ".join(
+            [prefix, *hints, "Hãy sửa đúng các trường đó và trả duy nhất JSON theo schema."]
+        )
+    message = str(error)
+    if message == "Local reference must name a prior dependent creation":
+        return (
+            'Tham chiếu {"action_id": "..."} phải trỏ tới một action create_task hoặc '
+            "create_sprint đứng trước phù hợp loại đối tượng, và action_id đó phải nằm trong "
+            "depends_on. Hãy sửa lại và trả duy nhất JSON theo schema đã cấp."
+        )
+    if message == "Action identifiers must be unique":
+        return (
+            "Mỗi hành động trong actions phải có action_id duy nhất. "
+            "Hãy sửa lại và trả duy nhất JSON theo schema đã cấp."
+        )
+    return _DEFAULT_SCHEMA_REVISION
+
+
+def _parse_chat_output(raw: str) -> ChatAgentOutput:
+    fenced = re.fullmatch(r"```(?:json)?[ \t]*\r?\n(.*?)\r?\n```", raw.strip(), re.DOTALL)
+    return CHAT_OUTPUT_ADAPTER.validate_json(fenced.group(1) if fenced else raw)
+
+
+def _build_clarification_output(
+    result: ChatClarification,
+    labels: Mapping[str, str],
+    display_labels: Mapping[str, str],
+    aliases: Mapping[str, set[str]],
+    *,
+    strict: bool,
+) -> ChatClarification:
+    sanitized_questions = []
+    for question in result.questions:
+        sanitized_options = []
+        for option in question.options:
+            if option.value not in labels:
+                if strict:
+                    raise ChatEvidenceRequired(
+                        "Lựa chọn đối tượng phải lấy từ dữ liệu đã đọc.",
+                        reason="unverified_clarification_option",
+                        result_kind="clarification",
+                        revision_instruction=_UNVERIFIED_CLARIFICATION_REVISION,
+                    )
+                continue
+            sanitized_options.append(option.model_copy(update={"label": labels[option.value]}))
+        sanitized_questions.append(
+            question.model_copy(
+                update={
+                    "question": _sanitize_user_text(
+                        question.question,
+                        display_labels,
+                        aliases,
+                        fallback="Vui lòng chọn đối tượng phù hợp.",
+                        max_length=1000,
+                    ),
+                    "options": sanitized_options,
+                }
+            )
+        )
+    return result.model_copy(
+        update={
+            "message": _sanitize_user_text(
+                result.message,
+                display_labels,
+                aliases,
+                fallback="Vui lòng làm rõ thêm thông tin.",
+                max_length=20000,
+            ),
+            "questions": sanitized_questions,
+        }
+    )
+
+
+def sanitize_unverified_clarification(
+    raw: str, documents: Mapping[str, ChatDocument]
+) -> ChatClarification | None:
+    """Loại bỏ option chưa xác minh và làm sạch UUID cho fallback cuối lượt."""
+    try:
+        result = _parse_chat_output(raw)
+    except (ValidationError, ValueError):
+        return None
+    if not isinstance(result, ChatClarification):
+        return None
+    _, labels = _evidence(documents)
+    display_labels, aliases = _display_labels(documents, labels)
+    return _build_clarification_output(result, labels, display_labels, aliases, strict=False)
 
 
 def validate_chat_output(raw: str, documents: Mapping[str, ChatDocument]) -> ChatAgentOutput:
     """Schema nghiêm ngặt; metadata nguồn luôn do server lấy từ dữ liệu đã đọc."""
-    fenced = re.fullmatch(r"```(?:json)?[ \t]*\r?\n(.*?)\r?\n```", raw.strip(), re.DOTALL)
-    result = CHAT_OUTPUT_ADAPTER.validate_json(fenced.group(1) if fenced else raw)
+    result = _parse_chat_output(raw)
     records, labels = _evidence(documents)
     display_labels, aliases = _display_labels(documents, labels)
     if isinstance(result, ChatPlanOutput):
@@ -1116,39 +1298,7 @@ def validate_chat_output(raw: str, documents: Mapping[str, ChatDocument]) -> Cha
         _validate_plan_rules(result, records, documents)
         return _sanitize_plan_output(result, display_labels, aliases)
     if isinstance(result, ChatClarification):
-        sanitized_questions = []
-        for question in result.questions:
-            sanitized_options = []
-            for option in question.options:
-                if option.value not in labels:
-                    raise ChatEvidenceRequired("Lựa chọn đối tượng phải lấy từ dữ liệu đã đọc.")
-                sanitized_options.append(option.model_copy(update={"label": labels[option.value]}))
-            sanitized_questions.append(
-                question.model_copy(
-                    update={
-                        "question": _sanitize_user_text(
-                            question.question,
-                            display_labels,
-                            aliases,
-                            fallback="Vui lòng chọn đối tượng phù hợp.",
-                            max_length=1000,
-                        ),
-                        "options": sanitized_options,
-                    }
-                )
-            )
-        return result.model_copy(
-            update={
-                "message": _sanitize_user_text(
-                    result.message,
-                    display_labels,
-                    aliases,
-                    fallback="Vui lòng làm rõ thêm thông tin.",
-                    max_length=20000,
-                ),
-                "questions": sanitized_questions,
-            }
-        )
+        return _build_clarification_output(result, labels, display_labels, aliases, strict=True)
     if isinstance(result, ChatAnswer):
         _validate_visualization_evidence(result, documents)
         return result.model_copy(

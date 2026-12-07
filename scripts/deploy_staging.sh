@@ -13,8 +13,8 @@ for variable in "${input_names[@]}"; do
 done
 
 cd "$workdir"
-test -s .env || { echo "Missing staging .env on server" >&2; exit 1; }
-test -s staging-images.json || { echo 'Missing pinned release images' >&2; exit 1; }
+[[ -s .env ]] || { echo "Missing staging .env on server" >&2; exit 1; }
+[[ -s staging-images.json ]] || { echo 'Missing pinned release images' >&2; exit 1; }
 export UTASK_IMAGE_PREFIX="$image_prefix" UTASK_IMAGE_TAG="$image_tag"
 read -r -a services <<< "$service_names"
 unset COMPOSE_PROFILES
@@ -41,7 +41,7 @@ trap 'docker logout "$registry" >/dev/null 2>&1 || true' EXIT
 # Keep the current config intact until the candidate and apps are ready.
 nginx_config="$workdir/infra/nginx/nginx.deployment.conf"
 nginx_active="$workdir/infra/nginx/nginx.conf"
-test -s "$nginx_config" || { echo 'Missing uploaded Nginx configuration' >&2; exit 1; }
+[[ -s "$nginx_config" ]] || { echo 'Missing uploaded Nginx configuration' >&2; exit 1; }
 "${compose[@]}" run --rm --no-deps --interactive=false -v "$nginx_config:/etc/nginx/nginx.conf:ro" "$gateway_service" nginx -t < /dev/null
 read -r -a infrastructure <<< "$infrastructure_names"
 runtime_names=$("${compose[@]}" config --services < /dev/null)

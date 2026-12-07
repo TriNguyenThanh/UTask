@@ -72,6 +72,47 @@ def read_python_services(root: Path, compose: dict):
     return services
 
 
+def _validate_service_role(
+    name, runtime, compose, services, infrastructure_services, gateways
+):
+    role = runtime.get("x-deploy", {}).get("role")
+    if role != "migration" or name in services:
+        _require_healthcheck(name, runtime)
+    if name in services:
+        return
+    if role == "infrastructure":
+        infrastructure_services.append(name)
+    elif role == "gateway":
+        gateways.append(name)
+    elif role in ("worker", "migration"):
+        application = runtime["x-deploy"].get("application")
+        if application not in services or runtime.get("image") != compose[application].get(
+            "image"
+        ):
+            raise ValueError(
+                f"{name}: {role} must use the image of a discovered application"
+            )
+    else:
+        raise ValueError(
+            f"{name}: declare x-deploy.role (infrastructure, gateway, worker or migration)"
+        )
+
+
+def _require_healthcheck(name, runtime):
+    healthcheck = runtime.get("healthcheck", {})
+    test = healthcheck.get("test") if isinstance(healthcheck, dict) else None
+    enabled = isinstance(test, str) and bool(test.strip())
+    if isinstance(test, list):
+        enabled = (
+            len(test) > 1
+            and test[0] in ("CMD", "CMD-SHELL")
+            and all(isinstance(argument, str) for argument in test)
+            and bool(test[1].strip())
+        )
+    if not isinstance(healthcheck, dict) or not enabled or healthcheck.get("disable"):
+        raise ValueError(f"{name} requires an enabled Compose healthcheck")
+
+
 def validate_runtime(compose: dict, services: dict):
     """Validate active Compose dependencies and declared runtime responsibilities."""
 
@@ -93,24 +134,6 @@ def validate_runtime(compose: dict, services: dict):
             result.add(dependency)
             result.update(dependencies(dependency, (*visiting, name)))
         return result
-
-    def require_healthcheck(name, runtime):
-        healthcheck = runtime.get("healthcheck", {})
-        test = healthcheck.get("test") if isinstance(healthcheck, dict) else None
-        enabled = isinstance(test, str) and bool(test.strip())
-        if isinstance(test, list):
-            enabled = (
-                len(test) > 1
-                and test[0] in ("CMD", "CMD-SHELL")
-                and all(isinstance(argument, str) for argument in test)
-                and bool(test[1].strip())
-            )
-        if (
-            not isinstance(healthcheck, dict)
-            or not enabled
-            or healthcheck.get("disable")
-        ):
-            raise ValueError(f"{name} requires an enabled Compose healthcheck")
 
     active = {
         name
@@ -136,28 +159,9 @@ def validate_runtime(compose: dict, services: dict):
     for name in sorted(active | optional_infrastructure):
         if not re.fullmatch(r"[a-z][a-z0-9-]*", name):
             raise ValueError(f"Invalid Compose service name: {name}")
-        runtime = compose[name]
-        role = runtime.get("x-deploy", {}).get("role")
-        if role != "migration" or name in services:
-            require_healthcheck(name, runtime)
-        if name in services:
-            continue
-        if role == "infrastructure":
-            infrastructure_services.append(name)
-        elif role == "gateway":
-            gateways.append(name)
-        elif role in ("worker", "migration"):
-            application = runtime["x-deploy"].get("application")
-            if application not in services or runtime.get("image") != compose[
-                application
-            ].get("image"):
-                raise ValueError(
-                    f"{name}: {role} must use the image of a discovered application"
-                )
-        else:
-            raise ValueError(
-                f"{name}: declare x-deploy.role (infrastructure, gateway, worker or migration)"
-            )
+        _validate_service_role(
+            name, compose[name], compose, services, infrastructure_services, gateways
+        )
     if len(gateways) != 1:
         raise ValueError("Staging requires exactly one active gateway")
     return (
@@ -165,6 +169,66 @@ def validate_runtime(compose: dict, services: dict):
         gateways[0],
         {name: dependencies(name) for name in services},
     )
+
+
+def _collect_gateway_health_paths(name, post_deploy, existing):
+    if not isinstance(post_deploy, dict) or (
+        "gateway_health_path" not in post_deploy
+        and "gateway_health_paths" not in post_deploy
+    ):
+        raise ValueError(
+            f"{name}: declare x-deploy.gateway_health_path (null for internal services)"
+        )
+    if "gateway_health_paths" in post_deploy:
+        raw_paths = post_deploy["gateway_health_paths"]
+        if not isinstance(raw_paths, list) or not raw_paths:
+            raise ValueError(
+                f"{name}: gateway_health_paths must be a non-empty list of absolute HTTP paths"
+            )
+    else:
+        health_path = post_deploy["gateway_health_path"]
+        raw_paths = [] if health_path is None else [health_path]
+    for health_path in raw_paths:
+        if (
+            not isinstance(health_path, str)
+            or not re.fullmatch(r"/[A-Za-z0-9._/-]+", health_path)
+            or health_path.startswith("//")
+        ):
+            raise ValueError(
+                f"{name}: gateway_health_path must be an absolute HTTP path"
+            )
+        if health_path in existing:
+            raise ValueError(f"Duplicate gateway_health_path: {health_path}")
+        existing.append(health_path)
+
+
+def _build_service_test_env(name, service, compose, deps):
+    needs_postgres = any(
+        compose[dependency].get("image", "").split(":")[0] == "postgres"
+        for dependency in deps
+    )
+    test_env = {}
+    if needs_postgres:
+        test_env.update(
+            POSTGRES_HOST="127.0.0.1",
+            POSTGRES_PORT="5432",
+            POSTGRES_USER="utask_ci",
+            POSTGRES_PASSWORD="ci-only-postgres-password",
+            DATABASE_NAME="ci",
+        )
+    if "redis" in deps:
+        test_env["REDIS_URL"] = "redis://127.0.0.1:6379/15"
+    overrides = service["runtime"].get("x-ci", {}).get("test_env", {})
+    if not isinstance(overrides, dict) or any(
+        not isinstance(value, str) for value in overrides.values()
+    ):
+        raise ValueError(f"{name}: x-ci.test_env must contain string values")
+    test_env.update(overrides)
+    if service["django"]:
+        if not service["settings"]:
+            raise ValueError(f"{name}: declare DJANGO_SETTINGS_MODULE in pytest settings")
+        test_env.setdefault("DJANGO_SETTINGS_MODULE", service["settings"])
+    return test_env, needs_postgres
 
 
 def discover_services(root: Path, changed_files=(), *, shared=False, deployment=False):
@@ -176,63 +240,11 @@ def discover_services(root: Path, changed_files=(), *, shared=False, deployment=
     release_needed = False
     for name, service in services.items():
         runtime = service["runtime"]
-        post_deploy = runtime.get("x-deploy", {})
-        if not isinstance(post_deploy, dict) or (
-            "gateway_health_path" not in post_deploy
-            and "gateway_health_paths" not in post_deploy
-        ):
-            raise ValueError(
-                f"{name}: declare x-deploy.gateway_health_path (null for internal services)"
-            )
-        if "gateway_health_paths" in post_deploy:
-            raw_paths = post_deploy["gateway_health_paths"]
-            if not isinstance(raw_paths, list) or not raw_paths:
-                raise ValueError(
-                    f"{name}: gateway_health_paths must be a non-empty list of absolute HTTP paths"
-                )
-        else:
-            health_path = post_deploy["gateway_health_path"]
-            raw_paths = [] if health_path is None else [health_path]
-        for health_path in raw_paths:
-            if (
-                not isinstance(health_path, str)
-                or not re.fullmatch(r"/[A-Za-z0-9._/-]+", health_path)
-                or health_path.startswith("//")
-            ):
-                raise ValueError(
-                    f"{name}: gateway_health_path must be an absolute HTTP path"
-                )
-            if health_path in gateway_health_paths:
-                raise ValueError(f"Duplicate gateway_health_path: {health_path}")
-            gateway_health_paths.append(health_path)
-        deps = dependencies[name]
-        needs_postgres = any(
-            compose[dependency].get("image", "").split(":")[0] == "postgres"
-            for dependency in deps
+        _collect_gateway_health_paths(
+            name, runtime.get("x-deploy", {}), gateway_health_paths
         )
-        test_env = {}
-        if needs_postgres:
-            test_env.update(
-                POSTGRES_HOST="127.0.0.1",
-                POSTGRES_PORT="5432",
-                POSTGRES_USER="utask_ci",
-                POSTGRES_PASSWORD="ci-only-postgres-password",
-                DATABASE_NAME="ci",
-            )
-        if "redis" in deps:
-            test_env["REDIS_URL"] = "redis://127.0.0.1:6379/15"
-        overrides = service["runtime"].get("x-ci", {}).get("test_env", {})
-        if not isinstance(overrides, dict) or any(
-            not isinstance(value, str) for value in overrides.values()
-        ):
-            raise ValueError(f"{name}: x-ci.test_env must contain string values")
-        test_env.update(overrides)
-        if service["django"]:
-            if not service["settings"]:
-                raise ValueError(
-                    f"{name}: declare DJANGO_SETTINGS_MODULE in pytest settings"
-                )
-            test_env.setdefault("DJANGO_SETTINGS_MODULE", service["settings"])
+        deps = dependencies[name]
+        test_env, needs_postgres = _build_service_test_env(name, service, compose, deps)
         service_files = [
             Path(path).relative_to(f"apps/{name}")
             for path in changed_files

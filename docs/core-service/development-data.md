@@ -9,13 +9,13 @@ không tự nạp dữ liệu mẫu.
 
 ## Dữ liệu được tạo
 
-| Miền | Đối tượng |
-| --- | --- |
-| Identity | Bảo đảm 3 `GlobalRole` theo định nghĩa hiện có; tạo 8 `User`, mỗi tài khoản kèm `UserProfile`, `UserGlobalRole` và `EmailAddress` chính đã xác minh. |
-| Classroom | 1 `Course`, 2 `ClassSection` đang mở, 2 `ClassTeacher` chính, 6 `Enrollment` đang hoạt động, 2 `StudyGroup`, 6 `GroupMember` đang hoạt động, 2 `GroupTopicProposal` đã duyệt; không có yêu cầu gia nhập chéo. |
-| Liên kết nhóm–dự án | 2 `Project`, 2 `GroupProjectLink`, 6 `ProjectMember` đang hoạt động khớp thành viên nhóm và phiên bản nguồn; không có thành viên dùng chung hoặc lịch sử thành viên chéo. |
-| Công việc | 12 `State` (6 mỗi dự án, đúng 1 mặc định mỗi dự án); 3 `Epic`, 6 `Label`, 4 `Sprint`, 37 `Task` (gồm 3 công việc con), 30 `SprintTask`, 27 `TaskAssignment`, 37 `TaskLabel`; không có `TaskRelation`. |
-| Cộng tác | 23 `Comment` (22 bình luận task và 1 phản hồi giảng viên trên dự án), 9 `CommentMention`. |
+| Miền                | Đối tượng                                                                                                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identity            | Bảo đảm 3 `GlobalRole` theo định nghĩa hiện có; tạo 8 `User`, mỗi tài khoản kèm `UserProfile`, `UserGlobalRole` và `EmailAddress` chính đã xác minh.                                                          |
+| Classroom           | 1 `Course`, 2 `ClassSection` đang mở, 2 `ClassTeacher` chính, 6 `Enrollment` đang hoạt động, 2 `StudyGroup`, 6 `GroupMember` đang hoạt động, 2 `GroupTopicProposal` đã duyệt; không có yêu cầu gia nhập chéo. |
+| Liên kết nhóm–dự án | 2 `Project`, 2 `GroupProjectLink`, 6 `ProjectMember` đang hoạt động khớp thành viên nhóm và phiên bản nguồn; không có thành viên dùng chung hoặc lịch sử thành viên chéo.                                     |
+| Công việc           | 12 `State` (6 mỗi dự án, đúng 1 mặc định mỗi dự án); 3 `Epic`, 6 `Label`, 4 `Sprint`, 37 `Task` (gồm 3 công việc con), 30 `SprintTask`, 27 `TaskAssignment`, 37 `TaskLabel`; không có `TaskRelation`.         |
+| Cộng tác            | 23 `Comment` (22 bình luận task và 1 phản hồi giảng viên trên dự án), 9 `CommentMention`.                                                                                                                     |
 
 Tài khoản được tạo bằng [UserManager](../../apps/core-service/apps/accounts/managers.py),
 mật khẩu được băm bằng cơ chế hiện hành. `Site` do migration tạo được giữ nguyên;
@@ -29,23 +29,23 @@ thái `CONNECTED` trong mock AI không tạo kết nối GitHub thật cho Core.
 
 ## Tài khoản và các ID chính
 
-| Email đăng nhập | Vai trò và kịch bản |
-| --- | --- |
-| `admin@mock.utask.test` | `SYSTEM_ADMIN` |
-| `teacher@mock.utask.test` | `TEACHER`, giảng viên chính của cả hai lớp và người tạo môn học |
-| `minh@mock.utask.test` | `STUDENT`, trưởng nhóm và dự án `BOOK`; không có quyền vào `EVENT` |
-| `nam.backend@mock.utask.test` | `STUDENT`, thành viên `BOOK`, tên hiển thị Nam |
-| `nam.frontend@mock.utask.test` | `STUDENT`, thành viên `BOOK`, cũng tên Nam |
-| `linh@mock.utask.test` | `STUDENT`, thành viên `BOOK` |
-| `huy@mock.utask.test` | `STUDENT`, trưởng nhóm và dự án `EVENT`; không có quyền vào `BOOK` |
-| `mai@mock.utask.test` | `STUDENT`, thành viên `EVENT` |
+| Email đăng nhập                | Vai trò và kịch bản                                                |
+| ------------------------------ | ------------------------------------------------------------------ |
+| `admin@mock.utask.test`        | `SYSTEM_ADMIN`                                                     |
+| `teacher@mock.utask.test`      | `TEACHER`, giảng viên chính của cả hai lớp và người tạo môn học    |
+| `minh@mock.utask.test`         | `STUDENT`, trưởng nhóm và dự án `BOOK`; không có quyền vào `EVENT` |
+| `nam.backend@mock.utask.test`  | `STUDENT`, thành viên `BOOK`, tên hiển thị Nam                     |
+| `nam.frontend@mock.utask.test` | `STUDENT`, thành viên `BOOK`, cũng tên Nam                         |
+| `linh@mock.utask.test`         | `STUDENT`, thành viên `BOOK`                                       |
+| `huy@mock.utask.test`          | `STUDENT`, trưởng nhóm và dự án `EVENT`; không có quyền vào `BOOK` |
+| `mai@mock.utask.test`          | `STUDENT`, thành viên `EVENT`                                      |
 
 Hai nhóm và dự án dùng nội dung công việc thông thường:
 
-| Nhóm | Dự án | Thành viên đang hoạt động | Công việc |
-| --- | --- | --- | --- |
-| Nhóm Thư viện trực tuyến | `BOOK` — Thư viện trực tuyến | Minh (trưởng nhóm), Nam backend, Nam frontend, Linh | 25 task về danh mục sách, tìm kiếm, đặt mượn, lịch sử mượn và hướng dẫn sử dụng. |
-| Nhóm Cổng sự kiện sinh viên | `EVENT` — Cổng đăng ký sự kiện sinh viên | Huy (trưởng nhóm), Mai | 12 task về danh sách sự kiện, đăng ký tham gia, lịch cá nhân và danh sách người đăng ký. |
+| Nhóm                        | Dự án                                    | Thành viên đang hoạt động                           | Công việc                                                                                |
+| --------------------------- | ---------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Nhóm Thư viện trực tuyến    | `BOOK` — Thư viện trực tuyến             | Minh (trưởng nhóm), Nam backend, Nam frontend, Linh | 25 task về danh mục sách, tìm kiếm, đặt mượn, lịch sử mượn và hướng dẫn sử dụng.         |
+| Nhóm Cổng sự kiện sinh viên | `EVENT` — Cổng đăng ký sự kiện sinh viên | Huy (trưởng nhóm), Mai                              | 12 task về danh sách sự kiện, đăng ký tham gia, lịch cá nhân và danh sách người đăng ký. |
 
 Nhóm thư viện thuộc lớp đồ án `MOCKSE2026`; nhóm sự kiện thuộc lớp thực hành
 `MOCKSE2026TH` trong cùng môn học `MOCKSE`. Mỗi sinh viên chỉ ghi danh vào lớp
@@ -85,10 +85,31 @@ Bộ đếm công việc riêng của `BOOK` là 25, của `EVENT` là 12; lần
 
 ## Nạp vào Docker Compose local
 
-Chạy từ root repository sau khi `core-service` đã healthy. Kiểm tra đúng Compose
+Chạy từ root repository khi `postgres` đang chạy. Kiểm tra đúng Compose
 project và database development đích theo [pipeline môi trường](../system/infrastructure/environment.md).
-Các lệnh dưới đây dùng cấu hình development cho riêng tiến trình seed, giữ nguyên
-database/credential được container nhận qua `env_file`.
+Các lệnh dưới đây dùng cấu hình development cho riêng tiến trình migrate/seed, giữ
+nguyên database/credential được container nhận qua `env_file`.
+
+Cách nhanh nhất là dùng [reset_core_db.py](../../scripts/reset_core_db.py) (chỉ
+chấp nhận cấu hình local, từ chối tệp `staging`/`prod` và bảo vệ database của
+service khác):
+
+```bash
+# Xóa toàn bộ database Core, tạo lại mới, chạy migrate và nạp dữ liệu mẫu (có hỏi xác nhận)
+python3 scripts/reset_core_db.py
+
+# Bỏ qua xác nhận khi chạy tự động ở local
+python3 scripts/reset_core_db.py --yes
+
+# Chỉ xóa, tạo lại database Core và chạy migrate (không nạp dữ liệu mẫu)
+python3 scripts/reset_core_db.py --drop-only
+
+# Chỉ chạy migrate và nạp dữ liệu mẫu (không xóa database)
+python3 scripts/reset_core_db.py --seed-only
+```
+
+Nếu muốn nạp thủ công vào database Core sạch mà không dùng script trên (sau khi
+`core-service` đã healthy):
 
 ```bash
 docker compose cp mock-data/core.json core-service:/tmp/core.json

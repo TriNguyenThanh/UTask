@@ -1,0 +1,7 @@
+{% extends "mail/v1/base.html" %}
+{% block content %}<p>Có sự kiện chưa xử lý được cần được kiểm tra.</p>
+<ul><li>Dịch vụ: {{ service|force_escape }}</li><li>Mã lỗi: {{ error_code|force_escape }}</li><li>Số sự kiện: {{ count }}</li><li>Ghi nhận đầu tiên: {{ first_seen|force_escape }}</li><li>Ghi nhận gần nhất: {{ last_seen|force_escape }}</li></ul>
+<h2 style="font-size:18px;">Mã tham chiếu</h2>
+<ul>{% for reference in references %}<li>{{ reference|force_escape }}</li>{% empty %}<li>Không có mã tham chiếu.</li>{% endfor %}</ul>
+<p>Hãy đối chiếu mã tham chiếu trong công cụ vận hành, xác định nguyên nhân và kiểm tra điều kiện trước khi xử lý lại sự kiện.</p>
+{% endblock %}

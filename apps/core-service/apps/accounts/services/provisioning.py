@@ -18,6 +18,7 @@ from apps.accounts.services.account_access import (
     record_account_audit,
 )
 from apps.messaging.models import IdempotencyRecord, IdempotencyStatus
+from apps.messaging.services.notification_requests import emit_student_account_created
 from apps.messaging.services.outbox import emit_identity_user
 from common.errors import CoreAPIError
 from common.locks import LockNamespace, advisory_xact_lock
@@ -110,7 +111,7 @@ def provision_row(
         user._identity_activation_event = "identity.student.imported"
         address.send_confirmation(native_request)
     else:
-        # Local/dev bypass when SMTP is not yet enabled.
+        # Accounts are immediately usable with the existing email-password policy.
         user = User.objects.create_user(
             email=data["email"],
             student_id=data["student_id"],
@@ -121,6 +122,7 @@ def provision_row(
         )
         user.profile.refresh_from_db(fields=("display_name",))
         EmailAddress.objects.create(user=user, email=user.email, primary=True, verified=True)
+        emit_student_account_created(user)
     locked_ids.add(user.pk)
     record_account_audit(
         actor_id,

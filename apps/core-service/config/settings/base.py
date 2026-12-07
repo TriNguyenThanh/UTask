@@ -585,3 +585,11 @@ WORK_INTEGRATION_KAFKA_GROUP = os.environ.get(
 WORK_INTEGRATION_DLQ_TOPIC = os.environ.get(
     "WORK_INTEGRATION_DLQ_TOPIC", "utask.work.integration.dlq"
 )
+
+# Independent rollout for common Notification requests.
+NOTIFICATION_REQUESTS_ENABLED = (
+    os.environ.get("NOTIFICATION_REQUESTS_ENABLED", "false").lower() == "true"
+)
+NOTIFICATION_REQUESTS_TOPIC = os.environ.get(
+    "NOTIFICATION_REQUESTS_TOPIC", "utask.notification.requests"
+)

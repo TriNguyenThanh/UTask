@@ -74,36 +74,34 @@ function parseEnvelopeError(payload: unknown) {
   return { code: parsed.data.error.code, ...parseApiErrorMetadata(parsed.data.error) };
 }
 
+function messageFromEnvelope(payload: unknown): string | null {
+  const envelope = errorEnvelopeSchema.safeParse(payload);
+  if (!envelope.success) return null;
+  // Envelope Work/Classroom: `message` ở cấp ngoài; AI Service: `error.message`.
+  const outer = envelope.data.message;
+  if (outer?.trim()) return outer;
+  const inner = envelope.data.error.message;
+  return inner?.trim() ? inner : null;
+}
+
+function messageFromLegacy(payload: unknown): string | null {
+  const legacy = legacyErrorSchema.safeParse(payload);
+  if (!legacy.success) return null;
+  const { detail, non_field_errors: nonFieldErrors } = legacy.data;
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (!Array.isArray(nonFieldErrors)) return null;
+  const first = nonFieldErrors.find((item) => typeof item === "string");
+  return typeof first === "string" ? first : null;
+}
+
 function messageFromPayload(payload: unknown, status: number): string {
   if (typeof payload === "string" && payload.trim()) {
     return payload;
   }
 
-  const envelope = errorEnvelopeSchema.safeParse(payload);
-  if (envelope.success) {
-    // Envelope Work/Classroom: `message` ở cấp ngoài; AI Service: `error.message`.
-    const outer = envelope.data.message?.trim();
-    if (outer) {
-      return envelope.data.message as string;
-    }
-    const inner = envelope.data.error.message?.trim();
-    if (inner) {
-      return envelope.data.error.message as string;
-    }
-  }
-
-  const legacy = legacyErrorSchema.safeParse(payload);
-  if (legacy.success) {
-    const { detail, non_field_errors: nonFieldErrors } = legacy.data;
-    if (typeof detail === "string" && detail.trim()) {
-      return detail;
-    }
-    if (Array.isArray(nonFieldErrors)) {
-      const first = nonFieldErrors.find((item) => typeof item === "string");
-      if (typeof first === "string") {
-        return first;
-      }
-    }
+  const extracted = messageFromEnvelope(payload) ?? messageFromLegacy(payload);
+  if (extracted !== null) {
+    return extracted;
   }
 
   if (status === 403) {
@@ -136,6 +134,88 @@ async function parseResponseBody(response: Response): Promise<unknown> {
   }
 }
 
+function buildRequestInit(
+  options: Omit<ApiRequestOptions, "idempotencyKey">,
+  accessToken: string | null,
+  idempotencyKey: string | undefined,
+  streaming: boolean,
+): RequestInit {
+  const headers = new Headers(options.headers);
+  headers.set("Accept", streaming ? "text/event-stream" : "application/json");
+
+  let body: BodyInit | undefined;
+  if (options.body !== undefined) {
+    headers.set("Content-Type", "application/json");
+    body = JSON.stringify(options.body);
+  }
+  if (accessToken) {
+    headers.set("Authorization", `Bearer ${accessToken}`);
+  }
+  if (idempotencyKey) {
+    headers.set("Idempotency-Key", idempotencyKey);
+  }
+
+  return {
+    ...options,
+    body,
+    headers,
+    credentials: "include",
+  };
+}
+
+async function fetchResponse(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    if (init.signal?.aborted) {
+      throw init.signal.reason ?? error;
+    }
+    throw new ApiError({ status: 0, message: NETWORK_ERROR_MESSAGE });
+  }
+}
+
+function buildApiError(response: Response, payload: unknown): ApiError {
+  const requestId = response.headers.get("x-request-id") ?? undefined;
+  const envelopeError = parseEnvelopeError(payload);
+  const legacy = legacyErrorSchema.safeParse(payload);
+  const legacyFieldErrors = legacy.success ? normalizeFieldErrors(legacy.data) : {};
+  const fieldErrors = envelopeError ? envelopeError.fieldErrors : legacyFieldErrors;
+
+  return new ApiError({
+    status: response.status,
+    message: messageFromPayload(payload, response.status),
+    fieldErrors,
+    requestId: requestId ?? envelopeError?.requestId,
+    reason: envelopeError?.reason,
+    retryable: envelopeError?.retryable,
+    code: envelopeError?.code,
+    details: envelopeError?.details,
+    retryAfterSeconds: parseRetryAfter(response) ?? envelopeError?.retryAfterSeconds,
+  });
+}
+
+async function readSuccessResult(
+  response: Response,
+  streaming: boolean,
+): Promise<{ status: number; payload: unknown; response?: Response }> {
+  if (streaming) {
+    return { status: response.status, payload: undefined, response };
+  }
+  const payload = response.status === 204 ? undefined : await parseResponseBody(response);
+  return { status: response.status, payload };
+}
+
+async function tryRefreshToken(
+  refreshSession: (failedToken: string) => Promise<string | null>,
+  accessToken: string,
+): Promise<string | null | undefined> {
+  try {
+    return await refreshSession(accessToken);
+  } catch {
+    return undefined;
+  }
+}
+
 export function createApiClient({
   baseUrl,
   getAccessToken,
@@ -145,6 +225,24 @@ export function createApiClient({
   const normalizedBaseUrl = baseUrl.replace(/\/$/, "");
   let lastUnauthorizedToken: string | null = null;
 
+  async function resolveRefreshToken(
+    accessToken: string,
+    isRetry: boolean,
+    apiError: ApiError,
+  ): Promise<string> {
+    // Mỗi request chỉ thử làm mới phiên một lần; lần thử lại vẫn 401 thì coi như hết phiên.
+    if (refreshSession && !isRetry) {
+      const freshToken = await tryRefreshToken(refreshSession, accessToken);
+      if (freshToken === undefined) throw apiError;
+      if (freshToken) return freshToken;
+    }
+    if (lastUnauthorizedToken !== accessToken) {
+      lastUnauthorizedToken = accessToken;
+      onUnauthorized();
+    }
+    throw apiError;
+  }
+
   async function execute(
     path: string,
     { idempotencyKey, ...options }: ApiRequestOptions,
@@ -152,84 +250,23 @@ export function createApiClient({
     streaming = false,
   ): Promise<{ status: number; payload: unknown; response?: Response }> {
     const accessToken = retryToken ?? getAccessToken();
-    const headers = new Headers(options.headers);
-    headers.set("Accept", streaming ? "text/event-stream" : "application/json");
-
-    let body: BodyInit | undefined;
-    if (options.body !== undefined) {
-      headers.set("Content-Type", "application/json");
-      body = JSON.stringify(options.body);
-    }
-    if (accessToken) {
-      headers.set("Authorization", `Bearer ${accessToken}`);
-    }
-    if (idempotencyKey) {
-      headers.set("Idempotency-Key", idempotencyKey);
-    }
-
-    let response: Response;
-    try {
-      const normalizedPath = path.startsWith("/") ? path : "/" + path;
-      response = await fetch(`${normalizedBaseUrl}${normalizedPath}`, {
-        ...options,
-        body,
-        headers,
-        credentials: "include",
-      });
-    } catch (error) {
-      if (options.signal?.aborted) {
-        throw options.signal.reason ?? error;
-      }
-      throw new ApiError({ status: 0, message: NETWORK_ERROR_MESSAGE });
-    }
+    const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+    const init = buildRequestInit(options, accessToken, idempotencyKey, streaming);
+    const response = await fetchResponse(`${normalizedBaseUrl}${normalizedPath}`, init);
 
     if (response.ok) {
       if (accessToken && lastUnauthorizedToken !== accessToken) {
         lastUnauthorizedToken = null;
       }
-      if (streaming) {
-        return { status: response.status, payload: undefined, response };
-      }
-      const payload = response.status === 204 ? undefined : await parseResponseBody(response);
-      return { status: response.status, payload };
+      return readSuccessResult(response, streaming);
     }
 
     const payload = await parseResponseBody(response);
-    const requestId = response.headers.get("x-request-id") ?? undefined;
-    const envelopeError = parseEnvelopeError(payload);
-    const legacy = legacyErrorSchema.safeParse(payload);
-    const legacyFieldErrors = legacy.success ? normalizeFieldErrors(legacy.data) : {};
-    const fieldErrors = envelopeError ? envelopeError.fieldErrors : legacyFieldErrors;
-
-    const apiError = new ApiError({
-      status: response.status,
-      message: messageFromPayload(payload, response.status),
-      fieldErrors,
-      requestId: requestId ?? envelopeError?.requestId,
-      reason: envelopeError?.reason,
-      retryable: envelopeError?.retryable,
-      code: envelopeError?.code,
-      details: envelopeError?.details,
-      retryAfterSeconds: parseRetryAfter(response) ?? envelopeError?.retryAfterSeconds,
-    });
+    const apiError = buildApiError(response, payload);
 
     if (response.status === 401 && accessToken) {
-      // Mỗi request chỉ thử làm mới phiên một lần; lần thử lại vẫn 401 thì coi như hết phiên.
-      if (refreshSession && retryToken === undefined) {
-        let freshToken: string | null;
-        try {
-          freshToken = await refreshSession(accessToken);
-        } catch {
-          throw apiError;
-        }
-        if (freshToken) {
-          return execute(path, { ...options, idempotencyKey }, freshToken, streaming);
-        }
-      }
-      if (lastUnauthorizedToken !== accessToken) {
-        lastUnauthorizedToken = accessToken;
-        onUnauthorized();
-      }
+      const freshToken = await resolveRefreshToken(accessToken, retryToken !== undefined, apiError);
+      return execute(path, { ...options, idempotencyKey }, freshToken, streaming);
     }
 
     throw apiError;

@@ -1,0 +1,13 @@
+{% extends "mail/v1/base.txt" %}
+{% block content %}{% autoescape off %}Vui lòng xác nhận địa chỉ email để kích hoạt tài khoản UTask của bạn.
+
+{{ title }}
+{{ body }}
+{% if expires_at %}
+Liên kết có hiệu lực đến: {{ expires_at }}.
+{% endif %}{% if url %}
+Kích hoạt tài khoản:
+{{ url }}
+{% endif %}
+Nếu bạn không tạo tài khoản UTask, hãy bỏ qua email này. Không chia sẻ liên kết với người khác.
+{% endautoescape %}{% endblock %}

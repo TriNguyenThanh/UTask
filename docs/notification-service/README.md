@@ -1,10 +1,12 @@
 # Notification Service
 
-**Trạng thái: Đã triển khai và kiểm chứng tích hợp local với Identity/Work thật;
-SMTP Gmail từng ACK thư thử riêng. Staging và toàn tuyến qua Gmail chưa nghiệm thu.**
+**Trạng thái: Đã triển khai trong source; luồng Identity/Work cũ có bằng chứng
+local/Gmail ghi tại verification. Bộ template, yêu cầu chung và cảnh báo lỗi cuối
+có kiểm thử riêng; staging và Inbox/Spam chưa xác minh.**
 Service Django/DRF sở hữu inbox Kafka, thông báo in-app, tùy chọn email và trạng
 thái giao thư trong PostgreSQL riêng. Redis/Celery chuyển job nội bộ; Kafka
-chỉ truyền sự kiện giữa service. GitHub/AI và Web Push chưa thuộc phạm vi này.
+chỉ truyền sự kiện giữa service. Sự kiện nghiệp vụ GitHub/AI và Web Push chưa thuộc phạm vi này; cảnh báo job
+Integration được nhận bằng hợp đồng báo lỗi cuối chung. AI producer được triển khai sau.
 
 Notification dùng database riêng `notification_db` và credential `POSTGRES_*`
 chung như Identity/Work/Classroom theo yêu cầu cấu hình hiện tại. Không còn
@@ -17,6 +19,9 @@ Chi tiết tại [vận hành](operations.md).
 - [Triển khai và tích hợp cho các service](implementation.md): trách nhiệm Identity/Work/Web, hợp đồng và cách thêm nguồn thông báo.
 - [Vận hành](operations.md): cấu hình môi trường, rollout, theo dõi và replay.
 - [Kiểm chứng](verification.md): phân biệt test, runtime local, Gmail và staging.
+- [Công việc tiếp theo cho email và cảnh báo lỗi cuối](email-delivery-backlog.md):
+  ưu tiên, phần chịu trách nhiệm, bằng chứng hiện tại và tiêu chí nghiệm thu;
+  ghi riêng phần AI đã hoãn.
 
 ## Luồng và quy tắc người nhận
 
@@ -30,6 +35,7 @@ Web → Nginx /api/notifications/ → API Notification → xác minh quyền qua
 | Sự kiện | Người nhận | Kênh mặc định |
 | --- | --- | --- |
 | `identity.activation.requested`, `identity.student.imported`, `identity.password_reset.requested` | User của sự kiện, địa chỉ hiện tại phải khớp mail trong sự kiện | Email bắt buộc |
+| `notification.email.requested` với mẫu `student_account_created` | Sinh viên mới ACTIVE, email hiện tại khớp sự kiện; kiểm tra lại trước gửi | Email bắt buộc; gồm thông tin đăng nhập và hướng dẫn đổi mật khẩu |
 | `task.assigned` | Người mới được giao task, trừ actor | Email + in-app |
 | `task.deadline.reminder` | Người phụ trách còn hoạt động, hạn/revision còn đúng, task chưa kết thúc | Email + in-app |
 | `comment.mentions.added` | Người còn được nhắc trong bình luận, trừ tác giả | Email + in-app |
@@ -92,6 +98,18 @@ Identity/Work HTTP là stub, không thay nghiệm thu hai domain service thật.
 Lượt [smoke domain](../../scripts/smoke_notification_domains.py) bổ sung đã chạy
 Identity/Work HTTP thật qua outbox/Kafka đến Notification và SMTP TLS kiểm thử;
 link reset/kích hoạt từ thư dùng được. Không xem SMTP fixture là Gmail.
-SMTP Gmail thật đã xác nhận nhận ba thư thử được người dùng cho phép; chưa xác
-minh thư tới Inbox hay link Identity qua Gmail. Xem
+Các mốc SMTP/Gmail lịch sử, gồm toàn tuyến Core ngày 28/11/2026, được ghi riêng
+trong verification; không suy ra email mới đã nghiệm thu Gmail. Xem
 [kết quả kiểm chứng](verification.md) và [runbook](operations.md).
+
+
+## Template và yêu cầu gửi mới
+
+Mười mẫu riêng HTML/text dùng chung bố cục UTask; email Identity/Work cũ giữ
+cách phát sự kiện. Topic bổ sung `utask.notification.requests` phục vụ yêu cầu
+email tài khoản theo mẫu và báo lỗi cuối từ Core/Integration; Notification gộp
+cảnh báo mỗi 5 phút cho danh sách vận hành. Chi tiết template, trường dữ liệu,
+AAD của OTP/token và giới hạn producer ở [tích hợp](implementation.md#template-và-yêu-cầu-email-dùng-chung).
+Cờ rollout và thao tác theo dõi ở [runbook](operations.md#bật-yêu-cầu-email-chung-và-cảnh-báo-vận-hành).
+AI job/retry/phát dead letter được triển khai sau; Notification chỉ chuẩn bị
+hợp đồng mở rộng. OTP chưa có nghiệp vụ cấp/xác minh mới trong Core.

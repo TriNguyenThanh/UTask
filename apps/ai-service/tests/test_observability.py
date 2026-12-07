@@ -285,3 +285,44 @@ async def test_chat_plan_rejection_and_turn_failure_log_reasons_without_client_c
     await service.close()
     await failing_service.close()
     await broken_service.close()
+
+
+async def test_maintain_chat_logs_safe_sqlstate_reason_without_sql_leak(
+    restore_service_logging, monkeypatch, caplog
+):
+    import asyncio
+    from types import SimpleNamespace
+
+    from sqlalchemy.exc import ProgrammingError
+
+    from infrastructure.chat_bootstrap import maintain_chat
+
+    caplog.set_level(logging.WARNING)
+
+    class BrokenRepo:
+        def cleanup_expired(self, now, limit=500):
+            orig = SimpleNamespace(sqlstate="42P01")
+            raise ProgrammingError(
+                "DELETE FROM ai_chat_plan WHERE expires_at <= :now",
+                {},
+                orig,
+            )
+
+    class StubApp:
+        def __init__(self):
+            self.plans = SimpleNamespace(repository=BrokenRepo())
+
+        def prune(self):
+            return None
+
+    async def stop_after_one_cycle(_seconds):
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr("infrastructure.chat_bootstrap.asyncio.sleep", stop_after_one_cycle)
+    with pytest.raises(asyncio.CancelledError):
+        await maintain_chat(StubApp())
+
+    cleanup_failed = _events(caplog, "chat_plan_cleanup_failed")[0]
+    assert cleanup_failed.ai_fields["exc_type"] == "ProgrammingError"
+    assert cleanup_failed.ai_fields["reason"] == "undefined_table"
+    assert "DELETE FROM ai_chat_plan" not in caplog.text

@@ -19,11 +19,12 @@ DATABASE_OPERATION_SECONDS = 3
 CONNECT_RESERVE_SECONDS = 6
 STATEMENT_TIMEOUT_MS = 1000
 logger = logging.getLogger(__name__)
+SASL_MECHANISM_KEY = "sasl.mechanism"
 CONNECTION_KEYS = frozenset(
     {
         "bootstrap.servers",
         "security.protocol",
-        "sasl.mechanism",
+        SASL_MECHANISM_KEY,
         "sasl.username",
         "sasl.password",
         "ssl.ca.location",
@@ -32,6 +33,28 @@ CONNECTION_KEYS = frozenset(
         "ssl.key.password",
     }
 )
+
+
+def _validate_sasl_config(config, protocol):
+    sasl_keys = {SASL_MECHANISM_KEY, "sasl.username", "sasl.password"}
+    if protocol.startswith("SASL"):
+        if config.get(SASL_MECHANISM_KEY) not in {"PLAIN", "SCRAM-SHA-256", "SCRAM-SHA-512"}:
+            raise ImproperlyConfigured("Invalid Integration Kafka SASL mechanism")
+        if not all(isinstance(config.get(k), str) and config[k].strip() for k in sasl_keys):
+            raise ImproperlyConfigured("Integration Kafka SASL credentials are required")
+    elif any(key in config for key in sasl_keys):
+        raise ImproperlyConfigured("Integration Kafka SASL settings require SASL protocol")
+
+
+def _validate_ssl_config(config, protocol):
+    ssl_keys = {key for key in config if key.startswith("ssl.")}
+    if ssl_keys and "SSL" not in protocol:
+        raise ImproperlyConfigured("Integration Kafka TLS settings require SSL protocol")
+    for key in ssl_keys - {"ssl.key.password"}:
+        if not isinstance(config[key], str) or not Path(config[key]).is_file():
+            raise ImproperlyConfigured("Integration Kafka TLS file is unavailable")
+    if bool(config.get("ssl.certificate.location")) != bool(config.get("ssl.key.location")):
+        raise ImproperlyConfigured("Integration Kafka TLS client certificate and key must pair")
 
 
 def build_producer_config(config=None):
@@ -46,22 +69,8 @@ def build_producer_config(config=None):
     protocol = config.setdefault("security.protocol", "PLAINTEXT")
     if protocol not in {"PLAINTEXT", "SSL", "SASL_PLAINTEXT", "SASL_SSL"}:
         raise ImproperlyConfigured("Invalid Integration Kafka security protocol")
-    sasl_keys = {"sasl.mechanism", "sasl.username", "sasl.password"}
-    if protocol.startswith("SASL"):
-        if config.get("sasl.mechanism") not in {"PLAIN", "SCRAM-SHA-256", "SCRAM-SHA-512"}:
-            raise ImproperlyConfigured("Invalid Integration Kafka SASL mechanism")
-        if not all(isinstance(config.get(k), str) and config[k].strip() for k in sasl_keys):
-            raise ImproperlyConfigured("Integration Kafka SASL credentials are required")
-    elif any(key in config for key in sasl_keys):
-        raise ImproperlyConfigured("Integration Kafka SASL settings require SASL protocol")
-    ssl_keys = {key for key in config if key.startswith("ssl.")}
-    if ssl_keys and "SSL" not in protocol:
-        raise ImproperlyConfigured("Integration Kafka TLS settings require SSL protocol")
-    for key in ssl_keys - {"ssl.key.password"}:
-        if not isinstance(config[key], str) or not Path(config[key]).is_file():
-            raise ImproperlyConfigured("Integration Kafka TLS file is unavailable")
-    if bool(config.get("ssl.certificate.location")) != bool(config.get("ssl.key.location")):
-        raise ImproperlyConfigured("Integration Kafka TLS client certificate and key must pair")
+    _validate_sasl_config(config, protocol)
+    _validate_ssl_config(config, protocol)
     return {
         **config,
         "enable.idempotence": True,
@@ -106,6 +115,56 @@ def run_database_operation(operation, *, deadline, **kwargs):
         return operation(**kwargs)
 
 
+def _send_outbox_event(event, config, producer_factory, deadline):
+    delivered = []
+    error_class = "PRODUCER_ERROR"
+    try:
+        if deadline - time.monotonic() <= DATABASE_RESERVE_SECONDS:
+            raise TimeoutError
+        producer = producer_factory(config)
+        if deadline - time.monotonic() <= DATABASE_RESERVE_SECONDS:
+            raise TimeoutError
+        producer.produce(
+            TOPIC,
+            key=str(event.project_id).encode(),
+            value=json.dumps(event.envelope, separators=(",", ":"), sort_keys=True).encode(),
+            on_delivery=lambda error, message, result=delivered: result.append(error),
+        )
+        error_class = "DELIVERY_TIMEOUT"
+        broker_budget = deadline - time.monotonic() - DATABASE_RESERVE_SECONDS
+        if broker_budget <= 0:
+            raise TimeoutError
+        remaining = producer.flush(broker_budget)
+        if remaining or not delivered:
+            raise TimeoutError
+        if delivered[0] is not None:
+            error_class = "BROKER_ERROR"
+            raise RuntimeError
+    except SoftTimeLimitExceeded:
+        # Do not spend the soft/hard-limit gap on more DB/network calls.
+        # A committed claim remains recoverable after its lease expires.
+        raise
+    except Exception:
+        return error_class
+    return None
+
+
+def _mark_outbox_failure(event, error_class, deadline, retry_event):
+    try:
+        run_database_operation(
+            retry_event,
+            deadline=deadline,
+            event_id=event.event_id,
+            lease_id=event.lease_id,
+            error_class=error_class,
+        )
+    except (DatabaseError, TimeoutError):
+        logger.warning("integration_outbox_database_unavailable")
+        return False
+    logger.warning("integration_outbox_retry", extra={"error_class": error_class})
+    return True
+
+
 def publish_outbox(batch_size=100, producer_factory=None):
     """Publish ACKed heads, never holding a DB transaction across broker I/O.
 
@@ -144,58 +203,21 @@ def publish_outbox(batch_size=100, producer_factory=None):
         if not events:
             break
         event = events[0]
-        delivered = []
-        error_class = "PRODUCER_ERROR"
-        try:
-            if deadline - time.monotonic() <= DATABASE_RESERVE_SECONDS:
-                raise TimeoutError
-            producer = producer_factory(config)
-            if deadline - time.monotonic() <= DATABASE_RESERVE_SECONDS:
-                raise TimeoutError
-            producer.produce(
-                TOPIC,
-                key=str(event.project_id).encode(),
-                value=json.dumps(event.envelope, separators=(",", ":"), sort_keys=True).encode(),
-                on_delivery=lambda error, message, result=delivered: result.append(error),
-            )
-            error_class = "DELIVERY_TIMEOUT"
-            broker_budget = deadline - time.monotonic() - DATABASE_RESERVE_SECONDS
-            if broker_budget <= 0:
-                raise TimeoutError
-            remaining = producer.flush(broker_budget)
-            if remaining or not delivered:
-                raise TimeoutError
-            if delivered[0] is not None:
-                error_class = "BROKER_ERROR"
-                raise RuntimeError
-        except SoftTimeLimitExceeded:
-            # Do not spend the soft/hard-limit gap on more DB/network calls.
-            # A committed claim remains recoverable after its lease expires.
-            raise
-        except Exception:
-            try:
-                run_database_operation(
-                    retry_event,
-                    deadline=deadline,
-                    event_id=event.event_id,
-                    lease_id=event.lease_id,
-                    error_class=error_class,
-                )
-            except (DatabaseError, TimeoutError):
-                logger.warning("integration_outbox_database_unavailable")
+        error_class = _send_outbox_event(event, config, producer_factory, deadline)
+        if error_class is not None:
+            if not _mark_outbox_failure(event, error_class, deadline, retry_event):
                 break
             blocked.add(event.project_id)
-            logger.warning("integration_outbox_retry", extra={"error_class": error_class})
-        else:
-            try:
-                published += run_database_operation(
-                    complete_event,
-                    deadline=deadline,
-                    event_id=event.event_id,
-                    lease_id=event.lease_id,
-                )
-            except (DatabaseError, TimeoutError):
-                # ACK may already exist: preserve the claim/ID for lease recovery.
-                logger.warning("integration_outbox_database_unavailable")
-                break
+            continue
+        try:
+            published += run_database_operation(
+                complete_event,
+                deadline=deadline,
+                event_id=event.event_id,
+                lease_id=event.lease_id,
+            )
+        except (DatabaseError, TimeoutError):
+            # ACK may already exist: preserve the claim/ID for lease recovery.
+            logger.warning("integration_outbox_database_unavailable")
+            break
     return published

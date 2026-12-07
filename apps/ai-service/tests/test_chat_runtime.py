@@ -1607,3 +1607,285 @@ async def test_plan_output_sanitizes_uuids_from_message_and_prose_fields_while_k
     # PatchFields preserves only fields that were explicitly set.
     dumped_update = result.actions[1].fields.model_dump(mode="json")
     assert set(dumped_update.keys()) == {"title", "sprint", "scope_change_reason"}
+
+
+async def test_plan_missing_permissions_auto_fetches_permissions_and_enforces_access(
+    turn, tracked_cleanup
+):
+    plan_raw = json.dumps(
+        {
+            "kind": "plan",
+            "message": "Đề xuất tạo công việc mới.",
+            "actions": [
+                {
+                    "type": "create_task",
+                    "action_id": "create_1",
+                    "fields": {"title": "Kiểm tra quyền"},
+                }
+            ],
+        }
+    )
+
+    # Khi model quên gọi get_action_permissions nhưng user có quyền -> tự đọc và trả plan.
+    allowed_pool = ChatPool(turn.project_id)
+    allowed_model = ChatModel([tool_call(), plan_raw])
+    allowed = await AdkChatRuntime(Settings(_env_file=None, max_revisions=0), allowed_model).run(
+        turn, allowed_pool
+    )
+    assert allowed.kind == "plan"
+    assert allowed_pool.calls == ["project", "permissions"]
+    assert len(allowed_model._requests) == 2
+
+    # Khi user không có quyền thực hiện action -> tự đọc quyền vẫn chặn 403 TARGET_ACCESS_DENIED.
+    class DeniedPool(ChatPool):
+        async def get_action_permissions(self) -> dict:
+            self.calls.append("permissions")
+            document = ChatContextDocument(
+                domain="permissions",
+                status="available",
+                as_of=datetime.now(UTC),
+                data={"project_id": str(self.project_id), "actions": {"create_task": False}},
+            )
+            self.documents[f"permissions:{self.project_id}"] = document
+            return document.model_dump(mode="json")
+
+    denied_pool = DeniedPool(turn.project_id)
+    with pytest.raises(ServiceError) as error:
+        await AdkChatRuntime(
+            Settings(_env_file=None, max_revisions=0), ChatModel([tool_call(), plan_raw])
+        ).run(turn, denied_pool)
+    assert error.value.code == "TARGET_ACCESS_DENIED"
+    assert error.value.status_code == 403
+    assert denied_pool.calls == ["project", "permissions"]
+
+
+async def test_clarification_with_unverified_options_retries_with_guidance_then_falls_back_safely(
+    turn, tracked_cleanup, caplog
+):
+    caplog.set_level(logging.INFO)
+    unverified_option_id = str(uuid4())
+    leaked_uuid = str(uuid4())
+    bad_clarification = json.dumps(
+        {
+            "kind": "clarification",
+            "message": f"Cần làm rõ cho {leaked_uuid} trước khi thực hiện.",
+            "questions": [
+                {
+                    "question": f"Chọn trạng thái hoặc phương án cho {leaked_uuid}:",
+                    "options": [
+                        {"value": STATE_ID, "label": "Tên tự bịa"},
+                        {"value": unverified_option_id, "label": "Tùy chọn tự bịa"},
+                    ],
+                }
+            ],
+        }
+    )
+    model = ChatModel([tool_call(), bad_clarification, bad_clarification])
+    pool = ChatPool(turn.project_id)
+
+    result = await AdkChatRuntime(
+        Settings(_env_file=None, max_revisions=1, max_model_calls=8), model
+    ).run(turn, pool)
+
+    assert result.kind == "clarification"
+    assert len(model._requests) == 3
+    retry_prompt = model._requests[2].contents[-1].parts[0].text
+    assert "options: []" in retry_prompt
+    assert [(opt.value, opt.label) for opt in result.questions[0].options] == [
+        (STATE_ID, "Chờ xử lý")
+    ]
+    assert leaked_uuid not in result.message
+    assert leaked_uuid not in result.questions[0].question
+
+    evidence_events = [
+        r.ai_fields
+        for r in caplog.records
+        if getattr(r, "ai_event", None) == "chat_output_evidence_required"
+    ]
+    assert len(evidence_events) == 2
+    assert all(ev["reason"] == "unverified_clarification_option" for ev in evidence_events)
+    assert all(ev["result_kind"] == "clarification" for ev in evidence_events)
+    assert [ev["retrying"] for ev in evidence_events] == [True, False]
+
+    fallback_events = [
+        r.ai_fields
+        for r in caplog.records
+        if getattr(r, "ai_event", None) == "chat_runtime_clarification_fallback"
+    ]
+    assert len(fallback_events) == 1
+    assert fallback_events[0]["reason"] == "unverified_clarification_option"
+
+
+async def test_evidence_required_logs_reason_when_exhausted(turn, tracked_cleanup, caplog):
+    caplog.set_level(logging.WARNING)
+    unverified_member_id = str(uuid4())
+    bad_plan = json.dumps(
+        {
+            "kind": "plan",
+            "message": "Đề xuất giao việc.",
+            "actions": [
+                {
+                    "type": "create_task",
+                    "action_id": "create_1",
+                    "fields": {"title": "Giao việc", "assignee_ids": [unverified_member_id]},
+                }
+            ],
+        }
+    )
+    model = ChatModel([tool_call(), tool_call("get_action_permissions"), bad_plan, bad_plan])
+    pool = ChatPool(turn.project_id)
+
+    with pytest.raises(ServiceError) as error:
+        await AdkChatRuntime(
+            Settings(_env_file=None, max_revisions=1, max_model_calls=8), model
+        ).run(turn, pool)
+
+    assert error.value.code == "CONTEXT_UNAVAILABLE"
+    assert error.value.status_code == 502
+    evidence_events = [
+        r.ai_fields
+        for r in caplog.records
+        if getattr(r, "ai_event", None) == "chat_output_evidence_required"
+    ]
+    assert len(evidence_events) == 2
+    assert all(ev["reason"] == "unverified_team_member" for ev in evidence_events)
+    assert all(ev["result_kind"] == "plan" for ev in evidence_events)
+    assert [ev["retrying"] for ev in evidence_events] == [True, False]
+
+
+async def test_local_action_reference_schema_error_guides_retry_without_leaking_values(
+    turn, tracked_cleanup
+):
+    class SprintCreatePool(ChatPool):
+        async def get_action_permissions(self) -> dict:
+            self.calls.append("permissions")
+            document = ChatContextDocument(
+                domain="permissions",
+                status="available",
+                as_of=datetime.now(UTC),
+                data={
+                    "project_id": str(self.project_id),
+                    "actions": {"create_sprint": True, "create_task": True},
+                },
+            )
+            self.documents[f"permissions:{self.project_id}"] = document
+            return document.model_dump(mode="json")
+
+    bad_plan = json.dumps(
+        {
+            "kind": "plan",
+            "message": "Đề xuất tạo sprint và công việc.",
+            "actions": [
+                {
+                    "type": "create_sprint",
+                    "action_id": "create_sprint_1",
+                    "fields": {"name": "Sprint 2"},
+                },
+                {
+                    "type": "create_task",
+                    "action_id": "create_task_1",
+                    "fields": {
+                        "title": "SECRET_TITLE_XYZ",
+                        "sprint": {"kind": "sprint", "sprint_id": "create_sprint_1"},
+                    },
+                },
+            ],
+        }
+    )
+    fixed_plan = json.dumps(
+        {
+            "kind": "plan",
+            "message": "Đề xuất tạo sprint và công việc.",
+            "actions": [
+                {
+                    "type": "create_sprint",
+                    "action_id": "create_sprint_1",
+                    "fields": {"name": "Sprint 2"},
+                },
+                {
+                    "type": "create_task",
+                    "action_id": "create_task_1",
+                    "depends_on": ["create_sprint_1"],
+                    "fields": {
+                        "title": "Tạo API đăng nhập",
+                        "sprint": {"action_id": "create_sprint_1"},
+                    },
+                },
+            ],
+        }
+    )
+    model = ChatModel([tool_call(), bad_plan, fixed_plan])
+    pool = SprintCreatePool(turn.project_id)
+
+    result = await AdkChatRuntime(
+        Settings(_env_file=None, max_revisions=1, max_model_calls=8), model
+    ).run(turn, pool)
+
+    assert result.kind == "plan"
+    assert len(model._requests) == 3
+    retry_prompt = model._requests[2].contents[-1].parts[0].text
+    assert "action_id" in retry_prompt
+    assert "depends_on" in retry_prompt
+    assert "SECRET_TITLE_XYZ" not in retry_prompt
+
+
+async def test_subtask_parent_mismatch_guides_retry_without_leaking_values(turn, tracked_cleanup):
+    bad_plan = json.dumps(
+        {
+            "kind": "plan",
+            "message": "Đề xuất tạo công việc.",
+            "actions": [
+                {
+                    "type": "create_task",
+                    "action_id": "parent_1",
+                    "fields": {"title": "Công việc cha"},
+                },
+                {
+                    "type": "create_task",
+                    "action_id": "child_1",
+                    "depends_on": ["parent_1"],
+                    "fields": {
+                        "title": "SECRET_SUBTASK_XYZ",
+                        "type": "TASK",
+                        "parent": {"action_id": "parent_1"},
+                    },
+                },
+            ],
+        }
+    )
+    fixed_plan = json.dumps(
+        {
+            "kind": "plan",
+            "message": "Đề xuất tạo công việc.",
+            "actions": [
+                {
+                    "type": "create_task",
+                    "action_id": "parent_1",
+                    "fields": {"title": "Công việc cha"},
+                },
+                {
+                    "type": "create_task",
+                    "action_id": "child_1",
+                    "depends_on": ["parent_1"],
+                    "fields": {
+                        "title": "Công việc con",
+                        "type": "SUBTASK",
+                        "parent": {"action_id": "parent_1"},
+                    },
+                },
+            ],
+        }
+    )
+    model = ChatModel([tool_call(), bad_plan, fixed_plan])
+    pool = ChatPool(turn.project_id)
+
+    result = await AdkChatRuntime(
+        Settings(_env_file=None, max_revisions=1, max_model_calls=8), model
+    ).run(turn, pool)
+
+    assert result.kind == "plan"
+    assert len(model._requests) == 3
+    retry_prompt = model._requests[2].contents[-1].parts[0].text
+    assert "SUBTASK" in retry_prompt
+    assert "parent" in retry_prompt
+    assert "SECRET_SUBTASK_XYZ" not in retry_prompt

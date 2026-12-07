@@ -11,17 +11,17 @@ Tài liệu này hướng dẫn các service phát sự kiện, Notification x�
 | Producer outbox cho ba event mail Identity và năm event Work | Đã triển khai | Schema chuẩn tại `contracts/events/`; contract tests producer trong từng service. |
 | Web Notification với API thật | Đã triển khai | Bật bằng `notifications` trong `VITE_REAL_SERVICES`; polling khi tab hiển thị. |
 | Identity/Work thật → Kafka → Notification → SMTP TLS kiểm thử | Đã triển khai và kiểm chứng local | [Smoke domain](../../scripts/smoke_notification_domains.py) đạt; reset/kích hoạt dùng link từ thư thực tế, giữ chính sách tạm đăng ký/import. |
-| Toàn tuyến Kafka qua service thật đến Gmail, staging/VPS | Chưa xác minh | Smoke dùng HTTP stub cho Identity/Work; Gmail đã ACK ba thư gửi SMTP trực tiếp, không đi qua Kafka/Notification. Không xem là nghiệm thu toàn tuyến. |
-| Producer/consumer cho service hoặc loại event mới ngoài Identity/Work | Chưa triển khai | Consumer chỉ nhận `--source identity|work`; không tự nhận topic/service mới. Cần triển khai có chủ đích theo checklist bên dưới. |
+| Gmail và staging | Một phần | Bản kiểm chứng ghi nhận Gmail toàn tuyến ngày 28/11/2026; Inbox/Spam và VPS staging chưa xác minh. Các khả năng email mới cần kiểm chứng riêng. |
+| Yêu cầu mail chung và cảnh báo lỗi cuối | Đã triển khai trong source | Consumer `--source requests`; Core phát email đăng nhập/cảnh báo DLQ, Integration phát cảnh báo job lỗi cuối. AI producer được hoãn. Runtime xem verification. |
 
 Quy trình xử lý hiện tại: producer ghi outbox cùng transaction nghiệp vụ; publisher chuyển event lên topic; consumer validate và lưu inbox/quarantine rồi commit Kafka offset. Beat mỗi 5 giây gọi dispatcher không kèm tham số; dispatcher đọc các inbox/delivery ID từ PostgreSQL và xử lý trực tiếp trong task. Redis/Celery là cơ chế job nội bộ, không phải nơi giữ payload event hay token.
 
 ## Chính sách tạm cần giữ
 
-Đăng ký mới vẫn tạo tài khoản `ACTIVE` và đánh dấu email đã xác minh ngay.
-Import sinh viên mới vẫn tạo `ACTIVE`, dùng email chuẩn hóa làm mật khẩu ban
-đầu và không phát thư kích hoạt. Tích hợp Notification không thay các chính
-sách tạm này. `identity.activation.requested` tiếp tục phục vụ tài khoản
+Khi `IDENTITY_REQUIRE_EMAIL_ACTIVATION=false`, đăng ký/import tiếp tục dùng
+chính sách ACTIVE/verified tạm; import dùng email chuẩn hóa làm mật khẩu ban đầu.
+Khi cờ bật, tài khoản pending và thư kích hoạt được xử lý theo Core. Bộ template
+không thay đổi chính sách tài khoản hoặc sinh/kiểm tra token. `identity.activation.requested` tiếp tục phục vụ tài khoản
 pending cũ; yêu cầu quên mật khẩu vẫn phát `identity.password_reset.requested`.
 Nguồn hành vi tại [đăng ký](../../apps/core-service/apps/authentication/serializers/registration.py)
 và [cấp sinh viên](../../apps/core-service/apps/accounts/services/provisioning.py) (trong `apps/core-service` theo [ADR-006](../system/adr/006-consolidate-core-monolith.md)).
@@ -112,7 +112,7 @@ Envelope Work có các trường chuẩn như `event_id`, `event_type`, `event_v
 }
 ```
 
-`contracts/events/README.md` liên kết schema chuẩn cho cả tám event hiện được nhận. Không sửa bản schema đóng gói trong Notification thay cho contract chuẩn, và không thêm schema giả cho event chưa được chốt.
+`contracts/events/README.md` liên kết schema chuẩn cho tám event domain cũ và hai event yêu cầu chung. Không sửa bản schema đóng gói trong Notification thay cho contract chuẩn, và không thêm schema giả cho event chưa được chốt.
 
 ## API nội bộ Identity và Work
 
@@ -175,7 +175,7 @@ Trước khi triển khai, chốt chủ sở hữu dữ liệu, ý nghĩa ngư�
 1. Producer ghi outbox cùng transaction thay đổi nghiệp vụ, phát envelope theo quy ước service và có test producer/outbox.
 2. Đặt schema chuẩn trong `contracts/events/` sau khi contract được chốt; cập nhật kiểm tra schema Notification và adapter xử lý event.
 3. Cung cấp resolver/domain endpoint để xác minh quyền và dữ liệu hiện tại; không để Notification đọc database service khác. Bổ sung contract, integration và failure tests.
-4. Thêm cấu hình topic, ACL, consumer source/group riêng và cờ bật/tắt rõ ràng; sửa lệnh/điểm khởi chạy consumer có chủ đích. Hiện `consume_notifications --source` chỉ chấp nhận `identity` hoặc `work`, không có wildcard tự khám phá topic.
+4. Thêm cấu hình topic, ACL, consumer source/group riêng và cờ bật/tắt rõ ràng; sửa lệnh/điểm khởi chạy consumer có chủ đích. Hiện `consume_notifications --source` chấp nhận `identity`, `work`, `requests`; không tự khám phá topic.
 5. Cập nhật runbook, tài liệu trạng thái, Web nếu contract public thay đổi; rollout producer và resolver đã deploy/kiểm tra trước khi bật consumer tương ứng.
 
 Nếu event mới cần đổi ranh giới service, quyền dữ liệu hoặc luồng đồng bộ/bất đồng bộ, phải có quyết định kiến trúc trong tài liệu/ADR hiện hành trước khi coi là mục tiêu triển khai.
@@ -198,3 +198,73 @@ Chạy Python ngoài Compose dùng `DATABASE_NAME` và `POSTGRES_*` tương tự
 5. Theo dõi lag, inbox/delivery status và lỗi resolver. Nghiệm thu Gmail hoặc staging riêng theo [verification.md](verification.md); SMTP ACK riêng không chứng minh thư tới inbox hay toàn tuyến đã đạt.
 
 Lệnh khởi động, migrations, biến môi trường đầy đủ, cấu hình broker/SMTP và replay được duy trì duy nhất trong [operations.md](operations.md).
+
+
+## Template và yêu cầu email dùng chung
+
+**Đã triển khai trong source; việc bật và bằng chứng runtime theo verification/runbook.**
+Tất cả mẫu thư nằm tại `notifications/templates/mail/v1/`, dựng qua
+`notifications/mail_templates.py`; mỗi loại có tiêu đề, HTML và text riêng.
+Các mẫu: `password_reset`, `activation`, `student_activation`, `student_account_created`, `login_alert`,
+`otp`, `deadline`, `assignment`, `mention`, `feedback`, `deadletter_digest`.
+HTML escape dữ liệu đầu vào; bản text giữ nguyên URL. Không nhận HTML/đường dẫn
+mẫu từ service phát. Hạn dùng và quyền phải được kiểm trước khi render/gửi.
+
+Các email Identity/Work hiện có giữ event và resolver cũ, chỉ đổi mẫu; không
+phát đồng thời yêu cầu chung cho cùng nghiệp vụ. Work vẫn sở hữu nội dung/ngữ
+cảnh nghiệp vụ hiện hành; Notification sở hữu bố cục và cách trình bày email.
+
+Topic mới mặc định `utask.notification.requests`, group
+`notification-requests-v1`. Hai schema chuẩn:
+[notification.email.requested](../../contracts/events/notification.email.requested.v1.json)
+và [notification.deadletter.reported](../../contracts/events/notification.deadletter.reported.v1.json).
+Envelope chung gồm `event_id`, `event_type`, `event_version=1`, `producer`,
+`occurred_at`, `trace_id`, `data`; không bắt producer thêm `aggregate_id` legacy.
+Consumer lưu Inbox/quarantine trước commit offset; producer cần Outbox.
+
+`notification.email.requested` hiện chỉ cho producer `identity-service` và các
+mẫu tài khoản `password_reset`, `activation`, `student_activation`, `student_account_created`, `login_alert`,
+`otp`. `data` gồm `template_key`, `template_version=1`, `user_id`, `email`,
+`expires_at`, `context`, `secret`. Địa chỉ hiện tại phải còn khớp `data.email`.
+Không dùng yêu cầu chung để bỏ qua resolver/quyền Work.
+
+- Đăng nhập: `context` có `logged_in_at`, `ip_address`, `device_name`; `secret=null`.
+  Core ghi yêu cầu cùng transaction tạo phiên, hết hạn sau 24 giờ; refresh và
+  đăng nhập thất bại không phát email. SMTP/Kafka không nằm trong transaction login.
+- Tài khoản sinh viên mới không yêu cầu kích hoạt: Core phát `student_account_created` khi tạo tài khoản ACTIVE, cùng giao dịch tạo tài khoản và khi `NOTIFICATION_REQUESTS_ENABLED=true`. `context={}`, `secret=null`, hạn gửi 24 giờ. Mẫu thư hiển thị email đăng nhập, mật khẩu ban đầu bằng email chuẩn hóa, URL `/login` từ `NOTIFICATION_FRONTEND_URL` và hướng dẫn đổi mật khẩu. Không nhận mật khẩu hoặc URL tùy ý từ producer. Tài khoản đã tồn tại, dòng lỗi và lần xử lý lại không phát thêm thư. Khi gửi, Notification kiểm tra tài khoản vẫn ACTIVE và email hiện hành còn khớp; thư nhắc dùng mật khẩu hiện tại nếu sinh viên đã đổi. Nhánh yêu cầu kích hoạt giữ `identity.student.imported` hiện có và không gửi đồng thời thư này. Cờ `NOTIFICATION_EMAIL_ENABLED` phải bật và consumer `requests`/worker phải chạy để gửi thật; trạng thái SMTP chấp nhận không chứng minh thư đã vào hộp thư.
+- OTP: `context` có `purpose`; `secret` mã hóa JSON `{code}`.
+  Notification chỉ gửi mã, không cấp/kiểm tra mã, không quyết định thao tác đã xác minh.
+  Chưa thêm API OTP tại Core trong đợt này; kiểm thử consumer dùng fixture mã hóa.
+- Reset: context rỗng; secret chứa `{uid, token}`. Kích hoạt/import: context rỗng,
+  secret chứa `{key}`. URL dựng từ frontend origin cấu hình, không lấy URL tùy ý.
+
+Secret có `key_id`, `expires_at`, `nonce` base64 12 byte và `ciphertext` AES-256-GCM.
+AAD cho **yêu cầu chung** là JSON compact theo đúng thứ tự:
+`[event_id,event_type,user_id,expires_at,template_key,template_version]`.
+AAD event Identity legacy vẫn gồm bốn phần cũ, không đổi. Khóa lấy từ key ring;
+secret chỉ giải mã trước gửi và bị xóa khi hết hạn hoặc delivery kết thúc.
+Replay thư hết hạn/đã xóa secret phải yêu cầu service nghiệp vụ phát event mới.
+
+## Cảnh báo dead letter liên service
+
+`notification.deadletter.reported.data` chỉ chứa `failure_id`, `error_code`,
+`reference`, `attempts`. Không gửi nội dung lỗi thô, payload gốc, token hoặc SQL.
+Consumer chống trùng cả event ID và `(producer,failure_id)`.
+
+- Core ghi cảnh báo sau Kafka DLQ ACK và trước commit offset nguồn; ID ổn định
+  theo topic/partition/offset, giữ Outbox hiện có.
+- Integration ghi `NotificationOutboxEvent` cùng transaction chuyển GitHubJob
+  sang FAILED. Publisher có lease, backoff và chỉ hoàn thành sau Kafka ACK;
+  không dùng Outbox repository gắn thứ tự project cho cảnh báo vận hành.
+- Notification lưu incident khi cách ly, Inbox hết retry hoặc delivery lỗi cuối/
+  không rõ kết quả. Bỏ qua kết quả nghiệp vụ như người nhận mất quyền, đổi email,
+  tắt tùy chọn hoặc thư hết hạn.
+- AI có tên producer trong hợp đồng để tích hợp về sau; chưa có producer,
+  job/retry/dead letter được bổ sung tại AI. Không suy schema là đã triển khai AI.
+
+Notification gộp theo service + mã lỗi + khoảng nhận 5 phút (UTC). Event đến muộn
+vào khoảng nhận mới, không sửa email đã tổng hợp. Digest ghi bền vững, khóa duy
+nhất chống nhiều worker gửi trùng, giữ bản chụp nội dung khi thử lại. Thư gồm số
+lỗi, thời gian và tối đa 20 mã tham chiếu; người nhận do cấu hình vận hành quyết
+định, không do event. Không có lỗi mới thì không gửi. Lỗi gửi chính digest không
+sinh cảnh báo email tiếp theo. SMTP unknown tiếp tục cần đối soát thủ công.

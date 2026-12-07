@@ -255,57 +255,55 @@ export function NotificationsPage() {
             <li key={item.id}>
               <article
                 className={cn(
-                  "flex cursor-pointer items-start gap-4 rounded-lg px-3 py-4 transition-colors hover:bg-accent",
+                  "flex items-start gap-4 rounded-lg px-3 py-4 transition-colors hover:bg-accent",
                   !item.read && "bg-primary/5",
                 )}
-                tabIndex={item.read ? undefined : 0}
-                onKeyDown={(event) => {
-                  if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
-                    event.preventDefault();
-                    handleRowClick(item);
-                  }
-                }}
-                onClick={() => handleRowClick(item)}
-                aria-label={item.read ? "Thông báo đã đọc" : "Thông báo chưa đọc"}
               >
-                <div className="flex shrink-0 items-center gap-2.5 pt-0.5">
-                  <span
-                    title={item.read ? "Đã đọc" : "Chưa đọc"}
-                    className={cn(
-                      "size-2 rounded-full",
-                      item.read ? "bg-transparent" : "bg-primary",
-                    )}
-                    aria-hidden
-                  />
-                  <div
-                    className={cn(
-                      "flex size-9 items-center justify-center rounded-lg",
-                      item.read
-                        ? "bg-secondary text-muted-foreground"
-                        : item.category === "ai-risk"
-                          ? "bg-primary/10 text-primary"
-                          : "bg-secondary text-foreground",
-                    )}
-                  >
-                    {categoryIcon(item.category)}
+                <button
+                  type="button"
+                  className="flex min-w-0 flex-1 cursor-pointer items-start gap-4 text-left"
+                  onClick={() => handleRowClick(item)}
+                  aria-label={item.read ? "Thông báo đã đọc" : "Thông báo chưa đọc"}
+                >
+                  <div className="flex shrink-0 items-center gap-2.5 pt-0.5">
+                    <span
+                      title={item.read ? "Đã đọc" : "Chưa đọc"}
+                      className={cn(
+                        "size-2 rounded-full",
+                        item.read ? "bg-transparent" : "bg-primary",
+                      )}
+                      aria-hidden
+                    />
+                    <div
+                      className={cn(
+                        "flex size-9 items-center justify-center rounded-lg",
+                        item.read
+                          ? "bg-secondary text-muted-foreground"
+                          : item.category === "ai-risk"
+                            ? "bg-primary/10 text-primary"
+                            : "bg-secondary text-foreground",
+                      )}
+                    >
+                      {categoryIcon(item.category)}
+                    </div>
                   </div>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p
-                    className={cn(
-                      "text-sm leading-relaxed",
-                      item.read ? "text-muted-foreground" : "font-semibold text-foreground",
-                    )}
-                  >
-                    {item.title}
-                  </p>
-                  <p className="mt-0.5 text-sm text-muted-foreground">{item.body}</p>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                    <span className="font-medium">{categoryLabels[item.category]}</span>
-                    <span aria-hidden>•</span>
-                    <span>{formatRelative(item.at, now)}</span>
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={cn(
+                        "text-sm leading-relaxed",
+                        item.read ? "text-muted-foreground" : "font-semibold text-foreground",
+                      )}
+                    >
+                      {item.title}
+                    </p>
+                    <p className="mt-0.5 text-sm text-muted-foreground">{item.body}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      <span className="font-medium">{categoryLabels[item.category]}</span>
+                      <span aria-hidden>•</span>
+                      <span>{formatRelative(item.at, now)}</span>
+                    </div>
                   </div>
-                </div>
+                </button>
                 {item.actionLabel && item.target ? (
                   <div className="shrink-0 pt-0.5">
                     <Button

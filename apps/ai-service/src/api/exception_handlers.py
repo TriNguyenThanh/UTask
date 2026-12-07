@@ -38,7 +38,7 @@ def error_response(request: Request, error: ServiceError) -> JSONResponse:
     )
 
 
-async def handle_service_error(request: Request, error: ServiceError) -> JSONResponse:
+def handle_service_error(request: Request, error: ServiceError) -> JSONResponse:
     public = public_error(error)
     level = logging.ERROR if public.status_code >= 500 else logging.WARNING
     log_event(
@@ -55,7 +55,7 @@ async def handle_service_error(request: Request, error: ServiceError) -> JSONRes
     return error_response(request, error)
 
 
-async def handle_validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
+def handle_validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
     fields = [".".join(str(part) for part in item["loc"]) for item in error.errors()]
     log_event(
         logger,
@@ -75,7 +75,7 @@ async def handle_validation_error(request: Request, error: RequestValidationErro
     )
 
 
-async def handle_internal_error(request: Request, error: Exception) -> JSONResponse:
+def handle_internal_error(request: Request, error: Exception) -> JSONResponse:
     log_event(
         logger,
         logging.ERROR,

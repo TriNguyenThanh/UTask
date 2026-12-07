@@ -1,0 +1,8 @@
+{% extends "mail/v1/base.html" %}
+{% block content %}<p>Tài khoản sinh viên UTask của bạn đã được tạo và có thể đăng nhập.</p>
+<ul><li>Email đăng nhập: {{ email|force_escape }}</li><li>Mật khẩu ban đầu: {{ email|force_escape }}</li></ul>
+<p><a href="{{ url|force_escape }}" style="display:inline-block;padding:12px 20px;background:#183153;color:#ffffff;text-decoration:none;border-radius:6px;">Đăng nhập UTask</a></p>
+<p>Nếu không mở được nút trên, hãy truy cập: {{ url|force_escape }}</p>
+<p>Vui lòng đổi mật khẩu ngay sau lần đăng nhập đầu tiên để bảo vệ tài khoản. Không chia sẻ thông tin đăng nhập với người khác.</p>
+<p>Nếu bạn đã đổi mật khẩu, hãy dùng mật khẩu hiện tại để đăng nhập.</p>
+{% endblock %}

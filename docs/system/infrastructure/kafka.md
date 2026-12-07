@@ -137,3 +137,14 @@ Các địa chỉ broker trả về khi client lấy metadata cũng phải truy 
 Chuyển địa chỉ không tự chuyển sự kiện cũ, consumer offset (vị trí đã đọc)
 hoặc các tùy chọn topic. Nếu cần giữ lịch sử, lập kế hoạch chuyển dữ liệu riêng
 trước khi đổi. Không xóa volume Kafka Docker để đổi sang cloud.
+
+
+## Yêu cầu email và báo lỗi cuối cho Notification
+
+**Đã triển khai trong source, mặc định tắt.** Topic bổ sung
+`utask.notification.requests` nhận `notification.email.requested` (Identity)
+và `notification.deadletter.reported` (Core/Integration). Notification có
+consumer group `notification-requests-v1`, lưu bền vững trước commit. Lỗi cục
+bộ Notification được lưu trực tiếp tại database của Notification. AI chưa phát
+sự kiện trong đợt này. [Hợp đồng và xử lý](../../notification-service/implementation.md) và
+[cấu hình vận hành](../../notification-service/operations.md) là nguồn chuẩn; các topic/domain event cũ giữ nguyên.

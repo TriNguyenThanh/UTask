@@ -438,3 +438,16 @@ App Password, AES key ring và cờ rollout theo
 [runbook Notification](../../notification-service/operations.md).
 `NOTIFICATION_EMAIL_ENABLED=false` mặc định; ba cờ nhận Identity/Work và gửi
 email được bật độc lập. Gmail credential không nằm trong source hay Web.
+
+
+### Email chung và cảnh báo vận hành
+
+`NOTIFICATION_REQUESTS_ENABLED` (false) và `NOTIFICATION_REQUESTS_TOPIC`
+(`utask.notification.requests`) được ánh xạ vào Core/Integration/Notification;
+Notification nhận tên topic runtime `KAFKA_REQUESTS_TOPIC`. Consumer mới còn nhận
+`NOTIFICATION_REQUESTS_KAFKA_GROUP`. `NOTIFICATION_DEADLETTER_ENABLED` (false) và
+`NOTIFICATION_OPERATIONS_EMAILS` (địa chỉ vận hành theo môi trường) chỉ cấp cho
+Notification. `.env.example` và các mapping chứa mặc định an toàn; không sửa
+`.env` thật để bật tính năng khi chưa chuẩn bị vận hành. Khoảng gộp 5 phút và
+quy tắc template là hành vi ổn định trong code, không có biến env mới cho chúng.
+AI được triển khai sau, không nhận các biến mới. Xem [runbook](../../notification-service/operations.md#bật-yêu-cầu-email-chung-và-cảnh-báo-vận-hành).

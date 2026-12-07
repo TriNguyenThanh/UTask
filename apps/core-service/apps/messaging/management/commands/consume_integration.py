@@ -6,6 +6,7 @@ from confluent_kafka import Consumer
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
+from apps.messaging.services.notification_requests import emit_deadletter_report
 from infrastructure.kafka import DeadLetterPublisher, kafka_connection_config
 
 
@@ -43,6 +44,9 @@ class Command(BaseCommand):
                     if retries >= 5:
                         try:
                             dlq.publish(pending, reason=type(exc).__name__)
+                            emit_deadletter_report(
+                                pending, error_code="RETRY_EXHAUSTED", attempts=retries
+                            )
                             consumer.commit(message=pending, asynchronous=False)
                         except Exception:
                             time.sleep(1)

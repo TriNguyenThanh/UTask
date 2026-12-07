@@ -78,7 +78,13 @@ class ProjectTarget(StrictModel):
 
 
 class LocalActionReference(StrictModel):
-    action_id: ActionId
+    action_id: ActionId = Field(
+        description=(
+            "Tham chiếu tới action_id tạo mới trước đó trong cùng plan "
+            "(chỉ gồm trường action_id, không kèm kind/task_id/sprint_id/version; "
+            "bắt buộc khai báo action_id này trong depends_on)."
+        )
+    )
 
 
 TaskReference = TaskTarget | LocalActionReference
@@ -375,7 +381,15 @@ class ClarificationOption(StrictModel):
 
 class ClarificationQuestion(StrictModel):
     question: MessageText
-    options: list[ClarificationOption] = Field(default_factory=list, max_length=100)
+    options: list[ClarificationOption] = Field(
+        default_factory=list,
+        max_length=100,
+        description=(
+            "Chỉ dùng khi chọn giữa các đối tượng thực tế đã đọc từ công cụ "
+            "(value là đúng UUID đối tượng). Để mảng rỗng [] cho câu hỏi tự do "
+            "hoặc lựa chọn không phải đối tượng đã đọc."
+        ),
+    )
 
 
 class ChatClarification(StrictModel):

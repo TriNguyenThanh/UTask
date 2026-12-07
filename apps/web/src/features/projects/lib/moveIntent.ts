@@ -36,6 +36,58 @@ export interface MoveRequest {
   activeSprintIds: ReadonlySet<string>;
 }
 
+function isStateChanged(request: MoveRequest): boolean {
+  if (request.toStateId !== undefined) {
+    return request.toStateId !== request.issue.statusId;
+  }
+  return request.toStatus !== undefined && request.toStatus !== request.issue.status;
+}
+
+function planMemberMove(
+  request: MoveRequest,
+  stateChanged: boolean,
+  targetStatus: IssueStatus,
+): MoveIntent | null {
+  if (!request.issue.isMine || !stateChanged) return null;
+  return {
+    status: targetStatus,
+    ...(request.toStateId !== undefined ? { statusId: request.toStateId } : {}),
+    needsReason: false,
+  };
+}
+
+function touchesActiveSprint(
+  currentSprintId: string | null,
+  nextSprintId: string | null,
+  activeSprintIds: ReadonlySet<string>,
+): boolean {
+  const leavingActive = currentSprintId !== null && activeSprintIds.has(currentSprintId);
+  const enteringActive = nextSprintId !== null && activeSprintIds.has(nextSprintId);
+  return leavingActive || enteringActive;
+}
+
+function computeDropRank(request: MoveRequest): { shouldSet: boolean; rank: number | null } {
+  const { issue, destination, target } = request;
+  const others = destination.filter((candidate) => candidate.key !== issue.key);
+  let insertAt = others.length;
+  if (target) {
+    const targetIndex = others.findIndex((candidate) => candidate.key === target.key);
+    if (targetIndex >= 0) {
+      insertAt = target.edge === "top" ? targetIndex : targetIndex + 1;
+    }
+  }
+  const before = insertAt > 0 ? others[insertAt - 1].rank : null;
+  const after = insertAt < others.length ? others[insertAt].rank : null;
+
+  // Already between the neighbours it would land between: no new rank needed.
+  const alreadyThere =
+    (before === null || before < issue.rank) && (after === null || issue.rank < after);
+  if (alreadyThere) {
+    return { shouldSet: false, rank: null };
+  }
+  return { shouldSet: true, rank: rankBetween(before, after) };
+}
+
 /**
  * Turns a drop into the change to send. Pure, so the permission rules live in
  * one place that tests can reach: the board only mirrors them, the server is
@@ -52,19 +104,11 @@ export function planMove(request: MoveRequest): MoveIntent | null {
   if (role === null) return null;
 
   // Hai state có thể cùng nhóm (Backlog và To Do đều là "todo"): khi biết state đích thì so theo id.
-  const stateChanged =
-    request.toStateId !== undefined
-      ? request.toStateId !== issue.statusId
-      : request.toStatus !== undefined && request.toStatus !== issue.status;
+  const stateChanged = isStateChanged(request);
   const targetStatus = request.toStatus ?? issue.status;
 
   if (role === "member") {
-    if (!issue.isMine || !stateChanged) return null;
-    return {
-      status: targetStatus,
-      ...(request.toStateId !== undefined ? { statusId: request.toStateId } : {}),
-      needsReason: false,
-    };
+    return planMemberMove(request, stateChanged, targetStatus);
   }
 
   const intent: MoveIntent = { needsReason: false };
@@ -74,42 +118,25 @@ export function planMove(request: MoveRequest): MoveIntent | null {
   }
   if (request.toSprintId !== undefined && request.toSprintId !== issue.sprintId) {
     intent.sprintId = request.toSprintId;
-    intent.needsReason =
-      (issue.sprintId !== null && request.activeSprintIds.has(issue.sprintId)) ||
-      (request.toSprintId !== null && request.activeSprintIds.has(request.toSprintId));
+    intent.needsReason = touchesActiveSprint(issue.sprintId, request.toSprintId, request.activeSprintIds);
   }
 
+  const hasScopeOrStatusChange = intent.status !== undefined || intent.sprintId !== undefined;
   if (request.target === undefined) {
-    return intent.status === undefined && intent.sprintId === undefined ? null : intent;
+    return hasScopeOrStatusChange ? intent : null;
   }
-
   // Dropped on itself: the drop target is the card being dragged, nothing moves.
-  if (request.target?.key === issue.key && intent.status === undefined && intent.sprintId === undefined) {
+  if (!hasScopeOrStatusChange && request.target?.key === issue.key) {
     return null;
   }
 
-  const others = request.destination.filter((candidate) => candidate.key !== issue.key);
-  let insertAt = others.length;
-  if (request.target) {
-    const targetIndex = others.findIndex((candidate) => candidate.key === request.target?.key);
-    if (targetIndex >= 0) insertAt = request.target.edge === "top" ? targetIndex : targetIndex + 1;
-  }
-  const before = insertAt > 0 ? others[insertAt - 1].rank : null;
-  const after = insertAt < others.length ? others[insertAt].rank : null;
-
-  // Already between the neighbours it would land between: no new rank needed.
-  const alreadyThere =
-    (before === null || before < issue.rank) && (after === null || issue.rank < after);
-  if (!alreadyThere) {
-    const rank = rankBetween(before, after);
-    if (rank === null) return null;
-    intent.rank = rank;
+  const dropRank = computeDropRank(request);
+  if (dropRank.shouldSet) {
+    if (dropRank.rank === null) return null;
+    intent.rank = dropRank.rank;
   }
 
-  if (intent.status === undefined && intent.sprintId === undefined && intent.rank === undefined) {
-    return null;
-  }
-  return intent;
+  return hasScopeOrStatusChange || intent.rank !== undefined ? intent : null;
 }
 
 /** Position of the move inside a list, for the "lên đầu / xuống cuối" menu items. */

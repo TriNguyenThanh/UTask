@@ -29,9 +29,7 @@ def read_response(url, *, headers, timeout, allow_redirects):
         return SimpleNamespace(status_code=response.status, json=lambda: payload)
 
 
-def smoke(
-    *, base_url, bearer, installation_id=None, expected_repository_id=None, request=read_response
-):
+def _validate_smoke_config(base_url, bearer, installation_id, expected_repository_id):
     try:
         parsed = urlsplit(base_url)
         valid = (
@@ -52,13 +50,47 @@ def smoke(
             raise ValueError()
         for identifier in (installation_id, expected_repository_id):
             if identifier is not None and (
-                not isinstance(identifier, str) or not re.fullmatch(r"[1-9][0-9]{0,99}", identifier)
+                not isinstance(identifier, str)
+                or not re.fullmatch(r"[1-9][0-9]{0,99}", identifier)
             ):
                 raise ValueError()
         if expected_repository_id is not None and installation_id is None:
             raise ValueError()
     except (ValueError, TypeError):
         raise SmokeFailure("Cấu hình smoke không hợp lệ.") from None
+
+
+def _find_repository_in_pages(get, installation_id, initial_page, expected_repository_id):
+    current = initial_page
+    page = 1
+    for page_index in range(100):
+        if not isinstance(current.get("items"), list) or any(
+            not isinstance(item, dict) for item in current["items"]
+        ):
+            raise SmokeFailure("Danh sách repository không hợp lệ.")
+        if "next_page" not in current:
+            raise SmokeFailure("Phân trang repository không hợp lệ.")
+        next_page = current["next_page"]
+        if next_page is not None and (
+            type(next_page) is not int or not page < next_page <= 2_147_483_647
+        ):
+            raise SmokeFailure("Phân trang repository không hợp lệ.")
+        if any(item.get("repository_id") == expected_repository_id for item in current["items"]):
+            return
+        if next_page is None:
+            raise SmokeFailure("Không tìm thấy repository kỳ vọng trong installation.")
+        if page_index == 99:
+            raise SmokeFailure("Danh sách repository vượt giới hạn 100 trang smoke.")
+        page = next_page
+        current = get(
+            f"/api/v1/github/installations/{installation_id}/repositories?page={page}"
+        )
+
+
+def smoke(
+    *, base_url, bearer, installation_id=None, expected_repository_id=None, request=read_response
+):
+    _validate_smoke_config(base_url, bearer, installation_id, expected_repository_id)
 
     def get(path):
         try:
@@ -96,32 +128,9 @@ def smoke(
         if not isinstance(repositories.get("items"), list):
             raise SmokeFailure("Danh sách repository không hợp lệ.")
         if expected_repository_id is not None:
-            current = repositories
-            page = 1
-            for page_index in range(100):
-                if not isinstance(current.get("items"), list) or any(
-                    not isinstance(item, dict) for item in current["items"]
-                ):
-                    raise SmokeFailure("Danh sách repository không hợp lệ.")
-                if "next_page" not in current:
-                    raise SmokeFailure("Phân trang repository không hợp lệ.")
-                next_page = current["next_page"]
-                if next_page is not None and (
-                    type(next_page) is not int or not page < next_page <= 2_147_483_647
-                ):
-                    raise SmokeFailure("Phân trang repository không hợp lệ.")
-                if any(
-                    item.get("repository_id") == expected_repository_id for item in current["items"]
-                ):
-                    break
-                if next_page is None:
-                    raise SmokeFailure("Không tìm thấy repository kỳ vọng trong installation.")
-                if page_index == 99:
-                    raise SmokeFailure("Danh sách repository vượt giới hạn 100 trang smoke.")
-                page = next_page
-                current = get(
-                    f"/api/v1/github/installations/{installation_id}/repositories?page={page}"
-                )
+            _find_repository_in_pages(
+                get, installation_id, repositories, expected_repository_id
+            )
     return {
         "installations_on_page": len(installations["items"]),
         "repositories_on_page": len(repositories["items"]) if repositories is not None else None,

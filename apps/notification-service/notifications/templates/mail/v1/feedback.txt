@@ -1,0 +1,9 @@
+{% extends "mail/v1/base.txt" %}
+{% block content %}{% autoescape off %}Bạn có phản hồi mới từ giảng viên trên UTask. Hãy đọc phản hồi để cập nhật công việc của nhóm.
+
+{{ title }}
+{{ body }}
+{% if url %}
+Xem phản hồi:
+{{ url }}
+{% endif %}{% endautoescape %}{% endblock %}

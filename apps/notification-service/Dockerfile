@@ -4,8 +4,10 @@ COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_HTTP_TIMEOUT=600 UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PYTHONUNBUFFERED=1 DJANGO_SETTINGS_MODULE=config.settings.production
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev
-COPY . .
+RUN uv sync --frozen --no-dev --no-build
+COPY manage.py ./
+COPY config ./config
+COPY notifications ./notifications
 COPY --chmod=755 docker-entrypoint.sh /app/docker-entrypoint.sh
 RUN useradd --create-home notification && chown -R notification:notification /app
 USER notification
