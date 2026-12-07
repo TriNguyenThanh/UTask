@@ -163,16 +163,21 @@ apps/web/src/features/ai-assistant/
 │  ├─ AiMessageList.tsx
 │  ├─ AiConversationMenu.tsx     # tạo mới / chuyển / xóa (trong phiên)
 │  ├─ AiContextBar.tsx
-│  └─ NavigationActionCard.tsx
+│  ├─ NavigationActionCard.tsx
+│  ├─ AiChoiceMessage.tsx
+│  └─ AiParagraphs.tsx
 ├─ navigation/
 │  ├─ destinations.ts            # registry (dữ liệu thuần, không React)
 │  ├─ intentMatcher.ts           # luật tiếng Việt → intent
 │  ├─ resolver.ts                # intent + ngữ cảnh + quyền → kết quả
+│  ├─ resolverEnv.ts             # đọc kho danh sách, cờ dịch vụ, tài khoản cho resolver
+│  ├─ navigationState.ts         # router state của lần điều hướng do trợ lý phát
 │  └─ focusTargets.ts            # allowlist khu vực focus
 ├─ context/
 │  └─ pageContext.ts             # store ngữ cảnh trang + vòng đời (mục 6)
 ├─ lib/
-│  └─ normalizeVietnamese.ts     # bỏ dấu + chữ thường, dùng cho adapter và intentMatcher
+│  ├─ normalizeVietnamese.ts     # bỏ dấu + chữ thường, dùng cho adapter và intentMatcher
+│  └─ chatMessages.ts            # dựng tin nhắn (văn bản, thẻ, lựa chọn, trạng thái) và câu thông báo
 ├─ hooks/
 │  ├─ useAiPresentation.ts       # mode / isOpen / điểm gãy / localStorage / đóng có xác nhận
 │  ├─ useAiChat.ts               # hội thoại + phiếu yêu cầu (mục 5.5)
@@ -256,7 +261,6 @@ dựng từ registry, `encodeURIComponent` cho mọi tham số, và `isSafeInter
 |---|---|---|
 | `myWork` | `/my-work` | đã đăng nhập |
 | `courses` | `/courses` | `isStudentAccount` |
-| `courseTeam` | `/courses/:courseId/team` | `isStudentAccount` + có `courseId` trong ngữ cảnh |
 | `projects` | `/projects` | đã đăng nhập |
 | `projectBacklog` | `/projects/:projectId/backlog` | có `projectId` đã xác minh |
 | `projectBoard` | `/projects/:projectId/board` | như trên |
@@ -468,7 +472,6 @@ export interface AiPageContext {
   pageType: "myWork" | "projects" | "project" | "courses" | "teacherCourse" | "settings" | "admin" | "other";
   projectId?: string; projectName?: string; projectRole?: "LEADER" | "MEMBER" | null;
   courseId?: string; courseName?: string;
-  issueKey?: string;
   displayLabel: string;           // "Dự án Thư viện / Bảng công việc"
 }
 export function useRegisterAiPageContext(value: AiPageContext | null): void;  // dùng trong route
@@ -719,6 +722,29 @@ Mỗi đợt là một lần bàn giao riêng: mã + test + báo cáo, không g�
 - **Test ngữ cảnh** (mục 6): rời `/projects/:id/board` sang `/my-work` → `useAiPageContext()`
   không còn trả ngữ cảnh dự án cũ (kể cả trước khi route mới đăng ký).
 - **Xong khi**: mọi đích trong registry mở đúng route và không vượt quyền.
+- **Trạng thái F3: `Đã triển khai`** (test: `navigation/intentMatcher.test.ts`, `navigation/resolver.test.ts`,
+  `AiNavigation.test.tsx`, `data/directorySources.test.tsx`, và phần điều hướng trong `useAiChat.test.tsx`,
+  `aiChatReducer.test.ts`; chưa smoke trên trình duyệt thật). Khác bản kế hoạch ban đầu, có lý do:
+  - Thêm `useAiNavigation` (giải ý định, `go()`, `isOpen()` đọc qua ref), `navigation/resolverEnv.ts`,
+    `navigation/navigationState.ts` và `lib/chatMessages.ts` (dựng tin nhắn). `useAiChat(navigation)` nhận
+    `resolve/go/isOpen`; quyết định "tự mở trang hay chỉ để thẻ" nằm trong hàm thuần `settleReply` để test được.
+  - `mockChatAdapter` trả `MockChatReply` (`messages` hoặc `command`), gọi `resolve` **sau** độ trễ với ngữ
+    cảnh lúc gửi; thẻ `navigation` đóng sẵn mã đã xác minh (`projectId`/`courseId`) vào ý định nên bấm muộn
+    không mở sang dự án khác. Bấm thẻ/lựa chọn gọi `useAiChat.activate()`: giải lại quyền với ngữ cảnh hiện tại.
+  - Nguồn danh sách dự án/lớp là `data/AiProjectDirectory` và `data/AiCourseDirectory`, chỉ mount khi chat
+    mở (lớp: chỉ tài khoản giảng viên); kho giữ bản chụp cuối khi chat đóng và bị xóa khi đổi tài khoản.
+  - `go()` đóng khung modal (lớp phủ, toàn màn hình) **trước** khi điều hướng, cột và cửa sổ nổi thì không.
+  - Đích `projectInfo` trả `unavailable` khi Work chưa thật (route tự chuyển về bảng công việc); gợi ý
+    "Xem thành viên dự án này" chỉ hiện khi Work thật, nếu không thì gợi ý "Mở backlog".
+  - Chưa có ở F3 (thuộc F4): bộ theo dõi focus, `id` cho 4 khu vực của trang thông tin dự án, cờ
+    `issueOpenedInApp` dùng khi mở `?issue=` (đã có trong `buildAiNavigationState`, chưa có test hành vi).
+  - **Kết quả rà soát F3 (Opus)**: không có P0/P1. Đã sửa: (P2) nguồn danh sách dự án/lớp dựng lại theo `user.id`
+    (`key`) nên đổi tài khoản trong phiên không để kho kẹt ở "đang tải"; (P2) bỏ đích `courseTeam` vì không có
+    trang nào của sinh viên cung cấp `courseId` cho ngữ cảnh (đích luôn trả "không ở trong lớp nào"), thêm lại
+    khi có nguồn lớp của sinh viên; (P3) "mở dự án Kanban" hiểu Kanban là tên dự án khi từ khóa đứng ngay sau
+    "dự án"/"lớp"; khóa danh sách lựa chọn theo mã dự án/lớp; nút thẻ/lựa chọn dùng `aria-disabled` để focus
+    không rơi về đầu trang; bỏ trường `issueKey` thừa của `AiPageContext`; hai test "đóng chat giữa chừng"
+    dùng độ trễ lớn nhất (600 ms) làm mốc thay vì 200 ms; test đường dẫn an toàn đếm số đích đã giải được.
 
 ### F4 — Điều hướng sâu, chất lượng, nghiệm thu
 

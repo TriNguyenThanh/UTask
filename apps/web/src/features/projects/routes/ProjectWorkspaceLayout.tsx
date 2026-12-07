@@ -10,6 +10,7 @@ import { useRequestTeacherChrome } from "@/app/layouts/TeacherChromeContext";
 import { usePageTitle } from "@/app/layouts/PageTitleContext";
 import { Breadcrumbs } from "@/components/navigation/Breadcrumbs";
 import { Button } from "@/components/ui/button";
+import { useRegisterAiPageContext } from "@/features/ai-assistant/context/pageContext";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { canUseTeacherSpace, isStudentAccount } from "@/features/auth/utils";
 import { ApiError } from "@/lib/api/errors";
@@ -103,6 +104,18 @@ export default function ProjectWorkspaceLayout() {
   const teacherOnly = canUseTeacherSpace(user) && !isStudentAccount(user);
 
   const workspaceData = workspaceQuery.data;
+  useRegisterAiPageContext(
+    workspaceData
+      ? {
+          pageType: "project",
+          projectId,
+          projectName: workspaceData.name,
+          projectRole:
+            workspaceData.viewer.kind === "team-member" ? (workspaceData.viewer.role === "leader" ? "LEADER" : "MEMBER") : null,
+          displayLabel: `Dự án ${workspaceData.name}`,
+        }
+      : null,
+  );
   const contextValue = useMemo<ProjectWorkspaceContextValue | null>(
     () =>
       workspaceData

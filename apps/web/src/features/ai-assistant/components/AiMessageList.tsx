@@ -2,10 +2,15 @@ import { ArrowDown, RotateCcw } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type UIEvent } from "react";
 
 import { Button } from "@/components/ui/button";
+import { AiChoiceMessage } from "@/features/ai-assistant/components/AiChoiceMessage";
+import { AiParagraphs } from "@/features/ai-assistant/components/AiParagraphs";
+import { NavigationActionCard } from "@/features/ai-assistant/components/NavigationActionCard";
 import { useAiChatContext } from "@/features/ai-assistant/hooks/useAiChat";
 import { getQuickSuggestions } from "@/features/ai-assistant/mocks/chatFixtures";
 import type { AiMessage } from "@/features/ai-assistant/types";
-import { cn } from "@/lib/utils";
+import { useAuth } from "@/features/auth/AuthProvider";
+import { canUseTeacherSpace } from "@/features/auth/utils";
+import { isRealService } from "@/lib/config/services";
 
 /** Cách đáy tối đa bao nhiêu px thì coi là "đang đọc ở cuối": khi đó tin mới tự cuộn xuống. */
 const NEAR_BOTTOM_PX = 80;
@@ -18,18 +23,6 @@ function scrollToBottom(element: HTMLElement | null) {
   if (element) element.scrollTop = element.scrollHeight;
 }
 
-function Paragraphs({ text, className }: Readonly<{ text: string; className?: string }>) {
-  return (
-    <>
-      {text.split(/\n{2,}/).map((paragraph, index) => (
-        <p key={index} className={cn("whitespace-pre-wrap break-words", className)}>
-          {paragraph}
-        </p>
-      ))}
-    </>
-  );
-}
-
 function MessageBubble({ message, busy, onRetry }: Readonly<{ message: AiMessage; busy: boolean; onRetry: (id: string) => void }>) {
   if (message.role === "system") {
     return <p className="text-center text-xs text-muted-foreground">{message.text}</p>;
@@ -39,7 +32,7 @@ function MessageBubble({ message, busy, onRetry }: Readonly<{ message: AiMessage
       <div className="flex justify-end">
         <div className="max-w-[85%] space-y-2 rounded-2xl rounded-br-sm bg-primary px-3 py-2 text-sm leading-6 text-primary-foreground">
           <span className="sr-only">Bạn: </span>
-          <Paragraphs text={message.text} />
+          <AiParagraphs text={message.text} />
         </div>
       </div>
     );
@@ -49,7 +42,7 @@ function MessageBubble({ message, busy, onRetry }: Readonly<{ message: AiMessage
       <div className="flex justify-start">
         <div className="max-w-[85%] space-y-2 rounded-2xl rounded-bl-sm border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm leading-6 text-foreground">
           <span className="sr-only">Trợ lý: </span>
-          <Paragraphs text={message.text} />
+          <AiParagraphs text={message.text} />
           <Button
             type="button"
             variant="outline"
@@ -65,11 +58,13 @@ function MessageBubble({ message, busy, onRetry }: Readonly<{ message: AiMessage
       </div>
     );
   }
+  if (message.kind === "navigation") return <NavigationActionCard message={message} />;
+  if (message.kind === "choice") return <AiChoiceMessage message={message} />;
   return (
     <div className="flex justify-start">
       <div className="max-w-[85%] space-y-2 rounded-2xl rounded-bl-sm bg-muted px-3 py-2 text-sm leading-6 text-foreground">
         <span className="sr-only">Trợ lý: </span>
-        <Paragraphs text={message.text} />
+        <AiParagraphs text={message.text} />
       </div>
     </div>
   );
@@ -77,16 +72,18 @@ function MessageBubble({ message, busy, onRetry }: Readonly<{ message: AiMessage
 
 function EmptyState() {
   const { context, submit, isBusy } = useAiChatContext();
+  const { user } = useAuth();
   return (
     <div className="flex flex-1 flex-col justify-center gap-4 text-center">
       <div className="space-y-1">
         <p className="text-sm font-medium text-foreground">Chưa có tin nhắn nào</p>
         <p className="text-sm text-muted-foreground">
-          Bạn có thể hỏi trợ lý ngay bên dưới. Đây là bản thử nghiệm nên trợ lý chỉ trả lời theo các mẫu có sẵn.
+          Bạn có thể hỏi trợ lý ngay bên dưới hoặc nhờ trợ lý mở giúp một trang. Đây là bản thử nghiệm nên trợ lý chỉ trả lời theo các
+          mẫu có sẵn.
         </p>
       </div>
       <ul className="flex flex-col items-stretch gap-2" aria-label="Gợi ý câu hỏi">
-        {getQuickSuggestions(context).map((suggestion) => (
+        {getQuickSuggestions(context, { canUseTeacherSpace: canUseTeacherSpace(user), workEnabled: isRealService("work") }).map((suggestion) => (
           <li key={suggestion} className="flex">
             <Button
               type="button"

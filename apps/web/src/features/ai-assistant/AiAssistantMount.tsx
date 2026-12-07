@@ -1,8 +1,13 @@
 import { lazy, Suspense, useEffect } from "react";
 
 import { AiChatLauncher } from "@/features/ai-assistant/components/AiChatLauncher";
+import { AiCourseDirectory } from "@/features/ai-assistant/data/AiCourseDirectory";
+import { AiProjectDirectory } from "@/features/ai-assistant/data/AiProjectDirectory";
 import { AiChatContext, useAiChat } from "@/features/ai-assistant/hooks/useAiChat";
+import { useAiNavigation } from "@/features/ai-assistant/hooks/useAiNavigation";
 import { AiPresentationContext, type AiPresentation } from "@/features/ai-assistant/hooks/useAiPresentation";
+import { useAuth } from "@/features/auth/AuthProvider";
+import { canUseTeacherSpace } from "@/features/auth/utils";
 
 const AiChatSurface = lazy(() => import("@/features/ai-assistant/components/AiChatSurface"));
 
@@ -17,8 +22,10 @@ function hasOpenModalDialog(): boolean {
  */
 export function AiAssistantMount({ presentation }: Readonly<{ presentation: AiPresentation }>) {
   const { isOpen, hasOpened, open, toggle, launcherRef } = presentation;
+  const user = useAuth().user;
+  const navigation = useAiNavigation(presentation);
   // Hội thoại sống ở đây (trên `<Outlet />`, ngoài khung chat) nên không mất khi đổi route hay đổi dạng hiển thị.
-  const chat = useAiChat();
+  const chat = useAiChat(navigation);
 
   // Alt+Shift+A mở/đóng. Dùng `code` vì trên macOS Option+Shift+A cho ra ký tự khác với `key`.
   useEffect(() => {
@@ -37,6 +44,9 @@ export function AiAssistantMount({ presentation }: Readonly<{ presentation: AiPr
   return (
     <AiPresentationContext.Provider value={presentation}>
       <AiChatContext.Provider value={chat}>
+        {/* Danh sách dự án/lớp chỉ được nạp khi khung chat đang mở và chỉ cho người có quyền dùng, để chat đóng không tốn yêu cầu mạng. */}
+        {isOpen && user ? <AiProjectDirectory key={user.id} /> : null}
+        {isOpen && canUseTeacherSpace(user) ? <AiCourseDirectory key={user?.id} /> : null}
         {isOpen ? null : <AiChatLauncher ref={launcherRef} onOpen={open} />}
         {hasOpened ? (
           // Cột đã được layout dành chỗ ngay khi mở: giữ nền cột trong lúc nạp thân chat để không thấy ô trống.

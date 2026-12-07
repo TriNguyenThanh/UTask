@@ -1,3 +1,5 @@
+import type { DestinationId, FocusTargetId } from "@/features/ai-assistant/navigation/destinations";
+
 /** Chế độ hiển thị người dùng chọn; chỉ giá trị này được lưu trong `localStorage`. */
 export type AiMode = "docked" | "floating";
 
@@ -11,12 +13,30 @@ export type AiMode = "docked" | "floating";
 export type AiSurface = "column" | "overlay" | "bubble" | "fullscreen";
 
 /**
+ * Ý định điều hướng ở dạng thô. `rawParams` chỉ gồm giá trị người dùng nói ("project": "current" hoặc một tên, "course", "issueKey")
+ * hoặc mã mà resolver đã xác minh rồi mới đóng vào thẻ ("projectId", "courseId"). Không có đường dẫn, không có URL:
+ * đường dẫn chỉ do registry dựng sau khi `resolveDestination` cho phép.
+ */
+export interface NavigationIntent {
+  destinationId: DestinationId;
+  rawParams: Readonly<Record<string, string>>;
+  focusTarget?: FocusTargetId;
+}
+
+export interface ChoiceOption {
+  label: string;
+  intent: NavigationIntent;
+}
+
+/**
  * Tin nhắn trong hội thoại. Mỗi loại có `kind` riêng để giao diện chọn cách vẽ mà không phải đoán từ văn bản.
  * Nội dung trả lời có thể gồm nhiều đoạn, ngăn cách bằng dòng trống.
  */
 export type AiMessage =
   | { id: string; role: "user"; kind: "text"; text: string; at: string }
   | { id: string; role: "assistant"; kind: "text"; text: string; at: string }
+  | { id: string; role: "assistant"; kind: "navigation"; text: string; intent: NavigationIntent; at: string }
+  | { id: string; role: "assistant"; kind: "choice"; text: string; options: ChoiceOption[]; at: string }
   | { id: string; role: "assistant"; kind: "error"; text: string; retryOf: string; at: string }
   | { id: string; role: "system"; kind: "status"; text: string; at: string };
 

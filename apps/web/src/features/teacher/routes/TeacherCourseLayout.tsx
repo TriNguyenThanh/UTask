@@ -6,6 +6,7 @@ import { PageSkeleton } from "@/components/feedback/PageSkeleton";
 import { Breadcrumbs } from "@/components/navigation/Breadcrumbs";
 import { segmentedTabClass, segmentedTabsListClass } from "@/components/navigation/segmentedTabs";
 import { Badge } from "@/components/ui/badge";
+import { useRegisterAiPageContext } from "@/features/ai-assistant/context/pageContext";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { CopyJoinCodeButton } from "@/features/teacher/components/JoinCode";
 import {
@@ -37,6 +38,12 @@ export function Component() {
   const queryClient = useQueryClient();
   const course = useTeacherCourse(courseId);
   const unavailable = isCourseUnavailable(course.error);
+  const courseData = course.data;
+  useRegisterAiPageContext(
+    courseData
+      ? { pageType: "teacherCourse", courseId, courseName: courseData.name, displayLabel: `Lớp ${courseLabel(courseData)}` }
+      : null,
+  );
 
   // Access lost (or never granted): drop everything cached for this class so
   // its students and teams cannot be shown again, and refresh the class list.

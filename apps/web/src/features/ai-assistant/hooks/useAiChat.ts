@@ -1,8 +1,20 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 
 import { resetAiPageContext, useAiPageContext, type AiPageContext } from "@/features/ai-assistant/context/pageContext";
-import { sendMockChatMessage } from "@/features/ai-assistant/mocks/mockChatAdapter";
-import type { AiChatState, AiConversation, AiMessage } from "@/features/ai-assistant/types";
+import { resetCourseDirectory } from "@/features/ai-assistant/data/courseDirectory";
+import { resetProjectDirectory } from "@/features/ai-assistant/data/projectDirectory";
+import type { AiNavigation } from "@/features/ai-assistant/hooks/useAiNavigation";
+import {
+  announcementOf,
+  assistantText,
+  choiceMessage,
+  foundMessage,
+  navigationCard,
+  openingMessage,
+} from "@/features/ai-assistant/lib/chatMessages";
+import { sendMockChatMessage, type MockChatReply } from "@/features/ai-assistant/mocks/mockChatAdapter";
+import { describeStaleContext, isSameContext, type ReadyResolution, type Resolution } from "@/features/ai-assistant/navigation/resolver";
+import type { AiChatState, AiConversation, AiMessage, NavigationIntent } from "@/features/ai-assistant/types";
 import { useAuth } from "@/features/auth/AuthProvider";
 
 const NEW_CONVERSATION_TITLE = "Hội thoại mới";
@@ -39,7 +51,8 @@ export type AiChatAction =
       removeMessageId?: string;
     }
   | { type: "reply"; conversationId: string; requestId: string; messages: AiMessage[] }
-  | { type: "fail"; conversationId: string; requestId: string; message: AiMessage };
+  | { type: "fail"; conversationId: string; requestId: string; message: AiMessage }
+  | { type: "append"; messages: AiMessage[] };
 
 export function createConversation(): AiConversation {
   return { id: crypto.randomUUID(), title: NEW_CONVERSATION_TITLE, messages: [], createdAt: new Date().toISOString() };
@@ -123,7 +136,7 @@ export function aiChatReducer(state: AiChatState, action: AiChatAction): AiChatS
       if (!state.conversations.some((conversation) => conversation.id === action.conversationId)) return state;
       const added = action.type === "reply" ? action.messages : [action.message];
       const announcement =
-        action.type === "reply" ? `Trợ lý: ${action.messages.map((message) => message.text).join(" ")}` : FAILURE_ANNOUNCEMENT;
+        action.type === "reply" ? `Trợ lý: ${action.messages.map(announcementOf).join(" ")}` : FAILURE_ANNOUNCEMENT;
       return {
         ...state,
         conversations: updateConversation(state, action.conversationId, (conversation) => ({
@@ -134,11 +147,40 @@ export function aiChatReducer(state: AiChatState, action: AiChatAction): AiChatS
         announcement: action.conversationId === state.activeId ? announcement : state.announcement,
       };
     }
+    case "append": {
+      // Tin ghi thẳng vào hội thoại đang mở (kết quả bấm thẻ/lựa chọn): không qua phiếu vì không có yêu cầu bất đồng bộ.
+      return {
+        ...state,
+        conversations: updateConversation(state, state.activeId, (conversation) => ({
+          ...conversation,
+          messages: [...conversation.messages, ...action.messages],
+        })),
+        announcement: `Trợ lý: ${action.messages.map(announcementOf).join(" ")}`,
+      };
+    }
   }
 }
 
 function isAbortError(error: unknown) {
   return error instanceof DOMException && error.name === "AbortError";
+}
+
+/** Quyết định tin ghi vào hội thoại và có tự mở trang hay không, vào đúng lúc kết quả về (kế hoạch mục 5.5, luật 5). */
+export function settleReply(
+  reply: MockChatReply,
+  ticket: AiRequestTicket,
+  view: { isChatOpen: boolean; activeId: string; context: AiPageContext },
+): { messages: AiMessage[]; open?: ReadyResolution } {
+  if (reply.kind === "messages") return { messages: reply.messages };
+  const { target, intent } = reply;
+  // Chat đã đóng hoặc người dùng đang xem hội thoại khác: không ai ngờ trang tự đổi, chỉ để lại thẻ.
+  if (!view.isChatOpen || ticket.conversationId !== view.activeId) {
+    return { messages: [navigationCard(foundMessage(target), target, intent)] };
+  }
+  if (!isSameContext(ticket.context, view.context)) {
+    return { messages: [navigationCard(describeStaleContext(target, view.context), target, intent)] };
+  }
+  return { messages: [assistantText(openingMessage(target))], open: target };
 }
 
 export interface AiChat {
@@ -156,9 +198,17 @@ export interface AiChat {
   newConversation: () => void;
   switchConversation: (id: string) => void;
   deleteConversation: (id: string) => void;
+  /**
+   * Bấm thẻ "Đi đến" hoặc một lựa chọn: giải lại quyền với ngữ cảnh hiện tại (kế hoạch mục 5.6). `ready` thì mở trang; khác
+   * `ready` thì không điều hướng và hội thoại nhận câu giải thích. Trả kết quả để thẻ tự vô hiệu khi bị từ chối.
+   */
+  activate: (intent: NavigationIntent) => Resolution;
 }
 
-export function useAiChat(): AiChat {
+/** Phần của `useAiNavigation` mà hội thoại cần: giải ý định, điều hướng và biết khung chat có đang mở. */
+export type AiChatNavigation = Pick<AiNavigation, "resolve" | "go" | "isOpen">;
+
+export function useAiChat(navigation: AiChatNavigation): AiChat {
   const userId = useAuth().user?.id ?? null;
   const context = useAiPageContext();
   const [state, dispatch] = useReducer(aiChatReducer, userId, (initial) => createInitialChatState(initial));
@@ -166,6 +216,7 @@ export function useAiChat(): AiChat {
   const contextRef = useRef(context);
   const userIdRef = useRef(userId);
   const tickets = useRef(new Map<string, AiRequestTicket>());
+  const navigationRef = useRef(navigation);
   // Bản nháp đang gõ nằm ở đây (không ở ô nhập) để đổi dạng hiển thị, vốn dựng lại khung chat, không làm mất chữ.
   const [draft, setDraft] = useState("");
 
@@ -173,6 +224,7 @@ export function useAiChat(): AiChat {
     stateRef.current = state;
     contextRef.current = context;
     userIdRef.current = userId;
+    navigationRef.current = navigation;
   });
 
   // Đổi tài khoản trong cùng phiên: hủy mọi phiếu và bỏ hội thoại của người trước trước khi vẽ lại.
@@ -181,6 +233,8 @@ export function useAiChat(): AiChat {
     for (const ticket of tickets.current.values()) ticket.controller.abort();
     tickets.current.clear();
     resetAiPageContext();
+    resetProjectDirectory();
+    resetCourseDirectory();
     setDraft("");
     dispatch({ type: "reset", userId, conversation: createConversation() });
   }, [state.userId, userId]);
@@ -218,9 +272,20 @@ export function useAiChat(): AiChat {
 
       void (async () => {
         try {
-          const messages = await sendMockChatMessage(input, ticket.context, { signal: ticket.controller.signal, attempt: options.attempt });
+          const reply = await sendMockChatMessage(input, ticket.context, {
+            signal: ticket.controller.signal,
+            attempt: options.attempt,
+            // Giải SAU độ trễ của adapter (thấy danh sách vừa tải xong) nhưng với ngữ cảnh lúc gửi.
+            resolve: (intent) => navigationRef.current.resolve(intent, ticket.context),
+          });
           if (!isLive()) return;
+          const { messages, open } = settleReply(reply, ticket, {
+            isChatOpen: navigationRef.current.isOpen(),
+            activeId: stateRef.current.activeId,
+            context: contextRef.current,
+          });
           dispatch({ type: "reply", conversationId, requestId: ticket.requestId, messages });
+          if (open) void navigationRef.current.go(open);
         } catch (error) {
           if (isAbortError(error) || !isLive()) return;
           const failure: AiMessage = {
@@ -281,6 +346,21 @@ export function useAiChat(): AiChat {
     dispatch({ type: "deleteConversation", id, replacement: createConversation() });
   }, []);
 
+  const activate = useCallback((intent: NavigationIntent): Resolution => {
+    const { resolve, go } = navigationRef.current;
+    const result = resolve(intent);
+    if (result.status === "ready") {
+      dispatch({ type: "append", messages: [assistantText(openingMessage(result))] });
+      void go(result);
+    } else {
+      dispatch({
+        type: "append",
+        messages: [result.status === "needs_selection" ? choiceMessage(result.message, result.options) : assistantText(result.message)],
+      });
+    }
+    return result;
+  }, []);
+
   const activeConversation = state.conversations.find((conversation) => conversation.id === state.activeId) ?? state.conversations[0];
 
   return {
@@ -296,6 +376,7 @@ export function useAiChat(): AiChat {
     newConversation,
     switchConversation,
     deleteConversation,
+    activate,
   };
 }
 

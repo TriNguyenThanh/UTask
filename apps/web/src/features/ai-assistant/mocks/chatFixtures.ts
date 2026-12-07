@@ -48,10 +48,22 @@ export const REPLY_RULES: readonly ReplyRule[] = [
   },
 ];
 
-/** Gợi ý nhanh dạng câu hỏi, hiện ở hội thoại trống. */
-export function getQuickSuggestions(context: AiPageContext | null): string[] {
-  const suggestions = ["Sprint là gì?", "Backlog dùng để làm gì?"];
-  if (context?.pageType === "project") suggestions.push("Bảng công việc hoạt động thế nào?");
-  suggestions.push("Tôi đang ở đâu?");
+/** Trả lời khi câu có phủ định ("đừng mở Kanban"): không điều hướng, hỏi lại ý người dùng. */
+export const NEGATION_REPLY = 'Mình chưa rõ bạn muốn gì. Nếu cần, bạn nói "mở <tên trang>" nhé.';
+
+/**
+ * Gợi ý nhanh hiện ở hội thoại trống, lọc theo trang đang mở: ngoài dự án thì mở danh sách dự án và bàn làm việc,
+ * trong dự án thì mở bảng công việc và thành viên, giảng viên có thêm lớp phụ trách. Sau đó là vài câu hỏi đáp.
+ */
+export function getQuickSuggestions(
+  context: AiPageContext | null,
+  options: { canUseTeacherSpace: boolean; workEnabled: boolean },
+): string[] {
+  const suggestions =
+    context?.pageType === "project"
+      ? ["Mở bảng công việc", options.workEnabled ? "Xem thành viên dự án này" : "Mở backlog"]
+      : ["Mở danh sách dự án", "Mở bàn làm việc của tôi"];
+  if (options.canUseTeacherSpace) suggestions.push("Mở lớp phụ trách");
+  suggestions.push("Sprint là gì?", "Tôi đang ở đâu?");
   return suggestions;
 }

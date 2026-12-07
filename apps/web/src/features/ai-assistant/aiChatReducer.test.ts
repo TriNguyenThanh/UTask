@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { aiChatReducer, createInitialChatState } from "@/features/ai-assistant/hooks/useAiChat";
+import {
+  aiChatReducer,
+  createInitialChatState,
+  settleReply,
+  type AiRequestTicket,
+} from "@/features/ai-assistant/hooks/useAiChat";
+import type { MockChatReply } from "@/features/ai-assistant/mocks/mockChatAdapter";
+import type { ReadyResolution } from "@/features/ai-assistant/navigation/resolver";
 import type { AiChatState, AiConversation, AiMessage } from "@/features/ai-assistant/types";
 
 function conversation(id: string, messages: AiMessage[] = []): AiConversation {
@@ -138,5 +145,88 @@ describe("aiChatReducer request tickets", () => {
     state = aiChatReducer(state, { type: "deleteConversation", id: "b", replacement: conversation("z") });
     expect(state.activeId).toBe("a");
     expect(state.announcement).toBe("Trợ lý đang soạn câu trả lời.");
+  });
+});
+
+describe("aiChatReducer append", () => {
+  it("writes to the conversation being read, keeps pending untouched and announces the text", () => {
+    let state = aiChatReducer(twoConversations(), { type: "begin", conversationId: "b", requestId: "r1", userMessage: userMessage("m1", "xin chào") });
+    state = aiChatReducer(state, { type: "append", messages: [assistantText("m2", "Đang mở Bàn làm việc.")] });
+
+    expect(texts(state, "a")).toEqual(["Đang mở Bàn làm việc."]);
+    expect(texts(state, "b")).toEqual(["xin chào"]);
+    expect(state.pending).toEqual({ b: "r1" });
+    expect(state.announcement).toBe("Trợ lý: Đang mở Bàn làm việc.");
+  });
+
+  it("reads out the choices of a selection message so screen reader users hear what they can pick", () => {
+    const choice: AiMessage = {
+      id: "m1",
+      role: "assistant",
+      kind: "choice",
+      text: "Có 2 dự án trùng tên. Bạn chọn giúp mình:",
+      options: [
+        { label: "Thư viện (LIBA)", intent: { destinationId: "projectBoard", rawParams: { projectId: "a" } } },
+        { label: "Thư viện (LIBB)", intent: { destinationId: "projectBoard", rawParams: { projectId: "b" } } },
+      ],
+      at: "2026-12-07T00:00:00.000Z",
+    };
+    const state = aiChatReducer(twoConversations(), { type: "append", messages: [choice] });
+
+    expect(state.announcement).toBe("Trợ lý: Có 2 dự án trùng tên. Bạn chọn giúp mình: Thư viện (LIBA), Thư viện (LIBB)");
+  });
+});
+
+describe("settleReply", () => {
+  const target: ReadyResolution = {
+    status: "ready",
+    destinationId: "projectBoard",
+    label: "Bảng công việc",
+    displayLabel: "Bảng công việc dự án Thư viện",
+    path: "/projects/p-1/board",
+    pinned: { projectId: "p-1" },
+  };
+  const intent = { destinationId: "projectBoard", rawParams: {} } as const;
+  const project = { pageType: "project", projectId: "p-1", displayLabel: "Dự án Thư viện" } as const;
+  const ticket: AiRequestTicket = {
+    requestId: "r1",
+    conversationId: "a",
+    userId: "u1",
+    context: project,
+    controller: new AbortController(),
+  };
+  const command: MockChatReply = { kind: "command", intent, target };
+
+  it("opens the page only when the chat is open, in the conversation being read, on the page it was asked from", () => {
+    const result = settleReply(command, ticket, { isChatOpen: true, activeId: "a", context: project });
+    expect(result.open).toBe(target);
+    expect(result.messages[0].text).toBe("Đang mở Bảng công việc dự án Thư viện.");
+  });
+
+  it("leaves a card that remembers the verified project when the chat is closed or another conversation is open", () => {
+    for (const view of [
+      { isChatOpen: false, activeId: "a", context: project },
+      { isChatOpen: true, activeId: "b", context: project },
+    ]) {
+      const result = settleReply(command, ticket, view);
+      expect(result.open).toBeUndefined();
+      expect(result.messages[0]).toMatchObject({ kind: "navigation", intent: { rawParams: { projectId: "p-1" } } });
+    }
+  });
+
+  it("does not open the old target after the user moved to another project or page", () => {
+    for (const moved of [
+      { pageType: "project", projectId: "p-2", displayLabel: "Dự án Cửa hàng" },
+      { pageType: "myWork", displayLabel: "Bàn làm việc" },
+    ] as const) {
+      const result = settleReply(command, ticket, { isChatOpen: true, activeId: "a", context: moved });
+      expect(result.open).toBeUndefined();
+      expect(result.messages[0].text).toContain(moved.displayLabel);
+    }
+  });
+
+  it("passes plain answers through untouched", () => {
+    const messages = [assistantText("m1", "Xin chào")];
+    expect(settleReply({ kind: "messages", messages }, ticket, { isChatOpen: false, activeId: "z", context: project })).toEqual({ messages });
   });
 });

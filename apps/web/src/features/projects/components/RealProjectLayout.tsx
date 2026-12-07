@@ -7,6 +7,7 @@ import { ForbiddenPage } from "@/components/feedback/ForbiddenPage";
 import { PageSkeleton } from "@/components/feedback/PageSkeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useRegisterAiPageContext } from "@/features/ai-assistant/context/pageContext";
 import { Breadcrumbs } from "@/components/navigation/Breadcrumbs";
 import { segmentedTabClass, segmentedTabsListClass } from "@/components/navigation/segmentedTabs";
 import { ApiError } from "@/lib/api/errors";
@@ -98,6 +99,13 @@ function RealProjectLayoutInner({
   const { project } = shell;
   const isArchived = project.archived_at !== null;
   const isReadOnly = shell.myRole === null;
+  useRegisterAiPageContext({
+    pageType: "project",
+    projectId,
+    projectName: project.name,
+    projectRole: shell.myRole,
+    displayLabel: `Dự án ${project.name}`,
+  });
 
   const { pathname } = useLocation();
   // Board chiếm trọn chiều cao viewport trên desktop để từng cột tự cuộn.

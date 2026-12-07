@@ -3,7 +3,10 @@ import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useAiChat } from "@/features/ai-assistant/hooks/useAiChat";
+import { getCourseDirectory, publishCourseDirectory, resetCourseDirectory } from "@/features/ai-assistant/data/courseDirectory";
+import { getProjectDirectory, publishProjectDirectory, resetProjectDirectory } from "@/features/ai-assistant/data/projectDirectory";
+import { useAiChat, type AiChatNavigation } from "@/features/ai-assistant/hooks/useAiChat";
+import type { ReadyResolution } from "@/features/ai-assistant/navigation/resolver";
 
 const auth = vi.hoisted(() => ({ userId: "user-1" as string | null }));
 vi.mock("@/features/auth/AuthProvider", () => ({
@@ -14,8 +17,14 @@ function wrapper({ children }: Readonly<{ children: ReactNode }>) {
   return <MemoryRouter>{children}</MemoryRouter>;
 }
 
+const navigation = vi.hoisted(() => ({
+  resolve: vi.fn<AiChatNavigation["resolve"]>(),
+  go: vi.fn<AiChatNavigation["go"]>(() => Promise.resolve()),
+  isOpen: vi.fn<AiChatNavigation["isOpen"]>(() => true),
+}));
+
 function setup() {
-  return renderHook(() => useAiChat(), { wrapper });
+  return renderHook(() => useAiChat(navigation), { wrapper });
 }
 
 /** Chạy hết độ trễ giả lập của adapter (tối đa 600 ms). */
@@ -29,9 +38,23 @@ function messageTexts(chat: ReturnType<typeof useAiChat>, index = 0) {
   return chat.conversations[index]?.messages.map((message) => message.text);
 }
 
+const READY: ReadyResolution = {
+  status: "ready",
+  destinationId: "myWork",
+  label: "Bàn làm việc",
+  displayLabel: "Bàn làm việc",
+  path: "/my-work",
+  pinned: {},
+};
+
 describe("useAiChat", () => {
   beforeEach(() => {
     auth.userId = "user-1";
+    navigation.resolve.mockReset();
+    navigation.go.mockClear();
+    navigation.isOpen.mockReturnValue(true);
+    resetProjectDirectory();
+    resetCourseDirectory();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   });
   afterEach(() => vi.useRealTimers());
@@ -123,5 +146,94 @@ describe("useAiChat", () => {
     expect(messages.filter((message) => message.role === "user")).toHaveLength(1);
     expect(messages.some((message) => message.kind === "error")).toBe(false);
     expect(messages.at(-1)?.role).toBe("assistant");
+  });
+
+  describe("navigation", () => {
+    it("opens the page and says so when the answer arrives with the chat open on the same page", async () => {
+      navigation.resolve.mockReturnValue(READY);
+      const { result } = setup();
+      act(() => {
+        result.current.submit("mở my work");
+      });
+      await settleAdapter();
+
+      expect(navigation.go).toHaveBeenCalledTimes(1);
+      expect(navigation.go).toHaveBeenCalledWith(READY);
+      expect(result.current.activeConversation.messages.at(-1)).toMatchObject({ kind: "text", text: "Đang mở Bàn làm việc." });
+    });
+
+    it("leaves a card and does not open when the chat was closed before the answer arrived", async () => {
+      navigation.resolve.mockReturnValue(READY);
+      const { result } = setup();
+      act(() => {
+        result.current.submit("mở my work");
+      });
+      navigation.isOpen.mockReturnValue(false);
+      await settleAdapter();
+
+      expect(navigation.go).not.toHaveBeenCalled();
+      expect(result.current.activeConversation.messages.at(-1)).toMatchObject({ kind: "navigation" });
+    });
+
+    it("leaves a card in the conversation that asked when the user is reading another one", async () => {
+      navigation.resolve.mockReturnValue(READY);
+      const { result } = setup();
+      act(() => {
+        result.current.submit("mở my work");
+      });
+      const askedId = result.current.activeConversation.id;
+      act(() => result.current.newConversation());
+      await settleAdapter();
+
+      expect(navigation.go).not.toHaveBeenCalled();
+      expect(result.current.conversations.find((item) => item.id === askedId)?.messages.at(-1)).toMatchObject({ kind: "navigation" });
+      expect(result.current.activeConversation.messages).toHaveLength(0);
+    });
+
+    it("never opens a page after the account changed in the meantime", async () => {
+      navigation.resolve.mockReturnValue(READY);
+      const { result, rerender } = setup();
+      act(() => {
+        result.current.submit("mở my work");
+      });
+      auth.userId = "user-2";
+      rerender();
+      await settleAdapter();
+
+      expect(navigation.go).not.toHaveBeenCalled();
+      expect(result.current.activeConversation.messages).toHaveLength(0);
+    });
+
+    it("clears the project and class lists of the previous account", () => {
+      publishProjectDirectory({ status: "ready", entries: [{ projectId: "p-1", name: "Thư viện" }] });
+      publishCourseDirectory({ status: "ready", entries: [{ courseId: "c-1", name: "Web", courseCode: "WEB", section: null }] });
+      const { rerender } = setup();
+
+      auth.userId = "user-2";
+      rerender();
+
+      expect(getProjectDirectory()).toEqual({ status: "loading", entries: [] });
+      expect(getCourseDirectory()).toEqual({ status: "loading", entries: [] });
+    });
+
+    it("re-resolves a card when it is clicked and opens only if still allowed", () => {
+      const { result } = setup();
+      const intent = { destinationId: "myWork", rawParams: {} } as const;
+
+      navigation.resolve.mockReturnValueOnce(READY);
+      act(() => {
+        expect(result.current.activate(intent).status).toBe("ready");
+      });
+      expect(navigation.go).toHaveBeenCalledWith(READY);
+      expect(result.current.activeConversation.messages.at(-1)).toMatchObject({ text: "Đang mở Bàn làm việc." });
+
+      navigation.go.mockClear();
+      navigation.resolve.mockReturnValueOnce({ status: "forbidden", message: "Bạn không có quyền mở Bàn làm việc." });
+      act(() => {
+        expect(result.current.activate(intent).status).toBe("forbidden");
+      });
+      expect(navigation.go).not.toHaveBeenCalled();
+      expect(result.current.activeConversation.messages.at(-1)).toMatchObject({ text: "Bạn không có quyền mở Bàn làm việc." });
+    });
   });
 });

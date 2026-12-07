@@ -11,7 +11,6 @@ export interface AiPageContext {
   projectRole?: "LEADER" | "MEMBER" | null;
   courseId?: string;
   courseName?: string;
-  issueKey?: string;
   /** Nhãn hiển thị cho người dùng, ví dụ "Dự án Thư viện / Bảng công việc". */
   displayLabel: string;
 }
@@ -74,12 +73,11 @@ export function useRegisterAiPageContext(value: AiPageContext | null): void {
   const projectRole = value?.projectRole;
   const courseId = value?.courseId;
   const courseName = value?.courseName;
-  const issueKey = value?.issueKey;
 
   useEffect(() => {
     if (!pageType || !displayLabel || !userId) return;
     record = {
-      value: { pageType, displayLabel, projectId, projectName, projectRole, courseId, courseName, issueKey },
+      value: { pageType, displayLabel, projectId, projectName, projectRole, courseId, courseName },
       ownerId,
       pathname,
       userId,
@@ -90,7 +88,7 @@ export function useRegisterAiPageContext(value: AiPageContext | null): void {
       record = null;
       emit();
     };
-  }, [pageType, displayLabel, projectId, projectName, projectRole, courseId, courseName, issueKey, ownerId, pathname, userId]);
+  }, [pageType, displayLabel, projectId, projectName, projectRole, courseId, courseName, ownerId, pathname, userId]);
 }
 
 /**
