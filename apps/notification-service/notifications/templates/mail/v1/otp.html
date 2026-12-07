@@ -1,0 +1,6 @@
+{% extends "mail/v1/base.html" %}
+{% block content %}<p>Dùng mã sau để xác thực yêu cầu: <strong>{{ purpose|force_escape }}</strong>.</p>
+<p style="padding:16px;background:#eef3fc;border:1px solid #c9d8f2;border-radius:6px;font-size:28px;font-weight:bold;letter-spacing:4px;text-align:center;">{{ code|force_escape }}</p>
+<p>Mã có hiệu lực đến: <strong>{{ expires_at|force_escape }}</strong>.</p>
+<p>Không chia sẻ mã xác thực với bất kỳ ai. Nếu bạn không thực hiện yêu cầu này, hãy bỏ qua email.</p>
+{% endblock %}

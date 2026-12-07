@@ -1,0 +1,10 @@
+{% extends "mail/v1/base.txt" %}
+{% block content %}{% autoescape off %}Tài khoản sinh viên UTask của bạn đã được tạo và có thể đăng nhập.
+
+Email đăng nhập: {{ email }}
+Mật khẩu ban đầu: {{ email }}
+Trang đăng nhập: {{ url }}
+
+Vui lòng đổi mật khẩu ngay sau lần đăng nhập đầu tiên để bảo vệ tài khoản. Không chia sẻ thông tin đăng nhập với người khác.
+Nếu bạn đã đổi mật khẩu, hãy dùng mật khẩu hiện tại để đăng nhập.
+{% endautoescape %}{% endblock %}

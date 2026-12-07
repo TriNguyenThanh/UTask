@@ -3,14 +3,14 @@ import json
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
-from notifications.services import persist
+from notifications.services import persist, quarantine
 
 
 class Command(BaseCommand):
     help = "Persist Kafka events before synchronously committing their offsets."
 
     def add_arguments(self, parser):
-        parser.add_argument("--source", choices=["identity", "work"], required=True)
+        parser.add_argument("--source", choices=["identity", "work", "requests"], required=True)
 
     def handle(self, *args, **options):
         import time
@@ -58,13 +58,11 @@ class Command(BaseCommand):
                     # Quarantine malformed payload metadata, never raw credentials.
                     import hashlib
 
-                    from notifications.models import Quarantine
-
-                    Quarantine.objects.get_or_create(
-                        source=source,
-                        event_id="",
-                        fingerprint=hashlib.sha256(message.value() or b"").hexdigest(),
-                        defaults={"reason": "invalid_json"},
+                    quarantine(
+                        source,
+                        "",
+                        hashlib.sha256(message.value() or b"").hexdigest(),
+                        "invalid_json",
                     )
                 else:
                     persist(source, envelope)

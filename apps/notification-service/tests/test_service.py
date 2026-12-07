@@ -283,9 +283,8 @@ def test_delivery_expired_and_ciphertext_redaction():
 
 @override_settings(NOTIFICATION_FRONTEND_URL="https://app.test")
 def test_target_urls_are_fixed_routes_and_html_escaped():
-    from django.template.loader import render_to_string
-
     from notifications.mail import target_url
+    from notifications.mail_templates import render_email
 
     assert (
         target_url({"kind": "board-issue", "projectId": "p", "issueKey": "T&1"})
@@ -296,9 +295,8 @@ def test_target_urls_are_fixed_routes_and_html_escaped():
     )
     assert target_url({"kind": "team-hub", "courseId": "c"}) == "https://app.test/courses/c/team"
     assert target_url(None) is None
-    rendered = render_to_string(
-        "mail/v1/notification.html",
-        {"title": "<script>", "body": "<img>", "url": "https://app.test"},
+    _, _, rendered = render_email(
+        "password_reset", {"title": "<script>", "body": "<img>", "url": "https://app.test"}
     )
     assert "<script>" not in rendered
     assert "&lt;img&gt;" in rendered
@@ -307,14 +305,13 @@ def test_target_urls_are_fixed_routes_and_html_escaped():
 def test_plain_text_reset_link_preserves_query_parameters_and_html_escapes():
     from urllib.parse import parse_qs, urlsplit
 
-    from django.template.loader import render_to_string
+    from notifications.mail_templates import render_email
 
     url = "https://app.test/auth/reset?uid=test-user&token=test-token"
     context = {"title": "Đặt lại mật khẩu", "body": "<test>", "url": url}
-    plain = render_to_string("mail/v1/notification.txt", context)
+    _, plain, html = render_email("password_reset", context)
     link = next(line for line in plain.splitlines() if line.startswith("https://"))
     assert parse_qs(urlsplit(link).query) == {"uid": ["test-user"], "token": ["test-token"]}
-    html = render_to_string("mail/v1/notification.html", context)
     assert "&amp;token=" in html
     assert "&lt;test&gt;" in html
 

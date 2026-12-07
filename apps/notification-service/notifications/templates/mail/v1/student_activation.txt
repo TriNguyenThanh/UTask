@@ -1,0 +1,13 @@
+{% extends "mail/v1/base.txt" %}
+{% block content %}{% autoescape off %}Tài khoản sinh viên UTask của bạn đã được cấp. Hãy xác nhận email để hoàn tất kích hoạt tài khoản.
+
+{{ title }}
+{{ body }}
+{% if expires_at %}
+Liên kết có hiệu lực đến: {{ expires_at }}.
+{% endif %}{% if url %}
+Kích hoạt tài khoản sinh viên:
+{{ url }}
+{% endif %}
+Nếu bạn không nhận ra yêu cầu này, hãy liên hệ giảng viên hoặc người quản lý lớp trước khi tiếp tục. Không chia sẻ liên kết với người khác.
+{% endautoescape %}{% endblock %}

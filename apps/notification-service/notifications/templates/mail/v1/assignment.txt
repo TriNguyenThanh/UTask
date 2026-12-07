@@ -1,0 +1,9 @@
+{% extends "mail/v1/base.txt" %}
+{% block content %}{% autoescape off %}Bạn vừa được giao công việc trên UTask. Hãy xem nội dung và thời hạn để sắp xếp thực hiện.
+
+{{ title }}
+{{ body }}
+{% if url %}
+Xem công việc được giao:
+{{ url }}
+{% endif %}{% endautoescape %}{% endblock %}

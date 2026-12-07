@@ -7,6 +7,16 @@ from django.core.validators import validate_email
 
 
 def validate_production(config):
+    operations = config.get("NOTIFICATION_OPERATIONS_EMAILS", [])
+    try:
+        for address in operations:
+            validate_email(address)
+    except (ValidationError, TypeError) as exc:
+        raise ImproperlyConfigured(
+            "NOTIFICATION_OPERATIONS_EMAILS must contain valid addresses"
+        ) from exc
+    if config.get("NOTIFICATION_DEADLETTER_ENABLED") and not operations:
+        raise ImproperlyConfigured("Dead-letter emails require operations recipients")
     for key in ["SECRET_KEY", "NOTIFICATION_SERVICE_TOKEN", "IDENTITY_NOTIFICATION_SERVICE_KEY"]:
         value = config[key]
         if (
@@ -46,7 +56,7 @@ def validate_production(config):
                 validate_email(value)
             except (ValidationError, TypeError):
                 raise ImproperlyConfigured(field + " must be a valid full email address") from None
-        if config["NOTIFICATION_IDENTITY_ENABLED"]:
+        if config["NOTIFICATION_IDENTITY_ENABLED"] or config.get("NOTIFICATION_REQUESTS_ENABLED"):
             try:
                 keys = json.loads(config["NOTIFICATION_MAIL_KEYS"])
                 if (

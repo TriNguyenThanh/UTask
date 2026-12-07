@@ -1,0 +1,9 @@
+{% extends "mail/v1/base.txt" %}
+{% block content %}{% autoescape off %}Bạn được nhắc đến trong một bình luận trên UTask. Hãy mở cuộc thảo luận để xem ngữ cảnh và phản hồi.
+
+{{ title }}
+{{ body }}
+{% if url %}
+Xem nội dung nhắc đến:
+{{ url }}
+{% endif %}{% endautoescape %}{% endblock %}

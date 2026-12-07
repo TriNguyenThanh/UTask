@@ -1,0 +1,9 @@
+{% extends "mail/v1/base.txt" %}
+{% block content %}{% autoescape off %}Công việc của bạn đang đến hạn. Hãy kiểm tra thời hạn và cập nhật tiến độ trên UTask.
+
+{{ title }}
+{{ body }}
+{% if url %}
+Xem công việc đến hạn:
+{{ url }}
+{% endif %}{% endautoescape %}{% endblock %}
