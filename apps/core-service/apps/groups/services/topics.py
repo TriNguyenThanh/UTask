@@ -10,6 +10,9 @@ from apps.groups.services.groups import lock_group
 from apps.messaging.services.receipts import begin_receipt, finish_receipt, replay_response
 from common.errors import CoreAPIError
 
+GROUP_ARCHIVED_MESSAGE = "Nhóm đã được lưu trữ."
+GROUP_TOPIC_VERSION_CONFLICT_MESSAGE = "Đề tài nhóm đã thay đổi. Vui lòng tải lại dữ liệu."
+
 EDITABLE_TOPIC_STATUSES = {"DRAFT", "REVISION_REQUESTED", "REJECTED"}
 REVIEW_MESSAGES = {
     "APPROVED": "Đã phê duyệt đề tài nhóm.",
@@ -26,13 +29,13 @@ def upsert_group_topic(request, group_id, payload):
         require_leader(group, request.user, roles=roles)
         require_open(section)
         if group.status != "ACTIVE":
-            raise CoreAPIError("GROUP_ARCHIVED", "Nhóm đã được lưu trữ.", 409)
+            raise CoreAPIError("GROUP_ARCHIVED", GROUP_ARCHIVED_MESSAGE, 409)
         proposal = GroupTopicProposal.objects.select_for_update().filter(group=group).first()
         if proposal is None:
             if "version" in payload and payload["version"] != 1:
                 raise CoreAPIError(
                     "VERSION_CONFLICT",
-                    "Đề tài nhóm đã thay đổi. Vui lòng tải lại dữ liệu.",
+                    GROUP_TOPIC_VERSION_CONFLICT_MESSAGE,
                     409,
                 )
             proposal = GroupTopicProposal.objects.create(
@@ -62,7 +65,7 @@ def upsert_group_topic(request, group_id, payload):
         if proposal.version != payload["version"]:
             raise CoreAPIError(
                 "VERSION_CONFLICT",
-                "Đề tài nhóm đã thay đổi. Vui lòng tải lại dữ liệu.",
+                GROUP_TOPIC_VERSION_CONFLICT_MESSAGE,
                 409,
             )
         if proposal.status not in EDITABLE_TOPIC_STATUSES:
@@ -104,7 +107,7 @@ def submit_group_topic(request, group_id, payload):
             return replay_response(receipt)
         require_open(section)
         if group.status != "ACTIVE":
-            raise CoreAPIError("GROUP_ARCHIVED", "Nhóm đã được lưu trữ.", 409)
+            raise CoreAPIError("GROUP_ARCHIVED", GROUP_ARCHIVED_MESSAGE, 409)
         proposal = GroupTopicProposal.objects.select_for_update().filter(group=group).first()
         if proposal is None:
             raise CoreAPIError(
@@ -115,7 +118,7 @@ def submit_group_topic(request, group_id, payload):
         if proposal.version != payload["version"]:
             raise CoreAPIError(
                 "VERSION_CONFLICT",
-                "Đề tài nhóm đã thay đổi. Vui lòng tải lại dữ liệu.",
+                GROUP_TOPIC_VERSION_CONFLICT_MESSAGE,
                 409,
             )
         if proposal.status != "DRAFT":
@@ -169,7 +172,7 @@ def review_group_topic(request, group_id, payload):
             return replay_response(receipt)
         require_open(section)
         if group.status != "ACTIVE":
-            raise CoreAPIError("GROUP_ARCHIVED", "Nhóm đã được lưu trữ.", 409)
+            raise CoreAPIError("GROUP_ARCHIVED", GROUP_ARCHIVED_MESSAGE, 409)
         proposal = GroupTopicProposal.objects.select_for_update().filter(group=group).first()
         if proposal is None:
             raise CoreAPIError(
@@ -180,7 +183,7 @@ def review_group_topic(request, group_id, payload):
         if proposal.version != payload["version"]:
             raise CoreAPIError(
                 "VERSION_CONFLICT",
-                "Đề tài nhóm đã thay đổi. Vui lòng tải lại dữ liệu.",
+                GROUP_TOPIC_VERSION_CONFLICT_MESSAGE,
                 409,
             )
         if proposal.status != "PENDING":

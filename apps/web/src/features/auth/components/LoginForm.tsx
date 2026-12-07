@@ -1,11 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, Eye, EyeOff, Layers3, Loader2 } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { z } from "zod";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { UTaskLogo } from "@/components/navigation/UTaskLogo";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -51,7 +52,7 @@ export function LoginForm() {
       const user = await auth.login(values);
       // A valid internal returnTo wins; otherwise land on the account's home.
       // Access to the target is still checked by its own route and server.
-      navigate(resolveLoginTarget(location.state, user), { replace: true });
+      await navigate(resolveLoginTarget(location.state, user), { replace: true });
     } catch (error) {
       if (error instanceof ApiError) {
         setSubmitError(loginErrorMessage(error));
@@ -84,9 +85,7 @@ export function LoginForm() {
   return (
     <section className="flex w-full max-w-[400px] flex-col" aria-labelledby="login-title">
       <div className="mb-8 short:mb-4 flex flex-col items-center text-center">
-        <div className="mb-4 short:mb-2 grid size-12 short:size-9 place-items-center rounded-lg bg-primary text-primary-foreground">
-          <Layers3 className="size-7 short:size-5" aria-hidden="true" />
-        </div>
+        <UTaskLogo className="mb-4 short:mb-2 size-12 short:size-9 rounded-lg" />
         <h1 id="login-title" className="mb-2 short:mb-1 text-2xl short:text-xl font-semibold leading-tight tracking-tight">
           Đăng nhập vào UTask
         </h1>

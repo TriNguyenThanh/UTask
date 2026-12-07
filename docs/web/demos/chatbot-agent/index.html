@@ -1,0 +1,2791 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UTask · Demo UAssistant (Hướng A)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #faf9f8;
+      --surface: #ffffff;
+      --secondary: #f4f3f2;
+      --border: #e5e3df;
+      --ink: #1a1c1c;
+      --muted: #666766;
+      --primary: #5645d4;
+      --primary-hover: #4837c4;
+      --primary-active: #3c2bb5;
+      --primary-subtle: #eeecfa;
+      --destructive: #b42318;
+      --destructive-bg: #fef3f2;
+      --success: #137333;
+      --success-bg: #eef7f0;
+      --warning: #9a5b13;
+      --warning-bg: #fef7ec;
+      --radius: 0.5rem;
+      --radius-lg: 0.75rem;
+      --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea, select {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      transition: transform 150ms var(--ease-out), background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), opacity 150ms var(--ease-out);
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    code, .mono {
+      font-family: var(--font-mono);
+    }
+
+    /* ── Topbar ── */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0.75rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.875rem;
+      display: grid;
+      place-items: center;
+    }
+
+    .brand-title {
+      font-weight: 600;
+      font-size: 0.9375rem;
+    }
+
+    .brand-sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.3rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      background: var(--secondary);
+      border: 1px solid var(--border);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .status-dot.ok { background: var(--success); }
+    .status-dot.busy { background: var(--primary); }
+    .status-dot.err { background: var(--destructive); }
+
+    /* ── Main Layout ── */
+    .workspace {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 1.5rem;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.25rem;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 1.25rem;
+    }
+
+    @media (max-width: 880px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .panel-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+    }
+
+    .panel-card h2 {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+    }
+
+    .panel-desc {
+      font-size: 0.8125rem;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+
+    .form-grid {
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+
+    @media (max-width: 600px) {
+      .form-row-2 { grid-template-columns: 1fr; }
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--muted);
+      margin-bottom: 0.3rem;
+    }
+
+    .input, .textarea, .select {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.5rem 0.7rem;
+      font-size: 0.8125rem;
+    }
+
+    .textarea {
+      resize: vertical;
+      min-height: 64px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.48rem 0.85rem;
+      border-radius: var(--radius);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .btn:hover:not(:disabled) { background: var(--secondary); }
+      .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+      .btn-danger:hover:not(:disabled) { background: #fbeae9; }
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .btn-subtle {
+      background: var(--primary-subtle);
+      border-color: transparent;
+      color: var(--primary-active);
+    }
+
+    .btn-danger {
+      background: var(--destructive-bg);
+      border-color: #f4c7c3;
+      color: var(--destructive);
+    }
+
+    .btn-sm {
+      padding: 0.32rem 0.62rem;
+      font-size: 0.75rem;
+    }
+
+    .actions-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-top: 0.5rem;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+      user-select: none;
+    }
+
+    .notice {
+      padding: 0.65rem 0.8rem;
+      border-radius: var(--radius);
+      font-size: 0.75rem;
+      line-height: 1.45;
+      border: 1px solid var(--border);
+      background: var(--secondary);
+      color: var(--ink);
+    }
+
+    .notice.warn {
+      background: var(--warning-bg);
+      border-color: #f3d6ad;
+      color: var(--warning);
+    }
+
+    .notice.err {
+      background: var(--destructive-bg);
+      border-color: #f4c7c3;
+      color: var(--destructive);
+    }
+
+    .notice.ok {
+      background: var(--success-bg);
+      border-color: #c2e0c9;
+      color: var(--success);
+    }
+
+    /* ── Target Context Picker (simulates Project / Task / Sprint pages) ── */
+    .target-list {
+      display: grid;
+      gap: 0.5rem;
+    }
+
+    .target-item {
+      width: 100%;
+      text-align: left;
+      padding: 0.65rem 0.8rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .target-item.active {
+      border-color: var(--primary);
+      background: var(--primary-subtle);
+    }
+
+    .target-meta {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.15rem 0.45rem;
+      border-radius: 4px;
+      font-size: 0.6875rem;
+      font-weight: 500;
+      background: var(--secondary);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .badge.primary {
+      background: var(--primary-subtle);
+      color: var(--primary-active);
+      border-color: transparent;
+    }
+
+    /* ── Network Log ── */
+    .net-log {
+      max-height: 190px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: #fcfcfb;
+      padding: 0.5rem;
+      display: grid;
+      gap: 0.35rem;
+      font-size: 0.72rem;
+    }
+
+    .net-entry {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 0.5rem;
+      align-items: baseline;
+      padding: 0.3rem 0.45rem;
+      border-radius: 4px;
+      background: var(--surface);
+      border: 1px solid #efede9;
+    }
+
+    /* ── Floating Launcher (Bottom Right) ── */
+    .chat-launcher {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 40;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.75rem 1.1rem;
+      border-radius: 999px;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 0.875rem;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(26, 28, 28, 0.16);
+      transform-origin: bottom right;
+      transition: transform 200ms var(--ease-out), opacity 180ms var(--ease-out), background-color 150ms var(--ease-out);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .chat-launcher:hover { background: var(--primary-hover); }
+    }
+
+    .chat-launcher.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px) scale(0.95);
+    }
+
+    .launcher-badge {
+      padding: 0.1rem 0.42rem;
+      border-radius: 999px;
+      font-size: 0.6875rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    /* ── Right-Side Chat Panel ── */
+    .chat-drawer {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      bottom: 12px;
+      width: min(460px, calc(100vw - 24px));
+      z-index: 50;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 18px 48px rgba(26, 28, 28, 0.14);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateX(0);
+      opacity: 1;
+      transition: transform 280ms var(--ease-drawer), opacity 200ms var(--ease-out);
+    }
+
+    .chat-drawer.closed {
+      transform: translateX(calc(100% + 24px));
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 210ms var(--ease-out), opacity 160ms var(--ease-out);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .chat-drawer, .chat-drawer.closed, .chat-launcher {
+        transition: opacity 150ms ease;
+        transform: none;
+      }
+    }
+
+    .drawer-header {
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      background: var(--surface);
+    }
+
+    .drawer-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      min-width: 0;
+    }
+
+    .drawer-title {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .drawer-sub {
+      font-size: 0.72rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .drawer-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-shrink: 0;
+    }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      background: var(--bg);
+    }
+
+    .empty-state {
+      margin: auto 0;
+      padding: 1.25rem;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      text-align: left;
+    }
+
+    .empty-state h3 {
+      font-size: 0.875rem;
+      font-weight: 600;
+      margin-bottom: 0.75rem;
+    }
+
+    .quick-prompts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .chip-btn {
+      padding: 0.32rem 0.6rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--secondary);
+      font-size: 0.75rem;
+      color: var(--ink);
+      text-align: left;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .chip-btn:hover:not(:disabled) {
+        border-color: var(--primary);
+        background: var(--primary-subtle);
+      }
+    }
+
+    .msg {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      max-width: 92%;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .msg.assistant {
+      align-self: flex-start;
+      align-items: flex-start;
+      width: 100%;
+    }
+
+    .bubble {
+      padding: 0.65rem 0.85rem;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .msg.user .bubble {
+      background: var(--primary);
+      color: #ffffff;
+      border-bottom-right-radius: 3px;
+    }
+
+    .msg.assistant .bubble {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      border-bottom-left-radius: 3px;
+      width: 100%;
+    }
+
+    /* ── Clarification Options ── */
+    .clarify-box {
+      margin-top: 0.55rem;
+      padding-top: 0.55rem;
+      border-top: 1px solid var(--border);
+      display: grid;
+      gap: 0.55rem;
+    }
+
+    .clarify-q {
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+
+    /* ── Plan Card ── */
+    .plan-card {
+      margin-top: 0.6rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: #fcfcfb;
+      padding: 0.75rem;
+      display: grid;
+      gap: 0.65rem;
+    }
+
+    .plan-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      font-size: 0.75rem;
+    }
+
+    .action-item {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      padding: 0.55rem 0.65rem;
+      display: grid;
+      gap: 0.4rem;
+      font-size: 0.78rem;
+    }
+
+    .action-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .diff-grid {
+      display: grid;
+      gap: 0.25rem;
+      font-size: 0.72rem;
+      background: var(--secondary);
+      padding: 0.45rem;
+      border-radius: 4px;
+    }
+
+    .diff-row {
+      display: grid;
+      grid-template-columns: 96px 1fr;
+      gap: 0.4rem;
+      word-break: break-word;
+    }
+
+    .diff-old { color: var(--destructive); text-decoration: line-through; }
+    .diff-new { color: var(--success); font-weight: 500; }
+
+    /* ── Sources ── */
+    .sources-details {
+      margin-top: 0.45rem;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .sources-details summary {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .sources-list {
+      margin-top: 0.35rem;
+      display: grid;
+      gap: 0.25rem;
+    }
+
+    .source-row {
+      padding: 0.3rem 0.45rem;
+      border-radius: 4px;
+      background: var(--secondary);
+    }
+
+    /* ── Live Turn Banner & Composer ── */
+    .turn-banner {
+      padding: 0.5rem 0.9rem;
+      border-top: 1px solid var(--border);
+      background: var(--primary-subtle);
+      color: var(--primary-active);
+      font-size: 0.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .composer {
+      padding: 0.75rem 0.9rem;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      display: grid;
+      gap: 0.5rem;
+    }
+
+    .composer-row {
+      display: flex;
+      gap: 0.5rem;
+      align-items: flex-end;
+    }
+
+    .composer textarea {
+      flex: 1;
+      min-height: 44px;
+      max-height: 120px;
+      resize: vertical;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.55rem 0.7rem;
+      font-size: 0.84rem;
+    }
+
+    .composer-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    .view-hidden {
+      display: none !important;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* ── Auth Layout & Login Form (khớp cấu trúc apps/web AuthLayout + LoginForm) ── */
+    .auth-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    .auth-header {
+      width: 100%;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .auth-header-inner {
+      max-width: 80rem;
+      margin: 0 auto;
+      height: 3.5rem;
+      padding: 0 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .auth-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.625rem;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .auth-brand-badge {
+      padding: 0.125rem 0.5rem;
+      border-radius: 4px;
+      background: var(--primary-subtle);
+      color: var(--primary);
+      font-size: 0.75rem;
+      font-weight: 500;
+    }
+
+    .auth-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .auth-main {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2.25rem 1rem;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .login-hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      margin-bottom: 1.75rem;
+    }
+
+    .login-logo {
+      width: 48px;
+      height: 48px;
+      border-radius: 0.5rem;
+      background: var(--primary);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      margin-bottom: 1rem;
+    }
+
+    .login-hero h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+      margin-bottom: 0.5rem;
+    }
+
+    .login-hero p {
+      font-size: 0.875rem;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .sso-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .sso-btn {
+      height: 2.75rem;
+      width: 100%;
+      border-radius: 0.5rem;
+      border: 1px solid #c8c4be;
+      background: #ffffff;
+      color: #1a1c1c;
+      font-size: 0.875rem;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.55rem;
+    }
+
+    .sso-btn[aria-disabled="true"] {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .auth-divider {
+      position: relative;
+      margin: 1.35rem 0;
+      display: flex;
+      align-items: center;
+    }
+
+    .auth-divider-line {
+      flex: 1;
+      border-top: 1px solid var(--border);
+    }
+
+    .auth-divider span {
+      margin: 0 0.75rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .login-form {
+      display: grid;
+      gap: 1rem;
+    }
+
+    .login-label {
+      display: block;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 0.35rem;
+    }
+
+    .login-input {
+      width: 100%;
+      height: 2.75rem;
+      border-radius: 0.5rem;
+      border: 1px solid #c8c4be;
+      background: #ffffff;
+      padding: 0 0.875rem;
+      font-size: 0.875rem;
+    }
+
+    .login-input.has-toggle {
+      padding-right: 2.75rem;
+    }
+
+    .login-input.invalid {
+      border-color: var(--destructive);
+    }
+
+    .password-wrap {
+      position: relative;
+    }
+
+    .password-toggle {
+      position: absolute;
+      top: 50%;
+      right: 0.35rem;
+      transform: translateY(-50%);
+      width: 2.25rem;
+      height: 2.25rem;
+      border-radius: 0.4rem;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+    }
+
+    .password-toggle:active:not(:disabled) {
+      transform: translateY(-50%) scale(0.95);
+    }
+
+    .field-error {
+      margin-top: 0.3rem;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--destructive);
+    }
+
+    .login-submit-btn {
+      height: 2.75rem;
+      width: 100%;
+      border-radius: 0.5rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+      gap: 0.5rem;
+    }
+
+    .login-link-btn {
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    .login-link-btn:hover {
+      text-decoration: underline;
+    }
+
+    .auth-footer-note {
+      margin-top: 1.4rem;
+      text-align: center;
+      font-size: 0.8125rem;
+      color: var(--muted);
+    }
+
+    .demo-fallback-box {
+      margin-top: 1.25rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      padding: 0.75rem 0.9rem;
+      font-size: 0.75rem;
+    }
+
+    .demo-fallback-box summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--muted);
+      user-select: none;
+    }
+
+    .demo-fallback-body {
+      margin-top: 0.75rem;
+      display: grid;
+      gap: 0.65rem;
+    }
+
+    .auth-footer {
+      width: 100%;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      padding: 1rem 1.25rem;
+    }
+
+    .auth-footer-inner {
+      max-width: 80rem;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .auth-footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem 1.25rem;
+    }
+
+    .restoring-card {
+      text-align: center;
+      padding: 2rem 1.5rem;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      max-width: 360px;
+      width: 100%;
+      display: grid;
+      gap: 0.65rem;
+      justify-items: center;
+    }
+
+    .spinner {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2.5px solid var(--primary-subtle);
+      border-top-color: var(--primary);
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .user-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.25rem 0.65rem 0.25rem 0.3rem;
+      border-radius: 999px;
+      background: var(--secondary);
+      border: 1px solid var(--border);
+      font-size: 0.75rem;
+    }
+
+    .user-avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: var(--primary-subtle);
+      color: var(--primary);
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      font-size: 0.72rem;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Restoring View (khớp trạng thái auth.status === "restoring" của web thật) -->
+  <section id="restoringView" class="auth-shell">
+    <main class="auth-main">
+      <div class="restoring-card">
+        <div class="spinner" aria-hidden="true"></div>
+        <div style="font-weight:600; font-size:0.9375rem;">Đang khôi phục phiên UTask...</div>
+        <div style="font-size:0.78rem; color:var(--muted);">Kiểm tra cookie <code>/api/auth/refresh</code> và bộ nhớ tạm tab hiện tại</div>
+      </div>
+    </main>
+  </section>
+
+  <!-- Auth View (cấu trúc giống apps/web AuthLayout + LoginForm) -->
+  <section id="authView" class="auth-shell view-hidden">
+    <header class="auth-header">
+      <div class="auth-header-inner">
+        <div class="auth-brand">
+          <span class="brand-mark">UT</span>
+          <span class="brand-title">UTask</span>
+          <span class="auth-brand-badge">Academic SSO</span>
+        </div>
+        <div class="auth-header-actions">
+          <span>Gateway: <code id="authHeaderGateway">http://localhost:8080</code></span>
+          <span class="badge primary">Demo Hướng A</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="auth-main">
+      <section class="login-card" aria-labelledby="loginTitle">
+        <div class="login-hero">
+          <div class="login-logo" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"></path>
+              <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"></path>
+              <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"></path>
+            </svg>
+          </div>
+          <h1 id="loginTitle">Đăng nhập vào UTask</h1>
+          <p>Nền tảng quản lý đồ án CNTT tích hợp Scrum &amp; GitHub</p>
+        </div>
+
+        <div class="sso-stack">
+          <button type="button" class="sso-btn" aria-disabled="true" data-sso-disabled="Google Workspace SSO chưa khả dụng trong giai đoạn hiện tại.">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+            </svg>
+            Tiếp tục với Google
+          </button>
+          <button type="button" class="sso-btn" aria-disabled="true" data-sso-disabled="GitHub SSO chưa khả dụng trong giai đoạn hiện tại.">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
+            </svg>
+            Tiếp tục với GitHub
+          </button>
+        </div>
+
+        <div class="auth-divider">
+          <div class="auth-divider-line"></div>
+          <span>hoặc đăng nhập bằng email</span>
+          <div class="auth-divider-line"></div>
+        </div>
+
+        <div id="authNotice" class="notice" style="display:none; margin-bottom:0.9rem;"></div>
+
+        <form id="loginForm" class="login-form" novalidate>
+          <div>
+            <label class="login-label" for="loginEmail">Email trường học</label>
+            <input id="loginEmail" class="login-input" type="email" autocomplete="email" inputmode="email" placeholder="masv@st.edu.vn hoặc giangvien@edu.vn">
+            <div id="loginEmailError" class="field-error" style="display:none;"></div>
+          </div>
+
+          <div>
+            <label class="login-label" for="loginPassword">Mật khẩu</label>
+            <div class="password-wrap">
+              <input id="loginPassword" class="login-input has-toggle" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu học vụ">
+              <button type="button" id="togglePasswordBtn" class="password-toggle" aria-label="Hiện mật khẩu">
+                <svg id="eyeShowIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <svg id="eyeHideIcon" class="view-hidden" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"></path>
+                  <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"></path>
+                  <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"></path>
+                  <path d="m2 2 20 20"></path>
+                </svg>
+              </button>
+            </div>
+            <div id="loginPasswordError" class="field-error" style="display:none;"></div>
+          </div>
+
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem;">
+            <button type="button" id="forgotPasswordDemoBtn" class="login-link-btn">Quên mật khẩu?</button>
+          </div>
+
+          <button type="submit" id="loginBtn" class="btn btn-primary login-submit-btn">
+            <span id="loginBtnText">Đăng nhập</span>
+            <svg id="loginArrowIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14"></path>
+              <path d="m12 5 7 7-7 7"></path>
+            </svg>
+          </button>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="persistTokenCheck" checked>
+            <span>Phương án 1: giữ tạm Access Token trong <code>sessionStorage</code> của tab nếu cookie <code>/refresh</code> bị chặn CORS/CSRF khi F5</span>
+          </label>
+        </form>
+
+        <p class="auth-footer-note">
+          Chưa có tài khoản?
+          <button type="button" id="registerDemoBtn" class="login-link-btn">Đăng ký</button>
+        </p>
+
+        <details class="demo-fallback-box">
+          <summary>Tùy chọn Demo / Dán sẵn Bearer Token (test AI độc lập)</summary>
+          <div class="demo-fallback-body">
+            <div class="field">
+              <label for="gatewayUrlAuth">Gateway Base URL</label>
+              <input id="gatewayUrlAuth" class="input mono" type="url" value="http://localhost:8080">
+            </div>
+            <div class="field">
+              <label for="bearerInputAuth">Access Token (Bearer JWT)</label>
+              <textarea id="bearerInputAuth" class="textarea mono" placeholder="eyJhbGciOiJSUzI1NiIs..."></textarea>
+            </div>
+            <div class="actions-row" style="margin-top:0;">
+              <button type="button" class="btn btn-sm btn-primary" id="useManualTokenBtn">Vào Workspace bằng Token</button>
+            </div>
+            <div class="notice warn">
+              <strong>Lưu ý <code>chat.json</code>:</strong> Để AI Service trả lời (<code>MOCK_TEST=true</code>), <code>user_id</code> đăng nhập cần thuộc <code>members</code> trong <code>apps/ai-service/src/infrastructure/fixtures/chat.json</code> (VD: <code>00000000-0000-4000-8000-000000000001</code>), nếu không AI trả <code>403</code>.
+            </div>
+          </div>
+        </details>
+      </section>
+    </main>
+
+    <footer class="auth-footer">
+      <div class="auth-footer-inner">
+        <p>© 2026 UTask Academic Platform</p>
+        <div class="auth-footer-links" aria-label="Thông tin nền tảng">
+          <span>Quy chế đồ án</span>
+          <span>Chính sách bảo mật SSO</span>
+          <span>Hướng dẫn sử dụng</span>
+          <span>Trạng thái hệ thống</span>
+        </div>
+      </div>
+    </footer>
+  </section>
+
+  <!-- Workspace View (chỉ hiển thị sau khi đăng nhập) -->
+  <section id="workspaceView" class="view-hidden">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">UT</div>
+      <div>
+        <div class="brand-title">UTask · Workspace Demo + UAssistant (Hướng A)</div>
+        <div class="brand-sub">Đăng nhập kiểu <code>apps/web</code> · Không chỉnh sửa mã nguồn <code>apps/web</code></div>
+      </div>
+    </div>
+    <div class="topbar-controls">
+      <div class="user-chip" id="userChip">
+        <span class="user-avatar" id="userAvatar">U</span>
+        <span id="authStatusText">Đã đăng nhập</span>
+      </div>
+      <span class="status-pill" id="authStatusPill">
+        <span class="status-dot" id="authDot"></span>
+        <span id="sessionSourceText">RAM</span>
+      </span>
+      <button type="button" class="btn btn-sm" id="toggleOpenTopBtn">Mở khung chat</button>
+      <button type="button" class="btn btn-sm btn-danger" id="clearSessionBtn">Đăng xuất</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="grid-2">
+      <!-- Session & Gateway Config -->
+      <section class="panel-card">
+        <h2>1. Phiên xác thực &amp; Cấu hình Project</h2>
+        <p class="panel-desc">Dùng Access Token trong RAM (tự thử <code>POST /api/auth/refresh</code> kèm <code>X-CSRFToken</code> khi F5/401, fallback <code>sessionStorage</code> theo Phương án 1).</p>
+
+        <div class="form-grid">
+          <div class="notice ok" id="workspaceUserNotice"></div>
+
+          <div class="form-row-2">
+            <div class="field">
+              <label for="gatewayUrl">Gateway Base URL</label>
+              <input id="gatewayUrl" class="input mono" type="url" value="http://localhost:8080">
+            </div>
+            <div class="field">
+              <label for="projectId">Project ID (UUID)</label>
+              <input id="projectId" class="input mono" type="text" value="11111111-1111-4111-8111-111111111111">
+            </div>
+          </div>
+
+          <div class="actions-row" style="margin-top:0;">
+            <button type="button" class="btn btn-sm" id="refreshNowBtn">Thử gia hạn token (/refresh)</button>
+            <button type="button" class="btn btn-sm" id="resetSampleBtn">Nạp ID mẫu (chat.json)</button>
+          </div>
+
+          <details class="demo-fallback-box" style="margin-top:0.25rem;">
+            <summary>Xem / thay Bearer Token thủ công (cho kiểm thử)</summary>
+            <div class="demo-fallback-body">
+              <div class="field">
+                <label for="bearerInput">Access Token hiện tại (Bearer JWT)</label>
+                <textarea id="bearerInput" class="textarea mono" placeholder="eyJhbGciOiJSUzI1NiIs..."></textarea>
+              </div>
+              <label class="checkbox-row">
+                <input type="checkbox" id="persistTokenWorkspaceCheck" checked>
+                <span>Giữ tạm token fallback trong <code>sessionStorage</code> khi F5</span>
+              </label>
+            </div>
+          </details>
+
+          <div class="notice warn">
+            <strong>Điều kiện AI Chat (<code>MOCK_TEST=true</code>):</strong> <code>user_id</code> của tài khoản hiện tại cần có trong <code>members</code> của <code>apps/ai-service/src/infrastructure/fixtures/chat.json</code> (VD Leader Minh: <code>00000000-0000-4000-8000-000000000001</code>), nếu không AI Service trả <code>403</code>.
+          </div>
+        </div>
+      </section>
+
+      <!-- Workspace Context & Logs -->
+      <section class="panel-card">
+        <h2>2. Giả lập màn hình đang mở trong Project</h2>
+        <p class="panel-desc">Chọn ngữ cảnh để thử hành vi gắn <code>initial_target</code> khi ấn nút nổi ở góc dưới bên phải.</p>
+
+        <div class="target-list" id="targetList">
+          <button type="button" class="target-item active" data-target-type="" data-target-id="" data-label="Dự án UTASK">
+            <div>
+              <div><strong>Trang tổng quan / Backlog dự án</strong></div>
+              <div class="target-meta mono">Project 11111111-1111-4111-8111-111111111111</div>
+            </div>
+            <span class="badge primary">Không gắn target</span>
+          </button>
+
+          <button type="button" class="target-item" data-target-type="task" data-target-id="22222222-2222-4222-8222-222222222222" data-label="UTASK-1">
+            <div>
+              <div><strong>Chi tiết Task UTASK-1</strong></div>
+              <div class="target-meta">Xây dựng API quản lý task (v3)</div>
+            </div>
+            <span class="badge">initial_target: task</span>
+          </button>
+
+          <button type="button" class="target-item" data-target-type="sprint" data-target-id="33333333-3333-4333-8333-333333333333" data-label="Sprint 1">
+            <div>
+              <div><strong>Trang Sprint 1</strong></div>
+              <div class="target-meta">Hoàn thiện luồng quản lý công việc (v2)</div>
+            </div>
+            <span class="badge">initial_target: sprint</span>
+          </button>
+        </div>
+
+        <h2 style="margin-top: 1.15rem;">3. Nhật ký gọi API &amp; SSE thực tế</h2>
+        <p class="panel-desc">Ghi lại từng request/event gửi sang <code>/api/ai/v1/chat/*</code> (F5 vẫn giữ lịch sử chat theo <code>sessionStorage</code> tab).</p>
+        <div class="net-log mono" id="netLog">
+          <div class="net-entry"><span class="badge">READY</span><span>Chưa có request nào.</span><span></span></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Floating Launcher (Bottom Right) -->
+  <button type="button" class="chat-launcher" id="chatLauncher" aria-label="Mở UAssistant">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+    </svg>
+    <span>UAssistant</span>
+    <span class="launcher-badge" id="launcherBadge" style="display:none;">Đang chạy</span>
+  </button>
+
+  <!-- Right-Side Chat Panel -->
+  <aside class="chat-drawer closed" id="chatDrawer" aria-label="Khung chat với UAssistant">
+    <div class="drawer-header">
+      <div class="drawer-title-group">
+        <div class="drawer-title">
+          <span>UAssistant</span>
+          <span class="badge primary" id="sessionStatusBadge" style="display:none;">Đang trả lời</span>
+        </div>
+        <div class="drawer-sub" id="contextBarText">Dự án UTASK</div>
+      </div>
+      <div class="drawer-actions">
+        <button type="button" class="btn btn-sm" id="newSessionBtn" title="Bắt đầu cuộc trò chuyện mới">Phiên mới</button>
+        <button type="button" class="btn btn-sm" id="hidePanelBtn" title="Ẩn khung chat">Ẩn</button>
+      </div>
+    </div>
+
+    <div class="chat-messages" id="chatMessages"></div>
+
+    <div class="turn-banner" id="turnBanner" style="display:none;">
+      <span id="turnBannerText">Đang trả lời...</span>
+      <button type="button" class="btn btn-sm btn-danger" id="cancelTurnBtn">Hủy</button>
+    </div>
+
+    <form class="composer" id="composerForm">
+      <div class="composer-row">
+        <label for="messageInput" class="sr-only">Nội dung tin nhắn</label>
+        <textarea id="messageInput" placeholder="Nhập tin nhắn..." rows="1"></textarea>
+        <button type="submit" class="btn btn-primary" id="sendBtn">Gửi</button>
+      </div>
+      <div class="composer-foot" id="trimmedHint" style="display:none; color: var(--warning);">
+        Đã ẩn bớt tin cũ để khớp giới hạn lịch sử.
+      </div>
+    </form>
+  </aside>
+  </section>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const MAX_HISTORY_MESSAGES = 20;
+      const MAX_HISTORY_CHARS = 24000;
+      const MAX_MESSAGE_CHARS = 16000;
+      const SAMPLE_PROJECT_ID = "11111111-1111-4111-8111-111111111111";
+      const REFRESH_LEAD_MS = 60_000;
+      const MIN_REFRESH_DELAY_MS = 5_000;
+      const DEFAULT_LOCK_MINUTES = 15;
+      const CONFIG_STORAGE_KEY = "utask.chat.demo.v1.config";
+
+      const els = {
+        restoringView: document.getElementById("restoringView"),
+        authView: document.getElementById("authView"),
+        workspaceView: document.getElementById("workspaceView"),
+        authHeaderGateway: document.getElementById("authHeaderGateway"),
+        loginForm: document.getElementById("loginForm"),
+        loginEmail: document.getElementById("loginEmail"),
+        loginPassword: document.getElementById("loginPassword"),
+        loginEmailError: document.getElementById("loginEmailError"),
+        loginPasswordError: document.getElementById("loginPasswordError"),
+        togglePasswordBtn: document.getElementById("togglePasswordBtn"),
+        eyeShowIcon: document.getElementById("eyeShowIcon"),
+        eyeHideIcon: document.getElementById("eyeHideIcon"),
+        loginBtn: document.getElementById("loginBtn"),
+        loginBtnText: document.getElementById("loginBtnText"),
+        loginArrowIcon: document.getElementById("loginArrowIcon"),
+        forgotPasswordDemoBtn: document.getElementById("forgotPasswordDemoBtn"),
+        registerDemoBtn: document.getElementById("registerDemoBtn"),
+        gatewayUrlAuth: document.getElementById("gatewayUrlAuth"),
+        bearerInputAuth: document.getElementById("bearerInputAuth"),
+        useManualTokenBtn: document.getElementById("useManualTokenBtn"),
+        persistTokenCheck: document.getElementById("persistTokenCheck"),
+        persistTokenWorkspaceCheck: document.getElementById("persistTokenWorkspaceCheck"),
+        authNotice: document.getElementById("authNotice"),
+        gatewayUrl: document.getElementById("gatewayUrl"),
+        projectId: document.getElementById("projectId"),
+        refreshNowBtn: document.getElementById("refreshNowBtn"),
+        resetSampleBtn: document.getElementById("resetSampleBtn"),
+        bearerInput: document.getElementById("bearerInput"),
+        workspaceUserNotice: document.getElementById("workspaceUserNotice"),
+        userAvatar: document.getElementById("userAvatar"),
+        authDot: document.getElementById("authDot"),
+        authStatusText: document.getElementById("authStatusText"),
+        sessionSourceText: document.getElementById("sessionSourceText"),
+        toggleOpenTopBtn: document.getElementById("toggleOpenTopBtn"),
+        clearSessionBtn: document.getElementById("clearSessionBtn"),
+        targetList: document.getElementById("targetList"),
+        netLog: document.getElementById("netLog"),
+        chatLauncher: document.getElementById("chatLauncher"),
+        launcherBadge: document.getElementById("launcherBadge"),
+        chatDrawer: document.getElementById("chatDrawer"),
+        sessionStatusBadge: document.getElementById("sessionStatusBadge"),
+        newSessionBtn: document.getElementById("newSessionBtn"),
+        hidePanelBtn: document.getElementById("hidePanelBtn"),
+        contextBarText: document.getElementById("contextBarText"),
+        chatMessages: document.getElementById("chatMessages"),
+        turnBanner: document.getElementById("turnBanner"),
+        turnBannerText: document.getElementById("turnBannerText"),
+        cancelTurnBtn: document.getElementById("cancelTurnBtn"),
+        composerForm: document.getElementById("composerForm"),
+        messageInput: document.getElementById("messageInput"),
+        sendBtn: document.getElementById("sendBtn"),
+        trimmedHint: document.getElementById("trimmedHint"),
+      };
+
+      let sseAbortController = null;
+      let activeToken = "";
+      let currentUser = null;
+      let authStatus = "restoring"; // "restoring" | "anonymous" | "authenticated"
+      let authMethod = "identity"; // "identity" | "manual"
+      let authSessionSource = "ram"; // "cookie" | "sessionStorage" | "manual" | "ram"
+      let refreshInFlight = null;
+      let refreshTimerId = null;
+      let showPassword = false;
+      let state = createDefaultState();
+
+      function createDefaultState() {
+        return {
+          userId: "",
+          userLabel: "",
+          projectId: els.projectId.value.trim() || SAMPLE_PROJECT_ID,
+          sessionId: crypto.randomUUID(),
+          isOpen: false,
+          initialTarget: null,
+          initialTargetLabel: "Dự án UTASK",
+          messages: [], // UI entries: { id, role, kind, text, sources?, questions?, plan?, error? }
+          activeTurnId: null,
+          activeTurnStatus: null,
+          activePlanId: null,
+        };
+      }
+
+      function storageKey(projectId) {
+        return `utask.chat.demo.v1.${projectId}`;
+      }
+
+      function tokenStorageKey() {
+        return "utask.chat.demo.v1.token";
+      }
+
+      function baseUrl() {
+        return els.gatewayUrl.value.trim().replace(/\/+$/, "") || "http://localhost:8080";
+      }
+
+      function syncGatewayInputs(value) {
+        const clean = (value || "").trim() || "http://localhost:8080";
+        els.gatewayUrl.value = clean;
+        els.gatewayUrlAuth.value = clean;
+        els.authHeaderGateway.textContent = clean.replace(/\/+$/, "");
+      }
+
+      function syncPersistCheckboxes(checked) {
+        els.persistTokenCheck.checked = Boolean(checked);
+        els.persistTokenWorkspaceCheck.checked = Boolean(checked);
+      }
+
+      function saveTabState() {
+        if (authStatus === "restoring") return;
+        try {
+          if (authStatus === "authenticated") {
+            sessionStorage.setItem(storageKey(state.projectId), JSON.stringify(state));
+          }
+          sessionStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify({
+            gatewayUrl: els.gatewayUrl.value.trim(),
+            projectId: state.projectId,
+            persistToken: els.persistTokenCheck.checked,
+            authMethod,
+          }));
+          if (authStatus === "authenticated" && els.persistTokenCheck.checked && activeToken) {
+            sessionStorage.setItem(tokenStorageKey(), activeToken);
+          } else {
+            sessionStorage.removeItem(tokenStorageKey());
+          }
+        } catch (err) {
+          logNet("WARN", "sessionStorage không khả dụng", String(err));
+        }
+      }
+
+      function restoreChatStateForUser(userId) {
+        try {
+          const projectId = els.projectId.value.trim() || SAMPLE_PROJECT_ID;
+          const raw = sessionStorage.getItem(storageKey(projectId));
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (!parsed || parsed.projectId !== projectId || !parsed.sessionId) return;
+          if (parsed.userId && userId && parsed.userId !== userId) {
+            sessionStorage.removeItem(storageKey(projectId));
+            return;
+          }
+          state = parsed;
+          logNet("RESTORE", `Khôi phục hội thoại tab (${state.messages.length} tin)`);
+        } catch {
+          state = createDefaultState();
+        }
+      }
+
+      function logNet(tag, message, extra = "") {
+        const row = document.createElement("div");
+        row.className = "net-entry";
+        const time = new Date().toLocaleTimeString("vi-VN", { hour12: false });
+        row.innerHTML = `<span class="badge">${escapeHtml(tag)}</span><span>${escapeHtml(message)}</span><span style="color:var(--muted)">${escapeHtml(extra || time)}</span>`;
+        if (els.netLog.firstElementChild && els.netLog.firstElementChild.textContent.includes("Chưa có request nào")) {
+          els.netLog.innerHTML = "";
+        }
+        els.netLog.prepend(row);
+      }
+
+      function showAuthNotice(kind, msg) {
+        if (!msg) {
+          els.authNotice.style.display = "none";
+          return;
+        }
+        els.authNotice.className = `notice ${kind}`;
+        els.authNotice.textContent = msg;
+        els.authNotice.style.display = "block";
+      }
+
+      function setFieldError(inputEl, errEl, message) {
+        if (!message) {
+          inputEl.classList.remove("invalid");
+          errEl.textContent = "";
+          errEl.style.display = "none";
+          return;
+        }
+        inputEl.classList.add("invalid");
+        errEl.textContent = message;
+        errEl.style.display = "block";
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#39;");
+      }
+
+      function parseJwtClaims(token) {
+        try {
+          const segment = token.split(".")[1];
+          if (!segment) return null;
+          const norm = segment.replaceAll("-", "+").replaceAll("_", "/");
+          const padded = norm.padEnd(Math.ceil(norm.length / 4) * 4, "=");
+          return JSON.parse(atob(padded));
+        } catch {
+          return null;
+        }
+      }
+
+      function decodeJwtSub(token) {
+        const claims = parseJwtClaims(token);
+        return claims && typeof claims.sub === "string" ? claims.sub : "";
+      }
+
+      function jwtExpiry(token) {
+        const claims = parseJwtClaims(token);
+        return claims && typeof claims.exp === "number" ? claims.exp : null;
+      }
+
+      // Khớp apps/web/src/features/auth/deviceName.ts
+      function deviceName() {
+        const ua = navigator.userAgent || "";
+        const browser = [
+          [/Edg\//, "Edge"],
+          [/Firefox\//, "Firefox"],
+          [/Chrome\//, "Chrome"],
+          [/Safari\//, "Safari"],
+        ].find(([p]) => p.test(ua))?.[1];
+        const system = [
+          [/Android/, "Android"],
+          [/iPhone|iPad|iPod/, "iOS"],
+          [/Windows/, "Windows"],
+          [/Mac OS X|Macintosh/, "macOS"],
+          [/Linux/, "Linux"],
+        ].find(([p]) => p.test(ua))?.[1];
+        if (!browser || !system) return "Trình duyệt web";
+        return `${browser} trên ${system}`.slice(0, 100);
+      }
+
+      // Khớp apps/web/src/lib/api/client.ts + apps/web/src/features/auth/errorMessages.ts
+      function parseIdentityLoginError(status, payload, headers) {
+        const code = payload?.error?.code;
+        const details = Array.isArray(payload?.error?.details) ? payload.error.details : [];
+        const retryHeader = headers?.get("retry-after");
+        const headerSeconds = retryHeader && /^\d+$/.test(retryHeader.trim()) ? Number.parseInt(retryHeader, 10) : null;
+        const detailSeconds = details.find((d) => typeof d?.retry_after_seconds === "number")?.retry_after_seconds
+          ?? (typeof payload?.error?.details?.retry_after_seconds === "number" ? payload.error.details.retry_after_seconds : null);
+        const retryAfterSeconds = headerSeconds ?? detailSeconds;
+
+        if (status === 429 || code === "RATE_LIMIT_EXCEEDED") {
+          const minutes = retryAfterSeconds ? Math.ceil(retryAfterSeconds / 60) : DEFAULT_LOCK_MINUTES;
+          return `Bạn đã đăng nhập sai quá nhiều lần. Thử lại sau ${minutes} phút.`;
+        }
+        if (status === 503 || code === "IDENTITY_UNAVAILABLE") {
+          return "Dịch vụ đăng nhập tạm thời không khả dụng.";
+        }
+        if (Array.isArray(payload?.non_field_errors) && payload.non_field_errors.some((m) => /not verified/i.test(String(m)))) {
+          return "Email chưa được xác minh. Hãy kiểm tra email kích hoạt.";
+        }
+        if (code === "INVALID_CREDENTIALS") {
+          return "Email hoặc mật khẩu không đúng.";
+        }
+        if (code === "ACCOUNT_PENDING_ACTIVATION") {
+          return "Tài khoản chưa được kích hoạt. Hãy kiểm tra email kích hoạt.";
+        }
+        if (code === "ACCOUNT_SUSPENDED") {
+          return "Tài khoản đã bị khóa. Liên hệ quản trị viên.";
+        }
+        const outerMsg = typeof payload?.message === "string" && payload.message.trim() ? payload.message.trim() : "";
+        const innerMsg = typeof payload?.error?.message === "string" && payload.error.message.trim() ? payload.error.message.trim() : "";
+        return outerMsg || innerMsg || (typeof payload?.detail === "string" ? payload.detail : "") || `Không thể đăng nhập (HTTP ${status}).`;
+      }
+
+      function readCsrfCookie() {
+        const entry = document.cookie.split("; ").find((item) => item.startsWith("csrftoken="));
+        return entry ? decodeURIComponent(entry.slice("csrftoken=".length)) : null;
+      }
+
+      async function ensureCsrfToken(signal) {
+        const existing = readCsrfCookie();
+        if (existing) return existing;
+        try {
+          const res = await fetch(`${baseUrl()}/api/auth/csrf`, {
+            method: "GET",
+            credentials: "include",
+            headers: { Accept: "application/json" },
+            signal,
+          });
+          const body = await res.json().catch(() => null);
+          return readCsrfCookie() || body?.data?.csrf_token || body?.csrf_token || null;
+        } catch {
+          return null;
+        }
+      }
+
+      function clearRefreshTimer() {
+        if (refreshTimerId !== null) {
+          clearTimeout(refreshTimerId);
+          refreshTimerId = null;
+        }
+      }
+
+      function scheduleTokenRefresh() {
+        clearRefreshTimer();
+        if (authStatus !== "authenticated" || authMethod !== "identity" || !activeToken) return;
+        const expiry = jwtExpiry(activeToken);
+        if (expiry === null) return;
+        const delay = Math.max(MIN_REFRESH_DELAY_MS, expiry * 1000 - Date.now() - REFRESH_LEAD_MS);
+        refreshTimerId = setTimeout(async () => {
+          const fresh = await refreshAccessToken().catch(() => undefined);
+          if (fresh === null) {
+            handleSessionExpired("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+          }
+        }, delay);
+      }
+
+      // Single-flight POST /api/auth/refresh giống AuthProvider.tsx
+      async function refreshAccessToken(failedToken, signal) {
+        if (failedToken && activeToken && activeToken !== failedToken) {
+          return activeToken;
+        }
+        if (refreshInFlight) return refreshInFlight;
+
+        refreshInFlight = (async () => {
+          try {
+            const csrfToken = await ensureCsrfToken(signal);
+            const headers = {
+              "Accept": "application/json",
+              "Content-Type": "application/json",
+            };
+            if (csrfToken) headers["X-CSRFToken"] = csrfToken;
+
+            logNet("POST", "/api/auth/refresh", csrfToken ? "có X-CSRFToken" : "không có CSRF cookie");
+            const res = await fetch(`${baseUrl()}/api/auth/refresh`, {
+              method: "POST",
+              credentials: "include",
+              headers,
+              body: "{}",
+              signal,
+            });
+            const body = await res.json().catch(() => ({}));
+            if (res.ok && body?.success === true && body?.data?.access) {
+              activeToken = body.data.access;
+              els.bearerInput.value = activeToken;
+              authSessionSource = "cookie";
+              logNet("200", "/api/auth/refresh", "gia hạn thành công");
+              scheduleTokenRefresh();
+              if (authStatus === "authenticated") saveTabState();
+              return activeToken;
+            }
+            if (res.status >= 400 && res.status < 500) {
+              logNet(String(res.status), "/api/auth/refresh", body?.error?.code || "cookie/CSRF không khả dụng");
+              return null;
+            }
+            throw new Error(`HTTP ${res.status}`);
+          } finally {
+            refreshInFlight = null;
+          }
+        })();
+
+        return refreshInFlight;
+      }
+
+      async function fetchMe(token, signal) {
+        const res = await fetch(`${baseUrl()}/api/auth/users/me`, {
+          method: "GET",
+          credentials: "include",
+          headers: {
+            "Accept": "application/json",
+            "Authorization": `Bearer ${token}`,
+          },
+          signal,
+        });
+        const body = await res.json().catch(() => ({}));
+        return { res, user: body?.success === true ? body.data : null, body };
+      }
+
+      function handleSessionExpired(noticeMessage) {
+        if (sseAbortController) sseAbortController.abort();
+        clearRefreshTimer();
+        sessionStorage.removeItem(tokenStorageKey());
+        activeToken = "";
+        currentUser = null;
+        els.bearerInput.value = "";
+        els.bearerInputAuth.value = "";
+        authStatus = "anonymous";
+        state.activeTurnStatus = null;
+        showAuthNotice("warn", noticeMessage || "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+        renderAll();
+      }
+
+      // Wrapper dùng chung cho mọi endpoint (tự refresh 1 lần khi 401 giống client.ts)
+      async function fetchWithAuth(url, options = {}, retryToken = undefined) {
+        const tokenUsed = retryToken ?? activeToken.trim();
+        const headers = new Headers(options.headers || {});
+        if (tokenUsed) headers.set("Authorization", `Bearer ${tokenUsed}`);
+
+        const res = await fetch(url, {
+          ...options,
+          headers,
+          credentials: "include",
+        });
+
+        if (res.status === 401 && tokenUsed && authMethod === "identity" && retryToken === undefined) {
+          let fresh = null;
+          try {
+            fresh = await refreshAccessToken(tokenUsed);
+          } catch {
+            return res;
+          }
+          if (fresh) {
+            return fetchWithAuth(url, options, fresh);
+          }
+          handleSessionExpired("Access Token hết hạn và không gia hạn được qua /refresh.");
+        }
+        return res;
+      }
+
+      function activateSession({ token, user, method, source }) {
+        activeToken = token.trim();
+        currentUser = user || null;
+        authMethod = method;
+        authSessionSource = source;
+        authStatus = "authenticated";
+        els.bearerInput.value = activeToken;
+
+        const nextUserId = user?.id || decodeJwtSub(activeToken);
+        if (state.userId && nextUserId && state.userId !== nextUserId) {
+          state = createDefaultState();
+        }
+        restoreChatStateForUser(nextUserId);
+        state.userId = nextUserId;
+        state.userLabel = user?.display_name || user?.email || (nextUserId ? `User ${nextUserId.slice(0, 8)}…` : "Tài khoản");
+
+        scheduleTokenRefresh();
+        renderAll();
+
+        if (state.activeTurnId && (state.activeTurnStatus === "queued" || state.activeTurnStatus === "running")) {
+          streamTurnEvents(state.activeTurnId);
+        }
+      }
+
+      async function restoreSessionOnBoot() {
+        try {
+          const cfgRaw = sessionStorage.getItem(CONFIG_STORAGE_KEY);
+          if (cfgRaw) {
+            const cfg = JSON.parse(cfgRaw);
+            if (cfg.gatewayUrl) syncGatewayInputs(cfg.gatewayUrl);
+            if (cfg.projectId) els.projectId.value = cfg.projectId;
+            syncPersistCheckboxes(cfg.persistToken !== undefined ? cfg.persistToken : true);
+            if (cfg.authMethod) authMethod = cfg.authMethod;
+          } else {
+            syncGatewayInputs("http://localhost:8080");
+            syncPersistCheckboxes(true);
+          }
+        } catch {
+          syncGatewayInputs("http://localhost:8080");
+          syncPersistCheckboxes(true);
+        }
+
+        const bootSignal = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(3000) : undefined;
+
+        // 1. Giống web thật: thử khôi phục bằng HttpOnly refresh cookie trước
+        try {
+          const refreshed = await refreshAccessToken(undefined, bootSignal);
+          if (refreshed) {
+            const me = await fetchMe(refreshed, bootSignal);
+            if (me.res.ok && me.user) {
+              activateSession({
+                token: refreshed,
+                user: me.user,
+                method: "identity",
+                source: "cookie",
+              });
+              return;
+            }
+          }
+        } catch {
+          // Chuyển sang fallback Phương án 1 nếu Gateway chưa sẵn sàng hoặc cookie bị chặn
+        }
+
+        // 2. Fallback Phương án 1: kiểm tra token tạm trong sessionStorage của tab
+        const savedToken = sessionStorage.getItem(tokenStorageKey());
+        if (savedToken) {
+          if (authMethod === "manual") {
+            activateSession({
+              token: savedToken,
+              user: null,
+              method: "manual",
+              source: "manual",
+            });
+            logNet("RESTORE", "Khôi phục Bearer token thủ công từ sessionStorage");
+            return;
+          }
+
+          try {
+            const me = await fetchMe(savedToken, bootSignal);
+            if (me.res.ok && me.user) {
+              activateSession({
+                token: savedToken,
+                user: me.user,
+                method: "identity",
+                source: "sessionStorage",
+              });
+              logNet("RESTORE", "Khôi phục phiên bằng token fallback trong sessionStorage");
+              return;
+            }
+            if (me.res.status === 401) {
+              sessionStorage.removeItem(tokenStorageKey());
+              showAuthNotice("warn", "Phiên tạm trong tab đã hết hạn. Vui lòng đăng nhập lại.");
+            } else {
+              showAuthNotice("warn", "Không xác minh được phiên tạm hiện tại. Hãy đăng nhập lại.");
+            }
+          } catch {
+            showAuthNotice("warn", `Không kết nối được Gateway (${baseUrl()}) để khôi phục phiên.`);
+          }
+        }
+
+        authStatus = "anonymous";
+        renderAll();
+      }
+
+      function renderViewShell() {
+        const isRestoring = authStatus === "restoring";
+        const isAuthed = authStatus === "authenticated";
+
+        els.restoringView.classList.toggle("view-hidden", !isRestoring);
+        els.authView.classList.toggle("view-hidden", authStatus !== "anonymous");
+        els.workspaceView.classList.toggle("view-hidden", !isAuthed);
+        els.chatLauncher.classList.toggle("view-hidden", !isAuthed);
+        els.chatDrawer.classList.toggle("view-hidden", !isAuthed);
+      }
+
+      function buildApiHistory() {
+        // Chỉ gửi cặp user/assistant text hợp lệ, tự cắt đầu nếu vượt 20 tin / 24.000 ký tự.
+        const raw = state.messages
+          .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.text === "string" && m.text.trim())
+          .map((m) => ({
+            role: m.role,
+            content: m.text.trim().slice(0, MAX_MESSAGE_CHARS),
+          }));
+        let trimmed = false;
+        while (raw.length > MAX_HISTORY_MESSAGES) {
+          raw.shift();
+          trimmed = true;
+        }
+        while (raw.length > 0 && raw.reduce((sum, x) => sum + x.content.length, 0) > MAX_HISTORY_CHARS) {
+          raw.shift();
+          trimmed = true;
+        }
+        return { history: raw, trimmed };
+      }
+
+      function parseAiError(status, data) {
+        if (data && data.error && typeof data.error.message === "string") {
+          return data.error.message;
+        }
+        return `Lỗi HTTP ${status}`;
+      }
+
+      function updateAuthHeader() {
+        const hasToken = Boolean(activeToken.trim());
+        const isRunning = state.activeTurnStatus === "queued" || state.activeTurnStatus === "running";
+        els.authDot.className = `status-dot ${isRunning ? "busy" : hasToken ? "ok" : ""}`;
+
+        const displayName = currentUser?.display_name || state.userLabel || "Tài khoản Demo";
+        const emailText = currentUser?.email ? ` (${currentUser.email})` : "";
+        els.userAvatar.textContent = displayName.slice(0, 1).toUpperCase();
+        els.authStatusText.textContent = `${displayName}${emailText}`;
+
+        const sourceLabels = {
+          cookie: "Cookie Refresh + RAM",
+          sessionStorage: "Fallback sessionStorage",
+          manual: "Bearer thủ công",
+          ram: "RAM",
+        };
+        els.sessionSourceText.textContent = sourceLabels[authSessionSource] || "RAM";
+
+        const rolesText = Array.isArray(currentUser?.roles) && currentUser.roles.length
+          ? currentUser.roles.join(", ")
+          : "N/A";
+        els.workspaceUserNotice.innerHTML =
+          `<strong>Đã xác thực:</strong> ${escapeHtml(displayName)}${escapeHtml(emailText)} · ` +
+          `<code>user_id</code>: <code>${escapeHtml(state.userId || "—")}</code> · ` +
+          `Roles: <code>${escapeHtml(rolesText)}</code>`;
+      }
+
+      function renderDrawerVisibility() {
+        els.chatDrawer.classList.toggle("closed", !state.isOpen);
+        els.chatLauncher.classList.toggle("hidden", state.isOpen);
+        els.toggleOpenTopBtn.textContent = state.isOpen ? "Ẩn khung chat" : "Mở khung chat";
+
+        const isRunning = state.activeTurnStatus === "queued" || state.activeTurnStatus === "running";
+        els.launcherBadge.style.display = isRunning ? "inline-block" : "none";
+        els.turnBanner.style.display = isRunning ? "flex" : "none";
+        els.turnBannerText.textContent = state.activeTurnStatus === "queued"
+          ? "Đang chờ..."
+          : "Đang trả lời...";
+        els.sendBtn.disabled = isRunning;
+        els.sessionStatusBadge.style.display = isRunning ? "inline-block" : "none";
+        els.sessionStatusBadge.textContent = state.activeTurnStatus === "queued" ? "Đang chờ" : "Đang trả lời";
+      }
+
+      function renderContextAndCounters() {
+        els.contextBarText.textContent = state.initialTargetLabel;
+        const { trimmed } = buildApiHistory();
+        els.trimmedHint.style.display = trimmed ? "block" : "none";
+
+        document.querySelectorAll("#targetList .target-item").forEach((btn) => {
+          const tType = btn.dataset.targetType || null;
+          const tId = btn.dataset.targetId || null;
+          const match = (!tType && !state.initialTarget) ||
+            (state.initialTarget && state.initialTarget.type === tType && state.initialTarget.id === tId);
+          btn.classList.toggle("active", Boolean(match));
+        });
+      }
+
+      function renderDiffLines(snapshot) {
+        if (!snapshot) return "";
+        const keys = new Set([...Object.keys(snapshot.before || {}), ...Object.keys(snapshot.after || {})]);
+        if (keys.size === 0) return "";
+        let html = '<div class="diff-grid">';
+        for (const key of keys) {
+          const oldVal = snapshot.before?.[key];
+          const newVal = snapshot.after?.[key];
+          const oldStr = oldVal === undefined || oldVal === null || oldVal === "" ? "—" : JSON.stringify(oldVal);
+          const newStr = newVal === undefined || newVal === null || newVal === "" ? "—" : JSON.stringify(newVal);
+          html += `<div class="diff-row"><span class="mono">${escapeHtml(key)}</span><div>`;
+          if (oldStr !== newStr && oldStr !== "—") {
+            html += `<span class="diff-old">${escapeHtml(oldStr)}</span> → `;
+          }
+          html += `<span class="diff-new">${escapeHtml(newStr)}</span></div></div>`;
+        }
+        html += "</div>";
+        return html;
+      }
+
+      function renderMessages() {
+        const container = els.chatMessages;
+        if (state.messages.length === 0) {
+          container.innerHTML = `
+            <div class="empty-state">
+              <h3>Tôi có thể giúp gì cho dự án?</h3>
+              <div class="quick-prompts">
+                <button type="button" class="chip-btn" data-prompt="Tóm tắt tiến độ Sprint 1 và các việc đang bị chặn.">Tiến độ Sprint 1</button>
+                <button type="button" class="chip-btn" data-prompt="Giao task UTASK-1 cho Nam.">Giao UTASK-1 cho Nam</button>
+                <button type="button" class="chip-btn" data-prompt="Tạo một task mới viết test tích hợp cho API đăng nhập, ưu tiên HIGH.">Tạo task mới</button>
+              </div>
+            </div>
+          `;
+          container.querySelectorAll("[data-prompt]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              els.messageInput.value = btn.dataset.prompt;
+              els.messageInput.focus();
+            });
+          });
+          return;
+        }
+
+        container.innerHTML = "";
+        for (const msg of state.messages) {
+          const wrap = document.createElement("div");
+          wrap.className = `msg ${msg.role}`;
+
+          const bubble = document.createElement("div");
+          bubble.className = "bubble";
+
+          if (msg.error) {
+            bubble.innerHTML = `<div class="notice err">${escapeHtml(msg.error)}</div>`;
+            wrap.appendChild(bubble);
+            container.appendChild(wrap);
+            continue;
+          }
+
+          bubble.textContent = msg.text || "";
+
+          // Clarification questions & real option chips
+          if (msg.kind === "clarification" && Array.isArray(msg.questions)) {
+            const box = document.createElement("div");
+            box.className = "clarify-box";
+            for (const q of msg.questions) {
+              const qEl = document.createElement("div");
+              qEl.innerHTML = `<div class="clarify-q">${escapeHtml(q.question)}</div>`;
+              if (Array.isArray(q.options) && q.options.length > 0) {
+                const opts = document.createElement("div");
+                opts.className = "quick-prompts";
+                opts.style.marginTop = "0.35rem";
+                for (const opt of q.options) {
+                  const optBtn = document.createElement("button");
+                  optBtn.type = "button";
+                  optBtn.className = "chip-btn";
+                  optBtn.textContent = opt.label;
+                  optBtn.title = `ID: ${opt.value}`;
+                  optBtn.addEventListener("click", () => {
+                    sendMessage(`Chọn "${opt.label}" (ID: ${opt.value}).`);
+                  });
+                  opts.appendChild(optBtn);
+                }
+                qEl.appendChild(opts);
+              }
+              box.appendChild(qEl);
+            }
+            bubble.appendChild(box);
+          }
+
+          // Structured Plan Preview + Revise + Approve payload inspector
+          if (msg.kind === "plan" && msg.plan) {
+            const plan = msg.plan;
+            const planBox = document.createElement("div");
+            planBox.className = "plan-card";
+            const snapById = Object.fromEntries((plan.snapshots || []).map((s) => [s.action_id, s]));
+            const expTime = plan.expires_at
+              ? new Date(plan.expires_at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })
+              : "—";
+
+            let html = `
+              <div class="plan-head">
+                <span><strong>Đề xuất · v${escapeHtml(plan.version)}</strong></span>
+                <span class="badge">Hạn ${escapeHtml(expTime)}</span>
+              </div>
+            `;
+
+            plan.actions.forEach((act, idx) => {
+              const snap = snapById[act.action_id];
+              const editableTitle = act.fields && typeof act.fields.title === "string";
+              html += `
+                <div class="action-item" data-msg-id="${escapeHtml(msg.id)}" data-idx="${idx}">
+                  <div class="action-item-top">
+                    <span class="badge primary">${escapeHtml(act.type)}</span>
+                    ${plan.actions.length > 1 ? `<button type="button" class="btn btn-sm btn-danger" data-drop-action="${idx}">Bỏ</button>` : ""}
+                  </div>
+                  ${editableTitle ? `
+                    <div class="field">
+                      <label>Tiêu đề</label>
+                      <input type="text" class="input" data-edit-title="${idx}" value="${escapeHtml(act.fields.title)}">
+                    </div>
+                  ` : ""}
+                  ${renderDiffLines(snap)}
+                </div>
+              `;
+            });
+
+            html += `
+              <div class="actions-row">
+                <button type="button" class="btn btn-sm" data-reload-plan="${escapeHtml(plan.plan_id)}">Tải lại</button>
+                <button type="button" class="btn btn-sm btn-subtle" data-revise-plan="${escapeHtml(plan.plan_id)}">Lưu sửa</button>
+                <button type="button" class="btn btn-sm btn-primary" data-approve-plan="${escapeHtml(plan.plan_id)}">Duyệt</button>
+              </div>
+            `;
+            planBox.innerHTML = html;
+
+            planBox.querySelectorAll("[data-drop-action]").forEach((btn) => {
+              btn.addEventListener("click", () => {
+                const idx = Number(btn.dataset.dropAction);
+                const nextActions = structuredClone(plan.actions);
+                const removed = nextActions.splice(idx, 1)[0];
+                const cleaned = nextActions.map((a) => ({
+                  ...a,
+                  depends_on: (a.depends_on || []).filter((id) => id !== removed.action_id),
+                }));
+                revisePlan(plan.plan_id, cleaned, msg.id);
+              });
+            });
+
+            planBox.querySelector("[data-reload-plan]")?.addEventListener("click", () => {
+              reloadPlan(plan.plan_id, msg.id);
+            });
+
+            planBox.querySelector("[data-revise-plan]")?.addEventListener("click", () => {
+              const nextActions = structuredClone(plan.actions);
+              planBox.querySelectorAll("[data-edit-title]").forEach((inp) => {
+                const idx = Number(inp.dataset.editTitle);
+                if (nextActions[idx]?.fields && inp.value.trim()) {
+                  nextActions[idx].fields.title = inp.value.trim();
+                }
+              });
+              revisePlan(plan.plan_id, nextActions, msg.id);
+            });
+
+            planBox.querySelector("[data-approve-plan]")?.addEventListener("click", () => {
+              const approvePayload = {
+                plan_id: plan.plan_id,
+                version: plan.version,
+                digest: plan.digest,
+              };
+              logNet("APPROVE", `Payload chuẩn gửi Work: ${JSON.stringify(approvePayload)}`, "Work apply chưa triển khai");
+              alert(
+                "Nhánh Work Apply cho Chat Plan hiện chưa triển khai ở core-service.\n\n" +
+                "Khi Work hoàn tất, Web sẽ chỉ gửi tham chiếu bất biến này (không gửi actions từ client):\n" +
+                JSON.stringify(approvePayload, null, 2)
+              );
+            });
+
+            bubble.appendChild(planBox);
+          }
+
+          // Sources accordion
+          if (Array.isArray(msg.sources) && msg.sources.length > 0) {
+            const det = document.createElement("details");
+            det.className = "sources-details";
+            det.innerHTML = `<summary>Nguồn (${msg.sources.length})</summary>`;
+            const list = document.createElement("div");
+            list.className = "sources-list";
+            for (const src of msg.sources) {
+              const item = document.createElement("div");
+              item.className = "source-row";
+              const warnText = src.warning ? ` · ${src.warning}` : "";
+              item.textContent = `${src.domain}${src.source_version ? ` · ${src.source_version}` : ""}${warnText}`;
+              list.appendChild(item);
+            }
+            det.appendChild(list);
+            bubble.appendChild(det);
+          }
+
+          wrap.appendChild(bubble);
+          container.appendChild(wrap);
+        }
+
+        container.scrollTop = container.scrollHeight;
+      }
+
+      function renderAll() {
+        renderViewShell();
+        updateAuthHeader();
+        renderDrawerVisibility();
+        renderContextAndCounters();
+        renderMessages();
+        saveTabState();
+      }
+
+      async function loginIdentity(event) {
+        if (event) event.preventDefault();
+        const email = els.loginEmail.value.trim();
+        const password = els.loginPassword.value;
+
+        let valid = true;
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          setFieldError(els.loginEmail, els.loginEmailError, "Nhập địa chỉ email hợp lệ.");
+          valid = false;
+        } else {
+          setFieldError(els.loginEmail, els.loginEmailError, "");
+        }
+        if (!password) {
+          setFieldError(els.loginPassword, els.loginPasswordError, "Nhập mật khẩu.");
+          valid = false;
+        } else {
+          setFieldError(els.loginPassword, els.loginPasswordError, "");
+        }
+        if (!valid) return;
+
+        els.loginBtn.disabled = true;
+        els.loginBtnText.textContent = "Đang đăng nhập";
+        els.loginArrowIcon.classList.add("view-hidden");
+        showAuthNotice("", "");
+
+        try {
+          const url = `${baseUrl()}/api/auth/login`;
+          logNet("POST", "/api/auth/login", email);
+          const res = await fetch(url, {
+            method: "POST",
+            credentials: "include",
+            headers: {
+              "Accept": "application/json",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ email, password, device_name: deviceName() }),
+          });
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok || body.success !== true || !body.data?.access) {
+            const errMsg = parseIdentityLoginError(res.status, body, res.headers);
+            showAuthNotice("err", errMsg);
+            logNet("ERR", `/api/auth/login → ${res.status}`, errMsg);
+            return;
+          }
+
+          logNet("200", "/api/auth/login", body.data.user?.id || email);
+          els.loginPassword.value = "";
+          activateSession({
+            token: body.data.access,
+            user: body.data.user || null,
+            method: "identity",
+            source: els.persistTokenCheck.checked ? "sessionStorage" : "cookie",
+          });
+        } catch (err) {
+          showAuthNotice("err", "Không thể kết nối đến máy chủ. Kiểm tra Docker/Nginx ở " + baseUrl());
+          logNet("NET_ERR", "/api/auth/login", String(err));
+        } finally {
+          els.loginBtn.disabled = false;
+          els.loginBtnText.textContent = "Đăng nhập";
+          els.loginArrowIcon.classList.remove("view-hidden");
+        }
+      }
+
+      async function logoutIdentity() {
+        if (sseAbortController) sseAbortController.abort();
+        clearRefreshTimer();
+        els.clearSessionBtn.disabled = true;
+
+        try {
+          // Khớp AuthProvider.logout: thu hồi session hiện tại trên Identity nếu có phiên Identity
+          if (authMethod === "identity" && activeToken) {
+            const listRes = await fetchWithAuth(`${baseUrl()}/api/auth/sessions`, {
+              method: "GET",
+              headers: { Accept: "application/json" },
+            });
+            const listBody = await listRes.json().catch(() => ({}));
+            const current = Array.isArray(listBody?.data) ? listBody.data.find((s) => s.is_current) : null;
+            if (current?.id) {
+              await fetchWithAuth(`${baseUrl()}/api/auth/sessions/${encodeURIComponent(current.id)}`, {
+                method: "DELETE",
+                headers: { Accept: "application/json" },
+              });
+              logNet("DELETE", `/api/auth/sessions/${current.id.slice(0, 8)}`, "đã thu hồi");
+            }
+          }
+        } catch (err) {
+          logNet("WARN", "Không thu hồi được phiên trên máy chủ, vẫn xóa phiên cục bộ", String(err));
+        } finally {
+          sessionStorage.removeItem(storageKey(state.projectId));
+          sessionStorage.removeItem(tokenStorageKey());
+          activeToken = "";
+          currentUser = null;
+          authMethod = "identity";
+          authSessionSource = "ram";
+          authStatus = "anonymous";
+          els.bearerInput.value = "";
+          els.bearerInputAuth.value = "";
+          state = createDefaultState();
+          els.clearSessionBtn.disabled = false;
+          showAuthNotice("ok", "Bạn đã đăng xuất khỏi phiên làm việc.");
+          logNet("LOGOUT", "Đã xóa phiên tab hiện tại và quay về màn hình đăng nhập");
+          renderAll();
+        }
+      }
+
+      async function sendMessage(textOverride = null) {
+        const text = (textOverride ?? els.messageInput.value).trim();
+        if (!text) return;
+        if (!activeToken.trim()) {
+          showAuthNotice("warn", "Cần đăng nhập hoặc dán Bearer token trước khi gửi tin.");
+          alert("Chưa có Access Token. Hãy đăng nhập hoặc dán Bearer JWT ở mục 1.");
+          return;
+        }
+        if (state.activeTurnStatus === "queued" || state.activeTurnStatus === "running") {
+          return;
+        }
+        if (text.length > MAX_MESSAGE_CHARS) {
+          alert(`Tin nhắn tối đa ${MAX_MESSAGE_CHARS} ký tự.`);
+          return;
+        }
+
+        const { history } = buildApiHistory();
+        if (!textOverride) els.messageInput.value = "";
+
+        state.messages.push({ id: crypto.randomUUID(), role: "user", text });
+        const turnPayload = {
+          project_id: state.projectId,
+          session_id: state.sessionId,
+          message: text,
+          history,
+        };
+        if (state.initialTarget) {
+          turnPayload.initial_target = state.initialTarget;
+        }
+
+        const idempKey = crypto.randomUUID();
+        state.activeTurnStatus = "queued";
+        renderAll();
+
+        try {
+          const url = `${baseUrl()}/api/ai/v1/chat/turns`;
+          logNet("POST", "/api/ai/v1/chat/turns", `history=${history.length}`);
+          const res = await fetchWithAuth(url, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Idempotency-Key": idempKey,
+            },
+            body: JSON.stringify(turnPayload),
+          });
+          if (authStatus !== "authenticated") return;
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            state.activeTurnStatus = null;
+            const errMsg = parseAiError(res.status, data);
+            state.messages.push({ id: crypto.randomUUID(), role: "assistant", error: errMsg });
+            logNet(String(res.status), "/chat/turns", errMsg);
+            renderAll();
+            return;
+          }
+          state.activeTurnId = data.turn_id;
+          state.activeTurnStatus = data.status;
+          logNet(String(res.status), `/chat/turns → ${data.status}`, data.turn_id.slice(0, 8));
+          if (data.status === "queued" || data.status === "running") {
+            renderAll();
+            await streamTurnEvents(data.turn_id);
+          } else {
+            applyTurnResult(data);
+          }
+        } catch (err) {
+          state.activeTurnStatus = null;
+          state.activeTurnId = null;
+          state.messages.push({
+            id: crypto.randomUUID(),
+            role: "assistant",
+            error: "Không kết nối được AI Chat API qua Gateway.",
+          });
+          logNet("NET_ERR", "/chat/turns", String(err));
+          renderAll();
+        }
+      }
+
+      async function streamTurnEvents(turnId) {
+        if (sseAbortController) sseAbortController.abort();
+        sseAbortController = new AbortController();
+        const url = `${baseUrl()}/api/ai/v1/chat/turns/${encodeURIComponent(turnId)}/events`;
+        logNet("SSE", `/chat/turns/${turnId.slice(0, 8)}/events`);
+
+        try {
+          const res = await fetchWithAuth(url, {
+            method: "GET",
+            headers: {
+              "Accept": "text/event-stream",
+            },
+            signal: sseAbortController.signal,
+          });
+          if (authStatus !== "authenticated") return;
+          if (!res.ok || !res.body) {
+            const errBody = await res.json().catch(() => ({}));
+            throw new Error(parseAiError(res.status, errBody));
+          }
+
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder("utf-8");
+          let buffer = "";
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const frames = buffer.split("\n\n");
+            buffer = frames.pop() || "";
+            for (const frame of frames) {
+              const lines = frame.split(/\r?\n/);
+              let eventName = "message";
+              const dataLines = [];
+              for (const line of lines) {
+                if (!line || line.startsWith(":")) continue; // heartbeat
+                if (line.startsWith("event:")) eventName = line.slice(6).trim();
+                else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+              }
+              if (dataLines.length === 0) continue;
+              const payload = JSON.parse(dataLines.join("\n"));
+              if (eventName === "error") {
+                state.activeTurnStatus = null;
+                state.activeTurnId = null;
+                state.messages.push({
+                  id: crypto.randomUUID(),
+                  role: "assistant",
+                  error: payload.message || "Không hoàn thành được yêu cầu.",
+                });
+                logNet("SSE_ERR", payload.code || "ERROR", payload.message || "");
+                renderAll();
+                return;
+              }
+              if (eventName === "status") {
+                state.activeTurnStatus = payload.status;
+                if (payload.status !== "queued" && payload.status !== "running") {
+                  applyTurnResult(payload);
+                  return;
+                }
+                renderAll();
+              }
+            }
+          }
+
+          // Stream ended before terminal state -> fallback poll once
+          if (state.activeTurnStatus === "queued" || state.activeTurnStatus === "running") {
+            await pollTurnOnce(turnId);
+          }
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+          logNet("SSE_WARN", "Stream gián đoạn, thử đọc lại trạng thái", String(err));
+          await pollTurnOnce(turnId);
+        }
+      }
+
+      async function pollTurnOnce(turnId) {
+        try {
+          const url = `${baseUrl()}/api/ai/v1/chat/turns/${encodeURIComponent(turnId)}`;
+          const res = await fetchWithAuth(url);
+          if (authStatus !== "authenticated") return;
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            state.activeTurnStatus = null;
+            state.activeTurnId = null;
+            state.messages.push({ id: crypto.randomUUID(), role: "assistant", error: parseAiError(res.status, data) });
+            renderAll();
+            return;
+          }
+          if (data.status === "queued" || data.status === "running") {
+            state.activeTurnStatus = data.status;
+            renderAll();
+            setTimeout(() => streamTurnEvents(turnId), 1000);
+          } else {
+            applyTurnResult(data);
+          }
+        } catch (err) {
+          state.activeTurnStatus = null;
+          state.activeTurnId = null;
+          state.messages.push({ id: crypto.randomUUID(), role: "assistant", error: "Mất kết nối khi kiểm tra lượt xử lý." });
+          renderAll();
+        }
+      }
+
+      function applyTurnResult(turn) {
+        state.activeTurnStatus = null;
+        state.activeTurnId = null;
+        logNet("DONE", `turn → ${turn.status}`, turn.result?.kind || turn.error?.code || "");
+
+        if (turn.status === "cancelled") {
+          state.messages.push({ id: crypto.randomUUID(), role: "assistant", text: "Đã hủy." });
+          renderAll();
+          return;
+        }
+        if (turn.status !== "succeeded" || !turn.result) {
+          const errMsg = turn.error?.message || "Không hoàn thành được yêu cầu.";
+          state.messages.push({ id: crypto.randomUUID(), role: "assistant", error: errMsg });
+          renderAll();
+          return;
+        }
+
+        const r = turn.result;
+        const entry = {
+          id: crypto.randomUUID(),
+          role: "assistant",
+          kind: r.kind,
+          text: r.message,
+          sources: turn.sources || r.sources || [],
+        };
+        if (r.kind === "clarification") {
+          entry.questions = r.questions || [];
+        } else if (r.kind === "plan" && r.plan) {
+          entry.plan = r.plan;
+          state.activePlanId = r.plan.plan_id;
+        }
+        state.messages.push(entry);
+        renderAll();
+      }
+
+      async function cancelActiveTurn() {
+        if (!state.activeTurnId || !activeToken.trim()) return;
+        const turnId = state.activeTurnId;
+        if (sseAbortController) sseAbortController.abort();
+        try {
+          logNet("POST", `/chat/turns/${turnId.slice(0, 8)}/cancel`);
+          const res = await fetchWithAuth(`${baseUrl()}/api/ai/v1/chat/turns/${encodeURIComponent(turnId)}/cancel`, {
+            method: "POST",
+          });
+          if (authStatus !== "authenticated") return;
+          const data = await res.json().catch(() => ({}));
+          if (res.ok) {
+            applyTurnResult(data);
+          } else {
+            state.activeTurnStatus = null;
+            state.activeTurnId = null;
+            state.messages.push({ id: crypto.randomUUID(), role: "assistant", error: parseAiError(res.status, data) });
+            renderAll();
+          }
+        } catch (err) {
+          logNet("ERR", "/cancel", String(err));
+        }
+      }
+
+      async function reloadPlan(planId, msgId) {
+        if (!activeToken.trim()) return;
+        try {
+          logNet("GET", `/chat/plans/${planId.slice(0, 8)}`);
+          const res = await fetchWithAuth(`${baseUrl()}/api/ai/v1/chat/plans/${encodeURIComponent(planId)}`);
+          if (authStatus !== "authenticated") return;
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            alert(parseAiError(res.status, data));
+            return;
+          }
+          const target = state.messages.find((m) => m.id === msgId);
+          if (target) {
+            target.plan = data;
+            state.activePlanId = data.plan_id;
+            renderAll();
+          }
+        } catch (err) {
+          logNet("ERR", "/chat/plans", String(err));
+        }
+      }
+
+      async function revisePlan(planId, actions, msgId) {
+        if (!activeToken.trim()) return;
+        try {
+          logNet("POST", `/chat/plans/${planId.slice(0, 8)}/revisions`, `actions=${actions.length}`);
+          const res = await fetchWithAuth(`${baseUrl()}/api/ai/v1/chat/plans/${encodeURIComponent(planId)}/revisions`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ actions }),
+          });
+          if (authStatus !== "authenticated") return;
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            alert(parseAiError(res.status, data));
+            logNet(String(res.status), "/revisions", parseAiError(res.status, data));
+            return;
+          }
+          const target = state.messages.find((m) => m.id === msgId);
+          if (target) {
+            target.plan = data;
+            state.activePlanId = data.plan_id;
+            logNet("201", `/revisions → v${data.version}`, data.plan_id.slice(0, 8));
+            renderAll();
+          }
+        } catch (err) {
+          logNet("ERR", "/revisions", String(err));
+        }
+      }
+
+      // ── Event Bindings ──
+      els.loginForm.addEventListener("submit", loginIdentity);
+
+      els.loginEmail.addEventListener("input", () => setFieldError(els.loginEmail, els.loginEmailError, ""));
+      els.loginPassword.addEventListener("input", () => setFieldError(els.loginPassword, els.loginPasswordError, ""));
+
+      els.togglePasswordBtn.addEventListener("click", () => {
+        showPassword = !showPassword;
+        els.loginPassword.type = showPassword ? "text" : "password";
+        els.togglePasswordBtn.setAttribute("aria-label", showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu");
+        els.eyeShowIcon.classList.toggle("view-hidden", showPassword);
+        els.eyeHideIcon.classList.toggle("view-hidden", !showPassword);
+      });
+
+      document.querySelectorAll("[data-sso-disabled]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          showAuthNotice("warn", btn.dataset.ssoDisabled || "SSO chưa khả dụng trong bản demo.");
+        });
+      });
+
+      els.forgotPasswordDemoBtn.addEventListener("click", () => {
+        showAuthNotice("warn", "Trang demo chỉ triển khai luồng Đăng nhập; khôi phục mật khẩu dùng POST /api/auth/password-reset/request ở apps/web.");
+      });
+
+      els.registerDemoBtn.addEventListener("click", () => {
+        showAuthNotice("warn", "Trang demo chỉ triển khai màn hình Đăng nhập; tạo tài khoản qua POST /api/auth/register hoặc lệnh manage.py trong core-service.");
+      });
+
+      els.useManualTokenBtn.addEventListener("click", () => {
+        const manualToken = els.bearerInputAuth.value.trim();
+        if (!manualToken) {
+          showAuthNotice("warn", "Hãy dán Access Token (Bearer JWT) trước khi vào Workspace.");
+          return;
+        }
+        syncGatewayInputs(els.gatewayUrlAuth.value);
+        activateSession({
+          token: manualToken,
+          user: null,
+          method: "manual",
+          source: "manual",
+        });
+      });
+
+      els.refreshNowBtn.addEventListener("click", async () => {
+        els.refreshNowBtn.disabled = true;
+        try {
+          const fresh = await refreshAccessToken();
+          if (fresh) {
+            const me = await fetchMe(fresh);
+            if (me.res.ok && me.user) currentUser = me.user;
+            renderAll();
+            alert("Đã gia hạn Access Token qua POST /api/auth/refresh (cookie HttpOnly + CSRF).");
+          } else {
+            alert("Không gia hạn được qua /api/auth/refresh (thiếu cookie refresh_token hoặc bị chặn CSRF cross-origin; demo vẫn giữ token trong sessionStorage theo Phương án 1).");
+          }
+        } catch (err) {
+          alert("Lỗi khi gọi /api/auth/refresh: " + String(err));
+        } finally {
+          els.refreshNowBtn.disabled = false;
+        }
+      });
+
+      els.resetSampleBtn.addEventListener("click", () => {
+        syncGatewayInputs("http://localhost:8080");
+        els.projectId.value = SAMPLE_PROJECT_ID;
+        state.projectId = SAMPLE_PROJECT_ID;
+        renderAll();
+      });
+
+      els.bearerInput.addEventListener("input", () => {
+        const nextToken = els.bearerInput.value.trim();
+        if (!nextToken) return;
+        activeToken = nextToken;
+        authMethod = "manual";
+        authSessionSource = "manual";
+        currentUser = null;
+        clearRefreshTimer();
+        const sub = decodeJwtSub(activeToken);
+        if (sub) state.userId = sub;
+        state.userLabel = sub ? `Token (${sub.slice(0, 8)}…)` : "Token thủ công";
+        renderAll();
+      });
+
+      els.gatewayUrlAuth.addEventListener("change", () => {
+        syncGatewayInputs(els.gatewayUrlAuth.value);
+        saveTabState();
+      });
+
+      els.gatewayUrl.addEventListener("change", () => {
+        syncGatewayInputs(els.gatewayUrl.value);
+        saveTabState();
+      });
+
+      els.persistTokenCheck.addEventListener("change", () => {
+        syncPersistCheckboxes(els.persistTokenCheck.checked);
+        saveTabState();
+      });
+
+      els.persistTokenWorkspaceCheck.addEventListener("change", () => {
+        syncPersistCheckboxes(els.persistTokenWorkspaceCheck.checked);
+        saveTabState();
+      });
+
+      els.projectId.addEventListener("change", () => {
+        const nextProject = els.projectId.value.trim() || SAMPLE_PROJECT_ID;
+        if (nextProject !== state.projectId) {
+          if (sseAbortController) sseAbortController.abort();
+          sessionStorage.removeItem(storageKey(state.projectId));
+          const keepUser = { userId: state.userId, userLabel: state.userLabel };
+          state = createDefaultState();
+          state.projectId = nextProject;
+          state.userId = keepUser.userId;
+          state.userLabel = keepUser.userLabel;
+          logNet("SWITCH", "Đổi Project → xóa phiên cũ, mở session mới");
+          renderAll();
+        }
+      });
+
+      els.targetList.addEventListener("click", (e) => {
+        const btn = e.target.closest(".target-item");
+        if (!btn) return;
+        const type = btn.dataset.targetType;
+        const id = btn.dataset.targetId;
+        state.initialTarget = type && id ? { type, id } : null;
+        state.initialTargetLabel = btn.dataset.label || "Dự án";
+        renderAll();
+      });
+
+      els.chatLauncher.addEventListener("click", () => {
+        state.isOpen = true;
+        renderAll();
+        setTimeout(() => els.messageInput.focus(), 180);
+      });
+
+      els.hidePanelBtn.addEventListener("click", () => {
+        state.isOpen = false;
+        renderAll();
+      });
+
+      els.toggleOpenTopBtn.addEventListener("click", () => {
+        state.isOpen = !state.isOpen;
+        renderAll();
+      });
+
+      els.newSessionBtn.addEventListener("click", () => {
+        if (sseAbortController) sseAbortController.abort();
+        const keep = {
+          userId: state.userId,
+          userLabel: state.userLabel,
+          projectId: state.projectId,
+          initialTarget: state.initialTarget,
+          initialTargetLabel: state.initialTargetLabel,
+        };
+        state = createDefaultState();
+        Object.assign(state, keep, { isOpen: true });
+        logNet("NEW", "Tạo phiên chat mới", state.sessionId.slice(0, 8));
+        renderAll();
+      });
+
+      els.clearSessionBtn.addEventListener("click", logoutIdentity);
+
+      els.cancelTurnBtn.addEventListener("click", cancelActiveTurn);
+
+      els.composerForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        sendMessage();
+      });
+
+      els.messageInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          sendMessage();
+        } else if (e.key === "Escape" && state.isOpen) {
+          state.isOpen = false;
+          renderAll();
+        }
+      });
+
+      // ── Boot & Restore Session (Cookie Refresh → Fallback sessionStorage) ──
+      renderAll();
+      restoreSessionOnBoot();
+    })();
+  </script>
+</body>
+</html>

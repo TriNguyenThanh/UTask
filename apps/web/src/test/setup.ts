@@ -7,9 +7,15 @@ import { handlersForScenario, server } from "@/mocks/server";
 
 // jsdom thiếu ResizeObserver; Radix Checkbox nằm trong <form> đo kích thước nút bằng nó.
 globalThis.ResizeObserver ??= class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  observe() {
+    /* jsdom stub */
+  }
+  unobserve() {
+    /* jsdom stub */
+  }
+  disconnect() {
+    /* jsdom stub */
+  }
 };
 
 // jsdom thiếu `matchMedia` và `scrollIntoView`; trợ lý dùng cả hai khi đưa người dùng tới một khu vực của trang.

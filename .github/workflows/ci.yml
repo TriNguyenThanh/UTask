@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -42,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@e58605a9b6da7c637471fab8847a5e5a6b8df081 # v5
       - name: Resolve last successful staging deployment
         id: staging
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -50,7 +49,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ github.sha }}
         run: python scripts/staging_release.py
-      - uses: dorny/paths-filter@v4
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         id: filter
         with:
           base: ${{ steps.staging.outputs.base_sha }}
@@ -81,14 +80,14 @@ jobs:
               - 'infra/env/*.env'
               - 'infra/nginx/nginx.conf'
               - 'infra/postgres/init-databases.sh'
-              - 'datasets/**'
+              - 'mock-data/**'
       - name: Discover implemented services
         id: services
         env:
           CHANGED_FILES: ${{ steps.filter.outputs.code_files }}
           SHARED_CHANGED: ${{ steps.filter.outputs.shared == 'true' || steps.staging.outputs.reconcile == 'true' }}
           DEPLOYMENT_CHANGED: ${{ steps.filter.outputs.deployment == 'true' || steps.staging.outputs.reconcile == 'true' }}
-        run: uv run --no-project --with PyYAML==6.0.3 python scripts/discover_services.py
+        run: uv run --no-project --no-build --with PyYAML==6.0.3 python scripts/discover_services.py
 
       - name: Find the merged PR's latest CI run
         id: previous
@@ -160,9 +159,9 @@ jobs:
       COMPOSE_PROFILES: ${{ join(fromJSON(needs.changes.outputs.services), ',') }}
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@e58605a9b6da7c637471fab8847a5e5a6b8df081 # v5
       - name: Test deployment configuration and failure handling
-        run: uv run --no-project --with PyYAML==6.0.3 python -m unittest discover -s scripts/tests -p 'test_*.py'
+        run: uv run --no-project --no-build --with PyYAML==6.0.3 python -m unittest discover -s scripts/tests -p 'test_*.py'
       - run: cp .env.example .env
       - run: docker compose config --quiet
       - name: Validate staging Compose
@@ -203,9 +202,9 @@ jobs:
         working-directory: apps/web
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
         with:
-          version: 10.26.0
+          version: 12.26.0
       - uses: actions/setup-node@v4
         with:
           node-version: 22

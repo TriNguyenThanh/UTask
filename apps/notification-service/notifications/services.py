@@ -15,6 +15,8 @@ from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import ValidationError as SchemaValidationError
 
 from notifications import clients
+from notifications.deadletters import record_incident, record_local
+from notifications.email_requests import validate_request
 from notifications.models import EmailDelivery, Inbox, Notification, Preference, Quarantine
 
 IDENTITY_EVENTS = {
@@ -29,6 +31,18 @@ WORK_EVENTS = {
     "teacher.feedback.added": "feedback",
     "task.transitioned": None,
 }
+REQUEST_EVENTS = {"notification.email.requested", "notification.deadletter.reported"}
+
+
+def quarantine(source, event_id, fingerprint, reason):
+    with transaction.atomic():
+        row, _ = Quarantine.objects.get_or_create(
+            source=source,
+            event_id=event_id,
+            fingerprint=fingerprint,
+            defaults={"reason": reason},
+        )
+        record_local(f"quarantine:{row.pk}", reason, f"quarantine:{row.pk}")
 
 
 def persist(source, envelope):
@@ -37,20 +51,28 @@ def persist(source, envelope):
         json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
     try:
-        if source not in {"identity", "work"} or not isinstance(envelope, dict):
+        if source not in {"identity", "work", "requests"} or not isinstance(envelope, dict):
             raise ValueError()
         event_id = UUID(envelope["event_id"])
         if (
-            envelope.get("producer") != source + "-service"
+            (source != "requests" and envelope.get("producer") != source + "-service")
             or type(envelope.get("event_version")) is not int
             or envelope.get("event_version") != 1
             or not isinstance(envelope.get("data"), dict)
         ):
             raise ValueError()
         event_type = envelope["event_type"]
-        if event_type in IDENTITY_EVENTS | WORK_EVENTS.keys():
+        if source == "requests":
+            if event_type not in REQUEST_EVENTS:
+                raise ValueError()
             validator(event_type).validate(envelope)
-        if event_type in IDENTITY_EVENTS and source == "identity":
+            if event_type == "notification.email.requested":
+                validate_request(envelope)
+        elif event_type in IDENTITY_EVENTS | WORK_EVENTS.keys():
+            validator(event_type).validate(envelope)
+        if source == "requests":
+            pass
+        elif event_type in IDENTITY_EVENTS and source == "identity":
             validate_identity(envelope)
         elif event_type in WORK_EVENTS and source == "work":
             UUID(envelope["project_id"])
@@ -65,26 +87,21 @@ def persist(source, envelope):
         ValidationError,
         SchemaValidationError,
     ):
-        Quarantine.objects.get_or_create(
-            source=source,
-            event_id=str(envelope.get("event_id", ""))[:64] if isinstance(envelope, dict) else "",
-            fingerprint=fingerprint,
-            defaults={"reason": "invalid_envelope"},
+        quarantine(
+            source,
+            str(envelope.get("event_id", ""))[:64] if isinstance(envelope, dict) else "",
+            fingerprint,
+            "invalid_envelope",
         )
         return None
     with transaction.atomic():
         inbox, created = Inbox.objects.get_or_create(
-            source=source,
+            source=envelope["producer"] if source == "requests" else source,
             event_id=event_id,
             defaults={"fingerprint": fingerprint, "envelope": envelope},
         )
         if not created and inbox.fingerprint != fingerprint:
-            Quarantine.objects.get_or_create(
-                source=source,
-                event_id=str(event_id),
-                fingerprint=fingerprint,
-                defaults={"reason": "event_id_collision"},
-            )
+            quarantine(source, str(event_id), fingerprint, "event_id_collision")
         return inbox
 
 
@@ -96,6 +113,32 @@ def recipients(envelope):
     return sorted({UUID(value) for value in values})
 
 
+def _dispatch_inbox_row(row):
+    if row.envelope["event_type"] == "notification.deadletter.reported":
+        data = row.envelope["data"]
+        record_incident(
+            row.envelope["producer"],
+            data["failure_id"],
+            data["error_code"],
+            data["reference"],
+            data["attempts"],
+            parse_datetime(row.envelope["occurred_at"]),
+        )
+        return
+    if row.source == "identity" or row.envelope["event_type"] == "notification.email.requested":
+        EmailDelivery.objects.get_or_create(inbox=row, user_id=row.envelope["data"]["user_id"])
+        return
+    for user_id in recipients(row.envelope):
+        resolved = clients.resolve(row, user_id)
+        if resolved is None:
+            continue
+        Notification.objects.get_or_create(inbox=row, user_id=user_id)
+        category = WORK_EVENTS[row.envelope["event_type"]]
+        preference, _ = Preference.objects.get_or_create(user_id=user_id)
+        if category and getattr(preference, category):
+            EmailDelivery.objects.get_or_create(inbox=row, user_id=user_id)
+
+
 def process_inbox(inbox_id):
     with transaction.atomic():
         row = Inbox.objects.select_for_update().get(pk=inbox_id)
@@ -103,25 +146,16 @@ def process_inbox(inbox_id):
             return
         try:
             with transaction.atomic():
-                if row.source == "identity":
-                    EmailDelivery.objects.get_or_create(
-                        inbox=row, user_id=row.envelope["data"]["user_id"]
-                    )
-                else:
-                    for user_id in recipients(row.envelope):
-                        resolved = clients.resolve(row, user_id)
-                        if resolved is None:
-                            continue
-                        Notification.objects.get_or_create(inbox=row, user_id=user_id)
-                        category = WORK_EVENTS[row.envelope["event_type"]]
-                        preference, _ = Preference.objects.get_or_create(user_id=user_id)
-                        if category and getattr(preference, category):
-                            EmailDelivery.objects.get_or_create(inbox=row, user_id=user_id)
+                _dispatch_inbox_row(row)
             row.status = "processed"
         except clients.DependencyUnavailable:
             row.attempts += 1
             row.status = "failed" if row.attempts >= 5 else "pending"
             row.next_attempt = timezone.now() + timedelta(seconds=min(3600, 5 * 2**row.attempts))
+            if row.status == "failed":
+                record_local(
+                    f"inbox:{row.pk}", "dependency_unavailable", f"inbox:{row.pk}", row.attempts
+                )
         row.save()
 
 
@@ -158,7 +192,7 @@ def validate_identity(envelope):
         raise ValueError("Invalid encrypted secret")
 
 
-@lru_cache(maxsize=8)
+@lru_cache(maxsize=16)
 def validator(event_type):
     path = Path(__file__).parent / "schemas" / (event_type + ".v1.json")
     return Draft202012Validator(json.loads(path.read_text()), format_checker=FormatChecker())

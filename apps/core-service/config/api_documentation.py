@@ -142,6 +142,7 @@ LIST_PARAMETERS = [
     OpenApiParameter("status", str),
 ]
 STATUS_PARAMETER = OpenApiParameter("status", str)
+WORK_API_SERVERS = [{"url": "/api/work", "description": "Work API qua gateway"}]
 
 
 def document_connection_receipt(result, generator, request, public):
@@ -186,4 +187,42 @@ def document_connection_receipt(result, generator, request, public):
             "$ref": "#/components/schemas/WorkGitHubOperationReceipt/properties/"
             + parameter["name"]
         }
+    operation["responses"]["200"]["content"]["application/json"]["examples"] = {
+        "connect": {
+            "summary": "Kết nối repository GitHub",
+            "value": {
+                "success": True,
+                "message": "Đã ghi nhận yêu cầu kết nối GitHub.",
+                "data": {
+                    "applied": True,
+                    "project_id": "11111111-1111-4111-8111-111111111111",
+                    "operation_id": "connect-operation",
+                    "generation": 1,
+                    "status": "PENDING",
+                    "repo_id": "123456789",
+                    "source_version": 1,
+                },
+                "meta": None,
+                "error": None,
+            },
+        },
+        "disconnect": {
+            "summary": "Ngắt kết nối repository GitHub",
+            "value": {
+                "success": True,
+                "message": "Đã ghi nhận yêu cầu ngắt kết nối GitHub.",
+                "data": {
+                    "applied": True,
+                    "project_id": "11111111-1111-4111-8111-111111111111",
+                    "operation_id": "disconnect-operation",
+                    "generation": 2,
+                    "status": "PENDING",
+                    "repo_id": None,
+                    "source_version": 1,
+                },
+                "meta": None,
+                "error": None,
+            },
+        },
+    }
     return result

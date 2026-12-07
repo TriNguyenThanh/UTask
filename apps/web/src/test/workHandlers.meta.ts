@@ -37,6 +37,46 @@ function subtreeIds(tasks: TaskDto[], rootId: string): Set<string> {
   return ids;
 }
 
+function updateSubtreeDeletedAt(
+  tasks: TaskDto[],
+  rootId: string,
+  find: (id: unknown) => TaskDto | undefined,
+  deletedAt: string | null,
+): void {
+  for (const id of subtreeIds(tasks, rootId)) {
+    const row = find(id) as TaskDto;
+    Object.assign(row, { deleted_at: deletedAt, version: row.version + 1 });
+  }
+}
+
+function applyTaskLifecycleMutation(
+  action: string,
+  task: TaskDto,
+  tasks: TaskDto[],
+  find: (id: unknown) => TaskDto | undefined,
+): Response | null {
+  if (action === "archive") {
+    Object.assign(task, { archived_at: "2026-09-03T00:00:00Z", version: task.version + 1 });
+    return null;
+  }
+  if (action === "unarchive") {
+    Object.assign(task, { archived_at: null, version: task.version + 1 });
+    return null;
+  }
+  if (action === "delete") {
+    updateSubtreeDeletedAt(tasks, task.id, find, "2026-09-03T00:00:00Z");
+    return null;
+  }
+  if (action === "restore") {
+    const parent = task.parent_id ? find(task.parent_id) : undefined;
+    if (parent?.deleted_at) {
+      return envelopeError(400, "INVALID_OPERATION", "Công việc cha đang bị xóa, hãy khôi phục công việc cha trước.");
+    }
+    updateSubtreeDeletedAt(tasks, task.id, find, null);
+  }
+  return null;
+}
+
 /** Epic, nhãn, nhãn của task, liên kết task và vòng đời task (lưu trữ/xóa). Kiểm quyền trước, version sau, như backend. */
 export function metaHandlers(fixture: TaskFixture): HttpHandler[] {
   const find = (id: unknown) => fixture.tasks?.find((task) => task.id === id);
@@ -47,24 +87,8 @@ export function metaHandlers(fixture: TaskFixture): HttpHandler[] {
       const task = find(params.taskId);
       if (!task || (action === "restore" ? task.deleted_at === null : task.deleted_at !== null)) return NOT_FOUND();
       if (body.expected_version !== task.version) return STALE();
-      const tasks = fixture.tasks ?? [];
-      if (action === "archive") Object.assign(task, { archived_at: "2026-09-03T00:00:00Z", version: task.version + 1 });
-      if (action === "unarchive") Object.assign(task, { archived_at: null, version: task.version + 1 });
-      if (action === "delete") {
-        for (const id of subtreeIds(tasks, task.id)) {
-          const row = find(id) as TaskDto;
-          Object.assign(row, { deleted_at: "2026-09-03T00:00:00Z", version: row.version + 1 });
-        }
-      }
-      if (action === "restore") {
-        const parent = task.parent_id ? find(task.parent_id) : undefined;
-        if (parent?.deleted_at) return envelopeError(400, "INVALID_OPERATION", "Công việc cha đang bị xóa, hãy khôi phục công việc cha trước.");
-        for (const id of subtreeIds(tasks, task.id)) {
-          const row = find(id) as TaskDto;
-          Object.assign(row, { deleted_at: null, version: row.version + 1 });
-        }
-      }
-      return envelope(task);
+      const error = applyTaskLifecycleMutation(action, task, fixture.tasks ?? [], find);
+      return error ?? envelope(task);
     });
 
   return [

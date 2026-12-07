@@ -10,6 +10,8 @@ import {
   type ReactNode,
 } from "react";
 
+import { clearAllChats } from "@/features/agent-chat/sessionStorage";
+
 import { deviceName } from "@/features/auth/deviceName";
 import { publishSession } from "@/features/auth/sessionEvents";
 import type { AuthSession, AuthStatus, AuthUser } from "@/features/auth/types";
@@ -67,11 +69,11 @@ export function AuthProvider({
   children,
   initialSession,
   baseUrl = import.meta.env.VITE_API_BASE_URL ?? "",
-}: {
+}: Readonly<{
   children: ReactNode;
   initialSession?: AuthSession | null;
   baseUrl?: string;
-}) {
+}>) {
   const queryClient = useQueryClient();
   const [session, setSession] = useState<AuthSession | null>(initialSession ?? null);
   const [status, setStatus] = useState<AuthStatus>(initialSession ? "authenticated" : "restoring");
@@ -100,6 +102,7 @@ export function AuthProvider({
     setStatus("anonymous");
     setSignedOut(reason === "signed-out");
     queryClient.clear();
+    clearAllChats();
     publishSession(null);
   }, [queryClient]);
 
@@ -139,7 +142,7 @@ export function AuthProvider({
       return;
     }
     let cancelled = false;
-    (async () => {
+    void (async () => {
       try {
         const accessToken = await refreshAccessToken();
         if (!accessToken) {
@@ -166,6 +169,8 @@ export function AuthProvider({
       } else {
         setStatus("anonymous");
       }
+    }).catch(() => {
+      if (!cancelled) setStatus("anonymous");
     });
     return () => {
       cancelled = true;

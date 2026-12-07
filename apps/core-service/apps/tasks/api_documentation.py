@@ -1,7 +1,6 @@
 from drf_spectacular.extensions import OpenApiSerializerExtension
 from drf_spectacular.utils import OpenApiParameter
 
-from apps.tasks.serializers.ai import ApplyResultSerializer
 from apps.tasks.serializers.tasks import ExpandedTaskSerializer, TaskSerializer
 from config.api_documentation import envelope_schema
 
@@ -43,6 +42,3 @@ LIST_PARAMETERS = [
         "sprint_id",
     ]
 ] + [OpenApiParameter("page_size", int)]
-
-
-APPLY = envelope_schema("ApplyResultEnvelope", ApplyResultSerializer)

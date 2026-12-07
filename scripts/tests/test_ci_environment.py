@@ -130,7 +130,7 @@ class TestEnvironmentTransportTests(unittest.TestCase):
         for name in (
             "Create isolated test database when requested",
             "Django system and migration checks",
-            "Test, including AI evaluations when present",
+            "Run tests",
         ):
             index = next(i for i, step in enumerate(steps) if step.get("name") == name)
             self.assertLess(load, index)
@@ -140,3 +140,26 @@ class TestEnvironmentTransportTests(unittest.TestCase):
             if s.get("name") == "Create isolated test database when requested"
         )
         self.assertIn("${TEST_DATABASE_NAME:-}", create["run"])
+
+    def test_system_verification_keeps_chat_and_gateway_jobs_independent(self):
+        workflow = yaml.safe_load(
+            (ROOT / ".github/workflows/system-verification.yml").read_text()
+        )
+        jobs = workflow["jobs"]
+        for job in jobs.values():
+            needs = job.get("needs", [])
+            for dependency in [needs] if isinstance(needs, str) else needs:
+                self.assertIn(dependency, jobs)
+        ai = jobs["ai-deterministic-suite"]
+        self.assertEqual(set(ai["services"]), {"postgres"})
+        self.assertIn(
+            "Run ai-service pytest suite", [s.get("name") for s in ai["steps"]]
+        )
+        self.assertFalse(any("evaluation" in str(s) for s in ai["steps"]))
+        gateway = jobs["gateway-api-and-e2e"]
+        self.assertTrue(
+            any("pnpm/action-setup" in s.get("uses", "") for s in gateway["steps"])
+        )
+        self.assertFalse(
+            any("pnpm/action-setup" in s.get("uses", "") for s in ai["steps"])
+        )

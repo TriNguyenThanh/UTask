@@ -89,6 +89,22 @@ export function toCreateInput(values: IssueFormValues): CreateTaskInput {
 const sameSet = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((id) => b.includes(id));
 
+function nullableString(value: string): string | null {
+  return value === "" ? null : value;
+}
+
+function applyFullIssuePatch(
+  initial: IssueFormValues,
+  current: IssueFormValues,
+  set: <K extends keyof PatchTaskInput>(key: K, value: PatchTaskInput[K]) => void,
+): void {
+  if (current.priority !== initial.priority) set("priority", current.priority);
+  if (current.storyPoints.trim() !== initial.storyPoints.trim()) set("storyPoints", storyPointsOf(current));
+  if (current.dueDate !== initial.dueDate) set("dueDate", nullableString(current.dueDate));
+  if (current.epicId !== initial.epicId) set("epicId", nullableString(current.epicId));
+  if (!sameSet(current.assigneeIds, initial.assigneeIds)) set("assigneeIds", current.assigneeIds);
+}
+
 /**
  * Chỉ khóa đã đổi so với `initial`; `null` khi không đổi gì. `allowed` giới hạn khóa gửi đi:
  * `"text"` (thành viên thường) chỉ được sửa tiêu đề, mô tả và tiêu chí nghiệm thu, khớp
@@ -109,12 +125,6 @@ export function toPatchInput(
   if (current.title.trim() !== initial.title.trim()) set("title", current.title.trim());
   if (current.description !== initial.description) set("descriptionHtml", current.description);
   if (current.acceptanceCriteria !== initial.acceptanceCriteria) set("acceptanceCriteria", current.acceptanceCriteria);
-  if (allowed === "all") {
-    if (current.priority !== initial.priority) set("priority", current.priority);
-    if (current.storyPoints.trim() !== initial.storyPoints.trim()) set("storyPoints", storyPointsOf(current));
-    if (current.dueDate !== initial.dueDate) set("dueDate", current.dueDate === "" ? null : current.dueDate);
-    if (current.epicId !== initial.epicId) set("epicId", current.epicId === "" ? null : current.epicId);
-    if (!sameSet(current.assigneeIds, initial.assigneeIds)) set("assigneeIds", current.assigneeIds);
-  }
+  if (allowed === "all") applyFullIssuePatch(initial, current, set);
   return changed ? patch : null;
 }

@@ -14,6 +14,7 @@ from rest_framework_simplejwt.tokens import UntypedToken
 
 from apps.accounts.models import AuditLog, User, UserSession
 from apps.authentication.adapters.session_tokens import FamilyRefreshToken, token_expiry
+from apps.messaging.services.notification_requests import emit_login_alert
 from common.errors import CoreAPIError
 
 
@@ -90,6 +91,11 @@ class SessionService:
             )
             OutstandingToken.objects.filter(jti=token["jti"]).update(token=raw)
             audit(current, "LOGIN_SUCCESS", request, session_id=str(session_id))
+            emit_login_alert(
+                current,
+                ip_address=request.META.get("REMOTE_ADDR", ""),
+                device_name=getattr(user, "_identity_device", "Unknown Device"),
+            )
             user_logged_in.send(sender=User, request=request._request, user=current)
             return token
 

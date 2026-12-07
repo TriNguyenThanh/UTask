@@ -71,6 +71,189 @@ export function buildPatch(user: CurrentUserDto, form: ProfileForm): ProfilePatc
   return patch;
 }
 
+function ProfileInputField({
+  id,
+  label,
+  value,
+  errors,
+  onChange,
+  type,
+  placeholder,
+  maxLength,
+  autoComplete,
+  helperText,
+}: Readonly<{
+  id: string;
+  label: string;
+  value: string;
+  errors?: string[];
+  onChange: (value: string) => void;
+  type?: string;
+  placeholder?: string;
+  maxLength?: number;
+  autoComplete?: string;
+  helperText?: string;
+}>) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        type={type}
+        value={value}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        autoComplete={autoComplete}
+        aria-invalid={errors ? true : undefined}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {helperText ? <p className="text-xs text-muted-foreground">{helperText}</p> : null}
+      <FieldError messages={errors} />
+    </div>
+  );
+}
+
+function ReadOnlyProfileField({
+  id,
+  label,
+  value,
+  type,
+}: Readonly<{ id: string; label: string; value: string; type?: string }>) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id} className="flex items-center gap-1.5">
+        {label}
+        <Lock className="size-3.5 text-muted-foreground" aria-hidden />
+      </Label>
+      <Input id={id} type={type} value={value} readOnly className="cursor-not-allowed" />
+    </div>
+  );
+}
+
+function ProfileFormSection({
+  user,
+  form,
+  fieldErrors,
+  dirty,
+  isPending,
+  onSetField,
+  onReset,
+  onSubmit,
+}: Readonly<{
+  user: CurrentUserDto;
+  form: ProfileForm;
+  fieldErrors: Partial<Record<string, string[]>>;
+  dirty: boolean;
+  isPending: boolean;
+  onSetField: (field: keyof ProfileForm, value: string) => void;
+  onReset: () => void;
+  onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
+}>) {
+  return (
+    <section aria-labelledby="profile-section-title" className="space-y-6 short:space-y-3">
+      <header className="space-y-1">
+        <h2 id="profile-section-title" className="text-lg font-semibold">
+          Thông tin tài khoản
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Email và tên đăng nhập chỉ đọc; đổi email ở mục bên dưới. MSSV tự khai được chuẩn hóa chữ hoa và không được trùng.
+        </p>
+      </header>
+
+      <IdentityAvatarField user={user} />
+
+      <form className="grid grid-cols-1 gap-x-8 gap-y-6 short:gap-y-3 md:grid-cols-2" onSubmit={onSubmit}>
+        <ProfileInputField
+          id="profile-student-id"
+          label="Mã số sinh viên (MSSV)"
+          value={form.student_id}
+          placeholder="Chưa có MSSV"
+          maxLength={50}
+          autoComplete="off"
+          errors={fieldErrors.student_id}
+          helperText="MSSV chưa được đối chiếu với dữ liệu học vụ. Để trống để xóa."
+          onChange={(value) => onSetField("student_id", value)}
+        />
+        <ReadOnlyProfileField id="profile-email" label="Email" type="email" value={user.email} />
+        <ReadOnlyProfileField id="profile-username" label="Tên đăng nhập" value={user.username} />
+        <ProfileInputField
+          id="profile-last-name"
+          label="Họ và tên đệm"
+          value={form.last_name}
+          errors={fieldErrors.last_name}
+          onChange={(value) => onSetField("last_name", value)}
+        />
+        <ProfileInputField
+          id="profile-first-name"
+          label="Tên"
+          value={form.first_name}
+          errors={fieldErrors.first_name}
+          onChange={(value) => onSetField("first_name", value)}
+        />
+        <ProfileInputField
+          id="profile-phone"
+          label="Số điện thoại"
+          type="tel"
+          value={form.phone_number}
+          errors={fieldErrors.phone_number}
+          onChange={(value) => onSetField("phone_number", value)}
+        />
+        <ProfileInputField
+          id="profile-academic-year"
+          label="Khóa"
+          value={form.academic_year}
+          errors={fieldErrors.academic_year}
+          onChange={(value) => onSetField("academic_year", value)}
+        />
+        <ProfileInputField
+          id="profile-faculty"
+          label="Khoa / Viện"
+          value={form.faculty}
+          errors={fieldErrors.faculty}
+          onChange={(value) => onSetField("faculty", value)}
+        />
+        <ProfileInputField
+          id="profile-timezone"
+          label="Múi giờ"
+          value={form.timezone}
+          errors={fieldErrors.timezone}
+          onChange={(value) => onSetField("timezone", value)}
+        />
+
+        <div className="space-y-1.5 md:col-span-2">
+          <Label htmlFor="profile-bio">Giới thiệu</Label>
+          <Textarea
+            id="profile-bio"
+            value={form.bio}
+            onChange={(event) => onSetField("bio", event.target.value)}
+            aria-invalid={fieldErrors.bio ? true : undefined}
+          />
+          <FieldError messages={fieldErrors.bio} />
+        </div>
+
+        <div className="flex flex-col justify-end gap-4 border-t pt-4 md:col-span-2 md:flex-row md:items-center">
+          <div className="flex items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onReset}
+              disabled={!dirty}
+            >
+              Hủy thay đổi
+            </Button>
+            <Button type="submit" disabled={!dirty || isPending}>
+              <Save className="size-4" aria-hidden />
+              Lưu thông tin hồ sơ
+            </Button>
+          </div>
+        </div>
+      </form>
+
+      <IdentityEmailChangeSection user={user} />
+    </section>
+  );
+}
+
 export function IdentityProfilePage() {
   const meQuery = useMe();
   const patchMe = usePatchMe();
@@ -124,152 +307,16 @@ export function IdentityProfilePage() {
       {meQuery.isPending || !user || !form ? (
         <ProfileSkeleton />
       ) : (
-        <section aria-labelledby="profile-section-title" className="space-y-6 short:space-y-3">
-          <header className="space-y-1">
-            <h2 id="profile-section-title" className="text-lg font-semibold">
-              Thông tin tài khoản
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Email và tên đăng nhập chỉ đọc; đổi email ở mục bên dưới. MSSV tự khai được chuẩn hóa chữ hoa và không được trùng.
-            </p>
-          </header>
-
-          <IdentityAvatarField user={user} />
-
-          <form className="grid grid-cols-1 gap-x-8 gap-y-6 short:gap-y-3 md:grid-cols-2" onSubmit={handleSubmit}>
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="profile-student-id" className="flex items-center gap-1.5">
-                  Mã số sinh viên (MSSV)
-                </Label>
-              </div>
-              <Input
-                id="profile-student-id"
-                value={form.student_id}
-                placeholder="Chưa có MSSV"
-                maxLength={50}
-                autoComplete="off"
-                aria-invalid={fieldErrors.student_id ? true : undefined}
-                onChange={(event) => setField("student_id", event.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">MSSV chưa được đối chiếu với dữ liệu học vụ. Để trống để xóa.</p>
-              <FieldError messages={fieldErrors.student_id} />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="profile-email" className="flex items-center gap-1.5">
-                Email
-                <Lock className="size-3.5 text-muted-foreground" aria-hidden />
-              </Label>
-              <Input id="profile-email" type="email" value={user.email} readOnly className="cursor-not-allowed" />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="profile-username" className="flex items-center gap-1.5">
-                Tên đăng nhập
-                <Lock className="size-3.5 text-muted-foreground" aria-hidden />
-              </Label>
-              <Input id="profile-username" value={user.username} readOnly className="cursor-not-allowed" />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="profile-last-name">Họ và tên đệm</Label>
-              <Input
-                id="profile-last-name"
-                value={form.last_name}
-                onChange={(event) => setField("last_name", event.target.value)}
-                aria-invalid={fieldErrors.last_name ? true : undefined}
-              />
-              <FieldError messages={fieldErrors.last_name} />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="profile-first-name">Tên</Label>
-              <Input
-                id="profile-first-name"
-                value={form.first_name}
-                onChange={(event) => setField("first_name", event.target.value)}
-                aria-invalid={fieldErrors.first_name ? true : undefined}
-              />
-              <FieldError messages={fieldErrors.first_name} />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="profile-phone">Số điện thoại</Label>
-              <Input
-                id="profile-phone"
-                type="tel"
-                value={form.phone_number}
-                onChange={(event) => setField("phone_number", event.target.value)}
-                aria-invalid={fieldErrors.phone_number ? true : undefined}
-              />
-              <FieldError messages={fieldErrors.phone_number} />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="profile-academic-year">Khóa</Label>
-              <Input
-                id="profile-academic-year"
-                value={form.academic_year}
-                onChange={(event) => setField("academic_year", event.target.value)}
-                aria-invalid={fieldErrors.academic_year ? true : undefined}
-              />
-              <FieldError messages={fieldErrors.academic_year} />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="profile-faculty">Khoa / Viện</Label>
-              <Input
-                id="profile-faculty"
-                value={form.faculty}
-                onChange={(event) => setField("faculty", event.target.value)}
-                aria-invalid={fieldErrors.faculty ? true : undefined}
-              />
-              <FieldError messages={fieldErrors.faculty} />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="profile-timezone">Múi giờ</Label>
-              <Input
-                id="profile-timezone"
-                value={form.timezone}
-                onChange={(event) => setField("timezone", event.target.value)}
-                aria-invalid={fieldErrors.timezone ? true : undefined}
-              />
-              <FieldError messages={fieldErrors.timezone} />
-            </div>
-
-            <div className="space-y-1.5 md:col-span-2">
-              <Label htmlFor="profile-bio">Giới thiệu</Label>
-              <Textarea
-                id="profile-bio"
-                value={form.bio}
-                onChange={(event) => setField("bio", event.target.value)}
-                aria-invalid={fieldErrors.bio ? true : undefined}
-              />
-              <FieldError messages={fieldErrors.bio} />
-            </div>
-
-            <div className="flex flex-col justify-end gap-4 border-t pt-4 md:col-span-2 md:flex-row md:items-center">
-              <div className="flex items-center gap-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setForm(formFromUser(user))}
-                  disabled={!dirty}
-                >
-                  Hủy thay đổi
-                </Button>
-                <Button type="submit" disabled={!dirty || patchMe.isPending}>
-                  <Save className="size-4" aria-hidden />
-                  Lưu thông tin hồ sơ
-                </Button>
-              </div>
-            </div>
-          </form>
-
-          <IdentityEmailChangeSection user={user} />
-        </section>
+        <ProfileFormSection
+          user={user}
+          form={form}
+          fieldErrors={fieldErrors}
+          dirty={dirty}
+          isPending={patchMe.isPending}
+          onSetField={setField}
+          onReset={() => setForm(formFromUser(user))}
+          onSubmit={handleSubmit}
+        />
       )}
     </div>
   );

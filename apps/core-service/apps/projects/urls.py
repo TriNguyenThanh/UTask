@@ -2,6 +2,7 @@ from django.urls import path
 
 from apps.projects import views
 from apps.projects.views.ai_context import AIAuthorizeView, AIContextView
+from apps.projects.views.ai_plans import ProjectChatPlanApplyView, ProjectChatPlanReceiptView
 from apps.projects.views.board import BoardColumnView, BoardView
 from apps.projects.views.dashboard import DashboardView
 from apps.projects.views.my_work import MyOverviewView
@@ -51,6 +52,16 @@ urlpatterns = [
     ),
     path(
         "projects/<uuid:project_id>/dashboard/", DashboardView.as_view(), name="project-dashboard"
+    ),
+    path(
+        "projects/<uuid:project_id>/chat-plans/apply/",
+        ProjectChatPlanApplyView.as_view(),
+        name="project-chat-plan-apply",
+    ),
+    path(
+        "projects/<uuid:project_id>/chat-plans/<uuid:plan_id>/receipt/",
+        ProjectChatPlanReceiptView.as_view(),
+        name="project-chat-plan-receipt",
     ),
 ]
 

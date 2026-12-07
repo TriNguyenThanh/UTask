@@ -5,7 +5,6 @@ from rest_framework.exceptions import NotFound
 
 from apps.accounts.interface import get_user_profiles
 from apps.groups.interface import get_teacher_group_ids
-from apps.messaging.models import IdempotencyRecord, IdempotencyStatus
 from apps.projects.models import ProjectMember
 from apps.projects.queries import visible_project
 from apps.tasks.models import Epic, Label, Task, TaskAssignment, TaskLabel, TaskRelation
@@ -204,33 +203,3 @@ def user_profiles(user_ids):
 def project_metadata(project, kind):
     model = Label if kind == "label" else Epic
     return model.objects.filter(project=project, deleted_at__isnull=True)
-
-
-def applied_local_ids(project_id, proposal_id, requested):
-    return set(
-        Task.objects.filter(
-            project_id=project_id, ai_proposal_id=proposal_id, ai_local_id__in=requested
-        ).values_list("ai_local_id", flat=True)
-    )
-
-
-def applied_action_receipt(project_id, proposal_id, item_id):
-    return IdempotencyRecord.objects.filter(
-        status=IdempotencyStatus.COMPLETED,
-        ai_proposal_id=proposal_id,
-        ai_item_id=item_id,
-        response_body__data__project_id=str(project_id),
-    ).first()
-
-
-def ai_operation(project_id, operation_id):
-    receipt = IdempotencyRecord.objects.filter(
-        status=IdempotencyStatus.COMPLETED,
-        operation_id=operation_id,
-        response_body__success=True,
-        response_body__data__project_id=str(project_id),
-        response_body__data__proposal_id__isnull=False,
-    ).first()
-    if receipt is None:
-        raise NotFound("Không tìm thấy thao tác đề xuất trí tuệ nhân tạo yêu cầu.")
-    return receipt

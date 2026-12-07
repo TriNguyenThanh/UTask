@@ -2,11 +2,13 @@
 
 from django.db import connection
 from django.http import JsonResponse
+from django.views.decorators.http import require_safe
 from rest_framework.views import APIView
 
 from common.renderers import InternalJSONRenderer
 
 
+@require_safe
 def healthz(request):
     try:
         with connection.cursor() as cursor:

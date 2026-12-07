@@ -344,11 +344,11 @@ describe("Who can open a workspace", () => {
 });
 
 describe("Student workspace is unchanged", () => {
-  it("keeps the Student breadcrumb, 'mine' filter, AI toolbar and settings tab for a Leader", async () => {
+  it("keeps the Student breadcrumb, 'mine' filter and settings tab without the retired AI toolbar", async () => {
     setup("/projects/project-nexus/backlog", leaderTestSession);
     const main = await page();
     await main.findByRole("heading", { name: "Product Backlog" });
-    expect(main.getByText("Trợ lý AI Scrum Copilot")).toBeInTheDocument();
+    expect(main.queryByText("Trợ lý AI Scrum Copilot")).not.toBeInTheDocument();
     expect(main.getByRole("button", { name: "Chỉ việc của tôi" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Cài đặt dự án" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Breadcrumb dự án" })).toBeInTheDocument();

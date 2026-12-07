@@ -64,6 +64,20 @@ export function toCreateEpicInput(values: EpicFormValues): EpicInput & { name: s
   return input;
 }
 
+function nullableString(value: string): string | null {
+  return value === "" ? null : value;
+}
+
+function applyLeaderEpicPatch(
+  initial: EpicFormValues,
+  current: EpicFormValues,
+  patch: EpicInput,
+): void {
+  if (current.leadUserId !== initial.leadUserId) patch.leadUserId = nullableString(current.leadUserId);
+  if (current.startDate !== initial.startDate) patch.startDate = nullableString(current.startDate);
+  if (current.targetDate !== initial.targetDate) patch.targetDate = nullableString(current.targetDate);
+}
+
 /**
  * Chỉ khóa đã đổi; `null` khi không đổi gì. `limited`: người phụ trách (không phải Leader) chỉ được sửa
  * tên, mô tả và trạng thái, gửi ô khác bị server từ chối.
@@ -77,11 +91,7 @@ export function toPatchEpicInput(
   if (current.name.trim() !== initial.name.trim()) patch.name = current.name.trim();
   if (current.description !== initial.description) patch.description = current.description;
   if (current.status !== initial.status) patch.status = current.status;
-  if (allowed === "all") {
-    if (current.leadUserId !== initial.leadUserId) patch.leadUserId = current.leadUserId === "" ? null : current.leadUserId;
-    if (current.startDate !== initial.startDate) patch.startDate = current.startDate === "" ? null : current.startDate;
-    if (current.targetDate !== initial.targetDate) patch.targetDate = current.targetDate === "" ? null : current.targetDate;
-  }
+  if (allowed === "all") applyLeaderEpicPatch(initial, current, patch);
   return Object.keys(patch).length > 0 ? patch : null;
 }
 

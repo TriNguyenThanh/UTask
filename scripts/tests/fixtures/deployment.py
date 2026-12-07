@@ -86,12 +86,7 @@ def deployment_runtime(
             "FAIL_CODE": str(fail_code),
             "registry_token": "test-token",
             "EXPECTED_REGISTRY_TOKEN": "test-token",
-            "EXPECTED_SERVICE_NAMES": services
-            + (
-                " ai-worker ai-dispatcher"
-                if "ai-service" in services.split()
-                else ""
-            ),
+            "EXPECTED_SERVICE_NAMES": services,
             "EXPECTED_GATEWAY_SERVICE": "nginx",
             "COMPOSE_TEST_ENVIRONMENT": "EVAL_AI_BASE_URL=http://nginx\nEVAL_AI_BEARER=fixture-eval-bearer\nEVAL_AI_PROJECT_ID=fixture-project\nEVAL_AI_TASK_ID=fixture-task\nEVAL_AI_SPRINT_ID=fixture-sprint\nEVAL_EXPECTED_MODEL=fixture-model\nEVAL_AI_CASE_EXPECTATIONS={}\n",
             "registry": "test.invalid",

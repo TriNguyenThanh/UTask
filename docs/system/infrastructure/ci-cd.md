@@ -10,17 +10,46 @@ JSON. Kiểm thử triển khai đối chiếu output discovery và tham số l�
 branch protection trên GitHub chưa được xác minh. Thiết kế vận hành theo
 [baseline](../architecture-baseline.md), mục 20–26.
 
-UTask dùng một workflow điều phối chính, hai workflow dùng lại và một workflow kiểm chứng hệ thống độc lập trong GitHub Actions:
+UTask dùng một workflow điều phối chính, hai workflow dùng lại và hai workflow kiểm tra độc lập trong GitHub Actions:
 
 1. `ci.yml` chạy khi có pull request vào `main` hoặc khi đẩy mã lên `main`. Workflow lọc theo đường dẫn, kiểm tra đúng service bị ảnh hưởng và kiểm tra Compose. Với AI, ngoài pytest CI chạy deterministic evaluation và lưu báo cáo; live evaluation không phải điều kiện deploy. Pull Request dựng image để kiểm tra Dockerfile; lần đẩy lên `main` chỉ gọi phát hành sau khi mọi kiểm tra liên quan thành công.
 2. `python-service.yml` không tự khởi động. Đây là workflow dùng lại được `ci.yml` gọi cho từng service Python để tránh lặp các bước cài dependency, lint, format, test và kiểm tra image.
 3. `release-staging.yml` build các service đang bật từ commit đã qua CI, chuyển digest (mã xác định nội dung image) giữa các job bằng artifact của GitHub Actions. VPS dùng `docker-compose.staging.yml` cùng file ghi đè `staging-images.json` để chạy đúng image, migration rồi cập nhật container qua SSH.
 4. `system-verification.yml` (**Chưa xác minh** trên GitHub Actions) chạy độc lập khi có Pull Request vào `dev`/`main` (chạm `apps/core-service/**`, `apps/ai-service/**`, `apps/web/**`, `infra/**` hoặc `tests/**`) hoặc qua `workflow_dispatch`. Workflow gồm 4 job tự động (`test-tooling-lint` kiểm tra AST/Ruff/link của `tests/`, `core-coverage` đo `--branch` và ép ngưỡng `--fail-under=90` trên 15 module lõi, `ai-deterministic-suite`, `gateway-api-and-e2e` dựng stack Compose 5 container với `MOCK_TEST=false` để chạy Newman + Playwright headless) và `performance-smoke` chạy k6 thủ công khi chọn `run_performance_smoke=true`; workflow này không chặn và không kích hoạt `release-staging.yml`.
 
+5. [`sonarqube.yml`](../../../.github/workflows/sonarqube.yml) (**Đã triển khai trong cấu hình; chạy thực tế trên SonarQube Cloud/GitHub Actions chưa xác minh**) chạy độc lập khi đẩy mã hoặc mở Pull Request vào `main`/`dev` (hoặc qua `workflow_dispatch`) để thu thập độ phủ kiểm thử Python/Web và gửi phân tích lên SonarQube Cloud (`sonarcloud.io`), không chặn và không kích hoạt `release-staging.yml`. Chi tiết cấu hình và yêu cầu thiết lập nằm ở [SonarQube Cloud](#sonarqube-cloud).
+
 Work dùng bước pytest chung của `python-service.yml`; workflow không dựng Kafka
 hoặc có bước e2e riêng theo tên Work. Wire test được giữ để chạy chủ động trên
 môi trường PostgreSQL/Kafka test riêng; xem
 [phạm vi kiểm chứng Work](../../core-service/work/github-integration.md).
+
+## SonarQube Cloud
+
+**Trạng thái: Một phần.** Đã có [workflow](../../../.github/workflows/sonarqube.yml), [cấu hình phạm vi quét](../../../sonar-project.properties) và [script chuẩn hóa coverage](../../../scripts/normalize_sonar_coverage.py). Kết nối tài khoản, lần quét thực tế trên GitHub Actions và kết quả trên SonarQube Cloud **Chưa xác minh**.
+
+### Phạm vi monorepo và thu thập độ phủ (coverage)
+
+1. Toàn bộ 4 service Python (`core-service`, `ai-service`, `integration-service`, `notification-service`) và ứng dụng frontend (`apps/web`) được khai báo thành một project monorepo duy nhất trong [sonar-project.properties](../../../sonar-project.properties).
+2. Các tệp kiểm thử đặt cùng thư mục nguồn của Web (`apps/web/src/**/*.test.ts`, `apps/web/src/**/*.test.tsx`, `apps/web/src/**/*.spec.ts`, `apps/web/src/**/*.spec.tsx`, `apps/web/src/test/**`) được loại khỏi `sonar.sources` qua `sonar.exclusions` và đưa vào `sonar.test.inclusions` để tránh lỗi lập chỉ mục trùng lặp. Migration, `__pycache__`, `.venv`, `node_modules` và `dist` được loại khỏi phạm vi quét nguồn; `tsconfigPaths` trỏ tới [tsconfig của Web](../../../apps/web/tsconfig.json).
+3. Trong [sonarqube.yml](../../../.github/workflows/sonarqube.yml):
+   - Job `prepare` gọi `scripts/discover_services.py` với `SHARED_CHANGED=true` để tái sử dụng cơ chế nhận diện service chuẩn của repository.
+   - Job `python-coverage` chạy `pytest` kèm xuất Cobertura XML (`coverage.xml`) cho từng service Python.
+   - Job `web-coverage` chạy Vitest với `@vitest/coverage-v8` để xuất báo cáo LCOV (`lcov.info`).
+   - Script [normalize_sonar_coverage.py](../../../scripts/normalize_sonar_coverage.py) chuẩn hóa toàn bộ đường dẫn trong `coverage.xml` và `lcov.info` về đường dẫn tương đối theo gốc repository trước khi tải artifact cho job `sonarqube-scan`.
+   - Job `sonarqube-scan` checkout với `fetch-depth: 0`, tải các artifact vào `coverage-reports/<service>/coverage.xml` và `coverage-reports/web/lcov.info`, rồi chạy `SonarSource/sonarqube-scan-action@v8` hướng tới `sonarcloud.io` (không đặt `SONAR_HOST_URL`).
+
+### Độc lập với release và bảo mật Pull Request
+
+- Workflow chạy độc lập hoàn toàn với `ci.yml` và `release-staging.yml`; không chặn và không kích hoạt phát hành staging.
+- Pull Request từ fork và Pull Request do `dependabot[bot]` mở sẽ tự động bỏ qua job `sonarqube-scan` do không được cấp repository secret; không dùng `pull_request_target`.
+- Trên các lần chạy thuộc chính repository, bước kiểm tra sẽ báo lỗi rõ ràng nếu thiếu secret `SONAR_TOKEN` (không in giá trị secret ra log).
+
+### Cấu hình thủ công cần hoàn tất trước lần chạy đầu tiên
+
+1. Đăng nhập `sonarcloud.io`, import repository UTask và đối chiếu `sonar.organization` (`tringuyenthanh`) cùng `sonar.projectKey` (`TriNguyenThanh_UTask-project-manager-for-education`) trong [sonar-project.properties](../../../sonar-project.properties) cho khớp với project đã tạo.
+2. Trong dự án trên SonarQube Cloud, vào **Administration → Analysis Method** và tắt **Automatic Analysis** để tránh xung đột với phân tích chạy từ GitHub Actions.
+3. Trên GitHub, vào **Settings → Secrets and variables → Actions** và khai báo repository secret `SONAR_TOKEN` (token có quyền **Execute Analysis**). Đây là secret riêng của GitHub Actions, **không** đưa vào `.env`, `.env.example` hay ánh xạ Compose của ứng dụng.
 
 ## Dùng lại kết quả CI của Pull Request sau merge
 
@@ -189,7 +218,7 @@ backend chưa khả dụng trả HTTP 503. Route Identity nội bộ vẫn bị 
 `project_directory: .`) trỏ tới 5 tệp trong `infra/compose/staging/{infra,core,integration,notification,ai}.yml`
 (kèm `logging` rotation `json-file` 10 MB × 3 tệp và `deploy.resources.limits.memory`),
 chỉ dùng image đã phát hành và chỉ publish Nginx. Với staging 1 VPS đơn node, các worker
-(`core-worker`, `integration-worker`, `notification-worker`, `ai-worker`) nhúng Celery Beat
+(`core-worker`, `integration-worker`, `notification-worker`) nhúng Celery Beat
 (`worker -B`) và bỏ 2 container `*-migrate` dư thừa do `scripts/deploy_staging.sh` đã chạy
 `manage.py migrate --noinput` + `migrate --check` tường minh trước/sau rollout (giảm từ 20 xuống
 15 dịch vụ có thể chạy, 0 container migrate tồn dư; production đa replica bắt buộc tách Beat
@@ -200,7 +229,7 @@ Hai file giữ project name `utask` và tên volume để server staging đang d
 file mà không tạo một bộ dữ liệu khác. Không chạy cả hai stack trong cùng Docker host/project.
 
 Thay riêng Compose local chạy CI nhưng không kích hoạt deploy.
-Thay Compose staging (`docker-compose.staging.yml` hoặc `infra/compose/staging/**`), mapping `infra/env/*.env`, Nginx, init script hoặc datasets
+Thay Compose staging (`docker-compose.staging.yml` hoặc `infra/compose/staging/**`), mapping `infra/env/*.env`, Nginx, init script hoặc `mock-data/`
 có thể kích hoạt release trên push `main`. Đổi `ci.yml` hoặc `release-staging.yml` cũng
 kích hoạt release để áp dụng phạm vi/cách deploy mới và dựng image đang bật cho lần đầu.
 
@@ -357,8 +386,10 @@ giá trị local của service đang bật bằng cấu hình staging, gồm sec
 PEM. Workflow không upload/ghi đè `.env` hoặc file PEM.
 
 Workflow upload `docker-compose.staging.yml`, các tệp mô-đun `infra/compose/staging/*.yml`, `.env.example`, bộ ánh xạ dùng chung `infra/env/*.env`,
-Nginx, init PostgreSQL và script deploy; datasets upload nếu thư mục có trong source,
-không rẽ nhánh theo tên AI. Các biến Google/GitHub/R2/caller keys nếu dùng
+Nginx, init PostgreSQL, script deploy và `mock-data/` nếu thư mục có trong source,
+không rẽ nhánh theo tên AI. Compose staging gắn `mock-data` read-only vào container AI;
+việc mount chỉ cung cấp file, không bật mock hoặc tự seed dữ liệu Core. Staging vẫn đặt
+`MOCK_TEST=false`. Các biến Google/GitHub/R2/caller keys nếu dùng
 được cung cấp trong `.env` server, không đặt giá trị bí mật vào file ánh xạ tracked.
 
 Các biến runtime trong `.env` staging tối thiểu cho Core Service:
@@ -527,60 +558,26 @@ Redis/Kafka bên ngoài và secrets của nền tảng production. Compose local
 
 ## Pipeline AI trong CI/CD
 
-**Một phần (cấu hình CI và deterministic evaluation có trong repository; staging thực tế chưa xác minh):** CI build/publish một image
-`ai-service`; staging dùng cùng tag SHA cho `ai-service`, `ai-worker`,
-`ai-dispatcher`. Ba process cùng profile
-`ai-service`. Nhận diện app dựa trên thư mục source; các process phụ không tạo
-thêm entry build. `ai-service` là app nội bộ, khai báo
-`x-deploy.gateway_health_path: null`; `ai-worker` và `ai-dispatcher`
-dùng chung image AI. PostgreSQL dùng container `postgres` chung.
-API không chờ Work/Integration
-tại Compose; REST adapter vẫn kiểm tra quyền/context và từ chối khi domain chưa sẵn sàng.
+**Đã triển khai trong cấu hình; staging thực tế chưa xác minh.** CI build và
+publish image `ai-service`; staging chạy một process API AI trong profile
+`ai-service`, không còn AI worker/dispatcher/Beat hoặc Redis dependency.
+`x-deploy.gateway_health_path: null` giữ AI là app không có probe gateway
+riêng. Healthcheck không nghiệm thu quyền/context hoặc LLM.
 
-AI dùng database riêng `AI_DB_NAME` (mặc định `ai_context_db`) trên cùng container
-PostgreSQL 16 và volume `postgres_data` với các service khác, không đọc database
-nghiệp vụ của service khác. Sau khi hạ tầng healthy và trước Alembic, deploy
-có AI chạy lại script khởi tạo database hiện có để tạo database còn thiếu,
-kể cả volume PostgreSQL đã tồn tại. Lỗi chuẩn bị database làm deploy dừng trước
-migration và cập nhật app. Broker dùng Redis chung DB1. Deploy chạy migration bằng
-`compose run --rm --no-deps ai-service /app/.venv/bin/alembic upgrade head`
-trước khi cập nhật runtime, tương tự bước `manage.py migrate` của Django.
-Khi API khởi động, entrypoint chạy lại Alembic trước Uvicorn; schema đã ở head
-thì không có migration mới để áp dụng. Worker/dispatcher bỏ qua migration và
-đợi API healthy trong Compose. Migration lỗi ngăn API khởi động và chặn deploy.
-Không có service/container migration riêng trong cấu hình Compose.
-`x-ci.test_env` của AI cấp
-`TEST_DATABASE_NAME=ai_test`, `TEST_DATABASE_URL`, `TEST_REDIS_URL`; workflow
-Python tạo database test theo tên được validate rồi chạy pytest. Script nhận
-diện PostgreSQL theo image của dependency; cả CI và runtime root dùng PostgreSQL 16.
+AI dùng database riêng `AI_DB_NAME` trên PostgreSQL 16 chung. Deploy chuẩn
+bị database còn thiếu rồi chạy `alembic upgrade head` trước cập nhật API;
+entrypoint API cũng chạy Alembic trước Uvicorn. Migration lỗi chặn startup.
+Giữ lịch sử migration và dữ liệu đã có, không tự chuyển dữ liệu từ volume cũ.
+Không có service migration AI riêng. `x-ci.test_env` cấp
+`TEST_DATABASE_NAME=ai_test` và `TEST_DATABASE_URL`; workflow Python chuẩn bị
+database test rồi chạy pytest. CI không còn request evaluation của pipeline cũ.
 
-`depends_on: service_healthy` với API bảo vệ thứ tự worker khi chạy Compose
-thủ công. Migration chạy tới `head`; nếu không bật AI thì không chạy bước Alembic
-cho AI. Không có chuyển dữ liệu tự động từ container AI PostgreSQL cũ hoặc
-Compose AI standalone; volume cũ phải được giữ lại để backup/chuyển dữ liệu có chủ đích.
+Cấp database URL, JWT issuer/audience, khóa AI→Identity/Work và model/base
+URL/API key theo [biến môi trường](environment.md#cấu-hình-ai-trong-compose-root).
+Staging giữ `AI_ENVIRONMENT=staging`, `MOCK_TEST=false`. AI lấy JWKS từ URL
+Identity nội bộ trong `src/config.py`; không cấu hình PEM/JWKS URL riêng.
+REST Work luôn yêu cầu service key và Bearer actor; mock chỉ dùng development/test.
 
-Trên VPS, điền password DB, JWT issuer/audience, URL Identity và key
-AI→Identity/Work, model/base URL/API key
-trong `.env` server theo
-[biến môi trường](environment.md#cấu-hình-ai-trong-compose-root). Staging mặc
-định `AI_ENVIRONMENT=staging`, `MOCK_TEST=false`; không dùng mock development
-hoặc endpoint proxy local làm cấu hình staging mặc định.
-
-AI lấy JWKS trực tiếp từ `AI_IDENTITY_BASE_URL` cộng `/.well-known/jwks.json`
-như Work; không cấu hình PEM hay URL JWKS riêng.
-Khi kết nối Work thật, cấu hình `AI_WORK_SERVICE_AUTH_ENABLED=true` và key
-khớp `WORK_SERVICE_KEYS.ai`; Work provider yêu cầu cả Bearer actor và service
-key. Tài liệu chi tiết về các service, URL map và rollout nằm trong
-[hướng dẫn cấu hình AI](../../ai-service/deployment-and-service-integration.md).
-Healthcheck chỉ chứng minh process healthy, không xác minh quyền/context hoặc
-LLM end-to-end.
-
-`--wait` kiểm tra health của API, Celery ping của worker và process liveness của
-dispatcher; kiểm tra liveness chưa chứng minh dispatcher đã phát job. Probe gateway
-cuối workflow kiểm tra các path health của service đang bật; AI nội bộ không có path
-gateway để probe. CI chạy deterministic evaluation bằng doubles/fake; live evaluation
-có thể chạy thủ công theo [hướng dẫn AI](../../ai-service/production-readiness.md#evaluation-và-gate-phát-hành),
-không phải bước phát hành và không cần `EVAL_AI_*` trên VPS. CI không xác nhận LLM
-thật hoặc domain production. Triển
-khai trên GitHub/VPS **Chưa xác minh**; thay đổi này không bảo đảm zero downtime
-hoặc rollback database tự động.
+Kiểm thử tự động dùng doubles/fake không chứng minh mạng service hoặc LLM
+thật. Work apply chat plan, Web chatbox và nghiệm thu VPS còn phải thực hiện
+riêng. Không suy ra zero downtime hoặc rollback database tự động.

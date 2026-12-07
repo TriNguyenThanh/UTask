@@ -18,6 +18,9 @@ from apps.groups.services.members import require_capacity
 from apps.messaging.services.receipts import begin_receipt, finish_receipt, replay_response
 from common.errors import CoreAPIError
 
+JOIN_REQUEST_ALREADY_PROCESSED_MESSAGE = "Yêu cầu gia nhập nhóm này đã được xử lý trước đó."
+GROUP_ARCHIVED_MESSAGE = "Nhóm đã được lưu trữ."
+
 
 def cancel_pending_join_requests(
     *,
@@ -84,7 +87,7 @@ def create_join_request(request, group_id, payload):
             return replay_response(receipt)
         require_open(section, forming=True)
         if group.status != "ACTIVE":
-            raise CoreAPIError("GROUP_ARCHIVED", "Nhóm đã được lưu trữ.", 409)
+            raise CoreAPIError("GROUP_ARCHIVED", GROUP_ARCHIVED_MESSAGE, 409)
         if not group.is_recruiting:
             raise CoreAPIError(
                 "GROUP_NOT_RECRUITING",
@@ -169,11 +172,11 @@ def approve_join_request(request, group_id, request_id, payload):
             return replay_response(receipt)
         require_open(section, forming=True)
         if group.status != "ACTIVE":
-            raise CoreAPIError("GROUP_ARCHIVED", "Nhóm đã được lưu trữ.", 409)
+            raise CoreAPIError("GROUP_ARCHIVED", GROUP_ARCHIVED_MESSAGE, 409)
         if join_request.status != "PENDING":
             raise CoreAPIError(
                 "JOIN_REQUEST_NOT_PENDING",
-                "Yêu cầu gia nhập nhóm này đã được xử lý trước đó.",
+                JOIN_REQUEST_ALREADY_PROCESSED_MESSAGE,
                 409,
             )
         enrollment = Enrollment.objects.select_for_update().get(pk=join_request.enrollment_id)
@@ -260,11 +263,11 @@ def reject_join_request(request, group_id, request_id, payload):
             return replay_response(receipt)
         require_open(section)
         if group.status != "ACTIVE":
-            raise CoreAPIError("GROUP_ARCHIVED", "Nhóm đã được lưu trữ.", 409)
+            raise CoreAPIError("GROUP_ARCHIVED", GROUP_ARCHIVED_MESSAGE, 409)
         if join_request.status != "PENDING":
             raise CoreAPIError(
                 "JOIN_REQUEST_NOT_PENDING",
-                "Yêu cầu gia nhập nhóm này đã được xử lý trước đó.",
+                JOIN_REQUEST_ALREADY_PROCESSED_MESSAGE,
                 409,
             )
         now = timezone.now()
@@ -327,7 +330,7 @@ def cancel_join_request(request, group_id, request_id, payload):
         if join_request.status != "PENDING":
             raise CoreAPIError(
                 "JOIN_REQUEST_NOT_PENDING",
-                "Yêu cầu gia nhập nhóm này đã được xử lý trước đó.",
+                JOIN_REQUEST_ALREADY_PROCESSED_MESSAGE,
                 409,
             )
         now = timezone.now()

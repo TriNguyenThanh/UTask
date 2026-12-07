@@ -313,40 +313,58 @@ type ParsedMove = {
   reason: string;
 };
 
-/** Returns the error response for a body that may not move this issue, or the parsed move. */
-function parseMove(context: WriteContext): Response | ParsedMove {
-  const { body, issue, viewer, workspace } = context;
+function validateMovePayload(
+  body: Record<string, unknown>,
+  sprints: ProjectWorkspace["sprints"],
+): Response | null {
   if (typeof body.version !== "number") return validationError("version", "Thiếu version.");
   if (body.status !== undefined && !ISSUE_STATUSES.includes(body.status as IssueStatus)) {
     return validationError("status", "Trạng thái không hợp lệ.");
   }
-  if (body.rank !== undefined && (typeof body.rank !== "number" || !isFinite(body.rank))) {
+  if (body.rank !== undefined && (typeof body.rank !== "number" || !Number.isFinite(body.rank))) {
     return validationError("rank", "Thứ tự không hợp lệ.");
   }
   const sprintId = body.sprintId as string | null | undefined;
   if (sprintId !== undefined && sprintId !== null) {
-    const sprint = workspace.sprints.find((candidate) => candidate.id === sprintId);
+    const sprint = sprints.find((candidate) => candidate.id === sprintId);
     if (!sprint || sprint.state === "completed") {
       return validationError("sprintId", "Sprint không hợp lệ.");
     }
   }
+  return null;
+}
+
+function touchesActiveSprintInMock(
+  issue: Issue,
+  sprintId: string | null | undefined,
+  sprints: ProjectWorkspace["sprints"],
+): boolean {
+  if (sprintId === undefined || sprintId === issue.sprintId) return false;
+  const activeIds = new Set(
+    sprints.filter((sprint) => sprint.state === "active").map((sprint) => sprint.id),
+  );
+  const leavingActive = issue.sprintId !== null && activeIds.has(issue.sprintId);
+  const enteringActive = sprintId !== null && activeIds.has(sprintId);
+  return leavingActive || enteringActive;
+}
+
+/** Returns the error response for a body that may not move this issue, or the parsed move. */
+function parseMove(context: WriteContext): Response | ParsedMove {
+  const { body, issue, viewer, workspace } = context;
+  const validationProblem = validateMovePayload(body, workspace.sprints);
+  if (validationProblem) return validationProblem;
+
+  const sprintId = body.sprintId as string | null | undefined;
   // A member changes the status of their own task; ordering and sprint scope are the leader's.
-  if (viewer.role !== "leader") {
-    if (!issue.isMine || body.rank !== undefined || sprintId !== undefined) {
-      return HttpResponse.json({ detail: FORBIDDEN_ERROR }, { status: 403 });
-    }
+  const memberForbidden =
+    viewer.role !== "leader" &&
+    (!issue.isMine || body.rank !== undefined || sprintId !== undefined);
+  if (memberForbidden) {
+    return HttpResponse.json({ detail: FORBIDDEN_ERROR }, { status: 403 });
   }
   if (body.version !== issue.version) return staleIssue(issue);
   const reason = typeof body.reason === "string" ? body.reason.trim() : "";
-  const activeIds = new Set(
-    workspace.sprints.filter((sprint) => sprint.state === "active").map((sprint) => sprint.id),
-  );
-  const touchesActive =
-    sprintId !== undefined &&
-    sprintId !== issue.sprintId &&
-    ((issue.sprintId !== null && activeIds.has(issue.sprintId)) ||
-      (sprintId !== null && activeIds.has(sprintId)));
-  if (touchesActive && reason === "") {
+  if (touchesActiveSprintInMock(issue, sprintId, workspace.sprints) && reason === "") {
     return validationError("reason", "Cần nêu lý do khi đổi phạm vi Sprint đang chạy.");
   }
   return {

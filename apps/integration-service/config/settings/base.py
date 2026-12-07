@@ -127,3 +127,11 @@ CELERY_BEAT_SCHEDULE.update(
         },
     }
 )
+
+# Independent rollout for common Notification requests.
+NOTIFICATION_REQUESTS_ENABLED = (
+    os.environ.get("NOTIFICATION_REQUESTS_ENABLED", "false").lower() == "true"
+)
+NOTIFICATION_REQUESTS_TOPIC = os.environ.get(
+    "NOTIFICATION_REQUESTS_TOPIC", "utask.notification.requests"
+)

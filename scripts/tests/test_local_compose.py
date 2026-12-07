@@ -8,8 +8,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import yaml
-
 from scripts.discover_services import load_compose_services
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -57,11 +55,7 @@ class LocalComposeTests(unittest.TestCase):
                     default,
                 )
         self.assertEqual(self.services["kafka"]["profiles"], ["kafka"])
-        for name in (
-            "ai-service",
-            "ai-worker",
-            "ai-dispatcher",
-        ):
+        for name in ("ai-service",):
             self.assertEqual(self.services[name]["profiles"], ["ai-service"])
 
     def test_database_workers_wait_for_healthy_matching_api(self):
@@ -94,7 +88,9 @@ class LocalComposeTests(unittest.TestCase):
             self.assertIn("build", self.services[api_name])
             for name, process in self.services.items():
                 if name.startswith(prefix) and name != api_name:
-                    self.assertNotIn("build", process, f"{name} duplicates build target")
+                    self.assertNotIn(
+                        "build", process, f"{name} duplicates build target"
+                    )
         for name, process in self.services.items():
             if name.endswith("-migrate"):
                 continue
@@ -259,9 +255,7 @@ class PostgresSetupScriptTests(unittest.TestCase):
         for prefix in DATABASES:
             env[f"{prefix}_DB_NAME"] = f"{prefix.lower()} database's"
         if missing:
-            env.pop(
-                f"{missing if isinstance(missing, str) else 'CORE'}_DB_NAME", None
-            )
+            env.pop(f"{missing if isinstance(missing, str) else 'CORE'}_DB_NAME", None)
         env["PATH"] = str(directory) + os.pathsep + env["PATH"]
         env["PSQL_LOG"] = (directory / "calls").as_posix()
         env["PSQL_FAILURE"] = "1" if failure else "0"

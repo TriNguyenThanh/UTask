@@ -6,7 +6,7 @@ Architecture and per-feature status live in the canonical docs: [`docs/web/READM
 
 ## Run locally
 
-Requires Node.js 22, Corepack, and pnpm 10.26.0.
+Requires Node.js 22, Corepack, and pnpm 12.26.0.
 
 ```bash
 corepack pnpm install --frozen-lockfile

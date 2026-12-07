@@ -4,6 +4,7 @@ import logging
 import time
 from datetime import timedelta
 
+from django.conf import settings
 from django.db import connection, transaction
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
@@ -44,9 +45,11 @@ def drain_outbox(*, publisher=None, batch_size: int = 100, time_budget: int = 25
                     id__lt=OuterRef("id"),
                 )
             )
+            pending = OutboxEvent.objects.filter(published_at__isnull=True)
+            if not settings.NOTIFICATION_REQUESTS_ENABLED:
+                pending = pending.exclude(event_type__startswith="notification.")
             event = (
-                OutboxEvent.objects.filter(published_at__isnull=True)
-                .annotate(has_older=Exists(older))
+                pending.annotate(has_older=Exists(older))
                 .filter(has_older=False)
                 .filter(Q(next_attempt_at__isnull=True) | Q(next_attempt_at__lte=timezone.now()))
                 .order_by("created_at", "id")

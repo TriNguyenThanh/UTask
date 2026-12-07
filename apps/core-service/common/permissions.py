@@ -77,7 +77,8 @@ def work_caller_keys(caller: str):
     integration = configured.get("integration", legacy)
     if legacy and "integration" in configured and set(legacy) != set(integration):
         return ()
-    ai = configured.get("ai", ())
+    shared_ai_key = settings.AI_WORK_SERVICE_KEY
+    ai = (shared_ai_key,) if valid_service_keys([shared_ai_key]) else ()
     if set(ai) & set(integration):
         return ()
     if settings.WORK_INTEGRATION_SERVICE_KEY in (*ai, *integration):

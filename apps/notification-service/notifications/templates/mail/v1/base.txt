@@ -1,0 +1,8 @@
+{% autoescape off %}{{ subject }}
+
+{% if display_name %}Xin chào {{ display_name }},{% else %}Xin chào bạn,{% endif %}
+
+{% block content %}{% endblock %}
+
+Đây là email tự động từ UTask. Vui lòng không trả lời email này.
+{% endautoescape %}

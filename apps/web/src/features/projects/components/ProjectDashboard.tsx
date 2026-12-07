@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 
+import { UNKNOWN_NAME } from "@/lib/api/classroom/teacherLoaders";
 import type { DashboardDto, ProjectMemberDto, StateGroupDto } from "@/lib/api/work/dto";
+import { useUserNames } from "@/lib/query/teacherClassHooks";
 import { useProjectDashboard } from "@/lib/query/workSprintHooks";
 
 const GROUP_LABEL: Record<StateGroupDto, string> = {
@@ -21,10 +23,16 @@ function Stat({ label, value }: Readonly<{ label: string; value: ReactNode }>) {
   );
 }
 
-/** Tên người nhận việc: lấy từ danh sách thành viên; thiếu thì hiện mã rút gọn thay vì để trống. */
-export function assigneeLabel(userId: string, members: readonly Pick<ProjectMemberDto, "user_id" | "display_name">[]) {
-  const name = members.find((member) => member.user_id === userId)?.display_name;
-  return name ? name : `Thành viên ${userId.slice(0, 6)}`;
+/** Tên người nhận việc: lấy từ danh sách thành viên; thiếu thì tra thêm hoặc dùng nhãn an toàn, không lộ ID. */
+export function assigneeLabel(
+  userId: string,
+  members: readonly Pick<ProjectMemberDto, "user_id" | "display_name">[],
+  extraNames?: ReadonlyMap<string, string>,
+) {
+  const name = members.find((member) => member.user_id === userId)?.display_name?.trim();
+  if (name) return name;
+  const resolved = extraNames?.get(userId)?.trim();
+  return resolved || UNKNOWN_NAME;
 }
 
 /**
@@ -42,7 +50,12 @@ const formatPercent = (value: number | null) => (value === null ? "—" : `${val
 export function DashboardBody({
   dashboard,
   members,
-}: Readonly<{ dashboard: DashboardDto; members: readonly ProjectMemberDto[] }>) {
+  extraNames,
+}: Readonly<{
+  dashboard: DashboardDto;
+  members: readonly ProjectMemberDto[];
+  extraNames?: ReadonlyMap<string, string>;
+}>) {
   const { totals } = dashboard;
   return (
     <div className="space-y-4">
@@ -93,7 +106,7 @@ export function DashboardBody({
               <tbody className="divide-y">
                 {dashboard.assignee_distribution.map((row) => (
                   <tr key={row.user_id}>
-                    <td className="px-3 py-2">{assigneeLabel(row.user_id, members)}</td>
+                    <td className="px-3 py-2">{assigneeLabel(row.user_id, members, extraNames)}</td>
                     <td className="px-3 py-2">{row.assigned_work_item_count}</td>
                     <td className="px-3 py-2">{row.allocated_estimate_points}</td>
                     <td className="px-3 py-2">{row.unestimated_work_item_count}</td>
@@ -115,6 +128,15 @@ export function ProjectDashboardSection({
   members,
 }: Readonly<{ projectId: string; members: readonly ProjectMemberDto[] }>) {
   const query = useProjectDashboard(projectId);
+  const missingUserIds = useMemo(() => {
+    const known = new Set(
+      members.filter((member) => member.display_name.trim() !== "").map((member) => member.user_id),
+    );
+    return (query.data?.assignee_distribution ?? [])
+      .map((row) => row.user_id)
+      .filter((userId) => !known.has(userId));
+  }, [members, query.data]);
+  const namesQuery = useUserNames(missingUserIds);
   return (
     <section className="rounded-md border bg-card" aria-label="Bảng điều khiển dự án">
       <div className="border-b px-4 py-3">
@@ -124,7 +146,9 @@ export function ProjectDashboardSection({
       <div className="p-4">
         {query.isPending ? <p className="text-sm text-muted-foreground">Đang tải số liệu…</p> : null}
         {query.isError ? <p className="text-sm text-destructive">Không tải được số liệu tổng quan.</p> : null}
-        {query.data ? <DashboardBody dashboard={query.data} members={members} /> : null}
+        {query.data ? (
+          <DashboardBody dashboard={query.data} members={members} extraNames={namesQuery.data} />
+        ) : null}
       </div>
     </section>
   );

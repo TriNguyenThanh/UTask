@@ -15,8 +15,6 @@ import { UNKNOWN_NAME } from "@/lib/api/classroom/teacherLoaders";
 import { useRealProjectContext } from "@/features/projects/components/RealProjectLayout";
 import { RealAttachments } from "@/features/projects/components/RealCollab";
 import { MemberGithubCell } from "@/features/projects/components/MemberGithubCell";
-import { AiRiskButton } from "@/features/projects/components/ai/AiRiskDialog";
-import { isAiAvailable } from "@/lib/config/services";
 import { ProjectDashboardSection } from "@/features/projects/components/ProjectDashboard";
 import { parseCapacity } from "@/features/projects/lib/capacity";
 import { issueWriteErrorMessage } from "@/features/projects/lib/moveErrors";
@@ -30,7 +28,7 @@ import type { ProjectDto, ProjectMemberDto } from "@/lib/api/work/dto";
 /* ------------------------------------------------------------------ */
 
 function patchErrorMessage(error: unknown): string {
-  if (!(error instanceof ApiError)) return String(error);
+  if (!(error instanceof ApiError)) return "Không thể cập nhật thông tin dự án. Vui lòng thử lại.";
   const { code } = error;
   if (code === "VERSION_CONFLICT") {
     return "Dự án đã được cập nhật bởi thao tác khác. Dữ liệu đã được tải lại, hãy thử lại.";
@@ -45,7 +43,7 @@ function patchErrorMessage(error: unknown): string {
 }
 
 function archiveErrorMessage(error: unknown): string {
-  if (!(error instanceof ApiError)) return String(error);
+  if (!(error instanceof ApiError)) return "Không thể cập nhật trạng thái lưu trữ. Vui lòng thử lại.";
   const { code } = error;
   if (code === "VERSION_CONFLICT") {
     return "Dự án đã được cập nhật bởi thao tác khác. Dữ liệu đã được tải lại, hãy thử lại.";
@@ -60,7 +58,7 @@ function archiveErrorMessage(error: unknown): string {
 /* Read-only info card                                                 */
 /* ------------------------------------------------------------------ */
 
-function InfoRow({ label, value }: { label: string; value: string }) {
+function InfoRow({ label, value }: Readonly<{ label: string; value: string }>) {
   return (
     <div className="flex flex-col gap-0.5">
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
@@ -69,7 +67,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function ProjectInfoCard({ project }: { project: ProjectDto }) {
+function ProjectInfoCard({ project }: Readonly<{ project: ProjectDto }>) {
   return (
     <dl className="grid gap-4 sm:grid-cols-2">
       <InfoRow label="Mã dự án" value={project.identifier} />
@@ -124,11 +122,11 @@ function ProjectEditForm({
   project,
   projectId,
   onClose,
-}: {
+}: Readonly<{
   project: ProjectDto;
   projectId: string;
   onClose: () => void;
-}) {
+}>) {
   const patch = usePatchProject(projectId);
   const [values, setValues] = useState<EditFormValues>(() => formValuesOf(project));
   // Bản server mà form đang sửa. Khi tải lại ra version mới (sau VERSION_CONFLICT), nạp lại form theo
@@ -194,6 +192,8 @@ function ProjectEditForm({
   }
 
   const apiFieldErrors = patch.error instanceof ApiError ? patch.error.fieldErrors : {};
+  const nameError = clientError?.field === "name" ? clientError.message : apiFieldErrors.name?.[0];
+  const endDateError = clientError?.field === "end_date" ? clientError.message : apiFieldErrors.end_date?.[0];
 
   return (
     <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
@@ -209,10 +209,8 @@ function ProjectEditForm({
           onChange={(e) => set("name", e.target.value)}
           maxLength={200}
         />
-        {clientError?.field === "name" ? (
-          <p className="text-xs text-destructive">{clientError.message}</p>
-        ) : apiFieldErrors.name ? (
-          <p className="text-xs text-destructive">{apiFieldErrors.name[0]}</p>
+        {nameError !== undefined ? (
+          <p className="text-xs text-destructive">{nameError}</p>
         ) : null}
       </div>
 
@@ -260,10 +258,8 @@ function ProjectEditForm({
             value={values.end_date}
             onChange={(e) => set("end_date", e.target.value)}
           />
-          {clientError?.field === "end_date" ? (
-            <p className="text-xs text-destructive">{clientError.message}</p>
-          ) : apiFieldErrors.end_date ? (
-            <p className="text-xs text-destructive">{apiFieldErrors.end_date[0]}</p>
+          {endDateError !== undefined ? (
+            <p className="text-xs text-destructive">{endDateError}</p>
           ) : null}
         </div>
       </div>
@@ -290,7 +286,7 @@ const ROLE_LABEL: Record<string, string> = {
 };
 
 /** Leader sửa số giờ/tuần ngay trong bảng; chỉ gửi khi giá trị hợp lệ và khác giá trị hiện tại. */
-function CapacityCell({ projectId, member }: { projectId: string; member: ProjectMemberDto }) {
+function CapacityCell({ projectId, member }: Readonly<{ projectId: string; member: ProjectMemberDto }>) {
   const save = useSetMemberCapacity(projectId);
   const [text, setText] = useState(String(member.weekly_capacity));
   const [synced, setSynced] = useState(member.weekly_capacity);
@@ -335,13 +331,13 @@ function MembersTable({
   canEditCapacity,
   isLeader,
   canWrite,
-}: {
+}: Readonly<{
   members: ProjectMemberDto[];
   projectId: string;
   canEditCapacity: boolean;
   isLeader: boolean;
   canWrite: boolean;
-}) {
+}>) {
   const { user } = useAuth();
   const userIds = members.filter((m) => !m.display_name).map((m) => m.user_id);
   const namesQuery = useUserNames(userIds);
@@ -474,18 +470,6 @@ function RealProjectInfo() {
       ) : null}
 
       <ProjectDashboardSection projectId={projectId} members={members} />
-
-      {isAiAvailable() ? (
-        <section id="project-risk" tabIndex={-1} className="scroll-mt-24 rounded-md border bg-card">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
-            <h2 className="font-semibold">Rủi ro dự án</h2>
-            <AiRiskButton target={{ type: "project", id: projectId }} />
-          </div>
-          <p className="p-4 text-sm text-muted-foreground">
-            Nhờ AI đánh giá tiến độ, việc bị chặn và hoạt động GitHub để nêu rủi ro. Kết quả chỉ để tham khảo.
-          </p>
-        </section>
-      ) : null}
 
       <RealAttachments
         target={{ projectId }}

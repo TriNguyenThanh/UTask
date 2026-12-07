@@ -12,6 +12,7 @@ from apps.integrations.services.accounts import apply_account_fact
 from apps.integrations.services.links import ingest_reference
 from apps.integrations.services.operations import apply_final_locked
 from apps.messaging.services.consumer import PoisonEvent, consume_event
+from apps.messaging.services.notification_requests import emit_deadletter_report
 from apps.projects.models import Project
 from apps.projects.services.locking import lock_project
 from apps.tasks.models import Task
@@ -202,6 +203,7 @@ def process_integration_record(record, consumer, *, dlq=None):
     except (PoisonEvent, ValueError, TypeError, UnicodeError, RecursionError) as exc:
         if dlq is not None:
             dlq.publish(record, reason=type(exc).__name__)
+            emit_deadletter_report(record, error_code="INVALID_INTEGRATION_EVENT", attempts=0)
         else:
             logger.warning(
                 "Dropped poison Integration record without DLQ error=%s",

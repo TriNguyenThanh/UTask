@@ -1,0 +1,5 @@
+{% extends "mail/v1/base.html" %}
+{% block content %}<p>Tài khoản UTask của bạn vừa được đăng nhập với thông tin sau:</p>
+<ul><li>Thời gian: {{ logged_in_at|force_escape }}</li><li>Địa chỉ IP: {{ ip_address|force_escape }}</li><li>Thiết bị: {{ device_name|force_escape }}</li></ul>
+<p>Nếu đây là bạn, bạn có thể bỏ qua email này. Nếu không nhận ra lần đăng nhập, hãy mở UTask bằng địa chỉ bạn thường dùng, đổi mật khẩu và kiểm tra các phiên đăng nhập.</p>
+{% endblock %}

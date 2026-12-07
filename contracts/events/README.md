@@ -44,3 +44,20 @@ Schema v1 theo producer hiện hành, envelope `data`; Notification validate tr�
 giữ dữ liệu Task hiện có và bổ sung actor/người nhận. Không suy ra schema
 GitHub/AI từ các ví dụ mục tiêu. Quy tắc gửi và trạng thái nghiệm thu tại
 [Notification Service](../../docs/notification-service/README.md).
+
+
+## Yêu cầu email và cảnh báo vận hành dùng chung
+
+- [notification.email.requested v1](notification.email.requested.v1.json):
+  yêu cầu email tài khoản theo mã mẫu/phiên bản; producer Identity. Mã OTP/token
+  mã hóa, service nghiệp vụ vẫn sở hữu cấp và xác minh.
+  Mẫu `student_account_created` dành cho sinh viên mới ACTIVE không yêu cầu kích hoạt:
+  `context={}`, `secret=null`; Notification dựng hướng dẫn đăng nhập theo chính sách
+  mật khẩu ban đầu bằng email chuẩn hóa. Không dùng mẫu này cho tài khoản đang chờ kích hoạt.
+- [notification.deadletter.reported v1](notification.deadletter.reported.v1.json):
+  mã lỗi cuối và tham chiếu công việc; Core/Integration/Notification tích hợp.
+  AI chỉ nằm trong hợp đồng mở rộng, producer được triển khai sau.
+
+Topic `utask.notification.requests`, envelope `data`. Trường, AAD và danh sách
+mẫu được mô tả tại [tích hợp Notification](../../docs/notification-service/implementation.md#template-và-yêu-cầu-email-dùng-chung).
+Không đổi event Identity/Work cũ hoặc chuyển cùng nghiệp vụ sang phát hai lần.

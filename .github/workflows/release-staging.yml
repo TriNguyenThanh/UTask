@@ -34,7 +34,6 @@ on:
 
 permissions:
   contents: read
-  deployments: read
 
 concurrency:
   group: staging
@@ -46,6 +45,9 @@ env:
 jobs:
   image-config:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: read
     outputs:
       namespace: ${{ steps.namespace.outputs.namespace }}
       proceed: ${{ steps.staging.outputs.proceed }}
@@ -89,10 +91,10 @@ jobs:
           ref: ${{ inputs.source_sha }}
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -100,7 +102,7 @@ jobs:
 
       - name: Build and push image by digest
         id: build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: ./apps/${{ matrix.service }}
           file: ./apps/${{ matrix.service }}/Dockerfile
@@ -109,7 +111,7 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@e58605a9b6da7c637471fab8847a5e5a6b8df081 # v5
 
       - name: Export pinned images
         env:
@@ -117,7 +119,7 @@ jobs:
           SERVICE: ${{ matrix.service }}
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
-          uv run --no-project --with PyYAML==6.0.3 python - <<'PY'
+          uv run --no-project --no-build --with PyYAML==6.0.3 python - <<'PY'
           import json, os, re, sys
           from pathlib import Path
           sys.path.insert(0, str(Path.cwd()))
@@ -246,7 +248,7 @@ jobs:
           target="${STAGING_USER}@${STAGING_HOST}"
           printf '%s\n' "$STAGING_WORKDIR" | ssh "$target" '
             IFS= read -r workdir
-            mkdir -p -- "$workdir/infra/compose/staging" "$workdir/infra/postgres" "$workdir/infra/nginx" "$workdir/infra/env" "$workdir/datasets" "$workdir/scripts"
+            mkdir -p -- "$workdir/infra/compose/staging" "$workdir/infra/postgres" "$workdir/infra/nginx" "$workdir/infra/env" "$workdir/mock-data" "$workdir/scripts"
           '
           scp docker-compose.staging.yml "$target:${STAGING_WORKDIR}/docker-compose.staging.yml"
           scp infra/compose/staging/*.yml "$target:${STAGING_WORKDIR}/infra/compose/staging/"
@@ -257,8 +259,8 @@ jobs:
           scp infra/postgres/init-databases.sh "$target:${STAGING_WORKDIR}/infra/postgres/init-databases.sh"
           scp infra/nginx/nginx.conf "$target:${STAGING_WORKDIR}/infra/nginx/nginx.deployment.conf"
           scp scripts/deploy_staging.sh "$target:${STAGING_WORKDIR}/scripts/deploy_staging.sh"
-          if [[ -d datasets ]]; then
-            scp -r datasets/. "$target:${STAGING_WORKDIR}/datasets/"
+          if [[ -d mock-data ]]; then
+            scp -r mock-data/. "$target:${STAGING_WORKDIR}/mock-data/"
           fi
 
       - name: Deploy tested release

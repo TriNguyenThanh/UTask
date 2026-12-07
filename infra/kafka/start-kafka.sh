@@ -38,7 +38,7 @@ until timeout 5 /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092
   sleep 1
 done
 
-for topic in "${IDENTITY_KAFKA_TOPIC:-utask.identity.events}" "$WORK_KAFKA_TOPIC" utask.integration.events "${WORK_INTEGRATION_DLQ_TOPIC:-utask.work.integration.dlq}"; do
+for topic in "${NOTIFICATION_REQUESTS_TOPIC:-utask.notification.requests}" "${IDENTITY_KAFKA_TOPIC:-utask.identity.events}" "$WORK_KAFKA_TOPIC" utask.integration.events "${WORK_INTEGRATION_DLQ_TOPIC:-utask.work.integration.dlq}"; do
   timeout 15 /opt/kafka/bin/kafka-topics.sh --bootstrap-server "$KAFKA_BOOTSTRAP_SERVERS" --create --if-not-exists --partitions 1 --replication-factor 1 --topic "$topic" &
   preparation_pid=$!
   wait "$preparation_pid"

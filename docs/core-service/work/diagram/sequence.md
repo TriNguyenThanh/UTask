@@ -205,108 +205,43 @@ sequenceDiagram
 
 RELATES_TO/DUPLICATE kiểm scope nhưng không đi vào DAG. Delete/update/restore/AI batch cùng barrier; relation lookup chấp nhận Task URL là một trong hai đầu cạnh, không bỏ sót BLOCKED_BY vì lưu chiều canonical.
 
-### 2.6. Sequence 6 — User gọi nhóm AI, Work áp dụng backlog đã duyệt
+### 2.6. Sequence 6 — Chat đọc context Work
 
-AI Service/AIDB do nhóm khác phụ trách, được vẽ như một hệ thống ngoài ranh giới Work. Không áp đặt schema AI, job nội bộ hoặc quyền truy cập từ một sơ đồ Work. Work cung cấp context qua internal provider đã có source; Work chỉ áp dụng mutation sau khi user duyệt.
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor L as Leader
-    participant AI as Nhóm AI - API và nơi lưu kết quả
-    participant W as Work apply API
-    participant D as Work DB
-    participant Pub as Work publisher
-    participant K as Kafka
-    L->>AI: Yêu cầu đề xuất backlog, nhận reference theo contract AI
-    Note over AI,K: Context nhận qua Kafka, job nội bộ và lưu do nhóm AI làm
-    AI-->>L: Trạng thái/kết quả proposal theo contract, không tạo Task Work
-    L->>AI: Xem, sửa và chọn item đề xuất
-    AI-->>L: Proposal/item reference và revision đã duyệt
-    opt User bấm áp dụng
-        L->>W: POST /projects/{project_id}/tasks/bulk-apply-ai/ + key
-        W->>W: JWT/session, scope, whitelist input
-        opt Contract chọn kiểm provenance bằng backend read-only
-            W->>AI: Kiểm binding project, proposal/item/revision ngoài transaction
-            AI-->>W: Proof hoặc denied/unavailable
-        end
-        alt Không xác minh được provenance/quyền
-            W-->>L: 403/404/503, không mutation
-        else Source binding hợp lệ
-            W->>D: BEGIN, Project barrier, current quyền rồi receipt lookup
-            W->>D: So hash bất biến từng item cũ, chỉ item mới kiểm version/local refs/DAG
-            alt Batch sai, stale hoặc vượt quyền
-                W->>D: ROLLBACK
-                W-->>L: 400/403/409, không tạo một phần
-            else Batch hợp lệ hoặc replay
-                W->>D: Counter/Task/hash/audit/outbox cho item mới, receipt hoặc replay no-op
-                W->>D: COMMIT
-                W-->>L: Kết quả đã commit với affected IDs/proposal refs
-                Pub->>D: Đọc event apply đã commit
-                Pub-)K: work.ai_proposal.applied - contract mục tiêu
-                K-->>Pub: ACK
-                Pub->>D: Mark published
-                K-)AI: Bằng chứng Work commit, nhóm AI cập nhật hiển thị
-            end
-        end
-    end
-```
-
-Mất response/event sau commit: dùng receipt/provenance lookup/replay, không tạo mutation mới. User chỉ xem/sửa draft không làm Work ghi report. AI không tự báo APPLIED vì user bấm nút. Schema proof/event/reconcile phải được hai nhóm thống nhất; sơ đồ không chứng minh AI đã triển khai.
-
-### 2.7. Sequence 7 — Subtask đã duyệt và context Work bất đồng bộ
-
-User gọi AI theo contract nhóm AI. Work nhận request context qua Kafka nếu contract chọn snapshot bổ sung; worker chỉ export dữ liệu Work và không chờ agent chạy LLM. Khi apply, Member chỉ làm trên task cha được giao, không dùng AI để đổi assignee/estimate/deadline hoặc state parent.
+**Đã triển khai trong source AI/Core; Web chat chưa triển khai, runtime thật
+chưa xác minh.** Pipeline request/apply cũ đã gỡ. Diagram mô tả backend hiện hành.
 
 ```mermaid
 sequenceDiagram
-    autonumber
-    actor U as Assignee Task cha hoặc Leader
-    participant AI as Nhóm AI - API và nơi lưu kết quả
-    participant K as Kafka
-    participant C as Work context consumer
-    participant D as Work DB
-    participant Pub as Work publisher
-    participant W as Work apply API
-    U->>AI: Yêu cầu phân rã Task, nhận job reference theo contract
-    opt Context Work thiếu, hai nhóm chọn bổ sung snapshot
-        AI-)K: Context request có reference, scope proof, deadline
-        K-)C: Request cho source Work
-        C->>C: Validate producer/schema và quyền được thống nhất
-        alt Không được phép hoặc request hết hạn
-            C->>D: Transaction lưu rejection Outbox và dedup request
-            Pub->>D: Đọc rejection Outbox đã commit
-            Pub-)K: Response từ chối có correlation theo contract
-            K-->>Pub: ACK
-            Pub->>D: Mark published
-        else Request hợp lệ
-            C->>D: Transaction snapshot nhất quán và dedup/outbox
-            D-->>C: Source facts/version đã lưu bền
-            Pub->>D: Đọc snapshot response Outbox
-            Pub-)K: work.context.available, chunks/complete marker nếu lớn
-            K-->>Pub: ACK
-            Pub->>D: Mark published
-            K-)AI: Context Work có captured_at/source version
-        end
-    end
-    Note over AI,K: Ghép context, timeout, LLM và lưu kết quả thuộc nhóm AI
-    AI-->>U: Proposal/items để user xem, sửa và chọn
-    U->>W: POST /tasks/{task_id}/subtasks/bulk-apply-ai/ + key
-    W->>W: Auth/scope, source binding theo contract và whitelist
-    W->>D: BEGIN, Project/Task locks, current quyền rồi receipt lookup
-    W->>D: So ai_payload_hash item cũ, kiểm version/whitelist/DAG cho item mới
-    alt Mất quyền, source không hợp lệ hoặc batch sai
-        W->>D: ROLLBACK
-        W-->>U: 403/404/409/400
-    else Hợp lệ hoặc replay
-        W->>D: Counter, Subtasks, Activity, Outbox, Receipt hoặc no-op
-        W->>D: COMMIT
-        W-->>U: Kết quả đã commit, parent state giữ nguyên
-    end
+    actor U as Người dùng
+    participant AI as AI chat API
+    participant I as Identity trong Core
+    participant W as Work trong Core
+    participant A as Agent và domain tools
+    U->>AI: Gửi lượt chat theo contract chat
+    AI->>I: Kiểm JWT và phiên hiện hành
+    I-->>AI: Kết quả xác thực
+    AI->>W: Authorize chat_context với Bearer và service key
+    W-->>AI: Quyền đọc Project
+    AI->>A: Chạy lượt tạm trong API
+    A->>W: Đọc domain context qua adapter REST giới hạn
+    W-->>A: Dữ liệu đã kiểm quyền và lọc
+    A-->>AI: Answer, clarification hoặc plan
+    AI-->>U: GET trạng thái hoặc SSE
 ```
 
-Snapshot export không đọc DB Classroom/Integration. Request event không tự cấp quyền, dedup/offset sau effect commit hoặc response rejection lưu bền/ACK. Context timeout thuộc nhóm AI, không Work HTTP query chờ Kafka. Result apply được trả/phát theo Sequence 6. Agent không gọi Work REST/DB lấy context.
+Chỉ số nghiệp vụ do Work tính. AI không đọc database Work hoặc gọi HTTP tùy ý.
+Chi tiết chín domain và giới hạn tại [tích hợp AI](../ai-integration.md).
 
+### 2.7. Sequence 7 — Kế hoạch có cấu trúc và giới hạn áp dụng
+
+**Một phần:** AI lưu kế hoạch trong PostgreSQL riêng và cung cấp verify
+plan/version/digest nội bộ. Work apply kế hoạch chat và UI duyệt **Chưa triển
+khai**. Xác minh plan không áp dụng dữ liệu.
+
+**Thiết kế mục tiêu:** sau khi người dùng duyệt, Work kiểm lại quyền/version,
+xác minh đúng kế hoạch, thực thi nguyên tử và trả biên nhận chống gửi trùng.
+URL/schema phải được chốt trước khi triển khai; không dùng endpoint apply
+proposal cũ đã gỡ. Xem [kế hoạch chatbot](../../../ai-service/plans/chatbot-agent.md).
 
 ### 2.8. Sequence 8 — GitHub event, candidate và user confirm
 

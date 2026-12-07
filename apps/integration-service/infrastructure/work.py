@@ -36,41 +36,51 @@ def _project_id(value):
 
 
 class WorkClient:
+    @staticmethod
+    def _validate_work_settings(base, key):
+        parsed = urlsplit(base)
+        if (
+            not isinstance(base, str)
+            or parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.query
+            or parsed.fragment
+            or parsed.path not in {"", "/"}
+            or any(character.isspace() for character in base)
+            or not isinstance(key, str)
+            or not key.isascii()
+            or not key.isprintable()
+            or key.strip() != key
+            or not 32 <= len(key) <= 4096
+            or connection.in_atomic_block
+        ):
+            raise WorkUnavailable()
+        # Accessing port validates malformed/out-of-range configured ports.
+        _ = parsed.port
+
+    @staticmethod
+    def _build_work_headers(key, bearer):
+        headers = {"X-Service-Key": key, "Accept": "application/json"}
+        if bearer is None:
+            return headers
+        if (
+            not isinstance(bearer, str)
+            or not 1 <= len(bearer) <= 8192
+            or not bearer.isascii()
+            or any(character.isspace() or ord(character) < 33 for character in bearer)
+        ):
+            raise WorkUnavailable()
+        headers["Authorization"] = f"Bearer {bearer}"
+        return headers
+
     def _request(self, method, path, *, bearer=None, payload=None):
         try:
             base = getattr(settings, "INTEGRATION_WORK_URL", "")
-            parsed = urlsplit(base)
             key = getattr(settings, "INTEGRATION_WORK_SERVICE_KEY", "")
-            if (
-                not isinstance(base, str)
-                or parsed.scheme not in {"http", "https"}
-                or not parsed.hostname
-                or parsed.username is not None
-                or parsed.password is not None
-                or parsed.query
-                or parsed.fragment
-                or parsed.path not in {"", "/"}
-                or any(character.isspace() for character in base)
-                or not isinstance(key, str)
-                or not key.isascii()
-                or not key.isprintable()
-                or key.strip() != key
-                or not 32 <= len(key) <= 4096
-                or connection.in_atomic_block
-            ):
-                raise WorkUnavailable()
-            # Accessing port validates malformed/out-of-range configured ports.
-            _ = parsed.port
-            headers = {"X-Service-Key": key, "Accept": "application/json"}
-            if bearer is not None:
-                if (
-                    not isinstance(bearer, str)
-                    or not 1 <= len(bearer) <= 8192
-                    or not bearer.isascii()
-                    or any(character.isspace() or ord(character) < 33 for character in bearer)
-                ):
-                    raise WorkUnavailable()
-                headers["Authorization"] = f"Bearer {bearer}"
+            self._validate_work_settings(base, key)
+            headers = self._build_work_headers(key, bearer)
             kwargs = {"json": payload} if payload is not None else {}
             with requests.request(
                 method,

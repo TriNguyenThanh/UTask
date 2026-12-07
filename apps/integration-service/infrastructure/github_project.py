@@ -174,6 +174,27 @@ class GitHubProjectClient(GitHubAppClient):
             "default_branch": _branch(_text(payload.get("default_branch"), 100)),
         }
 
+    def _find_in_installation(self, token, installation, repository_id, budget):
+        repo_page = 1
+        while repo_page is not None:
+            if not budget:
+                raise GitHubOAuthUnavailable()
+            repositories = self.repositories(
+                token, installation["installation_id"], page=repo_page, per_page=100
+            )
+            budget -= 1
+            for repo in repositories["items"]:
+                if repo["repository_id"] == repository_id:
+                    metadata = self._metadata(token, repository_id)
+                    if (
+                        repo["full_name"] != f"{metadata['repo_owner']}/{metadata['repo_name']}"
+                        or repo["name"] != metadata["repo_name"]
+                    ):
+                        raise GitHubNotFound()
+                    return {"installation_id": installation["installation_id"], **metadata}, budget
+            repo_page = repositories["next_page"]
+        return None, budget
+
     def find_repository(self, token, repository_id):
         if not isinstance(repository_id, str) or not re.fullmatch(GITHUB_ID_PATTERN, repository_id):
             raise GitHubOAuthUnavailable()
@@ -186,41 +207,58 @@ class GitHubProjectClient(GitHubAppClient):
                     installation["suspended_at"] is not None
                 ):
                     continue
-                repo_page = 1
-                while repo_page is not None:
-                    if not budget:
-                        raise GitHubOAuthUnavailable()
-                    repositories = self.repositories(
-                        token, installation["installation_id"], page=repo_page, per_page=100
-                    )
-                    budget -= 1
-                    for repo in repositories["items"]:
-                        if repo["repository_id"] == repository_id:
-                            metadata = self._metadata(token, repository_id)
-                            if (
-                                repo["full_name"]
-                                != (f"{metadata['repo_owner']}/{metadata['repo_name']}")
-                                or repo["name"] != metadata["repo_name"]
-                            ):
-                                raise GitHubNotFound()
-                            return {"installation_id": installation["installation_id"], **metadata}
-                    repo_page = repositories["next_page"]
+                found, budget = self._find_in_installation(
+                    token, installation, repository_id, budget
+                )
+                if found is not None:
+                    return found
             page = installations["next_page"]
         if page is not None:
             raise GitHubOAuthUnavailable()
         raise GitHubNotFound()
 
+    @staticmethod
+    def _reference_endpoint(link_type, ref_id):
+        if link_type == "BRANCH":
+            return "branches/" + quote(_branch(ref_id), safe="")
+        if link_type == "COMMIT" and re.fullmatch(r"[0-9a-fA-F]{7,40}", ref_id):
+            return "commits/" + ref_id
+        if link_type == "PULL_REQUEST" and re.fullmatch(r"[1-9][0-9]{0,19}", ref_id):
+            return "pulls/" + ref_id
+        raise GitHubOAuthUnavailable()
+
+    def _parse_reference_payload(self, link_type, ref_id, repo_id, repo_owner, repo_name, payload):
+        status = None
+        if link_type == "BRANCH":
+            if payload.get("name") != ref_id or not isinstance(payload.get("commit"), dict):
+                raise GitHubOAuthUnavailable()
+            self._sha(payload["commit"].get("sha"))
+            return (
+                ref_id,
+                status,
+                f"https://github.com/{repo_owner}/{repo_name}/tree/{quote(ref_id, safe='')}",
+            )
+        if link_type == "COMMIT":
+            sha = self._sha(payload.get("sha"))
+            if not sha.lower().startswith(ref_id.lower()):
+                raise GitHubOAuthUnavailable()
+            return self._commit_title(payload), status, payload.get("html_url")
+        if type(payload.get("number")) is not int or str(payload["number"]) != ref_id:
+            raise GitHubOAuthUnavailable()
+        base = payload.get("base")
+        if (
+            not isinstance(base, dict)
+            or not isinstance(base.get("repo"), dict)
+            or (github_id(base["repo"].get("id")) != repo_id)
+        ):
+            raise GitHubOAuthUnavailable()
+        title, status = self._issue_fields(payload, pull_request=True)
+        return title, status, payload.get("html_url")
+
     def verify_reference(self, token, *, repo_id, repo_owner, repo_name, link_type, ref_id):
         path = _repository(repo_id, repo_owner, repo_name)
         _text(ref_id, 300)
-        if link_type == "BRANCH":
-            endpoint = "branches/" + quote(_branch(ref_id), safe="")
-        elif link_type == "COMMIT" and re.fullmatch(r"[0-9a-fA-F]{7,40}", ref_id):
-            endpoint = "commits/" + ref_id
-        elif link_type == "PULL_REQUEST" and re.fullmatch(r"[1-9][0-9]{0,19}", ref_id):
-            endpoint = "pulls/" + ref_id
-        else:
-            raise GitHubOAuthUnavailable()
+        endpoint = self._reference_endpoint(link_type, ref_id)
         self._metadata(token, repo_id, owner=repo_owner, name=repo_name)
         payload = self._request_json(
             "GET",
@@ -228,32 +266,9 @@ class GitHubProjectClient(GitHubAppClient):
             headers=self._headers(token),
             limit=MAX_BODY_BYTES,
         )
-        status = None
-        if link_type == "BRANCH":
-            if payload.get("name") != ref_id or not isinstance(payload.get("commit"), dict):
-                raise GitHubOAuthUnavailable()
-            self._sha(payload["commit"].get("sha"))
-            title, url = (
-                ref_id,
-                f"https://github.com/{repo_owner}/{repo_name}/tree/{quote(ref_id, safe='')}",
-            )
-        elif link_type == "COMMIT":
-            sha = self._sha(payload.get("sha"))
-            if not sha.lower().startswith(ref_id.lower()):
-                raise GitHubOAuthUnavailable()
-            title, url = self._commit_title(payload), payload.get("html_url")
-        else:
-            if type(payload.get("number")) is not int or str(payload["number"]) != ref_id:
-                raise GitHubOAuthUnavailable()
-            base = payload.get("base")
-            if (
-                not isinstance(base, dict)
-                or not isinstance(base.get("repo"), dict)
-                or (github_id(base["repo"].get("id")) != repo_id)
-            ):
-                raise GitHubOAuthUnavailable()
-            title, status = self._issue_fields(payload, pull_request=True)
-            url = payload.get("html_url")
+        title, status, url = self._parse_reference_payload(
+            link_type, ref_id, repo_id, repo_owner, repo_name, payload
+        )
         return {
             "link_type": link_type,
             "ref_id": ref_id,
@@ -292,6 +307,26 @@ class GitHubProjectClient(GitHubAppClient):
             return title, "MERGED"
         return title, state.upper()
 
+    def _parse_activity_item(self, key, item, repo_owner, repo_name):
+        if key == "commits":
+            identifier = self._sha(item.get("sha"))
+            title, status = self._commit_title(item), None
+            committer = item["commit"].get("committer")
+            if not isinstance(committer, dict):
+                raise GitHubOAuthUnavailable()
+            occurred = committer.get("date")
+        else:
+            identifier = github_id(item.get("number"))
+            title, status = self._issue_fields(item, pull_request=key == "pull_requests")
+            occurred = item.get("updated_at")
+        return {
+            "id": identifier,
+            "title": title,
+            "status": status,
+            "url": _url(item.get("html_url"), repo_owner, repo_name),
+            "occurred_at": _timestamp(occurred),
+        }
+
     def activity(self, token, *, repo_id, repo_owner, repo_name):
         path = _repository(repo_id, repo_owner, repo_name)
         self._metadata(token, repo_id, owner=repo_owner, name=repo_name)
@@ -312,24 +347,5 @@ class GitHubProjectClient(GitHubAppClient):
             for item in items:
                 if key == "issues" and "pull_request" in item:
                     continue
-                if key == "commits":
-                    identifier = self._sha(item.get("sha"))
-                    title, status = self._commit_title(item), None
-                    committer = item["commit"].get("committer")
-                    if not isinstance(committer, dict):
-                        raise GitHubOAuthUnavailable()
-                    occurred = committer.get("date")
-                else:
-                    identifier = github_id(item.get("number"))
-                    title, status = self._issue_fields(item, pull_request=key == "pull_requests")
-                    occurred = item.get("updated_at")
-                result[key].append(
-                    {
-                        "id": identifier,
-                        "title": title,
-                        "status": status,
-                        "url": _url(item.get("html_url"), repo_owner, repo_name),
-                        "occurred_at": _timestamp(occurred),
-                    }
-                )
+                result[key].append(self._parse_activity_item(key, item, repo_owner, repo_name))
         return result

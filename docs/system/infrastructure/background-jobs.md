@@ -3,7 +3,7 @@
 **Trạng thái: Đã triển khai trong source (local); staging xem báo cáo phát hành riêng.** Theo baseline, mục 10–11 (cập nhật theo [ADR-006](../adr/006-consolidate-core-monolith.md)), job nội bộ dùng
 Celery + Redis; sự kiện giữa service độc lập dùng Kafka. Xem
 [baseline](../architecture-baseline.md).
-Compose root local/staging khai báo `core-worker` (Celery worker + Beat nhúng cho `apps/core-service`), cùng các worker độc lập của `integration-service`, `notification-service` và `ai-service` (kèm dispatcher và migration Alembic trước startup). Có broker
+Compose root local/staging khai báo `core-worker` (Celery worker + Beat nhúng cho `apps/core-service`), cùng các worker độc lập của `integration-service`, `notification-service` còn AI chat chạy trong process API, có migration Alembic trước startup. Có broker
 trong hạ tầng không chứng minh job của mọi
 service đã được nghiệm thu trên staging. Xem [cách chạy local](local-development.md#chạy-riêng-pipeline-ai-từ-root).
 
@@ -19,7 +19,7 @@ Lịch `CELERY_BEAT_SCHEDULE` hiện hành trong [config/settings/base.py](../..
 - `apps.collaboration.tasks.cleanup_attachments` (mỗi 300 giây — [collaboration/tasks.py](../../../apps/core-service/apps/collaboration/tasks.py)): dọn các bản ghi đính kèm hết hạn/chưa xác nhận.
 - `apps.messaging.tasks.cleanup_core_data` (mỗi 3600 giây — [messaging/tasks.py](../../../apps/core-service/apps/messaging/tasks.py)): dọn định kỳ bản ghi hết hạn/retention trong `core_db` (bao gồm redact ciphertext mật đã hết hạn).
 
-Service độc lập sở hữu nghiệp vụ cũng sở hữu mã task, trạng thái và kết quả job (Integration xử lý đồng bộ GitHub, Notification gửi email, AI chạy pipeline LLM). Không tạo service worker dùng chung để truy cập chéo database giữa các service độc lập.
+Service độc lập sở hữu nghiệp vụ cũng sở hữu mã task, trạng thái và kết quả job (Integration xử lý đồng bộ GitHub, Notification gửi email). Không tạo service worker dùng chung để truy cập chéo database giữa các service độc lập.
 
 ### Integration GitHub jobs
 
@@ -59,10 +59,9 @@ API và worker có thể dùng chung package/image nhưng chạy bằng entry po
 khác nhau, có thể tách container để vận hành độc lập. Đây là hướng triển khai;
 baseline chưa ấn định topology hoặc worker singleton.
 
-Baseline mục 17 minh họa `config/celery.py` trong Django service. AI Service
-có thể đặt cấu hình Celery và task trong package của `apps/ai-service/`, gọi
-application/workflow dùng chung. Tên file và lệnh chạy chỉ được ghi vào code
-map sau khi triển khai, không tạo đường dẫn giả như thể đã có source.
+Baseline mục 17 minh họa `config/celery.py` trong Django service. AI hiện
+không có Celery; lượt chat chạy tạm trong API. Nếu cần hàng đợi chat bền vững
+sau này, phải chốt contract và kiểm thử riêng trước khi đưa vào vận hành.
 
 ## Tin cậy và retry
 
@@ -77,52 +76,35 @@ thông điệp. Với domain event, dùng transactional outbox theo
 [Kafka và outbox](kafka.md). Cơ chế bảo đảm giao job tới Redis cần được thiết
 kế và kiểm thử trước khi công bố SLA.
 
-### Giao job bền vững của AI Service
+### Lượt chat tạm của AI Service
 
-[Pipeline AI](../../ai-service/architecture.md) đã chọn lưu request `queued`
-cùng bản ghi chờ giao job trong một transaction của PostgreSQL AI. Dispatcher
-đọc bản ghi đó và gửi Celery task qua Redis sau commit; khi Redis lỗi hoặc
-process dừng giữa chừng, bản ghi bền vững cho phép giao lại. Không xác nhận
-đã nhận job trước khi lưu thành công.
-
-Task có thể được giao nhiều lần. Application phải kiểm soát quyền xử lý một
-job, phục hồi khi worker chết, bỏ qua request đã kết thúc và ngăn worker cũ
-ghi đè kết quả. Kiểm tra idempotency ở API không thay thế kiểm tra ở worker.
-Worker lưu kết quả qua repository vào AI DB; API đọc cùng persistence.
-
-Khi Kafka consumer tạo job, cần lưu dấu chống trùng event cùng job/ý định giao
-job một cách nhất quán trước khi commit offset. Chỉ commit offset sau khi
-bàn giao bền vững; không coi gửi Redis thành công là bằng chứng đã có kết quả.
-Tên bảng, cơ chế nhận quyền xử lý, lịch dispatcher và phục hồi cần thiết kế
-trước runtime; xem [yêu cầu persistence AI](../../ai-service/erd.md).
+Pipeline request/dispatcher/Celery/completion cũ đã gỡ. Chat dùng tác vụ
+`asyncio` trong API; trạng thái, idempotency và kết quả lượt ở RAM theo TTL,
+mất khi process dừng. PostgreSQL chỉ giữ kế hoạch cấu trúc. Không suy ra khả
+năng phục hồi job, giao lại hoặc dead-letter từ pipeline trước đây. Xem
+[vòng đời chat](../../ai-service/request-lifecycle.md).
 
 ### Phân loại retry và dead-letter
 
 - Retry lỗi tạm thời như timeout mạng, rate limit hoặc provider chưa sẵn sàng
   theo backoff tăng dần, jitter và số lần giới hạn. Lỗi quyền/input không
   được retry như lỗi hạ tầng.
-- Phân biệt retry giao task, retry thực thi và revise output. Với AI, phối hợp
-  retry Celery và workflow trong cùng budget/hard timeout; không tự đặt lại
-  budget khi task được giao lại.
+- Phân biệt retry giao task, retry thực thi và revise output. Workflow AI hiện có budget riêng; không suy ra có retry Celery cho chat.
 - Job hết retry phải lưu lỗi cuối và trạng thái `failed`. Worker chết hoặc
   request bị kẹt cần cơ chế phát hiện/phục hồi và thời hạn chờ queue riêng.
 - Dead-letter lưu thông điệp không xử lý được cùng thông tin lỗi để điều tra
   và replay có kiểm soát. Không giả định Celery + Redis tự tạo DLQ; nơi lưu,
   retention và quy tắc replay phải được đặc tả/test. Kafka event lỗi có quy
   tắc cách ly riêng trong [Kafka](kafka.md).
-- Nếu đã lưu kết quả AI nhưng gửi event thất bại, chỉ retry outbox publisher,
-  không chạy lại workflow/LLM.
 
 ## Trả kết quả cho client
 
 Job dài có thể dùng `202` kèm ID và endpoint xem trạng thái. Nếu chọn polling,
 client gửi GET mới để lấy kết quả; nếu cần chủ động thông báo, phải thiết kế
 SSE/WebSocket riêng. Kafka không tự gửi response HTTP thứ hai cho request
-đã kết thúc. Hành vi cụ thể của AI v1 nằm trong [API AI](../../ai-service/api.md).
-
-AI MVP dùng polling; POST vẫn chờ tối đa 10 giây và trả `200` khi thành công
-hoặc `202` nếu chưa hoàn tất. API chờ kết quả từ persistence, không chờ Kafka
-event. Hết ngưỡng HTTP không hủy job; hard timeout workflow là 30 giây.
+đã kết thúc. Chat AI hiện có GET trạng thái lượt và SSE; lượt chạy tạm trong
+API, không dựa vào queue hoặc Kafka để trả kết quả. Contract hiện hành ở
+[AI Chat](../../../contracts/api/ai-chat-v1.yaml).
 
 ## Kiểm thử khi triển khai
 
@@ -130,11 +112,9 @@ Kiểm tra thành công, lỗi có thể retry/không thể retry, thông điệ
 timeout, worker dừng giữa chừng và broker tạm ngừng. Kiểm tra quyền trên API
 tạo/xem job và xác nhận job chỉ truy cập dữ liệu của service sở hữu.
 
-Với pipeline AI, kiểm tra thêm POST đồng thời cùng key, quyền bị thu hồi khi
-job đang chờ, lỗi giữa commit database và gửi Redis, gửi trùng task, worker
-chết trước/sau khi lưu kết quả, worker cũ ghi muộn, retry không vượt budget,
-dead-letter/replay và lỗi publisher không gây gọi LLM lại. Kiểm tra client
-vẫn lấy kết quả bằng GET sau khi POST đã trả `202`.
+Với chat AI, kiểm tra phân quyền, timeout/ngân sách, hủy lượt, process dừng,
+TTL, stream và kế hoạch cấu trúc; không coi test job Celery cũ là nghiệm thu
+chat hiện hành.
 
 Job thu hồi token của Integration tiếp tục chạy khi tắt feature GitHub App;
 giữ client secret và key ring cho tới khi xử lý xong. Smoke Docker local đã

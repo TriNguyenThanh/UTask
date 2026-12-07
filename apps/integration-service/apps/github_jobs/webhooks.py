@@ -47,20 +47,7 @@ def positive_id(value):
     return str(value)
 
 
-def normalize_delivery(event, payload):
-    if not isinstance(payload, dict):
-        raise ParseError("Webhook phải là JSON object.")
-    if event == "ping":
-        return {}, "DONE"
-    if event == "github_app_authorization":
-        if payload.get("action") != "revoked":
-            return {}, "IGNORED"
-        sender = payload.get("sender")
-        if not isinstance(sender, dict):
-            raise ParseError("Thiếu sender GitHub.")
-        return {"github_user_id": positive_id(sender.get("id"))}, "DONE"
-    if event not in {"installation", "installation_repositories"}:
-        return {}, "IGNORED"
+def _normalize_installation_delivery(event, payload):
     installation = payload.get("installation")
     if not isinstance(installation, dict):
         raise ParseError("Thiếu installation.")
@@ -83,6 +70,23 @@ def normalize_delivery(event, payload):
         "action": action if event == "installation" else f"repositories_{action}",
         "removed_repository_ids": [positive_id(item.get("id")) for item in removed],
     }, "PENDING"
+
+
+def normalize_delivery(event, payload):
+    if not isinstance(payload, dict):
+        raise ParseError("Webhook phải là JSON object.")
+    if event == "ping":
+        return {}, "DONE"
+    if event == "github_app_authorization":
+        if payload.get("action") != "revoked":
+            return {}, "IGNORED"
+        sender = payload.get("sender")
+        if not isinstance(sender, dict):
+            raise ParseError("Thiếu sender GitHub.")
+        return {"github_user_id": positive_id(sender.get("id"))}, "DONE"
+    if event not in {"installation", "installation_repositories"}:
+        return {}, "IGNORED"
+    return _normalize_installation_delivery(event, payload)
 
 
 def revoke_authorization(github_user_id):

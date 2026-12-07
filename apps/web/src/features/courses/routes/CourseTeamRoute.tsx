@@ -444,10 +444,7 @@ function TeamFormationView({ course }: Readonly<{ course: CourseDetail }>) {
                 <span>
                   Sĩ số lớp: <strong className="text-foreground">{course.classSize.total} sinh viên</strong>{" "}
                   (<span className="font-medium text-emerald-700">{course.classSize.teamed} đã có nhóm</span>,{" "}
-                  <span className="font-semibold text-amber-700">
-                    {course.classSize.total - course.classSize.teamed} chưa có nhóm
-                  </span>
-                  )
+                  <span className="font-semibold text-amber-700">{course.classSize.total - course.classSize.teamed} chưa có nhóm</span>)
                 </span>
               </>
             ) : null}
@@ -816,7 +813,7 @@ function RepositoryCard({ repository }: Readonly<{ repository: string }>) {
         </span>
         <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600">
           <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden />
-          Webhook active
+          <span>Webhook active</span>
         </span>
       </div>
       <a

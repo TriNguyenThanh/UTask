@@ -8,6 +8,7 @@ from django.utils import timezone
 
 
 class OutboxProducer(models.TextChoices):
+    CORE = "core-service", "core-service"
     IDENTITY = "identity-service", "identity-service"
     WORK = "work-service", "work-service"
     CLASSROOM = "classroom-service", "classroom-service"

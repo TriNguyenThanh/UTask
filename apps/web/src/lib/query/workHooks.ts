@@ -81,14 +81,16 @@ export function useGroupProjects() {
 /**
  * Backlog: states, epics, tasks, sprints ghép thành `ProjectWorkspace`. Board chỉ cần Sprint đang
  * chạy nên đọc `kanban` một lần (`source: "board"`), khóa cache riêng.
+ * `enabled` cho phép hoãn tải khi khung chat chưa mở.
  */
-export function useWorkspaceReal(shell: WorkProjectShell, source: "board" | "backlog" = "backlog") {
+export function useWorkspaceReal(shell: WorkProjectShell, source: "board" | "backlog" = "backlog", enabled = true) {
   const client = useApiClient();
   const userId = useUserId();
   return useQuery({
     queryKey: source === "board" ? workKeys.board(userId, shell.project.id) : workKeys.workspace(userId, shell.project.id),
     queryFn: () =>
       source === "board" ? loadBoardWorkspace(client, userId, shell) : loadWorkspace(client, userId, shell),
+    enabled,
   });
 }
 

@@ -70,14 +70,13 @@ React + Vite + TypeScript. Mỗi service có package/dependency và Docker image
 riêng. Một service có thể có API process, Celery worker và Kafka consumer;
 worker không tự trở thành một service mới và không bắt buộc singleton.
 
-AI Service đã chọn tách đường nhận HTTP và thực thi AI: API tiếp nhận request,
-dispatcher giao job qua Redis, Celery worker chạy application/workflow và lưu
-kết quả vào PostgreSQL của AI. API và worker dùng chung code nghiệp vụ và
-persistence của cùng service; client đọc kết quả qua API. Kafka consumer chỉ
-thêm khi có use case/event contract, chạy ngoài vòng suy luận. Quyết định tại
-[ADR-002](adr/002-ai-request-pipeline.md); pipeline chi tiết tại
-[kiến trúc AI](../ai-service/architecture.md). Đây là thiết kế mục tiêu,
-bootstrap chưa có các process/persistence này.
+AI Service nhận yêu cầu qua chat, chạy lượt tạm trong process API và lưu kế
+hoạch cấu trúc ở PostgreSQL AI. Không còn dispatcher, Celery worker hoặc broker
+trong runtime AI; lịch sử migration và dữ liệu request cũ vẫn được giữ.
+Context lấy qua REST nội bộ có kiểm quyền; AI chỉ đề xuất. Kiến trúc chi tiết
+ở [AI Service](../ai-service/architecture.md), hiện trạng trong
+[checkpoint](../ai-service/checkpoint.md). [ADR-002](adr/002-ai-request-pipeline.md)
+ghi quyết định lịch sử đã được thay thế cho pipeline AI cũ.
 
 - REST: command/query cần phản hồi trực tiếp.
 - Celery + Redis: job nội bộ service.

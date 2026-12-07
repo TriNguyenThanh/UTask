@@ -161,3 +161,63 @@ Sau khi hợp nhất Identity, Classroom và Work thành `apps/core-service` ([A
 - **Biên bảo vệ (2/2):** tắt `Preference(mention=False)` tạo thông báo in-app và **không** tạo `EmailDelivery`; `task.transitioned` tạo thông báo in-app và **không** tạo `EmailDelivery`.
 - **Hợp đồng đổi email mới:** đã bổ sung schema [identity.email_change.requested.v1.json](../../contracts/events/identity.email_change.requested.v1.json) + contract test producer phía `core-service` (`25/25` contract tests đạt); chờ Team Notification bổ sung consumer/handler.
 - **Phạm vi chưa xác minh:** xác nhận trực quan thư vào Inbox (thay vì Spam) và bấm link trên Gmail người nhận; triển khai thực tế trên VPS staging với `NOTIFICATION_EMAIL_ENABLED=true` và `IDENTITY_REQUIRE_EMAIL_ACTIVATION=true`.
+
+
+## Template, yêu cầu mail chung và cảnh báo lỗi cuối (07/12/2026)
+
+**Đã triển khai và kiểm chứng runtime cô lập cho Notification; chưa nghiệm thu
+Gmail/staging cho khả năng mới.** PostgreSQL 16, Kafka 3.9, Redis và SMTP fixture
+STARTTLS riêng, không dùng dữ liệu hoặc credential nghiệp vụ. Identity/Work HTTP
+trong smoke là stub; không xem đây là nghiệm thu Core/Integration HTTP toàn tuyến.
+
+- Notification: 207 test PostgreSQL qua, gồm constraint người nhận, schema,
+  mã hóa OTP/AAD, expiry/redaction, render 10 mẫu, hồi quy event cũ, chống trùng,
+  nhóm 5 phút và tranh chấp worker tổng hợp digest.
+- Smoke `scripts/smoke_notification_service.py` qua: event legacy Identity/Work,
+  login_alert gửi/chống trùng, OTP đúng mã trong SMTP và secret đã xóa, digest
+  được SMTP nhận đúng một lần, in-app/read/revoke, quarantine và SMTP unknown.
+- Hai lỗi phát hiện qua review đã sửa: incident bị trì hoãn qua biên 5 phút phải
+  khóa chung với bước đóng digest/chuyển vào cửa sổ mở; reference rỗng được từ
+  chối ở schema để không làm hỏng cả thư tổng hợp.
+
+Cửa sổ fixture được chủ động đóng trong DB kiểm thử để không phải đợi 5 phút;
+SMTP fixture không chứng minh Gmail hay Inbox/Spam. Core/Integration producer
+kiểm bằng test PostgreSQL với publisher/broker được thay thế trong test; AI
+job/retry/phát dead letter được triển khai sau. OTP mới chỉ có consumer/template,
+chưa có API nghiệp vụ cấp/xác minh OTP tại Core. Các cờ rollout giữ false.
+
+
+Kiểm tra hoàn tất cùng lượt:
+
+- Core: 30 test PostgreSQL qua (đăng nhập/refresh/reset, outbox, hai đường DLQ,
+  rollback và ranh giới kiến trúc); một cảnh báo allauth deprecated đã có.
+- Integration: 59 test PostgreSQL qua (job/webhook, lease/outbox cũ và cảnh báo mới).
+- 34 test cấu hình Compose/smoke helper qua; Compose local/staging render quiet,
+  lint/format, schema JSON, migration drift và liên kết nội bộ tài liệu qua.
+- Docker image `utask/notification-service:mail-templates-check` build thành công.
+- GitNexus refresh chỉ mục và detect_changes đã chạy; diff tracked có 106 symbol,
+  41 file, risk medium. File mới được kiểm riêng bằng source/test/build; graph
+  không thay thế kiểm chứng runtime hoặc đảm bảo phạm vi toàn bộ untracked.
+
+Không commit/deploy, không đổi `.env` thật hoặc phần AI. Các dependency kiểm thử
+được tạo riêng và dọn sau nghiệm thu; cluster phát triển vẫn giữ nguyên.
+
+## Thư thông tin tài khoản sinh viên mới (07/12/2026)
+
+**Đã triển khai và kiểm chứng bằng test trên PostgreSQL 16 cô lập; SMTP giả lập.
+Chưa xác minh Kafka/SMTP thật hoặc Inbox/Spam cho mẫu `student_account_created`.**
+
+- Core: 44 test qua trong các nhóm Identity, luồng Classroom, liên miền,
+  messaging và ranh giới kiến trúc. Trong đó 6 ca mới kiểm tra thêm một/nhiều
+  sinh viên qua API, hợp đồng yêu cầu thư, mật khẩu đăng nhập thực tế, chống
+  gửi lặp, tài khoản có sẵn, dòng lỗi, cờ tắt, nhánh kích hoạt và rollback.
+  Một cảnh báo allauth deprecated đã có trong luồng đặt lại mật khẩu.
+- Notification: toàn bộ 227 test qua trên database kiểm thử riêng, bao gồm
+  kiểm tra MIME HTML/text của mẫu mới qua SMTP giả lập, URL đăng nhập,
+  chống trùng, hạn gửi, tài khoản bị đình chỉ/chờ kích hoạt, email đã đổi,
+  schema chuẩn/bản đóng gói, dữ liệu HTML không tin cậy và gửi lại thư lỗi còn
+  hạn (kết quả SMTP chưa rõ vẫn yêu cầu xác nhận đối soát).
+- Không thay `.env`, không gửi thư thật, không cập nhật container ứng dụng.
+  Cần build/cập nhật các process theo runbook để dùng mã mới: cập nhật
+  Notification trước Core để consumer hiểu mẫu mới trước khi producer phát.
+  Kết quả test không chứng minh stack hiện đang chạy đã nạp thay đổi.

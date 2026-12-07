@@ -1,10 +1,11 @@
+import { ProjectChatContext } from "@/features/projects/components/ProjectChatContext";
+
 import { useMemo, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 
 import { ErrorState } from "@/components/feedback/ErrorState";
 import { PageSkeleton } from "@/components/feedback/PageSkeleton";
 import { useRealProjectContext } from "@/features/projects/components/RealProjectLayout";
-import { useReportDestinationFailure } from "@/features/ai-assistant/navigation/destinationFailure";
 import {
   moduleOfPathname,
   ProjectWorkspaceProvider,
@@ -25,7 +26,6 @@ export function RealWorkspaceBoundary({
   const { projectId, shell } = useRealProjectContext();
   const { pathname } = useLocation();
   const query = useWorkspaceReal(shell, source);
-  useReportDestinationFailure(query.error);
   const workspace = query.data;
   const active = useMemo(() => shell.members.filter((member) => member.status === "ACTIVE"), [shell.members]);
   const namesQuery = useUserNames(active.filter((m) => !m.display_name).map((m) => m.user_id));
@@ -66,6 +66,7 @@ export function RealWorkspaceBoundary({
 
   return (
     <ProjectWorkspaceProvider value={value}>
+      <ProjectChatContext />
       {value.workspace.partial ? (
         <p role="status" className="mx-4 mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 sm:mx-6">
           Một phần dữ liệu chưa tải được (danh sách epic).

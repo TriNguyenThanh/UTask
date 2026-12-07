@@ -336,3 +336,87 @@ describe("refreshSession", () => {
     expect(refreshSession).not.toHaveBeenCalled();
   });
 });
+
+describe("authenticated stream", () => {
+  it("refreshes a 401 once and returns the unread body with Bearer authorization", async () => {
+    const response = new Response("event: status\ndata: {}\n\n", { headers: { "content-type": "text/event-stream" } });
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse({ error: { code: "AUTHENTICATION_REQUIRED", message: "Phiên đã hết hạn." } }, { status: 401 }))
+      .mockResolvedValueOnce(response);
+    vi.stubGlobal("fetch", fetchMock);
+    const refreshSession = vi.fn().mockResolvedValue("fresh");
+    const onUnauthorized = vi.fn();
+    const client = createApiClient({ baseUrl: "", getAccessToken: () => "old", refreshSession, onUnauthorized });
+    expect(await client.stream("/events")).toBe(response);
+    expect(response.bodyUsed).toBe(false);
+    expect(refreshSession).toHaveBeenCalledWith("old");
+    expect(new Headers(fetchMock.mock.calls[1][1]?.headers).get("Authorization")).toBe("Bearer fresh");
+    expect(new Headers(fetchMock.mock.calls[1][1]?.headers).get("Accept")).toBe("text/event-stream");
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it("uses the shared unauthorized flow when refreshed stream remains 401", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => jsonResponse({ error: { code: "AUTHENTICATION_REQUIRED" } }, { status: 401 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const onUnauthorized = vi.fn();
+    const client = createApiClient({ baseUrl: "", getAccessToken: () => "old", refreshSession: async () => "fresh", onUnauthorized });
+    await expect(client.stream("/events")).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves cancellation while connecting instead of reporting a network failure", async () => {
+    const controller = new AbortController();
+    vi.stubGlobal("fetch", vi.fn(async () => { controller.abort(); throw controller.signal.reason; }));
+    const client = createApiClient({ baseUrl: "", getAccessToken: () => "token", onUnauthorized: vi.fn() });
+    await expect(client.stream("/events", { signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
+  });
+});
+
+
+describe("error metadata", () => {
+  it.each([
+    [true, true], [false, false], [undefined, null], [null, null], ["false", null], [0, null],
+  ])("preserves strict retryable %s as %s", async (retryable, expected) => {
+    const { client } = setup(jsonResponse({ error: { code: "PROVIDER_UNAVAILABLE", message: "Chưa thể xử lý.", retryable } }, { status: 503 }));
+    expect(await catchApiError(client.request("/api/x"))).toMatchObject({ retryable: expected, reason: null });
+  });
+
+  it.each([
+    [{ reason: "context_limit" }, "context_limit", []],
+    [[{ field: "title", issue: "Bắt buộc." }], null, [{ field: "title", issue: "Bắt buộc." }]],
+    [{ reason: { internal: "hidden" }, secret: "hidden" }, null, []],
+  ])("extracts known reason from details without exposing object metadata", async (details, reason, expectedDetails) => {
+    const { client } = setup(jsonResponse({ error: { code: "LIMIT", details } }, { status: 429 }));
+    expect(await catchApiError(client.request("/api/x"))).toMatchObject({ reason, details: expectedDetails });
+  });
+
+  it("prefers top-level reason and request header while retaining numeric retry delay", async () => {
+    const { client } = setup(jsonResponse({ error: { code: "LIMIT", reason: "quota", request_id: "body-id", details: { reason: "fallback", retry_after_seconds: 9 } } }, { status: 429, headers: { "x-request-id": "header-id", "retry-after": "4" } }));
+    expect(await catchApiError(client.request("/api/x"))).toMatchObject({ reason: "quota", requestId: "header-id", retryAfterSeconds: 4, details: [] });
+  });
+
+  it("uses body request id and detail delay when headers are missing", async () => {
+    const { client } = setup(jsonResponse({ error: { code: "LIMIT", request_id: "body-id", details: { retry_after_seconds: 9 } } }, { status: 429 }));
+    expect(await catchApiError(client.request("/api/x"))).toMatchObject({ requestId: "body-id", retryAfterSeconds: 9 });
+  });
+
+  it("normalizes missing and invalid constructor metadata", () => {
+    for (const metadata of [{}, { retryable: "true", reason: {} }]) {
+      const error = new ApiError({ status: 0, message: "Lỗi", ...metadata } as ConstructorParameters<typeof ApiError>[0]);
+      expect(error).toMatchObject({ retryable: null, reason: null });
+    }
+  });
+
+  it("does not refresh or clear login for AUTH_UNAVAILABLE on HTTP or stream connection", async () => {
+    const refreshSession = vi.fn();
+    const onUnauthorized = vi.fn();
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ error: { code: "AUTH_UNAVAILABLE", message: "Chưa thể xác minh phiên.", retryable: true } }, { status: 503 })));
+    const client = createApiClient({ baseUrl: "", getAccessToken: () => "token", refreshSession, onUnauthorized });
+    for (const request of [() => client.request("/api/x"), () => client.stream("/events")]) {
+      expect(await catchApiError(request())).toMatchObject({ status: 503, code: "AUTH_UNAVAILABLE", retryable: true });
+    }
+    expect(refreshSession).not.toHaveBeenCalled();
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+});

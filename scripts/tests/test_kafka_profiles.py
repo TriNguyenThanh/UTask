@@ -136,6 +136,7 @@ class NativeKafkaComposeTests(unittest.TestCase):
             "notification-worker",
             "notification-identity-consumer",
             "notification-work-consumer",
+            "notification-requests-consumer",
             "integration-service",
             "integration-worker",
             "core-service",

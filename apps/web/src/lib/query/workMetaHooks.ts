@@ -56,11 +56,12 @@ export function useEpicsReal(projectId: string, enabled = true) {
 
 export function useLabelsReal(projectId: string, enabled = true) {
   const client = useApiClient();
-  const userId = useUserId();
+  const { user } = useAuth();
+  const userId = user?.id ?? "";
   return useQuery({
     queryKey: workMetaKeys.labels(userId, projectId),
     queryFn: () => listLabels(client, projectId),
-    enabled,
+    enabled: enabled && user !== null,
   });
 }
 

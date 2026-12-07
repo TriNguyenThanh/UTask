@@ -44,4 +44,10 @@ describe("LoginForm errors", () => {
     expect(await screen.findByText("Email hoặc mật khẩu không đúng.")).toBeInTheDocument();
     expect(screen.queryByText(/ít nhất 8 ký tự/)).not.toBeInTheDocument();
   });
+
+  it("renders the UTask brand icon image above the login heading", async () => {
+    renderApp(<LoginForm />, { route: "/login", session: null });
+    const heading = await screen.findByRole("heading", { name: "Đăng nhập vào UTask" });
+    expect(heading.parentElement?.querySelector('img[src="/UTask.png"]')).toBeInTheDocument();
+  });
 });

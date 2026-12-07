@@ -285,21 +285,21 @@ export function NotificationsPage() {
                   >
                     {categoryIcon(item.category)}
                   </div>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p
-                    className={cn(
-                      "text-sm leading-relaxed",
-                      item.read ? "text-muted-foreground" : "font-semibold text-foreground",
-                    )}
-                  >
-                    {item.title}
-                  </p>
-                  <p className="mt-0.5 text-sm text-muted-foreground">{item.body}</p>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                    <span className="font-medium">{categoryLabels[item.category]}</span>
-                    <span aria-hidden>•</span>
-                    <span>{formatRelative(item.at, now)}</span>
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={cn(
+                        "text-sm leading-relaxed",
+                        item.read ? "text-muted-foreground" : "font-semibold text-foreground",
+                      )}
+                    >
+                      {item.title}
+                    </p>
+                    <p className="mt-0.5 text-sm text-muted-foreground">{item.body}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      <span className="font-medium">{categoryLabels[item.category]}</span>
+                      <span aria-hidden>•</span>
+                      <span>{formatRelative(item.at, now)}</span>
+                    </div>
                   </div>
                 </div>
                 </NotificationBody>

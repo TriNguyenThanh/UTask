@@ -26,6 +26,7 @@ Quyết định kiến trúc nền tảng nằm tại [ADR-006](../system/adr/00
 - **Tổng quan & Vận hành:**
   - [Kiến trúc mô-đun & ranh giới miền](architecture.md)
   - [Cấu hình, triển khai & kiểm thử](operations.md)
+  - [Dữ liệu mẫu Core cho phát triển](development-data.md).
 - **Tài liệu từng miền phụ trách:**
   - [Miền Identity](identity/README.md) — [Đặc tả API](identity/api-specification.md) · [Kiểm thử](identity/testing-specification.md) · [Sơ đồ](identity/diagram/README.md)
   - [Miền Classroom](classroom/README.md) — [Sơ đồ & ERD](classroom/diagram/README.md) · [Hợp đồng OpenAPI](../../contracts/api/classroom-service.yaml)

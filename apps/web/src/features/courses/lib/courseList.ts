@@ -92,7 +92,7 @@ export function listSemesters(enrollments: readonly CourseEnrollment[]): string[
 
 /** "HK1 2026–2027" → "Học kỳ 1 · 2026–2027"; nhãn lạ giữ nguyên. */
 export function formatSemester(label: string): string {
-  const match = /^HK(\d)\s+(.+)$/.exec(label);
+  const match = /^HK(\d)\s+(\S[^\r\n]*)$/.exec(label);
   return match ? `Học kỳ ${match[1]} · ${match[2]}` : label;
 }
 

@@ -44,7 +44,8 @@ def test_work_process_retries_and_atomic_replay():
     with patch("notifications.clients.resolve", side_effect=clients.DependencyUnavailable):
         process_inbox(row.pk)
     row.refresh_from_db()
-    assert row.attempts == 1 and row.status == "pending"
+    assert row.attempts == 1
+    assert row.status == "pending"
     row.next_attempt = timezone.now()
     row.save()
     with patch(
@@ -81,7 +82,8 @@ def test_api_owner_scope_preferences_and_fail_closed():
         return_value=[{"title": "T", "body": "B", "target": None}],
     ):
         result = client.get("/")
-        assert result.data["count"] == 1 and result.data["results"][0]["read"] is False
+        assert result.data["count"] == 1
+        assert result.data["results"][0]["read"] is False
         assert client.get("/unread-count").data == {"count": 1}
     with patch("notifications.clients.resolve_many", return_value=[None]):
         assert client.get("/").data["results"] == []
@@ -126,7 +128,8 @@ def test_crypto_aad_routes_and_expiry():
 def test_claim_lease_fencing_recovery_and_unknown():
     row = email_row()
     leased = claim()
-    assert leased.pk == row.pk and claim() is None
+    assert leased.pk == row.pk
+    assert claim() is None
     EmailDelivery.objects.filter(pk=row.pk).update(
         lease_until=timezone.now() - timedelta(seconds=1)
     )
@@ -160,7 +163,8 @@ def test_delivery_success_failure_and_unknown():
     with patch("notifications.tasks.send"):
         deliver(claim())
     row.refresh_from_db()
-    assert row.status == "accepted_by_smtp" and row.accepted_at
+    assert row.status == "accepted_by_smtp"
+    assert row.accepted_at
 
 
 @override_settings(NOTIFICATION_EMAILS_PER_DAY=1)
@@ -266,7 +270,8 @@ def test_delivery_expired_and_ciphertext_redaction():
         deliver(claim())
     row.refresh_from_db()
     row.inbox.refresh_from_db()
-    assert row.status == "failed" and row.inbox.envelope["data"]["secret"] is None
+    assert row.status == "failed"
+    assert row.inbox.envelope["data"]["secret"] is None
     from notifications.mail import ExpiredEmail
 
     second = email_row()
@@ -278,9 +283,8 @@ def test_delivery_expired_and_ciphertext_redaction():
 
 @override_settings(NOTIFICATION_FRONTEND_URL="https://app.test")
 def test_target_urls_are_fixed_routes_and_html_escaped():
-    from django.template.loader import render_to_string
-
     from notifications.mail import target_url
+    from notifications.mail_templates import render_email
 
     assert (
         target_url({"kind": "board-issue", "projectId": "p", "issueKey": "T&1"})
@@ -291,24 +295,23 @@ def test_target_urls_are_fixed_routes_and_html_escaped():
     )
     assert target_url({"kind": "team-hub", "courseId": "c"}) == "https://app.test/courses/c/team"
     assert target_url(None) is None
-    rendered = render_to_string(
-        "mail/v1/notification.html",
-        {"title": "<script>", "body": "<img>", "url": "https://app.test"},
+    _, _, rendered = render_email(
+        "password_reset", {"title": "<script>", "body": "<img>", "url": "https://app.test"}
     )
-    assert "<script>" not in rendered and "&lt;img&gt;" in rendered
+    assert "<script>" not in rendered
+    assert "&lt;img&gt;" in rendered
 
 
 def test_plain_text_reset_link_preserves_query_parameters_and_html_escapes():
     from urllib.parse import parse_qs, urlsplit
 
-    from django.template.loader import render_to_string
+    from notifications.mail_templates import render_email
 
     url = "https://app.test/auth/reset?uid=test-user&token=test-token"
     context = {"title": "Đặt lại mật khẩu", "body": "<test>", "url": url}
-    plain = render_to_string("mail/v1/notification.txt", context)
+    _, plain, html = render_email("password_reset", context)
     link = next(line for line in plain.splitlines() if line.startswith("https://"))
     assert parse_qs(urlsplit(link).query) == {"uid": ["test-user"], "token": ["test-token"]}
-    html = render_to_string("mail/v1/notification.html", context)
     assert "&amp;token=" in html
     assert "&lt;test&gt;" in html
 
@@ -377,7 +380,8 @@ def test_public_validation_and_dependency_messages_are_vietnamese():
     assert invalid.status_code == 400
     assert "Mỗi tùy chọn phải là true hoặc false." in str(invalid.data)
     valid = client.patch("/preferences", {"mention": False}, format="json")
-    assert valid.status_code == 200 and valid.data["mention"] is False
+    assert valid.status_code == 200
+    assert valid.data["mention"] is False
     row = persist("work", event())
     row.status = "processed"
     row.save()

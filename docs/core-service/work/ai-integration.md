@@ -3,8 +3,8 @@
 Tài liệu đặc tả 3 endpoint nội bộ tại [`apps/core-service`](../../../apps/core-service/README.md) (bí danh mạng Docker `http://work-service:8000`) phục vụ kiểm tra quyền truy cập và cung cấp ngữ cảnh giới hạn (context) cho `ai-service` và `integration-service`.
 
 - **Hợp đồng chuẩn:** [`contracts/api/work-ai-context-v1.yaml`](../../../contracts/api/work-ai-context-v1.yaml) (được tham chiếu bởi [`contracts/api/work-service.yaml`](../../../contracts/api/work-service.yaml))
-- **Cấu hình khóa gọi nội bộ:** `WORK_SERVICE_KEYS` trong `infra/env/core-service.env` (xem [Vận hành Core Service](../operations.md))
-- **Tài liệu liên quan:** [ADR-005](../../system/adr/005-integration-work-ai-contracts.md) · [Điều kiện phát hành AI](../../ai-service/production-readiness.md) · [Miền Work](README.md)
+- **Cấu hình khóa gọi nội bộ:** `AI_WORK_SERVICE_KEY` dùng chung với AI; `WORK_SERVICE_KEYS` chỉ giữ key của Integration (xem [Vận hành Core Service](../operations.md))
+- **Tài liệu liên quan:** [ADR-005](../../system/adr/005-integration-work-ai-contracts.md) · [Checkpoint AI](../../ai-service/checkpoint.md) · [Miền Work](README.md)
 
 Khi có thay đổi về đường dẫn, schema hoặc mã lỗi, cần cập nhật đồng bộ hợp đồng, provider, consumer và kiểm thử hợp đồng; không tự ý bổ sung trường ngoài schema.
 
@@ -14,24 +14,48 @@ Khi có thay đổi về đường dẫn, schema hoặc mã lỗi, cần cập n
 chỉ số. AI chỉ đọc context để tạo proposal; không được ghi Task/Project hoặc
 đọc trực tiếp Work DB. Chỉ Integration được gọi GitHub API.
 
-Provider hiện có ba endpoint: AI authorize `ai.analyze`, AI đọc context và
-Integration authorize `github.read`. Khi thay đổi endpoint hoặc dữ liệu, giữ
+Provider đọc nội bộ hiện có ba endpoint: AI authorize `ai.analyze`, AI đọc context và
+Integration authorize `github.read`. Bên cạnh đó, Work đã triển khai luồng xác minh và áp dụng kế hoạch chat AI công khai (`/api/work/projects/{project_id}/chat-plans/apply/` và `GET /receipt/`) qua adapter [`ai.py`](../../../apps/core-service/infrastructure/ai.py) (`RemoteChatPlans`, gọi `POST /api/ai/v1/internal/chat/plans/{plan_id}/verify` với `AI_WORK_SERVICE_KEY` + Bearer actor) và dịch vụ thực thi nguyên tử [`ai_plans.py`](../../../apps/core-service/apps/projects/services/ai_plans.py). Khi thay đổi endpoint hoặc dữ liệu, giữ
 thứ tự phối hợp sau: cập nhật contract; cập nhật provider/consumer; cập nhật
 contract test; cập nhật URL/key config; rồi xác minh runtime với service thật.
 Không xem source/test đơn lẻ là bằng chứng triển khai staging/production.
 
+Khi xác minh lại kế hoạch vượt ngân sách đọc dữ liệu, adapter giữ mã
+`BUDGET_EXCEEDED` và HTTP 422, kèm hướng dẫn chia kế hoạch nhỏ hơn; không
+đổi lỗi này thành `VALIDATION_ERROR` chỉ vì cùng HTTP 422. Adapter cũng nhận
+phản hồi AI cũ `RATE_LIMITED`/429 với `details.reason=BUDGET_EXCEEDED` và
+chuẩn hóa về cùng kết quả. Phân loại lỗi AI hiện hành ở
+[kết nối AI Service](../../ai-service/service-integration.md#lỗi-và-dữ-liệu).
+
+**Đã triển khai trong source:** adapter ưu tiên mã nguyên nhân trước HTTP:
+`CONTEXT_TOO_LARGE`/422, `CONTEXT_INVALID`/502,
+`CONTEXT_UNAVAILABLE` và `AUTH_UNAVAILABLE`/503, `PLAN_INVALID`/422,
+`WORKFLOW_TIMEOUT`/504. `CONTEXT_STALE` vẫn đổi thành `VERSION_CONFLICT`/409;
+giữ xử lý `PLAN_EXPIRED`, `PLAN_MISMATCH` và budget cũ. Chỉ mã
+`INVALID_INPUT`/`VALIDATION_ERROR` rõ ràng mới thành lỗi nhập liệu; body rỗng,
+HTML hoặc mã lạ cùng HTTP 422/404/409 thành `AI_DEPENDENCY_UNAVAILABLE`/503.
+`SERVICE_AUTHENTICATION_FAILED` từ AI cũng thành lỗi phụ thuộc 503 và không
+cho thử lại; phản hồi 401/403 của máy chủ cũ vẫn giữ từ chối để bảo vệ quyền.
+
+Envelope Core giữ năm trường gốc, `error.details` vẫn là mảng. Metadata tùy
+chọn `error.reason`, `error.retryable`, `error.request_id` giữ cả giá trị
+`false`; thiếu không đồng nghĩa có thể thử lại. Request ID ưu tiên trace
+hiện tại của Core. Chỉ phát `Retry-After` khi có thời gian chờ hợp lệ và cho
+phép thử lại; budget/dung lượng quá lớn luôn không cho thử lại nguyên yêu cầu.
+Thông báo lỗi dùng câu tiếng Việt cố định, không chuyển tiếp chẩn đoán từ AI.
+
 Ba API này không thay thế luồng connect/disconnect repository, receipt,
-dispatcher hoặc consumer sự kiện. Nếu cần GitHub connected thật, triển khai
+consumer sự kiện. Nếu cần GitHub connected thật, triển khai
 các điều kiện riêng trong
 [hướng dẫn Work–Integration](../../integration-service/work-service-integration-guide.md).
 Không đưa proposal apply, Kafka projection mới hoặc specialist agent vào phạm vi này.
 
 ## 2. Xác thực và quyền dùng chung
 
-Provider Work hiện yêu cầu cả Bearer và service key. AI trên `dev` có tùy chọn
-`AI_WORK_SERVICE_AUTH_ENABLED`, mặc định `false`; khi nối provider này phải đặt
-`true` để AI gửi key. Cờ phía AI không tắt kiểm key trong Work và không cấp
-quyền cho actor. Integration→Work cũng cần cả hai header.
+Mọi lời gọi AI→Work qua REST đều phải gửi cả Bearer actor và service key; không
+có chế độ tắt service key, kể cả local. Luồng mock trong development/test dùng
+fixture và không gọi HTTP nên không cần service key trong lần chạy đó.
+Integration→Work cũng cần cả hai header.
 
 ```http
 Authorization: Bearer <JWT hiện hành của actor>
@@ -78,14 +102,12 @@ ghi đè schema; chi tiết và kiểm chứng ở kế hoạch triển khai.
 Chỉ caller `ai`. `target_type` viết thường; ID là UUID. Ví dụ body cho Project:
 
 ```json
-{"action":"ai.analyze","intent":"risk_analysis"}
+{"action":"ai.analyze","intent":"chat_context"}
 ```
 
 | Intent | Target được chấp nhận |
 | --- | --- |
-| `backlog_generation` | `project` |
-| `task_decomposition` | `task` |
-| `risk_analysis` | `project`, `sprint` |
+| `chat_context` | `project` |
 
 Response `200` dùng envelope Work, có `Cache-Control: no-store`:
 
@@ -109,17 +131,39 @@ intent/target không hợp lệ phải bị từ chối; không tự đổi targ
 
 `GET /api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/{domain}`
 
-Chỉ caller `ai`; không nhận body hoặc query parameter. Kiểm quyền lại ở mỗi
-lần đọc, kể cả khi POST authorize vừa thành công.
+Chỉ caller `ai`; không nhận body. Mỗi lần đọc tự kiểm quyền, kể cả sau khi
+POST authorize vừa thành công. Endpoint cung cấp chín domain để chat đọc dữ liệu theo Project; `chat_context` chỉ
+được authorize với target `project`.
 
 | Target | Domain hỗ trợ |
 | --- | --- |
-| `project` | `project`, `team`, `progress` |
+| `project` | `project`, `tasks`, `task`, `team`, `progress`, `sprints`, `sprint`, `comments`, `permissions` |
 | `task` | `task`, `project`, `team`, `progress` |
 | `sprint` | `project`, `team`, `progress` |
 
 Work tự ánh xạ Task/Sprint sang Project. Không nhận `project_id` khác do AI
-chọn để mở rộng scope. Domain `task` không được dùng với Project/Sprint.
+chọn để mở rộng scope. Với target Project, `task`, `sprint` và `comments`
+nhận ID đối tượng bắt buộc và Work xác minh đối tượng thuộc Project đó.
+
+Query chỉ nhận các tham số theo domain sau; tham số thừa, lặp lại, sai kiểu
+hoặc không hợp lệ bị từ chối:
+
+| Domain | Query được phép |
+| --- | --- |
+| `tasks` | `search`, `state_id`, `assignee_id`, `sprint_id`, `priority`, `is_blocked`, `due_date_from`, `due_date_to`, `page`, `page_size` |
+| `task` | `task_id` |
+| `sprints` | `page`, `page_size` |
+| `sprint` | `sprint_id` |
+| `comments` | `task_id`, `page`, `page_size` |
+| `progress` | `sprint_id` tùy chọn |
+| `project`, `team`, `permissions` | Không có |
+
+Phân trang mặc định trang 1, 20 mục; `page` tối đa 1000 và `page_size` tối đa
+50. Các danh sách lồng nhau bị giới hạn 100 mục và response tối đa 65.536 byte;
+response danh sách phân trang vượt giới hạn trả `422` để caller giảm `page_size`.
+Trường được bổ sung trong các context cũ là tùy chọn để giữ tương thích.
+Progress theo Sprint đã đóng được đánh dấu stale theo snapshot, không đại diện
+cho tiến độ hiện hành.
 
 Trả JSON `ContextDocument` trực tiếp, **không bọc `success/data` của Work**;
 header `Cache-Control: no-store`. Ví dụ progress của Project không có task:
@@ -214,10 +258,17 @@ Quy tắc scope và chỉ số:
   cách xử lý mẫu số 0, task bị chặn, thiếu estimate và chia workload nhiều assignee
   trong test/provider docs; không tạo công thức riêng cho AI.
 
-Quy tắc triển khai `team` đã chốt: `capacity` lấy `weekly_capacity` theo giờ/tuần;
+Quy tắc triển khai `team` và `tasks` cho ngữ cảnh chat: `capacity` lấy `weekly_capacity` theo giờ/tuần;
 `workload` là điểm ước lượng còn lại của task cấp gốc, loại `COMPLETED/CANCELLED`,
-phân bổ bằng `allocate_points` hiện có. Task thiếu estimate phải được báo qua
-`partial/warning`, không được coi là đã biết đầy đủ khối lượng.
+phân bổ bằng `allocate_points` hiện có. Ngoài ra, trên intent `chat_context`,
+`team` bổ sung `display_name`, `role`, `status` và các bộ đếm task vô hướng theo
+từng thành viên (`assigned_task_count`, `completed_task_count`, `in_progress_task_count`,
+`unstarted_task_count`, `blocked_task_count`, `overdue_task_count`) bằng một truy
+vấn tổng hợp trên `TaskAssignment` (cùng mốc ngày `Asia/Ho_Chi_Minh`); domain
+`tasks` hỗ trợ tham số `include_details=false` để lược bỏ `description`,
+`acceptance_criteria` và `dependencies` khi cần liệt kê/thống kê trang gọn. Task
+thiếu estimate phải được báo qua `partial/warning`, không được coi là đã biết
+đầy đủ khối lượng.
 [Dashboard query](../../../apps/core-service/apps/projects/queries/dashboard.py)
 chưa loại task `COMPLETED/CANCELLED` khỏi phép phân bổ này; cần lọc đúng scope
 cho context AI, không sửa ngầm ý nghĩa dashboard. Schema team chưa có trường unit;
@@ -278,8 +329,10 @@ cần `progress`; chỉ `available/partial` hợp lệ. Giới hạn 100 cũng �
 | `422` | Context vượt giới hạn và không thể trả document hợp lệ. |
 | `429`, `503` | Lỗi tạm thời; không được trả allowed=true hoặc dữ liệu giả. |
 
-Lỗi dùng `WorkErrorEnvelope` hiện hành. AI ánh xạ `401/403/404` thành từ chối
-truy cập không retry; timeout, `429` và `5xx` thành lỗi retryable. Payload sai
+Lỗi dùng `WorkErrorEnvelope` hiện hành. AI ánh xạ `401` thành
+`AUTHENTICATION_REQUIRED`/401, `403` thành `CONTEXT_UNAVAILABLE`/503 không
+thử lại, `404` thành `TARGET_ACCESS_DENIED`/403. Timeout/lỗi kết nối, `429`
+và `503` cho phép thử lại; không suy rộng cho mọi `5xx`. Payload sai
 schema và `409` không được retry như lỗi tạm thời. Không redirect sang login
 hoặc trả HTML. Không fallback fixture khi quyền thật bị từ chối.
 
@@ -292,24 +345,27 @@ Provider phải lọc PII/secret, không dựa hoàn toàn vào bộ lọc promp
 
 Hướng dẫn cấu hình end-to-end, file Compose, Identity key, thứ tự rollout và
 giới hạn xác minh được tập trung tại
-[cấu hình và triển khai AI Service](../../ai-service/deployment-and-service-integration.md).
+[kết nối AI Service với các service khác](../../ai-service/service-integration.md).
 Phần dưới đây giữ contract và map chi tiết riêng của Work.
 
-`WORK_SERVICE_KEYS` **đã được Work đọc trong settings**, map caller sang danh
-sách key hiện tại/trước để xoay vòng. Default `{}` không cấp quyền cho AI.
-Map chỉ nhận `ai/integration`, mỗi caller 1–2 key hợp lệ, không dùng chung key.
-Caller Integration dùng map mới hoặc fallback `WORK_INTEGRATION_INBOUND_KEYS`
-đang có; nếu cùng khai báo thì hai bộ key phải khớp, không lấy hợp danh sách.
-JSON sai hoặc cấu hình xung đột đóng quyền. Receipt hiện hữu dùng cùng bộ key
-Integration hiệu lực nhưng vẫn key-only; hai API authorize mới cần thêm Bearer.
-Chỉ chấp nhận key thuộc caller đúng endpoint; so sánh an toàn, không log key.
-Dùng secret ngẫu nhiên riêng từng chiều, inject qua secret store/Compose;
+`WORK_SERVICE_KEYS` **đã được Work đọc trong settings** cho caller Integration;
+map này không chứa khóa AI. Caller AI dùng riêng `AI_WORK_SERVICE_KEY`, cùng
+giá trị được cấu hình ở AI và Core để xác thực hai chiều. Default rỗng không
+cấp quyền cho Integration hoặc AI.
+`WORK_SERVICE_KEYS` được dùng cho xác thực Integration→Work; caller này dùng
+map mới hoặc fallback `WORK_INTEGRATION_INBOUND_KEYS` đang có. Nếu cùng khai
+báo thì hai bộ key phải khớp, không lấy hợp danh sách. JSON sai hoặc cấu hình
+xung đột đóng quyền. Receipt hiện hữu dùng bộ key Integration hiệu lực nhưng
+vẫn key-only; hai API authorize mới cần thêm Bearer. AI→Work dùng riêng
+`AI_WORK_SERVICE_KEY`, không lấy key AI từ `WORK_SERVICE_KEYS`. Key được so
+sánh an toàn, không ghi log.
+Các secret Integration phải riêng theo chiều, inject qua secret store/Compose;
 không commit giá trị thật. Key Integration cần tuân thủ giới hạn định dạng
 của Integration (ít nhất 32 ký tự ASCII hợp lệ).
 
 | Bên giữ key gửi | Phải khớp bên nhận |
 | --- | --- |
-| AI: `AI_WORK_SERVICE_KEY`, với `AI_WORK_SERVICE_AUTH_ENABLED=true` | Work: key caller `ai` trong `WORK_SERVICE_KEYS` |
+| AI/Core: `AI_WORK_SERVICE_KEY` | AI và Work cùng kiểm tra khóa này theo chiều gọi tương ứng; mọi request AI→Work qua REST còn phải có Bearer actor và quyền hiện hành |
 | Integration: `INTEGRATION_WORK_SERVICE_KEY` | Work: một key trong `WORK_SERVICE_KEYS["integration"]` |
 | AI: `AI_INTEGRATION_SERVICE_KEY` | Integration: một key trong `INTEGRATION_SERVICE_KEYS["ai"]` |
 
@@ -318,41 +374,25 @@ không tái sử dụng key trên. `INTEGRATION_WORK_URL=http://work-service:800
 Các URL bên dưới dùng DNS nội bộ, không dùng prefix gateway `/api/work`.
 Gateway phải tiếp tục chặn route internal.
 
-`config.py` của AI đã khai báo map mặc định dưới đây, không cần sao chép vào
-`.env` khi dùng DNS Compose. Nếu host/port khác, đội AI/infra có thể ghi đè
-toàn bộ map bằng `AI_AUTHORIZATION_URLS`; biến rỗng giữ mặc định:
-
-```json
-{
-  "project": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/authorize",
-  "task": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/authorize",
-  "sprint": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/authorize"
-}
-```
-
-Map context mặc định trong `config.py` có đủ 10 cặp dưới đây. Override qua
-`AI_CONTEXT_URLS` phải giữ đủ các cặp này; `{}` không phải cách dùng mặc định:
-
-```json
-{
-  "project:project": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/project",
-  "project:team": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/team",
-  "project:progress": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/progress",
-  "task:task": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/task",
-  "task:project": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/project",
-  "task:team": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/team",
-  "task:progress": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/progress",
-  "sprint:project": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/project",
-  "sprint:team": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/team",
-  "sprint:progress": "http://work-service:8000/api/v1/internal/ai/targets/{target_type}/{target_id}/contexts/progress"
-}
-```
+`Settings.authorization_urls` và `Settings.context_urls` giữ nguyên tên thuộc tính
+Python để adapter sử dụng; URL mặc định được quản lý trong
+[`apps/ai-service/src/config.py`](../../../apps/ai-service/src/config.py), không đặt
+trong `.env` hoặc `infra/env/ai-service.env`. Nếu topology thay đổi, cập nhật map
+trong `config.py`. `authorization_urls` cần đủ ba đích `project`, `task`, `sprint`;
+`context_urls` cần đủ mười cặp Work của request v1 theo contract. Chat dùng
+target URL nội bộ hiện có rồi gọi route context mở rộng theo Project, không
+thêm cặp URL hoặc biến môi trường. Khởi tạo `Settings` trực tiếp
+trong test vẫn có thể truyền các thuộc tính này. Các biến môi trường URL cũ
+`AI_IDENTITY_BASE_URL`, `AI_AUTHORIZATION_URLS` và `AI_CONTEXT_URLS` không còn
+nằm trong `.env.example` hay mapping Compose vào container.
 
 Chỉ hai placeholder `{target_type}` và `{target_id}` được hỗ trợ; không dùng
 `{domain}` hoặc `{project_id}`. Khi đủ điều kiện bật GitHub, thêm key
-`project:github_activity` trỏ tới
+`Settings.context_urls["project:github_activity"]` trong `config.py` trỏ tới
 `http://integration-service:8000/api/v1/internal/projects/{target_id}/github/context`.
-Xác nhận port theo Compose của môi trường trước khi dùng.
+URL này là cấu hình source; xác nhận port theo Compose của môi trường trước khi
+dùng. Giữ `AI_GITHUB_CONTEXT_ENABLED` và `AI_INTEGRATION_SERVICE_KEY` trong cấu
+hình môi trường theo pipeline hiện hành.
 
 Chạy thật phải tắt mock (`MOCK_TEST=false`), dùng JWT Identity còn hiệu lực
 và target có quyền thật. API, worker, dispatcher và beat AI phải nhận cùng
@@ -374,12 +414,14 @@ PostgreSQL thật; mock consumer AI không thay thế việc này.
 - Authorization: đúng caller/key; key xoay vòng; thiếu/sai header; actor hết
   hạn/revoked; member active/removed; teacher; outsider; target không tồn tại;
   intent/target sai; membership bị thu hồi giữa authorize và GET.
-- Scope: đủ 10 cặp target/domain và các cặp bị cấm; Task/Sprint khác Project
-  không làm lộ dữ liệu; chỉ nhận path ID, không nhận query/body mở rộng scope.
+- Scope: giữ domain của request v1 và hỗ trợ chín domain chat trên target Project;
+  Task/Sprint/Comment khác Project không làm lộ dữ liệu; query được allowlist
+  theo domain, không nhận body hoặc tham số mở rộng scope.
 - Shape: response authorize dùng envelope, context không envelope; UUID/date/
   version đúng; nullable khác missing; task HTML đã strip; không PII/secret.
-- Giới hạn: 0/100/101 mục; text Unicode sát 65536 byte; partial có warning;
-  thứ tự ổn định; counts/metrics không bị tính trên mảng đã cắt.
+- Giới hạn: phân trang 50/51, page 1000/1001; nested list 100/101; text Unicode
+  sát 65.536 byte; danh sách quá lớn trả 422; partial có warning; thứ tự ổn
+  định; counts/metrics không bị tính trên mảng đã cắt.
 - Metrics: mẫu số 0, blocked/deadline/thiếu estimate, nhiều assignee; scope
   Sprint hiện hành và snapshot Sprint đã đóng; đơn vị capacity/workload rõ ràng.
 - Read-only: không mutation, snapshot mới, outbox hoặc side effect; nguồn lỗi
@@ -394,10 +436,10 @@ Checklist nghiệm thu liên service:
    ba intent, partial, missing, stale và deny; không chỉ gọi health endpoint.
 3. Nếu bật GitHub: có connection/consent hợp lệ, kiểm tra connected/partial/
    missing/stale/deny; xác nhận Sprint risk không gọi Integration.
-4. Chạy evaluation/release gate trong
-   [production readiness](../../ai-service/production-readiness.md), lưu báo cáo;
+4. Chạy evaluation/release gate theo quy trình phát hành đã chọn và lưu báo cáo;
+   đối chiếu tình trạng runtime trong [checkpoint AI](../../ai-service/checkpoint.md);
    chỉ đổi trạng thái tài liệu sang **Đã triển khai** cho phần đã có bằng chứng.
 
-Provider Work đã có; khi môi trường chưa đủ key/URL/dependency thật thì giữ
+Provider Work đọc context và Work apply chat plan (`RemoteChatPlans` + thực thi nguyên tử + biên nhận `IdempotencyRecord`) đã có trong source và test hợp đồng trên PostgreSQL (`FakeChatPlans` / mock HTTP ở adapter); khi môi trường chưa đủ key/URL/dependency thật hoặc chưa chạy nghiệm thu xuyên container với LLM thật thì giữ
 trạng thái nghiệm thu runtime là **Chưa xác minh**. Không né blocker bằng đọc
 DB Work, bỏ kiểm quyền hoặc bật fixture trong staging.

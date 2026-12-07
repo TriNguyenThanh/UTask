@@ -35,9 +35,18 @@ __pycache__/
 .coverage.*
 coverage/
 htmlcov/
+coverage.xml
+coverage-reports/
 *.cover
 *.py.cover
 *.lcov
+.scannerwork/
+.sonar/
+.sonar-config.json
+sonar-project.properties
+.github/workflows/sonarqube.yml
+scripts/normalize_sonar_coverage.py
+scripts/tests/test_sonarqube_config.py
 build/
 dist/
 *.egg-info/
@@ -100,6 +109,7 @@ CLAUDE.md
 .claude/skills/gitnexus-*/
 .stitch/
 
+.vscode/
 .claude
 reports/
 !docs/web/testing/reports/
@@ -121,3 +131,5 @@ scripts/classroom_backend_e2e.py
 scripts/sync_classroom_diagrams.py
 docs/classroom-service/role-permissions.md
 docs/notification-service/gmail-delivery-evidence-20261022.json
+scripts/reset_core_db.py
+scripts/tests/test_reset_core_db.py

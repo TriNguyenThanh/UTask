@@ -25,7 +25,7 @@ const EPIC_COLORS = ["#7c3aed", "#2563eb", "#0891b2", "#059669", "#d97706", "#dc
 export function epicColor(id: string): string {
   let hash = 0;
   for (let index = 0; index < id.length; index += 1) {
-    hash = (hash * 31 + id.charCodeAt(index)) >>> 0;
+    hash = (hash * 31 + (id.codePointAt(index) ?? 0)) >>> 0;
   }
   return EPIC_COLORS[hash % EPIC_COLORS.length];
 }

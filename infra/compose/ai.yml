@@ -1,4 +1,4 @@
-# AI Service (local dev): 1 image built once, 3 containers (API migrates via entrypoint; worker embeds Beat `-B`; dispatcher).
+# AI chat API; migrations run through the existing entrypoint.
 x-logging: &default_logging
   logging:
     driver: json-file
@@ -15,7 +15,7 @@ x-ai: &ai
   env_file:
     - ./infra/env/ai-service.env
   volumes:
-    - ./datasets:/app/datasets:ro
+    - ./mock-data:/app/mock-data:ro
   extra_hosts:
     - host.docker.internal:host-gateway
 
@@ -30,47 +30,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
-        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz', timeout=2)"]
       interval: 10s
       timeout: 5s
       retries: 6
       start_period: 15s
-
-  ai-worker:
-    <<: *ai
-    command: [celery, -A, "jobs.celery_app:celery_app", worker, -B, --loglevel=INFO, "--concurrency=${AI_WORKER_CONCURRENCY:-2}", --schedule=/tmp/ai-beat-schedule]
-    deploy:
-      resources:
-        limits:
-          memory: 1024M
-    depends_on:
-      ai-service:
-        condition: service_healthy
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "celery -A jobs.celery_app:celery_app inspect ping --destination celery@$$HOSTNAME --timeout 5"]
-      interval: 45s
-      timeout: 10s
-      retries: 3
-      start_period: 30s
-
-  ai-dispatcher:
-    <<: *ai
-    command: [python, -m, jobs.dispatcher]
-    deploy:
-      resources:
-        limits:
-          memory: 256M
-    depends_on:
-      ai-service:
-        condition: service_healthy
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy

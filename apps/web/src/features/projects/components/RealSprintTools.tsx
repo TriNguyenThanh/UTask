@@ -27,10 +27,8 @@ import {
   type SprintFormErrors,
   type SprintFormValues,
 } from "@/features/projects/lib/sprintForm";
-import { AiRiskButton } from "@/features/projects/components/ai/AiRiskDialog";
 import type { Issue, Sprint } from "@/features/projects/types";
 import { newIdempotencyKey } from "@/lib/api/idempotency";
-import { isAiAvailable } from "@/lib/config/services";
 import {
   useCloseSprint,
   useCreateSprint,
@@ -352,9 +350,6 @@ export function SprintHeaderActions({
           <CheckCircle2 className="size-3.5" aria-hidden />
           Hoàn thành Sprint
         </Button>
-      ) : null}
-      {sprint.state === "active" && isAiAvailable() ? (
-        <AiRiskButton target={{ type: "sprint", id: sprint.id }} label="AI rủi ro sprint" triggerSize="xs" />
       ) : null}
       <SprintDialog projectId={projectId} sprint={sprint} open={editOpen} onOpenChange={setEditOpen} />
       <ConfirmDialog

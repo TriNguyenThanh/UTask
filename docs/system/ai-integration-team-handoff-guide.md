@@ -2,7 +2,7 @@
 
 > **Mục đích tài liệu:** Kênh bàn giao kỹ thuật chính thức từ **Team Core Backend (`apps/core-service`, hợp nhất Identity, Classroom và Work theo [ADR-006](adr/006-consolidate-core-monolith.md))** sang **Team AI (`apps/ai-service`)**, **Team Integration (`apps/integration-service`)** và **Team Notification (`apps/notification-service`)** nhằm khớp nối trọn vẹn **Đợt 5**, **Đợt 6** và **Đợt 7** theo [Kế hoạch triển khai Backend](backend-web-gap-implementation-plan.md).  
 > **Cập nhật kiến trúc (ADR-006 — Không phá vỡ tích hợp cho 3 đội):** Ba dịch vụ lõi cũ đã hợp nhất vào `apps/core-service` trên `core_db`, nhưng **không yêu cầu sửa bất kỳ dòng mã hay biến môi trường nào** phía Team AI, Team Integration hay Team Notification: container `core-service` đăng ký đầy đủ Docker network aliases (`identity-service`, `classroom-service`, `work-service`), giữ nguyên toàn bộ internal routes (`/.well-known/jwks.json`, `/users/me`, `/api/v1/internal/*`), và outbox Kafka tiếp tục phát đúng `producer: "identity-service"` trên `utask.identity.events` cùng `producer: "work-service"` trên `utask.work.events`.  
-> **Trạng thái tài liệu:** Phần phía **miền Work trong `apps/core-service` (Team Core Backend)** của Đợt 5 đã ở trạng thái `Đã triển khai (local)` và qua kiểm thử hợp đồng/kiến trúc trên PostgreSQL 16 (deploy staging `Chưa xác minh`). Các endpoint và event mới phía **`ai-service` (Team AI)** và **`integration-service` (Team Integration)** vẫn ở trạng thái `Chưa triển khai` (`Thiết kế mục tiêu`) cho tới khi từng đội xác nhận bằng code + contract + kiểm thử.  
+> **Trạng thái tài liệu:** Phần phía **miền Work trong `apps/core-service` (Team Core Backend)** của Đợt 5 đã ở trạng thái `Đã triển khai (local)` và qua kiểm thử hợp đồng/kiến trúc trên PostgreSQL 16 (deploy staging `Chưa xác minh`). Endpoint verify proposal phía **`ai-service` (Team AI)** đã có trong source và suite AI đã đạt; wire runtime với Work context thật và staging **Chưa xác minh**. Các endpoint/event mới phía **`integration-service` (Team Integration)** vẫn là `Thiết kế mục tiêu` cho tới khi có bằng chứng source + contract + kiểm thử.
 > **Phân tách trách nhiệm:** Team Core Backend **không chỉnh sửa** mã nguồn thuộc `apps/ai-service/**`, `apps/integration-service/**`, `apps/notification-service/**` và `apps/web/**`. Tài liệu này chốt hợp đồng wire (REST nội bộ, Kafka event, mã lỗi, biến môi trường và điều kiện nghiệm thu) để hai phía phát triển song song và ghép nối an toàn.
 
 ---
@@ -11,7 +11,7 @@
 
 | Hạng mục | Team Core Backend (`identity`, `classroom`, `work`) | Team AI (`ai-service`) | Team Integration (`integration-service`) | Team Notification (`notification-service`) |
 | --- | --- | --- | --- | --- |
-| **Đợt 5.1 — AI `bulk-apply-ai` (DG5)** | Triển khai `RemoteProposals` trong `work-service`, cập nhật cấu hình env Work, kiểm chứng wire + áp dụng nguyên tử `bulk-apply-ai` (`AI_BACKLOG`, `AI_DECOMPOSED`). | Gắn `local_id`, `ai_revision`, `context_version` ở hậu xử lý; mở `POST /api/ai/v1/internal/requests/{request_id}/verify-proposal`; thêm `AI_INBOUND_SERVICE_KEYS`; rà JWT staging (`B32`). | Không liên quan. | Không liên quan. |
+| **Đợt 5.1 — AI `bulk-apply-ai` (DG5)** | `RemoteProposals` và apply nguyên tử đã có trong source Work; wire runtime **Chưa xác minh**. | Verify proposal, metadata nguồn gốc và inbound key đã có trong source AI; suite source đạt, runtime/staging **Chưa xác minh**. | Không liên quan. | Không liên quan. |
 | **Đợt 5.2 — Đồng bộ tài khoản GitHub (DG1 / ADR-004)** | Mở rộng `apps/integrations/consumer.py` trong `core-service` nhận `integration.github.account.changed` v1 → gọi `apply_account_fact()`. | Không liên quan. | Phát outbox `integration.github.account.changed` v1 khi link/đổi login/unlink/revoke webhook; xuất schema JSON. | Không liên quan. |
 | **Đợt 5.3 — GitHub Activity 2 tầng (DG6 / ADR-005)** | Mở rộng `RemoteIntegration` + public `GET /projects/{id}/github/activity/` (cache Redis + gộp `linked_task_ids`); nhận `integration.github.reference.detected` v1 → giải mã `task_code` → `ingest_reference()`. | Không thay đổi (đã có `github_activity` context riêng). | Mở internal `GET /api/v1/internal/projects/{project_id}/github/activity` cho caller `work`; xử lý webhook `push`/`pull_request` → phát `integration.github.reference.detected` v1. | Không liên quan. |
 | **Đợt 6 — Kích hoạt email (DG8 / `B3`)** | Đưa bypass kích hoạt về cờ `IDENTITY_REQUIRE_EMAIL_ACTIVATION` phía `identity-service`. | Không liên quan. | Không liên quan. | Xác minh consumer nhận `identity.activation.requested` & `identity.student.imported` + gửi mail SMTP thật trước khi bật cờ trên staging/production. |
@@ -19,99 +19,34 @@
 
 ---
 
-## 2. Hướng dẫn cho Team AI (`apps/ai-service`) — Đợt 5.1 (`bulk-apply-ai`, DG5)
+## 2. Hướng dẫn cho Team AI — chat và context Work
 
-### 2.1. Hiện trạng đã xác minh trên mã nguồn hai bên
-- **Phía `apps/core-service` — miền Work (`Đã triển khai (local)`):**
-  - Đã hoàn thiện cả 2 endpoint áp dụng nguyên tử (`POST /projects/{project_id}/tasks/bulk-apply-ai/` với `source="AI_BACKLOG"` và `POST /tasks/{task_id}/subtasks/bulk-apply-ai/` với `source="AI_DECOMPOSED"`) và adapter HTTP thật `RemoteProposals` ([infrastructure/ai.py](../../apps/core-service/infrastructure/ai.py)), ánh xạ env `WORK_AI_BASE_URL` / `WORK_AI_SERVICE_KEY` (giữ `WORK_AI_ADAPTER=infrastructure.ai.UnavailableProposals` làm mặc định an toàn), chuyển tiếp actor Bearer + `X-Service-Key` và hoãn `ACTION` sang AI v2 theo DG5.
-- **Phía `apps/ai-service` (`Một phần`):**
-  - Hiện có 3 route (`/healthz`, `POST /api/ai/v1/requests`, `GET /api/ai/v1/requests/{request_id}`) tại [routes.py](../../apps/ai-service/src/api/routes.py#L18-L50).
-  - Schema kết quả `BacklogItem` và `Subtask` tại [results.py](../../apps/ai-service/src/models/results.py#L11-L38) **chưa có** `local_id`, `ai_revision` và kết quả lưu chưa chuẩn hóa `context_version` cho bước xác thực ngược.
-  - Nginx Gateway **đã chặn** `/api/ai/v1/internal` (`404`) từ Đợt 1 (`1d02eb1`).
+**Đã triển khai trong source:** AI chat nhận/đọc/hủy lượt, SSE, đọc/sửa kế
+hoạch và xác minh plan/version/digest nội bộ. Context Layer đọc chín domain
+Work qua REST có Bearer actor và `AI_WORK_SERVICE_KEY`; Work kiểm quyền mỗi
+lần đọc. `MOCK_TEST=false` chọn REST, lỗi không fallback sang fixture.
 
-### 2.2. Yêu cầu triển khai cho Team AI (`Thiết kế mục tiêu`)
+Nguồn chuẩn:
 
-#### A. Gắn `local_id`, `ai_revision` và `context_version` ở tầng hậu xử lý
-1. Cập nhật [results.py](../../apps/ai-service/src/models/results.py) và [ai-service-v1.yaml](../../contracts/api/ai-service-v1.yaml) (giữ tương thích ngược cho các bản ghi lịch sử cũ):
-   - Với `backlog_generation.v1` (`BacklogItem`) và `task_decomposition.v1` (`Subtask`), bổ sung 2 trường được **sinh hoàn toàn bằng mã Python ở tầng hậu xử lý sau khi nhận đầu ra LLM** (không phụ thuộc LLM tự bịa):
-     - `local_id`: chuỗi định danh ổn định trong phạm vi một `request_id` (`"item-1"`, `"item-2"`, ... cho backlog; `"subtask-1"`, `"subtask-2"`, ... cho subtask; độ dài `1..100` ký tự, duy nhất trong danh sách).
-     - `ai_revision`: chuỗi băm SHA-256 rút gọn (`16..64` ký tự hex, tối đa `100` ký tự) tính từ JSON chuẩn hóa của chính item đó (sau khi chuẩn hóa nội dung).
-   - Chuẩn hóa `dependencies` của từng item chỉ chứa các `local_id` hợp lệ khác chính nó trong cùng kết quả (loại bỏ tham chiếu mồ côi hoặc tự tham chiếu để Work kiểm đồ thị `BLOCKS` không bị lỗi rác).
-   - Lưu `context_version` (số nguyên `int >= 0`) và bản đồ `context_source_versions` (ví dụ `{"project": "42", "task": "7"}`) thu được từ `ContextDocument.source_version` khi AI đọc context từ Work:
-     - Với `backlog_generation`: `context_version = int(context_source_versions["project"])` (fallback `0` chỉ khi không đọc được số nguyên hợp lệ — khuyến nghị fail nếu thiếu context chính).
-     - Với `task_decomposition`: `context_version = int(context_source_versions["task"])`.
-   - Trả kèm `context_version` trên phản hồi `GET /api/ai/v1/requests/{request_id}` (ở khối `result` hoặc metadata cấp đề xuất) để Team Web truyền nguyên vẹn xuống `POST .../bulk-apply-ai/` (khớp `BacklogApplySerializer.context_version` & `SubtaskApplySerializer.context_version` đang yêu cầu `IntegerField(min_value=0)`).
+- [AI chat contract](../../contracts/api/ai-chat-v1.yaml),
+  [chat routes](../../apps/ai-service/src/api/chat_routes.py).
+- [Work context contract](../../contracts/api/work-ai-context-v1.yaml),
+  [provider Work](../../apps/core-service/apps/projects/views/ai_context.py),
+  [REST adapter chat](../../apps/ai-service/src/infrastructure/chat_context_http.py).
+- [Cấu hình và khóa liên service](infrastructure/environment.md#cấu-hình-ai-trong-compose-root).
 
-#### B. Mở Internal Endpoint `POST /api/ai/v1/internal/requests/{request_id}/verify-proposal`
-- **Mục đích:** Cho phép duy nhất `core-service` (caller `"work"`) xác thực nguồn gốc và tính toàn vẹn của một AI proposal trước khi ghi nguyên tử vào `core_db`.
-- **Xác thực bắt buộc (fail-closed):**
-  1. Header `X-Service-Key`: so khớp hằng thời gian (`hmac.compare_digest`) với khóa của caller `"work"` trong `AI_INBOUND_SERVICE_KEYS`. Thiếu/sai hoặc chưa cấu hình trả `403`. **Không** dùng chung khóa chiều AI → Work (`AI_WORK_SERVICE_KEY`).
-  2. Header `Authorization: Bearer <actor JWT>`: xác minh chữ ký RS256 qua JWKS và trạng thái phiên qua Identity `/api/v1/internal/auth/session-status` như các route AI hiện có.
-- **Request body (JSON, `additionalProperties: false`):**
-  ```json
-  {
-    "proposal_type": "BACKLOG",
-    "project_id": "11111111-1111-4111-8111-111111111111",
-    "parent_task_id": null
-  }
-  ```
-  - `proposal_type`: `"BACKLOG"` hoặc `"SUBTASK"` (`"ACTION"` hoãn sang AI v2 theo DG5).
-  - `project_id`: UUID bắt buộc.
-  - `parent_task_id`: `null` khi `proposal_type == "BACKLOG"`; bắt buộc là UUID khi `proposal_type == "SUBTASK"`.
-- **Quy tắc kiểm tra bắt buộc phía AI:**
-  1. `request_id` tồn tại trong `ai_context_db` → không có trả `404`.
-  2. Chưa quá hạn retention (`expires_at > now()`, mặc định `created_at + terminal_retention_days=30 ngày`) → quá hạn trả `410`.
-  3. Trạng thái yêu cầu là `succeeded` → nếu `queued`/`running`/`failed`/`expired` trả `409`.
-  4. Khớp `intent` và đích:
-     - `proposal_type == "BACKLOG"` ⇔ `intent == "backlog_generation"`, `target_type == "project"`, `target_id == project_id`, `parent_task_id is None`.
-     - `proposal_type == "SUBTASK"` ⇔ `intent == "task_decomposition"`, `target_type == "task"`, `target_id == parent_task_id`, và `project_id` khớp `project_id` ngữ cảnh đã xác thực khi thực thi request.
-     - Lệch bất kỳ điều kiện nào → trả `409`.
-  5. Kiểm tra actor: actor từ Bearer JWT phải khớp `requester_user_id` của `ai_request` (nếu mở rộng cho Leader khác cùng dự án thì chỉ trả danh sách `actor_ids` đã được xác minh hợp lệ; mặc định `[requester_user_id]`). Không khớp → trả `403`.
-- **Response `200 OK` (`Cache-Control: no-store`, JSON phẳng theo quy ước AI Service, không bọc `success/data`):**
-  ```json
-  {
-    "proposal_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-    "proposal_type": "BACKLOG",
-    "project_id": "11111111-1111-4111-8111-111111111111",
-    "parent_task_id": null,
-    "context_version": 42,
-    "item_revisions": {
-      "item-1": "a1b2c3d4e5f607089988776655443322",
-      "item-2": "11223344556677889900aabbccddeeff"
-    },
-    "actor_ids": [
-      "22222222-2222-4222-8222-222222222222"
-    ],
-    "expires_at": "2026-12-24T10:00:00Z"
-  }
-  ```
-  - Lưu ý kiểu dữ liệu bắt buộc khớp `VerifiedProposal` trong [infrastructure/ai.py](../../apps/core-service/infrastructure/ai.py):
-    - `proposal_id`: string bằng đúng `str(request_id)`.
-    - `proposal_type`: `"BACKLOG"` | `"SUBTASK"`.
-    - `context_version`: integer `>= 0`.
-    - `item_revisions`: object `dict[str, str]` (ánh xạ `local_id -> ai_revision`).
-    - `actor_ids`: mảng UUID khác rỗng.
-    - `expires_at`: RFC 3339 bắt buộc có múi giờ (ví dụ `Z` hoặc `+00:00`).
-- **Bảng mã HTTP lỗi để Work ánh xạ an toàn sang tiếng Việt:**
-  - `401`: Bearer token không hợp lệ hoặc phiên đã bị thu hồi.
-  - `403`: Thiếu/sai `X-Service-Key` hoặc actor không thuộc phạm vi đề xuất.
-  - `404`: Không tìm thấy `request_id`.
-  - `409`: Đề xuất chưa `succeeded`, sai `proposal_type` hoặc sai `project_id`/`parent_task_id`.
-  - `410`: Đề xuất đã hết hạn lưu trữ (quá 30 ngày).
-  - `503`: Lỗi phụ thuộc (Identity/DB tạm không khả dụng).
+Pipeline request-analysis, verify-proposal, Core apply proposal và Web caller
+cũ đã gỡ. Worker, dispatcher và broker AI cũng đã gỡ; chat chạy tạm trong API,
+PostgreSQL giữ kế hoạch cấu trúc. Giữ lịch sử migration và dữ liệu đã có.
 
-#### C. Cấu hình môi trường & Đồng bộ staging (`B32`)
-1. Khai báo `AI_INBOUND_SERVICE_KEYS` theo pipeline `.env.example` → `infra/env/ai-service.env` → [src/config.py](../../apps/ai-service/src/config.py) (JSON map `{"work": "<random-secret >= 32 chars>"}`, giá trị phải khớp `WORK_AI_SERVICE_KEY` phía Work; mặc định rỗng để fail-closed khi chưa bật).
-2. Rà soát & đồng bộ cấu hình JWT staging (`B32`) giữa `docker-compose.staging.yml` và `infra/env/ai-service.env`: `AI_JWT_ISSUER`, `AI_JWT_AUDIENCE`, `AI_IDENTITY_BASE_URL`, `AI_IDENTITY_SERVICE_KEY`, `AI_WORK_SERVICE_AUTH_ENABLED=true`, `AI_WORK_SERVICE_KEY`.
+**Chưa triển khai:** contract và lệnh Work áp dụng toàn bộ kế hoạch chat,
+biên nhận tương ứng và chatbox Web. Không coi xác minh plan là người dùng đã
+duyệt hoặc dữ liệu đã ghi. Chốt contract apply trước khi nối UI ghi; dùng
+service nghiệp vụ của Work, không gọi tuần tự CRUD từ Web để thay apply.
 
-#### D. Phạm vi hoãn (DG5) & Nghiệm thu phía Team AI
-- **Hoãn `POST /projects/{id}/ai-actions/apply/` (`kind="ACTION"`):** Không cần hỗ trợ `proposal_type="ACTION"` ở AI v1 vì `risk_analysis` v1 chỉ trả văn bản `suggested_actions: list[str]`.
-- **Điều kiện bàn giao từ Team AI:**
-  1. Cập nhật [contracts/api/ai-service-v1.yaml](../../contracts/api/ai-service-v1.yaml) (mô tả `local_id`, `ai_revision`, `context_version` và endpoint internal `verify-proposal`).
-  2. Unit + integration tests cho `verify-proposal` đủ các mã `200 / 401 / 403 / 404 / 409 / 410`, kiểm tra `local_id`/`ai_revision` ổn định và không lộ secret/raw stacktrace.
-  3. Thông báo cho Team Core Backend khi sẵn sàng để chạy wire test HTTP thật AI ↔ Work.
-
----
+**Chưa xác minh:** HTTP AI↔Identity/Work, LLM và staging thật. Kiểm thử mock
+không thay nghiệm thu tích hợp. Theo dõi [checkpoint AI](../ai-service/checkpoint.md)
+và [kế hoạch chatbot](../ai-service/plans/chatbot-agent.md).
 
 ## 3. Hướng dẫn cho Team Integration (`apps/integration-service`) — Đợt 5.2 & 5.3 (DG1, DG6)
 
@@ -342,8 +277,8 @@
 
 ## 5. Phần Team Core Backend (`apps/core-service` — miền Work) đã triển khai ở Đợt 5 (`Đã triển khai (local)`)
 
-Team Core Backend đã hoàn tất trọn phần thuộc quyền sở hữu của miền Work trong `apps/core-service` (hợp nhất theo [ADR-006](adr/006-consolidate-core-monolith.md)) bám đúng hợp đồng ở Mục 2 & Mục 3 trên (không sửa mã nguồn của Team AI hay Team Integration):
-1. **`RemoteProposals` (`apps/core-service/infrastructure/ai.py`):** gọi `POST {WORK_AI_BASE_URL}/api/ai/v1/internal/requests/{proposal_id}/verify-proposal` ngoài DB transaction, truyền `X-Service-Key: WORK_AI_SERVICE_KEY` + forwarded actor Bearer, chấp nhận `context_version` dạng số nguyên hoặc chuỗi số nguyên dương, ánh xạ lỗi `401/403/404/409/410/503` sang `CoreAPIError` tiếng Việt; giữ `WORK_AI_ADAPTER=infrastructure.ai.UnavailableProposals` làm mặc định an toàn.
+Bản ghi bàn giao lịch sử của Team Core Backend cho miền Work trong `apps/core-service` (hợp nhất theo [ADR-006](adr/006-consolidate-core-monolith.md)) bám đúng hợp đồng ở Mục 2 & Mục 3 trên (không sửa mã nguồn của Team AI hay Team Integration):
+1. **AI cũ đã gỡ ngày 05/12/2026:** adapter verify-proposal và các endpoint apply proposal không còn. Work tiếp tục cung cấp context nội bộ; apply kế hoạch chat chưa triển khai.
 2. **Consumer `utask.integration.events` (`apps/core-service/apps/integrations/consumer.py`):** định tuyến theo `event_type` cho cả 3 sự kiện (`integration.project.connection.changed`, `integration.github.account.changed` → `apply_account_fact()`, `integration.github.reference.detected` → phân giải `task_code` → `ingest_reference()`).
 3. **Public BFF `GET /projects/{project_id}/github/activity/` (`apps/core-service/infrastructure/integration.py`, `apps/core-service/apps/integrations/`):** kiểm quyền `visible_project`, trả ngay `DISCONNECTED`/`PENDING` từ `core_db` nếu chưa kết nối; khi `CONNECTED` gọi `RemoteIntegration.fetch_project_activity()` có cache Redis (`WORK_GITHUB_ACTIVITY_CACHE_TTL_SECONDS`, mặc định 45 giây) theo `(project_id, connection_generation)` (chỉ cache `CONNECTED`/`PARTIAL`, kiểm tra khớp `repo_id`/`generation`) và luôn gộp mới `linked_task_ids` từ `TaskGitHubLink(confirmation_status="CONFIRMED")`.
-4. **Kiểm thử hiện hành trên `apps/core-service` (local):** Đạt bộ kiểm thử hợp nhất PostgreSQL 16 (71/71 pytest bao gồm `test_architecture_boundaries.py`, `test_external_team_contracts.py` và integration xuyên miền), `export_api_contracts --validate` (0 lỗi/cảnh báo; khớp đầy đủ tuyến công khai với `contracts/api/{identity,classroom,work}-service.yaml`). Sẵn sàng chạy kiểm thử ghép thật khi Team AI và Team Integration hoàn tất provider.
+4. **Kiểm thử tại thời điểm bàn giao trước khi gỡ pipeline (không phải kết quả bản hiện hành):** Đạt bộ kiểm thử hợp nhất PostgreSQL 16 (71/71 pytest bao gồm `test_architecture_boundaries.py`, `test_external_team_contracts.py` và integration xuyên miền), `export_api_contracts --validate` (0 lỗi/cảnh báo; khớp đầy đủ tuyến công khai với `contracts/api/{identity,classroom,work}-service.yaml`). Sẵn sàng chạy kiểm thử ghép thật khi Team AI và Team Integration hoàn tất provider.

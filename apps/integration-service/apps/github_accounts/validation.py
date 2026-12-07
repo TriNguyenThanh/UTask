@@ -9,6 +9,7 @@ from .errors import InvalidGitHubIdentity
 
 GITHUB_ID_PATTERN = r"[1-9][0-9]{0,99}"
 GITHUB_USERNAME_PATTERN = r"[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*"
+_INVALID_USER_ID_ERROR = "user_id must be a nonzero UUID"
 
 
 @dataclass(frozen=True)
@@ -21,13 +22,13 @@ class VerifiedAccountIdentity:
 
 def validate_user_id(user_id):
     if not isinstance(user_id, (str, UUID)):
-        raise InvalidGitHubIdentity("user_id must be a nonzero UUID")
+        raise InvalidGitHubIdentity(_INVALID_USER_ID_ERROR)
     try:
         parsed = UUID(user_id) if isinstance(user_id, str) else user_id
     except ValueError as exc:
-        raise InvalidGitHubIdentity("user_id must be a nonzero UUID") from exc
+        raise InvalidGitHubIdentity(_INVALID_USER_ID_ERROR) from exc
     if parsed.int == 0:
-        raise InvalidGitHubIdentity("user_id must be a nonzero UUID")
+        raise InvalidGitHubIdentity(_INVALID_USER_ID_ERROR)
     return parsed
 
 

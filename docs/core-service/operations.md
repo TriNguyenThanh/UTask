@@ -12,6 +12,14 @@ Tài liệu này hướng dẫn cấu hình môi trường, thành phần runtim
 | `core-worker` | Mặc định | Celery Worker + Beat hợp nhất (`-Q core-worker`, `--concurrency=1`), xử lý outbox Kafka và các tác vụ nền định kỳ | Nội bộ | Tệp heartbeat `/home/django/core-worker.heartbeat` (ngưỡng < 30 giây) |
 | `core-consumer` | `integration-service` | Consumer Kafka chạy `python manage.py consume_integration` tiêu thụ sự kiện từ `integration-service` | Nội bộ | Kiểm tra tiến trình `manage.py consume_integration` trong `/proc` |
 
+Các tuyến `/healthz`, `/api/auth/healthz`, `/api/classroom/healthz` và
+`/api/work/healthz` chỉ nhận `GET` và `HEAD`. `GET` trả JSON
+`{"status": "ok"}` với HTTP 200 khi truy vấn kiểm tra PostgreSQL thành công,
+hoặc `{"status": "unavailable"}` với HTTP 503 khi truy vấn thất bại. `HEAD`
+trả cùng mã trạng thái, không có nội dung phản hồi. Phương thức khác trả HTTP
+405 với header `Allow: GET, HEAD` trước khi truy vấn database. Đây là phản hồi
+kiểm tra sức khỏe trực tiếp, không dùng khung phản hồi nghiệp vụ.
+
 Khởi động lõi cơ bản (PostgreSQL, Redis, Nginx, `core-service`, `core-worker`):
 
 ```bash
@@ -40,7 +48,7 @@ Cấu hình đi theo chuỗi chuẩn: `.env` (mẫu tại [`.env.example`](../..
 | Cờ OAuth & Avatar/R2 | `IDENTITY_GOOGLE_ENABLED` (`false`), `IDENTITY_GITHUB_ENABLED` (`false`), `IDENTITY_AVATAR_ENABLED` (`false`), `CORE_STORAGE_ADAPTER`, `CORE_R2_*` | Tắt mặc định; chỉ bật khi đủ cấu hình OAuth / Cloudflare R2. |
 | Mã truy cập Classroom | `CLASSROOM_ACCESS_CODE_HMAC_KEY` | Khóa HMAC-SHA-256 băm mã tham gia lớp và mã mời nhóm. |
 | Kafka | `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_SECURITY_PROTOCOL`, `KAFKA_SASL_*`, `IDENTITY_KAFKA_TOPIC`, `WORK_KAFKA_TOPIC`, `WORK_INTEGRATION_KAFKA_GROUP`, `WORK_INTEGRATION_DLQ_TOPIC` | Dùng chung cho `core-worker` (publisher) và `core-consumer` (consumer Integration). |
-| Tích hợp S2S vệ tinh | `IDENTITY_SERVICE_KEYS`, `IDENTITY_NOTIFICATION_SERVICE_KEY`, `NOTIFICATION_SERVICE_TOKEN`, `WORK_SERVICE_KEYS`, `WORK_AI_ADAPTER`, `WORK_AI_BASE_URL`, `WORK_AI_SERVICE_KEY`, `WORK_INTEGRATION_ADAPTER`, `WORK_GITHUB_CONNECTION_ENABLED`, `WORK_INTEGRATION_BASE_URL`, `WORK_INTEGRATION_SERVICE_KEY`, `WORK_INTEGRATION_INBOUND_KEYS` | Adapter AI và Integration mặc định là `UnavailableProposals` và `UnavailableIntegration` (fail-closed an toàn). |
+| Tích hợp S2S vệ tinh | `IDENTITY_SERVICE_KEYS`, `IDENTITY_NOTIFICATION_SERVICE_KEY`, `NOTIFICATION_SERVICE_TOKEN`, `WORK_SERVICE_KEYS` (Integration), `AI_WORK_SERVICE_KEY` (AI↔Work), `WORK_INTEGRATION_ADAPTER`, `WORK_GITHUB_CONNECTION_ENABLED`, `WORK_INTEGRATION_BASE_URL`, `WORK_INTEGRATION_SERVICE_KEY`, `WORK_INTEGRATION_INBOUND_KEYS` | Adapter Integration mặc định là `UnavailableIntegration`. Work apply kế hoạch chat chưa triển khai; xác thực AI↔Work luôn bắt buộc. |
 
 ## 3. Tác vụ nền định kỳ (`core-worker`)
 
@@ -67,6 +75,10 @@ Chạy trong container `core-service` hoặc trong `apps/core-service` với mô
 | `python manage.py export_api_contracts` | Xuất đồng bộ 3 hợp đồng OpenAPI YAML tại `contracts/api/{identity,classroom,work}-service.yaml` (hỗ trợ `--validate` để kiểm tra schema). |
 | `python manage.py cleanup_core [--apply]` | Xem trước hoặc thực thi (`--apply`) dọn dữ liệu kỹ thuật hết hạn theo cấu hình retention. |
 | `python manage.py consume_integration` | Chạy vòng lặp tiêu thụ sự kiện `utask.integration.events` (được container `core-consumer` sử dụng). |
+
+Dữ liệu mẫu Identity, Classroom và Work nằm trong `mock-data/core.json`, nạp thủ
+công bằng script riêng cho development/test. Xem [tài khoản và cách nạp dữ liệu
+mẫu](development-data.md); quy trình khởi động container không tự chạy seed này.
 
 ## 5. Kiểm tra chất lượng & Kiểm thử cục bộ
 

@@ -33,18 +33,10 @@ def test_image_installs_entrypoint_and_preserves_api_command():
     assert b"\r" not in (APP / "docker-entrypoint.sh").read_bytes()
 
 
-def test_standalone_compose_gates_jobs_on_migrated_healthy_api():
+def test_standalone_compose_runs_only_chat_api_and_database():
     services = yaml.safe_load((APP / "compose.yaml").read_text())["services"]
-    assert "migrate" not in services
-    assert services["api"]["depends_on"] == {
-        "database": {"condition": "service_healthy"},
-        "broker": {"condition": "service_healthy"},
-    }
-    for name in ("worker", "dispatcher"):
-        assert services[name]["depends_on"] == {
-            "api": {"condition": "service_healthy"},
-            "broker": {"condition": "service_healthy"},
-        }
+    assert set(services) == {"api", "database"}
+    assert services["api"]["depends_on"] == {"database": {"condition": "service_healthy"}}
 
 
 @pytest.fixture
@@ -53,7 +45,7 @@ def startup(tmp_path):
         pytest.skip("Container entrypoint requires POSIX shell and executable permissions")
     binaries = tmp_path / "bin"
     binaries.mkdir()
-    for name in ("alembic", "uvicorn", "celery", "python"):
+    for name in ("alembic", "uvicorn", "python"):
         executable = binaries / name
         executable.write_text(
             "#!/bin/sh\n"
@@ -160,16 +152,11 @@ def test_restart_runs_upgrade_even_when_revision_already_at_head(startup):
 @pytest.mark.parametrize(
     "command, expected",
     [
-        (
-            ["celery", "-A", "jobs.celery_app:celery_app", "worker"],
-            "celery<-A><jobs.celery_app:celery_app><worker>",
-        ),
-        (["python", "-m", "jobs.dispatcher"], "python<-m><jobs.dispatcher>"),
         (["alembic", "upgrade", "head"], "alembic<upgrade><head>"),
         (["python", "-c", "print('hello world')"], "python<-c><print('hello world')>"),
     ],
 )
-def test_worker_dispatcher_and_manual_commands_skip_automatic_migration(startup, command, expected):
+def test_manual_commands_skip_automatic_migration(startup, command, expected):
     result, calls, same_pid, _ = startup(command)
     assert result.returncode == 0, result.stderr
     assert calls == [expected]

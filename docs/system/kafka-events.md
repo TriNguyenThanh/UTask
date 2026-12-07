@@ -90,3 +90,14 @@ local (`core-service` thật → Outbox → Aiven Cloud Kafka `SASL_SSL` →
 `task.transitioned` chỉ in-app; staging/VPS và xác nhận trực quan thư tới
 Inbox người nhận chưa xác minh. Không suy từ `accepted_by_smtp` rằng thư chắc
 chắn vào Inbox thay vì Spam.
+
+
+## Yêu cầu email và báo lỗi cuối cho Notification
+
+**Đã triển khai trong source, mặc định tắt.** Topic bổ sung
+`utask.notification.requests` nhận `notification.email.requested` (Identity)
+và `notification.deadletter.reported` (Core/Integration). Notification có
+consumer group `notification-requests-v1`, lưu bền vững trước commit. Lỗi cục
+bộ Notification được lưu trực tiếp tại database của Notification. AI chưa phát
+sự kiện trong đợt này. [Hợp đồng và xử lý](../notification-service/implementation.md) và
+[cấu hình vận hành](../notification-service/operations.md) là nguồn chuẩn; các topic/domain event cũ giữ nguyên.

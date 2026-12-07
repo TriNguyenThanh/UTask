@@ -58,6 +58,53 @@ const NOT_FOUND = () => envelopeError(404, "RESOURCE_NOT_FOUND", "Không tìm th
 const STALE = () => envelopeError(409, "VERSION_CONFLICT", "Dữ liệu đã được cập nhật bởi thao tác khác.");
 const NEEDS_KEY = () => envelopeError(400, "IDEMPOTENCY_KEY_REQUIRED", "Thiếu Idempotency-Key.");
 
+function validateSprintTasksRequest(
+  request: Request,
+  fixture: TaskFixture,
+  sprint: SprintDto | undefined,
+  body: Record<string, unknown>,
+): Response | null {
+  if (fixture.writeError) return failure(fixture.writeError);
+  if (!request.headers.get("Idempotency-Key")) return NEEDS_KEY();
+  if (!sprint) return NOT_FOUND();
+  if (body.expected_version !== sprint.version) return STALE();
+  if (sprint.status === "COMPLETED") {
+    return envelopeError(400, "INVALID_OPERATION", "Không thể thay đổi phạm vi công việc của chu kỳ đã đóng.");
+  }
+  const reason = typeof body.scope_change_reason === "string" ? body.scope_change_reason.trim() : "";
+  if (sprint.status === "ACTIVE" && !reason) {
+    return envelopeError(422, "SCOPE_CHANGE_REASON_REQUIRED", "Vui lòng cung cấp lý do khi thay đổi phạm vi của chu kỳ đang hoạt động.");
+  }
+  return null;
+}
+
+function updateSprintTaskMembership(
+  members: Record<string, string[]>,
+  sprintId: string,
+  action: unknown,
+  ids: string[],
+): Response | string[] {
+  const changed: string[] = [];
+  for (const id of ids) {
+    const owner = Object.entries(members).find(([, list]) => list.includes(id))?.[0];
+    if (action !== "ADD") {
+      if (owner === sprintId) {
+        members[sprintId] = members[sprintId].filter((taskId) => taskId !== id);
+        changed.push(id);
+      }
+      continue;
+    }
+    if (owner && owner !== sprintId) {
+      return envelopeError(400, "INVALID_OPERATION", "Công việc đang thuộc chu kỳ làm việc khác, vui lòng gỡ bỏ trước khi thêm vào chu kỳ mới.");
+    }
+    if (!owner) {
+      (members[sprintId] ??= []).push(id);
+      changed.push(id);
+    }
+  }
+  return changed;
+}
+
 /** Sprint, tiến độ, burndown, dashboard và capacity. Kiểm quyền/trạng thái trước, version sau, như backend. */
 export function sprintHandlers(fixture: TaskFixture & SprintFixtureExtras): HttpHandler[] {
   const sprints = () => (fixture.sprints ??= []);
@@ -122,41 +169,17 @@ export function sprintHandlers(fixture: TaskFixture & SprintFixtureExtras): Http
     }),
     http.post("/api/work/sprints/:sprintId/tasks/", async ({ request, params }) => {
       const body = await record(request, fixture, `/sprints/${String(params.sprintId)}/tasks/`);
-      if (fixture.writeError) return failure(fixture.writeError);
-      if (!request.headers.get("Idempotency-Key")) return NEEDS_KEY();
       const sprint = find(params.sprintId);
-      if (!sprint) return NOT_FOUND();
-      if (body.expected_version !== sprint.version) return STALE();
-      if (sprint.status === "COMPLETED") {
-        return envelopeError(400, "INVALID_OPERATION", "Không thể thay đổi phạm vi công việc của chu kỳ đã đóng.");
-      }
-      const reason = typeof body.scope_change_reason === "string" ? body.scope_change_reason.trim() : "";
-      if (sprint.status === "ACTIVE" && !reason) {
-        return envelopeError(422, "SCOPE_CHANGE_REASON_REQUIRED", "Vui lòng cung cấp lý do khi thay đổi phạm vi của chu kỳ đang hoạt động.");
-      }
+      const invalid = validateSprintTasksRequest(request, fixture, sprint, body);
+      if (invalid || !sprint) return invalid ?? NOT_FOUND();
       const members = (fixture.sprintTasks ??= {});
-      const ids = body.task_ids as string[];
-      const changed: string[] = [];
-      for (const id of ids) {
-        const owner = Object.entries(members).find(([, list]) => list.includes(id))?.[0];
-        if (body.action === "ADD") {
-          if (owner && owner !== sprint.id) {
-            return envelopeError(400, "INVALID_OPERATION", "Công việc đang thuộc chu kỳ làm việc khác, vui lòng gỡ bỏ trước khi thêm vào chu kỳ mới.");
-          }
-          if (!owner) {
-            (members[sprint.id] ??= []).push(id);
-            changed.push(id);
-          }
-        } else if (owner === sprint.id) {
-          members[sprint.id] = members[sprint.id].filter((taskId) => taskId !== id);
-          changed.push(id);
-        }
-      }
-      if (changed.length > 0) bump(sprint);
+      const result = updateSprintTaskMembership(members, sprint.id, body.action, body.task_ids as string[]);
+      if (result instanceof Response) return result;
+      if (result.length > 0) bump(sprint);
       return envelope({
         sprint_id: sprint.id,
-        modified_task_ids: changed,
-        is_scope_creep: sprint.status === "ACTIVE" && changed.length > 0,
+        modified_task_ids: result,
+        is_scope_creep: sprint.status === "ACTIVE" && result.length > 0,
         version: sprint.version,
       });
     }),

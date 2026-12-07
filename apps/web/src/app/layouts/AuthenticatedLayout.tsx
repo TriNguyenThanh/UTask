@@ -12,6 +12,7 @@ import {
 import { AppSidebar } from "@/components/navigation/AppSidebar";
 import { TeacherSidebar } from "@/components/navigation/TeacherSidebar";
 import { TopBar } from "@/components/navigation/TopBar";
+import { UTaskLogo } from "@/components/navigation/UTaskLogo";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -31,8 +32,6 @@ import {
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useSignOut } from "@/features/auth/useSignOut";
 import { canUseTeacherSpace, isStudentAccount } from "@/features/auth/utils";
-import { AiAssistantMount } from "@/features/ai-assistant/AiAssistantMount";
-import { useAiPresentation } from "@/features/ai-assistant/hooks/useAiPresentation";
 import { TeacherChromeContext } from "@/app/layouts/TeacherChromeContext";
 import { PageTitleContext } from "@/app/layouts/PageTitleContext";
 import { cn } from "@/lib/utils";
@@ -141,9 +140,7 @@ function SidebarShell({
     <>
       <div className="flex h-16 short:h-12 shrink-0 items-center gap-2 border-b border-sidebar-border px-4">
         <NavLink className="flex items-center gap-2.5" to={home} aria-label="UTask — Trang chủ">
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-            UT
-          </span>
+          <UTaskLogo className="size-8 rounded-lg" />
           <span
             className={cn(
               "flex flex-col whitespace-nowrap transition-opacity duration-200",
@@ -187,8 +184,7 @@ function SidebarShell({
 export function AuthenticatedLayout() {
   const auth = useAuth();
   const signOut = useSignOut();
-  const aiPresentation = useAiPresentation();
-  const aiColumnOpen = aiPresentation.surface === "column" && aiPresentation.isOpen;
+
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pinned, setPinned] = useState(readSidebarPinned);
   const [hovered, setHovered] = useState(false);
@@ -248,12 +244,8 @@ export function AuthenticatedLayout() {
       className={cn(
         "relative min-h-screen bg-background lg:grid lg:h-svh lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden lg:transition-[grid-template-columns] lg:duration-200 lg:ease-in-out",
         pinned
-          ? aiColumnOpen
-            ? "lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)_25rem]"
-            : "lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]"
-          : aiColumnOpen
-            ? "lg:grid-cols-[var(--sidebar-rail-width)_minmax(0,1fr)_25rem]"
-            : "lg:grid-cols-[var(--sidebar-rail-width)_minmax(0,1fr)]",
+          ? "lg:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]"
+          : "lg:grid-cols-[var(--sidebar-rail-width)_minmax(0,1fr)]",
       )}
     >
       <a
@@ -315,14 +307,12 @@ export function AuthenticatedLayout() {
         </div>
       </div>
 
-      {/* Trợ lý AI: nằm ngoài <Outlet /> nên giữ nguyên khi đổi route. Dạng cột là ô lưới thứ ba. */}
-      <AiAssistantMount presentation={aiPresentation} />
-
       {/* Mobile drawer */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetContent side="left" className="flex w-[min(20rem,88vw)] flex-col p-0">
           <SheetHeader className="border-b border-sidebar-border px-5 py-3">
-            <SheetTitle className="text-left text-[15px] font-bold tracking-tight">
+            <SheetTitle className="flex items-center gap-2.5 text-left text-[15px] font-bold tracking-tight">
+              <UTaskLogo className="size-7 rounded-lg" />
               UTask
             </SheetTitle>
             <SheetDescription className="text-left text-[11px]">

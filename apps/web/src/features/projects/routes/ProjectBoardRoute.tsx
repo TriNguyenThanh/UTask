@@ -197,6 +197,106 @@ function BoardToolbar({
 /* Route component                                                     */
 /* ------------------------------------------------------------------ */
 
+function BoardBody({
+  projectId,
+  sprint,
+  sprintIssuesCount,
+  visibleIssues,
+  boardStates,
+  readOnly,
+  real,
+  canCreateIssue,
+  onClear,
+  onOpenIssue,
+  mover,
+  onBoardElementRef,
+}: Readonly<{
+  projectId: string;
+  sprint: Sprint | null;
+  sprintIssuesCount: number;
+  visibleIssues: Issue[];
+  boardStates: ProjectState[];
+  readOnly: boolean;
+  real: boolean;
+  canCreateIssue: boolean;
+  onClear: () => void;
+  onOpenIssue: (key: string) => void;
+  mover: IssueMover;
+  onBoardElementRef: (element: HTMLDivElement | null) => void;
+}>) {
+  if (sprint === null) {
+    return (
+      <div className="p-6">
+        {readOnly ? (
+          <EmptyState
+            title="Nhóm chưa có Sprint đang chạy"
+            description="Bảng công việc chỉ hiển thị issue của Sprint đang chạy, nên hiện chưa có gì để xem ở đây. Các issue của nhóm vẫn có trong Backlog."
+            action={
+              <Button asChild size="sm" variant="outline">
+                <Link to={`/projects/${projectId}/backlog`}>Xem Backlog của nhóm</Link>
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            title="Chưa có Sprint đang chạy"
+            description="Sprint hiện chưa được khởi tạo. Vui lòng liên hệ Trưởng nhóm để khởi tạo Sprint cho dự án."
+          />
+        )}
+      </div>
+    );
+  }
+  if (sprintIssuesCount === 0) {
+    return (
+      <div className="p-6">
+        <EmptyState
+          title="Sprint chưa có issue"
+          description={
+            real && canCreateIssue
+              ? `${sprint.name} chưa có issue nào. Bấm "Tạo Issue" để tạo issue ngay trong Sprint, hoặc kéo issue từ Product Backlog vào Sprint.`
+              : `${sprint.name} chưa có issue nào. Thêm issue vào Sprint từ trang Backlog.`
+          }
+          action={
+            <Button asChild size="sm" variant="outline">
+              <Link to={`/projects/${projectId}/backlog`}>Mở Backlog</Link>
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+  if (visibleIssues.length === 0) {
+    return (
+      <div className="p-6">
+        <EmptyState
+          title="Không có issue khớp bộ lọc"
+          description="Thử bỏ bộ lọc hoặc từ khóa tìm kiếm để xem toàn bộ issue của Sprint."
+          action={
+            <Button variant="outline" size="sm" onClick={onClear}>
+              Xóa bộ lọc
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+  return (
+    <div ref={onBoardElementRef} className="min-h-0 flex-1 overflow-x-auto bg-background p-6 short:p-3">
+      <div className="flex h-full items-start gap-4">
+        {boardStates.map((state) => (
+          <BoardColumn
+            key={state.id}
+            state={state}
+            issues={visibleIssues.filter((issue) => issue.statusId === state.id)}
+            onOpenIssue={onOpenIssue}
+            mover={mover}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /**
  * `real`: dữ liệu đến từ Work thật. Phase 10 chỉ đọc, nên tắt kéo-thả/menu di chuyển và không hỏi
  * cài đặt AI của demo.
@@ -279,72 +379,20 @@ function BoardView({
         showMine={!readOnly}
       />
 
-      {sprint === null ? (
-        <div className="p-6">
-          {readOnly ? (
-            <EmptyState
-              title="Nhóm chưa có Sprint đang chạy"
-              description="Bảng công việc chỉ hiển thị issue của Sprint đang chạy, nên hiện chưa có gì để xem ở đây. Các issue của nhóm vẫn có trong Backlog."
-              action={
-                <Button asChild size="sm" variant="outline">
-                  <Link to={`/projects/${projectId}/backlog`}>Xem Backlog của nhóm</Link>
-                </Button>
-              }
-            />
-          ) : (
-            <EmptyState
-              title="Chưa có Sprint đang chạy"
-              description="Sprint hiện chưa được khởi tạo. Vui lòng liên hệ Trưởng nhóm để khởi tạo Sprint cho dự án."
-            />
-          )}
-        </div>
-      ) : sprintIssues.length === 0 ? (
-        <div className="p-6">
-          <EmptyState
-            title="Sprint chưa có issue"
-            description={
-              real && canCreateIssue
-                ? `${sprint.name} chưa có issue nào. Bấm "Tạo Issue" để tạo issue ngay trong Sprint, hoặc kéo issue từ Product Backlog vào Sprint.`
-                : `${sprint.name} chưa có issue nào. Thêm issue vào Sprint từ trang Backlog.`
-            }
-            action={
-              <Button asChild size="sm" variant="outline">
-                <Link to={`/projects/${projectId}/backlog`}>Mở Backlog</Link>
-              </Button>
-            }
-          />
-        </div>
-      ) : visibleIssues.length === 0 ? (
-        <div className="p-6">
-          <EmptyState
-            title="Không có issue khớp bộ lọc"
-            description="Thử bỏ bộ lọc hoặc từ khóa tìm kiếm để xem toàn bộ issue của Sprint."
-            action={
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={clear}
-              >
-                Xóa bộ lọc
-              </Button>
-            }
-          />
-        </div>
-      ) : (
-        <div ref={setBoardElement} className="min-h-0 flex-1 overflow-x-auto bg-background p-6 short:p-3">
-          <div className="flex h-full items-start gap-4">
-            {boardStates.map((state) => (
-              <BoardColumn
-                key={state.id}
-                state={state}
-                issues={visibleIssues.filter((issue) => issue.statusId === state.id)}
-                onOpenIssue={openIssue}
-                mover={mover}
-              />
-            ))}
-          </div>
-        </div>
-      )}
+      <BoardBody
+        projectId={projectId}
+        sprint={sprint}
+        sprintIssuesCount={sprintIssues.length}
+        visibleIssues={visibleIssues}
+        boardStates={boardStates}
+        readOnly={readOnly}
+        real={real}
+        canCreateIssue={canCreateIssue}
+        onClear={clear}
+        onOpenIssue={openIssue}
+        mover={mover}
+        onBoardElementRef={setBoardElement}
+      />
 
       {mover.dialog}
 

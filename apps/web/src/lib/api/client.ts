@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { ApiError, type ApiErrorDetail, type FieldErrors } from "@/lib/api/errors";
+import { ApiError, parseApiErrorMetadata, type FieldErrors } from "@/lib/api/errors";
 
 export interface ApiClientOptions {
   baseUrl: string;
@@ -28,6 +28,8 @@ export interface ApiEnvelopeResult<T, M> {
 export interface ApiClient {
   /** Trả body thô; dùng cho API mock cũ không có envelope. */
   request<T>(path: string, options?: ApiRequestOptions): Promise<T>;
+  /** Mở body stream với cùng cơ chế Bearer/làm mới phiên như request. */
+  stream(path: string, options?: ApiRequestOptions): Promise<Response>;
   /** Dùng cho API thật: kiểm envelope `{success, message, data, meta, error}`. */
   requestEnvelope<T, M = unknown>(path: string, options?: ApiRequestOptions): Promise<ApiEnvelopeResult<T, M>>;
 }
@@ -36,11 +38,10 @@ const NETWORK_ERROR_MESSAGE = "Không thể kết nối đến máy chủ.";
 const FALLBACK_ERROR_MESSAGE = "Yêu cầu không thành công.";
 const MALFORMED_RESPONSE_MESSAGE = "Phản hồi máy chủ không đúng định dạng.";
 
-const detailSchema = z.object({ field: z.string().optional(), issue: z.string() });
 const errorEnvelopeSchema = z.object({
   success: z.literal(false).optional(),
   message: z.string().optional(),
-  error: z.object({ code: z.string(), message: z.string().optional(), details: z.unknown().optional() }),
+  error: z.looseObject({ code: z.string(), message: z.string().optional() }),
 });
 const successEnvelopeSchema = z.object({
   success: z.literal(true),
@@ -67,35 +68,30 @@ function normalizeFieldErrors(payload: Record<string, unknown>): FieldErrors {
   return fieldErrors;
 }
 
-interface EnvelopeError {
-  code: string;
-  details: ApiErrorDetail[];
-  fieldErrors: FieldErrors;
+function parseEnvelopeError(payload: unknown) {
+  const parsed = errorEnvelopeSchema.safeParse(payload);
+  if (!parsed.success) return null;
+  return { code: parsed.data.error.code, ...parseApiErrorMetadata(parsed.data.error) };
 }
 
-function parseEnvelopeError(payload: unknown): EnvelopeError | null {
-  const parsed = errorEnvelopeSchema.safeParse(payload);
-  if (!parsed.success) {
-    return null;
-  }
+function messageFromEnvelope(payload: unknown): string | null {
+  const envelope = errorEnvelopeSchema.safeParse(payload);
+  if (!envelope.success) return null;
+  // Envelope Work/Classroom: `message` ở cấp ngoài; AI Service: `error.message`.
+  const outer = envelope.data.message;
+  if (outer?.trim()) return outer;
+  const inner = envelope.data.error.message;
+  return inner?.trim() ? inner : null;
+}
 
-  const details: ApiErrorDetail[] = [];
-  const fieldErrors: FieldErrors = {};
-
-  const rawDetails = parsed.data.error.details;
-  for (const item of Array.isArray(rawDetails) ? rawDetails : []) {
-    const detail = detailSchema.safeParse(item);
-    if (!detail.success) {
-      continue;
-    }
-    const { field, issue } = detail.data;
-    details.push(field ? { field, issue } : { issue });
-    if (field) {
-      fieldErrors[field] = [...(fieldErrors[field] ?? []), issue];
-    }
-  }
-
-  return { code: parsed.data.error.code, details, fieldErrors };
+function messageFromLegacy(payload: unknown): string | null {
+  const legacy = legacyErrorSchema.safeParse(payload);
+  if (!legacy.success) return null;
+  const { detail, non_field_errors: nonFieldErrors } = legacy.data;
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (!Array.isArray(nonFieldErrors)) return null;
+  const first = nonFieldErrors.find((item) => typeof item === "string");
+  return typeof first === "string" ? first : null;
 }
 
 function messageFromPayload(payload: unknown, status: number): string {
@@ -103,31 +99,9 @@ function messageFromPayload(payload: unknown, status: number): string {
     return payload;
   }
 
-  const envelope = errorEnvelopeSchema.safeParse(payload);
-  if (envelope.success) {
-    // Envelope Work/Classroom: `message` ở cấp ngoài; AI Service: `error.message`.
-    const outer = envelope.data.message?.trim();
-    if (outer) {
-      return envelope.data.message as string;
-    }
-    const inner = envelope.data.error.message?.trim();
-    if (inner) {
-      return envelope.data.error.message as string;
-    }
-  }
-
-  const legacy = legacyErrorSchema.safeParse(payload);
-  if (legacy.success) {
-    const { detail, non_field_errors: nonFieldErrors } = legacy.data;
-    if (typeof detail === "string" && detail.trim()) {
-      return detail;
-    }
-    if (Array.isArray(nonFieldErrors)) {
-      const first = nonFieldErrors.find((item) => typeof item === "string");
-      if (typeof first === "string") {
-        return first;
-      }
-    }
+  const extracted = messageFromEnvelope(payload) ?? messageFromLegacy(payload);
+  if (extracted !== null) {
+    return extracted;
   }
 
   if (status === 403) {
@@ -139,24 +113,12 @@ function messageFromPayload(payload: unknown, status: number): string {
   return FALLBACK_ERROR_MESSAGE;
 }
 
-function parseRetryAfter(response: Response): number | null {
+export function parseRetryAfter(response: Response): number | null {
   const raw = response.headers.get("retry-after");
   if (!raw || !/^\d+$/.test(raw.trim())) {
     return null;
   }
   return Number.parseInt(raw, 10);
-}
-
-/** AI Service đặt thời gian chờ trong `error.details.retry_after_seconds` (header chỉ có ở một số giới hạn). */
-function detailsRetryAfter(payload: unknown): number | null {
-  const parsed = errorEnvelopeSchema.safeParse(payload);
-  if (!parsed.success) {
-    return null;
-  }
-  const details: unknown = parsed.data.error.details;
-  const bag = z.record(z.string(), z.unknown()).safeParse(details);
-  const seconds = bag.success ? bag.data.retry_after_seconds : undefined;
-  return typeof seconds === "number" && Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
 }
 
 async function parseResponseBody(response: Response): Promise<unknown> {
@@ -172,6 +134,88 @@ async function parseResponseBody(response: Response): Promise<unknown> {
   }
 }
 
+function buildRequestInit(
+  options: Omit<ApiRequestOptions, "idempotencyKey">,
+  accessToken: string | null,
+  idempotencyKey: string | undefined,
+  streaming: boolean,
+): RequestInit {
+  const headers = new Headers(options.headers);
+  headers.set("Accept", streaming ? "text/event-stream" : "application/json");
+
+  let body: BodyInit | undefined;
+  if (options.body !== undefined) {
+    headers.set("Content-Type", "application/json");
+    body = JSON.stringify(options.body);
+  }
+  if (accessToken) {
+    headers.set("Authorization", `Bearer ${accessToken}`);
+  }
+  if (idempotencyKey) {
+    headers.set("Idempotency-Key", idempotencyKey);
+  }
+
+  return {
+    ...options,
+    body,
+    headers,
+    credentials: "include",
+  };
+}
+
+async function fetchResponse(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    if (init.signal?.aborted) {
+      throw init.signal.reason ?? error;
+    }
+    throw new ApiError({ status: 0, message: NETWORK_ERROR_MESSAGE });
+  }
+}
+
+function buildApiError(response: Response, payload: unknown): ApiError {
+  const requestId = response.headers.get("x-request-id") ?? undefined;
+  const envelopeError = parseEnvelopeError(payload);
+  const legacy = legacyErrorSchema.safeParse(payload);
+  const legacyFieldErrors = legacy.success ? normalizeFieldErrors(legacy.data) : {};
+  const fieldErrors = envelopeError ? envelopeError.fieldErrors : legacyFieldErrors;
+
+  return new ApiError({
+    status: response.status,
+    message: messageFromPayload(payload, response.status),
+    fieldErrors,
+    requestId: requestId ?? envelopeError?.requestId,
+    reason: envelopeError?.reason,
+    retryable: envelopeError?.retryable,
+    code: envelopeError?.code,
+    details: envelopeError?.details,
+    retryAfterSeconds: parseRetryAfter(response) ?? envelopeError?.retryAfterSeconds,
+  });
+}
+
+async function readSuccessResult(
+  response: Response,
+  streaming: boolean,
+): Promise<{ status: number; payload: unknown; response?: Response }> {
+  if (streaming) {
+    return { status: response.status, payload: undefined, response };
+  }
+  const payload = response.status === 204 ? undefined : await parseResponseBody(response);
+  return { status: response.status, payload };
+}
+
+async function tryRefreshToken(
+  refreshSession: (failedToken: string) => Promise<string | null>,
+  accessToken: string,
+): Promise<string | null | undefined> {
+  try {
+    return await refreshSession(accessToken);
+  } catch {
+    return undefined;
+  }
+}
+
 export function createApiClient({
   baseUrl,
   getAccessToken,
@@ -181,90 +225,59 @@ export function createApiClient({
   const normalizedBaseUrl = baseUrl.replace(/\/$/, "");
   let lastUnauthorizedToken: string | null = null;
 
+  async function resolveRefreshToken(
+    accessToken: string,
+    isRetry: boolean,
+    apiError: ApiError,
+  ): Promise<string> {
+    // Mỗi request chỉ thử làm mới phiên một lần; lần thử lại vẫn 401 thì coi như hết phiên.
+    if (refreshSession && !isRetry) {
+      const freshToken = await tryRefreshToken(refreshSession, accessToken);
+      if (freshToken === undefined) throw apiError;
+      if (freshToken) return freshToken;
+    }
+    if (lastUnauthorizedToken !== accessToken) {
+      lastUnauthorizedToken = accessToken;
+      onUnauthorized();
+    }
+    throw apiError;
+  }
+
   async function execute(
     path: string,
     { idempotencyKey, ...options }: ApiRequestOptions,
     retryToken?: string,
-  ): Promise<{ status: number; payload: unknown }> {
+    streaming = false,
+  ): Promise<{ status: number; payload: unknown; response?: Response }> {
     const accessToken = retryToken ?? getAccessToken();
-    const headers = new Headers(options.headers);
-    headers.set("Accept", "application/json");
-
-    let body: BodyInit | undefined;
-    if (options.body !== undefined) {
-      headers.set("Content-Type", "application/json");
-      body = JSON.stringify(options.body);
-    }
-    if (accessToken) {
-      headers.set("Authorization", `Bearer ${accessToken}`);
-    }
-    if (idempotencyKey) {
-      headers.set("Idempotency-Key", idempotencyKey);
-    }
-
-    let response: Response;
-    try {
-      response = await fetch(`${normalizedBaseUrl}${path.startsWith("/") ? path : `/${path}`}`, {
-        ...options,
-        body,
-        headers,
-        credentials: "include",
-      });
-    } catch {
-      throw new ApiError({ status: 0, message: NETWORK_ERROR_MESSAGE });
-    }
+    const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+    const init = buildRequestInit(options, accessToken, idempotencyKey, streaming);
+    const response = await fetchResponse(`${normalizedBaseUrl}${normalizedPath}`, init);
 
     if (response.ok) {
       if (accessToken && lastUnauthorizedToken !== accessToken) {
         lastUnauthorizedToken = null;
       }
-      const payload = response.status === 204 ? undefined : await parseResponseBody(response);
-      return { status: response.status, payload };
+      return readSuccessResult(response, streaming);
     }
 
     const payload = await parseResponseBody(response);
-    const requestId = response.headers.get("x-request-id") ?? undefined;
-    const envelopeError = parseEnvelopeError(payload);
-    const legacy = legacyErrorSchema.safeParse(payload);
-    const fieldErrors = envelopeError
-      ? envelopeError.fieldErrors
-      : legacy.success
-        ? normalizeFieldErrors(legacy.data)
-        : {};
-
-    const apiError = new ApiError({
-      status: response.status,
-      message: messageFromPayload(payload, response.status),
-      fieldErrors,
-      requestId,
-      code: envelopeError?.code,
-      details: envelopeError?.details,
-      retryAfterSeconds: parseRetryAfter(response) ?? detailsRetryAfter(payload),
-    });
+    const apiError = buildApiError(response, payload);
 
     if (response.status === 401 && accessToken) {
-      // Mỗi request chỉ thử làm mới phiên một lần; lần thử lại vẫn 401 thì coi như hết phiên.
-      if (refreshSession && retryToken === undefined) {
-        let freshToken: string | null;
-        try {
-          freshToken = await refreshSession(accessToken);
-        } catch {
-          throw apiError;
-        }
-        if (freshToken) {
-          return execute(path, { ...options, idempotencyKey }, freshToken);
-        }
-      }
-      if (lastUnauthorizedToken !== accessToken) {
-        lastUnauthorizedToken = accessToken;
-        onUnauthorized();
-      }
+      const freshToken = await resolveRefreshToken(accessToken, retryToken !== undefined, apiError);
+      return execute(path, { ...options, idempotencyKey }, freshToken, streaming);
     }
 
     throw apiError;
   }
 
   return {
+    async stream(path: string, options: ApiRequestOptions = {}) {
+      const { response } = await execute(path, options, undefined, true);
+      return response!;
+    },
+
     async request<T>(path: string, options: ApiRequestOptions = {}) {
       const { status, payload } = await execute(path, options);
       return (status === 204 ? undefined : payload) as T;

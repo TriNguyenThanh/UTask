@@ -14,6 +14,9 @@ from apps.messaging.services.mail_crypto import mail_key
 from apps.messaging.services.outbox import emit_identity_event, emit_identity_user
 from common.errors import CoreAPIError
 
+ACCOUNT_NOT_FOUND_MESSAGE = "Không tìm thấy tài khoản."
+STUDENT_ID_CONFLICT_MESSAGE = "MSSV này đã được gán cho tài khoản khác."
+
 
 def login_lockout_state(user: User) -> dict:
     attempts = list(AccessAttempt.objects.filter(username=str(user.pk)))
@@ -47,9 +50,7 @@ def create_admin_user(request, data):
         if data.get("username") and User.objects.filter(username=data["username"]).exists():
             raise serializers.ValidationError({"username": "Tên đăng nhập này đã được sử dụng."})
         if data.get("student_id") and User.objects.filter(student_id=data["student_id"]).exists():
-            raise serializers.ValidationError(
-                {"student_id": "MSSV này đã được gán cho tài khoản khác."}
-            )
+            raise serializers.ValidationError({"student_id": STUDENT_ID_CONFLICT_MESSAGE})
         try:
             with transaction.atomic():
                 user = User.objects.create_user(
@@ -76,7 +77,7 @@ def create_admin_user(request, data):
                 ) from exc
             if constraint == "uq_users_student_id":
                 raise serializers.ValidationError(
-                    {"student_id": "MSSV này đã được gán cho tài khoản khác."}
+                    {"student_id": STUDENT_ID_CONFLICT_MESSAGE}
                 ) from exc
             raise
 
@@ -108,7 +109,7 @@ def update_admin_user(request, target_id, changes):
         users = lock_accounts(request, [target_id], roles={"SYSTEM_ADMIN"})
         user = users.get(target_id)
         if user is None:
-            raise CoreAPIError("RESOURCE_NOT_FOUND", "Không tìm thấy tài khoản.", status_code=404)
+            raise CoreAPIError("RESOURCE_NOT_FOUND", ACCOUNT_NOT_FOUND_MESSAGE, status_code=404)
         if user.deleted_at is not None:
             raise CoreAPIError(
                 "ACCOUNT_UNAVAILABLE", "Không thể cập nhật hồ sơ tài khoản đã bị xóa."
@@ -127,9 +128,7 @@ def update_admin_user(request, target_id, changes):
                 student_id is not None
                 and User.objects.filter(student_id=student_id).exclude(pk=user.pk).exists()
             ):
-                raise serializers.ValidationError(
-                    {"student_id": "MSSV này đã được gán cho tài khoản khác."}
-                )
+                raise serializers.ValidationError({"student_id": STUDENT_ID_CONFLICT_MESSAGE})
             try:
                 with transaction.atomic():
                     user.student_id = student_id
@@ -141,7 +140,7 @@ def update_admin_user(request, target_id, changes):
                 ):
                     raise
                 raise serializers.ValidationError(
-                    {"student_id": "MSSV này đã được gán cho tài khoản khác."}
+                    {"student_id": STUDENT_ID_CONFLICT_MESSAGE}
                 ) from error
             changed_fields.append("student_id")
 
@@ -162,7 +161,7 @@ def soft_delete_user(request, target_id):
         users = lock_accounts(request, [target_id], roles={"SYSTEM_ADMIN"})
         user = users.get(target_id)
         if user is None:
-            raise CoreAPIError("RESOURCE_NOT_FOUND", "Không tìm thấy tài khoản.", status_code=404)
+            raise CoreAPIError("RESOURCE_NOT_FOUND", ACCOUNT_NOT_FOUND_MESSAGE, status_code=404)
         if target_id == request.user.pk:
             raise CoreAPIError(
                 "CANNOT_DELETE_SELF",
@@ -194,7 +193,7 @@ def unlock_login(request, target_id):
         users = lock_accounts(request, [target_id], roles={"SYSTEM_ADMIN"})
         user = users.get(target_id)
         if user is None:
-            raise CoreAPIError("RESOURCE_NOT_FOUND", "Không tìm thấy tài khoản.", status_code=404)
+            raise CoreAPIError("RESOURCE_NOT_FOUND", ACCOUNT_NOT_FOUND_MESSAGE, status_code=404)
         prior_attempts = AccessAttempt.objects.filter(username=str(user.pk)).count()
         reset_axes(username=str(user.pk))
         account_audit(request, user, "LOGIN_UNLOCKED", cleared_attempts=prior_attempts)
@@ -210,7 +209,7 @@ def change_status(request, target_id, command):
         users = lock_accounts(request, [target_id], roles={"SYSTEM_ADMIN"})
         user = users.get(target_id)
         if user is None:
-            raise CoreAPIError("RESOURCE_NOT_FOUND", "Không tìm thấy tài khoản.", status_code=404)
+            raise CoreAPIError("RESOURCE_NOT_FOUND", ACCOUNT_NOT_FOUND_MESSAGE, status_code=404)
         restoring = command.get("restore_deleted", False)
         reset_lockout = command.get("reset_lockout", False)
         if restoring:
@@ -267,7 +266,7 @@ def change_status(request, target_id, command):
 
 def admin_list_sessions(target_id, *, include_revoked: bool = False):
     if not User.objects.filter(pk=target_id).exists():
-        raise CoreAPIError("RESOURCE_NOT_FOUND", "Không tìm thấy tài khoản.", status_code=404)
+        raise CoreAPIError("RESOURCE_NOT_FOUND", ACCOUNT_NOT_FOUND_MESSAGE, status_code=404)
     queryset = UserSession.objects.filter(user_id=target_id)
     if not include_revoked:
         queryset = queryset.filter(is_revoked=False, expires_at__gt=timezone.now())
@@ -279,7 +278,7 @@ def admin_revoke_session(request, target_id, session_id):
         users = lock_accounts(request, [target_id], roles={"SYSTEM_ADMIN"})
         user = users.get(target_id)
         if user is None:
-            raise CoreAPIError("RESOURCE_NOT_FOUND", "Không tìm thấy tài khoản.", status_code=404)
+            raise CoreAPIError("RESOURCE_NOT_FOUND", ACCOUNT_NOT_FOUND_MESSAGE, status_code=404)
         target = UserSession.objects.filter(pk=session_id, user=user).first()
         if target is None:
             raise CoreAPIError(
@@ -297,7 +296,7 @@ def admin_revoke_all_sessions(request, target_id):
         users = lock_accounts(request, [target_id], roles={"SYSTEM_ADMIN"})
         user = users.get(target_id)
         if user is None:
-            raise CoreAPIError("RESOURCE_NOT_FOUND", "Không tìm thấy tài khoản.", status_code=404)
+            raise CoreAPIError("RESOURCE_NOT_FOUND", ACCOUNT_NOT_FOUND_MESSAGE, status_code=404)
         count = revoke_sessions(user, "ADMIN_REVOKED")
         account_audit(request, user, "ADMIN_SESSIONS_REVOKED_ALL", revoked_sessions_count=count)
         return {"user_id": str(user.pk), "revoked_sessions_count": count}
@@ -308,7 +307,7 @@ def change_role(request, target_id, code, *, assign):
         users = lock_accounts(request, [target_id], roles={"SYSTEM_ADMIN"})
         user = users.get(target_id)
         if user is None or user.deleted_at:
-            raise CoreAPIError("RESOURCE_NOT_FOUND", "Không tìm thấy tài khoản.", status_code=404)
+            raise CoreAPIError("RESOURCE_NOT_FOUND", ACCOUNT_NOT_FOUND_MESSAGE, status_code=404)
         if not assign and code == "SYSTEM_ADMIN" and target_id == request.user.pk:
             raise CoreAPIError(
                 "CANNOT_REVOKE_OWN_ADMIN_ROLE",

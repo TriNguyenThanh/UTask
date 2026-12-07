@@ -1,3 +1,6 @@
+import { AgentChatWorkspace } from "@/features/agent-chat/AgentChatWorkspace";
+import { ProjectChatContext } from "@/features/projects/components/ProjectChatContext";
+
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useMemo } from "react";
 import { Link, Outlet, useLocation, useParams } from "react-router-dom";
@@ -10,7 +13,6 @@ import { useRequestTeacherChrome } from "@/app/layouts/TeacherChromeContext";
 import { usePageTitle } from "@/app/layouts/PageTitleContext";
 import { Breadcrumbs } from "@/components/navigation/Breadcrumbs";
 import { Button } from "@/components/ui/button";
-import { useRegisterAiPageContext } from "@/features/ai-assistant/context/pageContext";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { canUseTeacherSpace, isStudentAccount } from "@/features/auth/utils";
 import { ApiError } from "@/lib/api/errors";
@@ -104,18 +106,6 @@ export default function ProjectWorkspaceLayout() {
   const teacherOnly = canUseTeacherSpace(user) && !isStudentAccount(user);
 
   const workspaceData = workspaceQuery.data;
-  useRegisterAiPageContext(
-    workspaceData
-      ? {
-          pageType: "project",
-          projectId,
-          projectName: workspaceData.name,
-          projectRole:
-            workspaceData.viewer.kind === "team-member" ? (workspaceData.viewer.role === "leader" ? "LEADER" : "MEMBER") : null,
-          displayLabel: `Dự án ${workspaceData.name}`,
-        }
-      : null,
-  );
   const contextValue = useMemo<ProjectWorkspaceContextValue | null>(
     () =>
       workspaceData
@@ -175,6 +165,8 @@ export default function ProjectWorkspaceLayout() {
 
   return (
     <ProjectWorkspaceContext.Provider value={contextValue}>
+      <AgentChatWorkspace projectId={projectId} projectName={workspaceData.name}>
+        <ProjectChatContext />
       {/* On desktop the board fills the viewport under the header and scrolls
           per column; other modules scroll as a whole inside <main>. */}
       <div
@@ -186,11 +178,12 @@ export default function ProjectWorkspaceLayout() {
         <ProjectWorkspaceHeader workspace={workspaceData} />
         <Outlet />
       </div>
+      </AgentChatWorkspace>
     </ProjectWorkspaceContext.Provider>
   );
 }
 
-function ProjectWorkspaceHeader({ workspace }: { workspace: ProjectWorkspace }) {
+function ProjectWorkspaceHeader({ workspace }: Readonly<{ workspace: ProjectWorkspace }>) {
   const { activeModule, projectId, readOnly } = useProjectWorkspaceContext();
   const teacherBase = `/teacher/courses/${workspace.courseId}`;
 

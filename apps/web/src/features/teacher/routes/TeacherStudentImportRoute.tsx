@@ -165,6 +165,135 @@ function Preview({ preview, onlyProblems }: Readonly<{ preview: ImportPreview; o
   );
 }
 
+type StudentImporter = ReturnType<typeof useStudentImport>;
+
+function ImportPreviewCard({
+  preview,
+  onlyProblems,
+  onOnlyProblemsChange,
+  real,
+  importerPhase,
+  sendableStudentsCount,
+  onConfirm,
+  onResetFile,
+}: Readonly<{
+  preview: ImportPreview;
+  onlyProblems: boolean;
+  onOnlyProblemsChange: (checked: boolean) => void;
+  real: boolean;
+  importerPhase: StudentImporter["run"]["phase"];
+  sendableStudentsCount: number;
+  onConfirm: () => void;
+  onResetFile: () => void;
+}>) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">2. Kiểm tra định dạng: {preview.fileName}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <dl aria-label="Tóm tắt kiểm tra" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-md border bg-background p-3">
+            <dt className="text-xs text-muted-foreground">Tổng số dòng</dt>
+            <dd className="text-2xl font-bold">{preview.rows.length}</dd>
+          </div>
+          <div className="rounded-md border bg-background p-3">
+            <dt className="text-xs text-muted-foreground">Đúng định dạng</dt>
+            <dd className="text-2xl font-bold">{preview.readyCount}</dd>
+          </div>
+          <div className="rounded-md border bg-background p-3">
+            <dt className="text-xs text-muted-foreground">Dòng lỗi</dt>
+            <dd className="text-2xl font-bold text-red-700">{preview.errorCount}</dd>
+          </div>
+          <div className="rounded-md border bg-background p-3">
+            <dt className="text-xs text-muted-foreground">Dòng trùng trong file</dt>
+            <dd className="text-2xl font-bold text-amber-700">{preview.duplicateCount}</dd>
+          </div>
+        </dl>
+        <p className="text-xs text-muted-foreground">
+          "Đúng định dạng" chưa có nghĩa là thêm được: hệ thống còn kiểm tra tài khoản, vai trò và việc đã
+          thuộc lớp.
+        </p>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={onlyProblems}
+            onChange={(event) => onOnlyProblemsChange(event.target.checked)}
+          />
+          <span>Chỉ hiện dòng có lỗi hoặc lưu ý</span>
+        </label>
+        <Preview preview={preview} onlyProblems={onlyProblems} />
+        {real && preview.errorCount > 0 ? (
+          <p className="text-xs text-muted-foreground">
+            {preview.errorCount} dòng lỗi định dạng sẽ không được gửi.
+          </p>
+        ) : null}
+        <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+          {real ? (
+            <Button
+              type="button"
+              disabled={importerPhase !== "idle" || sendableStudentsCount === 0}
+              onClick={onConfirm}
+            >
+              Xác nhận nhập ({sendableStudentsCount} dòng)
+            </Button>
+          ) : (
+            <DisabledAction reason={IMPORT_UNAVAILABLE} variant="default">
+              Xác nhận nhập
+            </DisabledAction>
+          )}
+          <Button type="button" variant="ghost" onClick={onResetFile}>
+            Chọn file khác
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ImportResultsCard({
+  real,
+  run,
+  onRetry,
+}: Readonly<{
+  real: boolean;
+  run: StudentImporter["run"];
+  onRetry: () => void;
+}>) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">3. Kết quả</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {!real ? (
+          <>
+            <output className="block text-sm text-muted-foreground">
+              Chưa có kết quả nào: file chưa được gửi. Khi có hợp đồng, báo cáo sẽ liệt kê từng dòng theo các nhóm
+              dưới đây; sinh viên chỉ được tính là đã thêm khi dòng đó báo đã thuộc lớp.
+            </output>
+            <ul aria-label="Các loại kết quả theo dòng" className="grid gap-2 sm:grid-cols-2">
+              {RESULT_LEGEND.map((item) => (
+                <li key={item.title} className="rounded-md border bg-background p-3 text-sm">
+                  <Badge variant="outline">{item.title}</Badge>
+                  <p className="mt-1 text-xs text-muted-foreground">{item.description}</p>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : run.phase === "idle" ? (
+          <output className="block text-sm text-muted-foreground">
+            Chưa có kết quả: file chưa được gửi. Sau khi bấm xác nhận, từng dòng sẽ được báo là đã thêm, đã
+            thuộc lớp hoặc không thêm được kèm lý do.
+          </output>
+        ) : (
+          <StudentImportResults run={run} onRetry={onRetry} />
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 /**
  * T06. Three steps: choose a file → format check and preview (all in the
  * browser) → result. The result step cannot exist yet: there is no contract
@@ -298,101 +427,23 @@ export function Component() {
       </Card>
 
       {preview ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">2. Kiểm tra định dạng: {preview.fileName}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <dl aria-label="Tóm tắt kiểm tra" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-md border bg-background p-3">
-                <dt className="text-xs text-muted-foreground">Tổng số dòng</dt>
-                <dd className="text-2xl font-bold">{preview.rows.length}</dd>
-              </div>
-              <div className="rounded-md border bg-background p-3">
-                <dt className="text-xs text-muted-foreground">Đúng định dạng</dt>
-                <dd className="text-2xl font-bold">{preview.readyCount}</dd>
-              </div>
-              <div className="rounded-md border bg-background p-3">
-                <dt className="text-xs text-muted-foreground">Dòng lỗi</dt>
-                <dd className="text-2xl font-bold text-red-700">{preview.errorCount}</dd>
-              </div>
-              <div className="rounded-md border bg-background p-3">
-                <dt className="text-xs text-muted-foreground">Dòng trùng trong file</dt>
-                <dd className="text-2xl font-bold text-amber-700">{preview.duplicateCount}</dd>
-              </div>
-            </dl>
-            <p className="text-xs text-muted-foreground">
-              "Đúng định dạng" chưa có nghĩa là thêm được: hệ thống còn kiểm tra tài khoản, vai trò và việc đã
-              thuộc lớp.
-            </p>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={onlyProblems}
-                onChange={(event) => setOnlyProblems(event.target.checked)}
-              />
-              <span>Chỉ hiện dòng có lỗi hoặc lưu ý</span>
-            </label>
-            <Preview preview={preview} onlyProblems={onlyProblems} />
-            {real && preview.errorCount > 0 ? (
-              <p className="text-xs text-muted-foreground">
-                {preview.errorCount} dòng lỗi định dạng sẽ không được gửi.
-              </p>
-            ) : null}
-            <div className="flex flex-wrap items-center gap-2 border-t pt-4">
-              {real ? (
-                <Button
-                  type="button"
-                  disabled={importer.run.phase !== "idle" || sendableStudents.length === 0}
-                  onClick={() => void importer.start(sendableStudents)}
-                >
-                  Xác nhận nhập ({sendableStudents.length} dòng)
-                </Button>
-              ) : (
-                <DisabledAction reason={IMPORT_UNAVAILABLE} variant="default">
-                  Xác nhận nhập
-                </DisabledAction>
-              )}
-              <Button type="button" variant="ghost" onClick={() => void chooseFile(undefined)}>
-                Chọn file khác
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+        <ImportPreviewCard
+          preview={preview}
+          onlyProblems={onlyProblems}
+          onOnlyProblemsChange={setOnlyProblems}
+          real={real}
+          importerPhase={importer.run.phase}
+          sendableStudentsCount={sendableStudents.length}
+          onConfirm={() => void importer.start(sendableStudents)}
+          onResetFile={() => void chooseFile(undefined)}
+        />
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">3. Kết quả</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {real ? (
-            importer.run.phase === "idle" ? (
-              <output className="block text-sm text-muted-foreground">
-                Chưa có kết quả: file chưa được gửi. Sau khi bấm xác nhận, từng dòng sẽ được báo là đã thêm, đã
-                thuộc lớp hoặc không thêm được kèm lý do.
-              </output>
-            ) : (
-              <StudentImportResults run={importer.run} onRetry={() => void importer.start(sendableStudents)} />
-            )
-          ) : (
-            <>
-              <output className="block text-sm text-muted-foreground">
-                Chưa có kết quả nào: file chưa được gửi. Khi có hợp đồng, báo cáo sẽ liệt kê từng dòng theo các nhóm
-                dưới đây; sinh viên chỉ được tính là đã thêm khi dòng đó báo đã thuộc lớp.
-              </output>
-              <ul aria-label="Các loại kết quả theo dòng" className="grid gap-2 sm:grid-cols-2">
-                {RESULT_LEGEND.map((item) => (
-                  <li key={item.title} className="rounded-md border bg-background p-3 text-sm">
-                    <Badge variant="outline">{item.title}</Badge>
-                    <p className="mt-1 text-xs text-muted-foreground">{item.description}</p>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </CardContent>
-      </Card>
+      <ImportResultsCard
+        real={real}
+        run={importer.run}
+        onRetry={() => void importer.start(sendableStudents)}
+      />
     </div>
   );
 }

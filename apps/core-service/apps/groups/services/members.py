@@ -34,10 +34,13 @@ from apps.messaging.services.receipts import (
 )
 from common.errors import CoreAPIError
 
+GROUP_MEMBER_NOT_FOUND_MESSAGE = "Không tìm thấy thành viên nhóm."
+GROUP_ARCHIVED_MESSAGE = "Nhóm đã được lưu trữ."
+
 
 def require_capacity(section, group):
     if group.status != "ACTIVE":
-        raise CoreAPIError("GROUP_ARCHIVED", "Nhóm đã được lưu trữ.", 409)
+        raise CoreAPIError("GROUP_ARCHIVED", GROUP_ARCHIVED_MESSAGE, 409)
     if GroupMember.objects.filter(group=group, status="ACTIVE").count() >= section.group_max_size:
         raise CoreAPIError("GROUP_FULL", "Nhóm đã đủ số thành viên tối đa.", 409)
 
@@ -199,7 +202,7 @@ def change_member(request, group_id, payload, *, action):
                 admin_allowed=admin_allowed,
             )
         elif active_member(group, request.user) is None:
-            raise CoreAPIError("RESOURCE_NOT_FOUND", "Không tìm thấy thành viên nhóm.", 404)
+            raise CoreAPIError("RESOURCE_NOT_FOUND", GROUP_MEMBER_NOT_FOUND_MESSAGE, 404)
         receipt = begin_receipt(
             request, payload, section=section, domain="classroom", require_uuid=True
         )
@@ -207,7 +210,7 @@ def change_member(request, group_id, payload, *, action):
             return replay_response(receipt)
         require_open(section, forming=action == "leave")
         if group.status != "ACTIVE":
-            raise CoreAPIError("GROUP_ARCHIVED", "Nhóm đã được lưu trữ.", 409)
+            raise CoreAPIError("GROUP_ARCHIVED", GROUP_ARCHIVED_MESSAGE, 409)
         check_group_version(group, payload["version"])
         if action == "transfer-leader":
             transfer_leader(group, payload["user_id"])
@@ -229,7 +232,7 @@ def change_member(request, group_id, payload, *, action):
             else:
                 member = active_member(group, request.user)
                 if member is None:
-                    raise CoreAPIError("RESOURCE_NOT_FOUND", "Không tìm thấy thành viên nhóm.", 404)
+                    raise CoreAPIError("RESOURCE_NOT_FOUND", GROUP_MEMBER_NOT_FOUND_MESSAGE, 404)
             end_membership(
                 section,
                 group,
@@ -303,7 +306,7 @@ def adjust_member(request, class_id, payload):
         if current:
             source = locked[current.group_id]
             if source.status != "ACTIVE":
-                raise CoreAPIError("GROUP_ARCHIVED", "Nhóm đã được lưu trữ.", 409)
+                raise CoreAPIError("GROUP_ARCHIVED", GROUP_ARCHIVED_MESSAGE, 409)
             if current.role == "LEADER":
                 other_active = (
                     GroupMember.objects.filter(group=source, status="ACTIVE")
@@ -357,10 +360,10 @@ def update_my_member_profile(request, group_id, payload):
         section, group = lock_group(group_id)
         member = active_member(group, request.user)
         if member is None:
-            raise CoreAPIError("RESOURCE_NOT_FOUND", "Không tìm thấy thành viên nhóm.", 404)
+            raise CoreAPIError("RESOURCE_NOT_FOUND", GROUP_MEMBER_NOT_FOUND_MESSAGE, 404)
         require_open(section)
         if group.status != "ACTIVE":
-            raise CoreAPIError("GROUP_ARCHIVED", "Nhóm đã được lưu trữ.", 409)
+            raise CoreAPIError("GROUP_ARCHIVED", GROUP_ARCHIVED_MESSAGE, 409)
         member = (
             GroupMember.objects.select_for_update().select_related("enrollment").get(pk=member.pk)
         )
@@ -399,7 +402,7 @@ def update_member_responsibility(request, group_id, target_user_id, payload):
         require_leader(group, request.user, roles=roles)
         require_open(section)
         if group.status != "ACTIVE":
-            raise CoreAPIError("GROUP_ARCHIVED", "Nhóm đã được lưu trữ.", 409)
+            raise CoreAPIError("GROUP_ARCHIVED", GROUP_ARCHIVED_MESSAGE, 409)
         member = get_object_or_404(
             GroupMember.objects.select_for_update().select_related("enrollment"),
             group=group,

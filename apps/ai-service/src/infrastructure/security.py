@@ -1,5 +1,8 @@
 """Xác minh JWT bất đối xứng và session cho API/worker."""
 
+import base64
+import json
+import logging
 from uuid import UUID
 
 import httpx
@@ -7,7 +10,24 @@ import jwt
 
 from config import Settings
 from errors import failure
+from models.logging_context import log_event
 from models.security import Principal
+
+logger = logging.getLogger(__name__)
+
+
+def _decode_jwt_header(token: str) -> dict:
+    parts = token.split(".")
+    if len(parts) != 3 or not parts[0]:
+        raise jwt.InvalidTokenError("Malformed JWT header")
+    try:
+        padded = parts[0] + "=" * (-len(parts[0]) % 4)
+        header = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")))
+    except (ValueError, TypeError) as exc:
+        raise jwt.InvalidTokenError("Malformed JWT header") from exc
+    if not isinstance(header, dict):
+        raise jwt.InvalidTokenError("Malformed JWT header")
+    return header
 
 
 class JwtAuthenticator:
@@ -18,9 +38,16 @@ class JwtAuthenticator:
     async def authenticate(self, bearer: str) -> Principal:
         settings = self.settings
         if not settings.jwt_issuer or not settings.jwt_audience:
+            log_event(
+                logger,
+                logging.WARNING,
+                "auth_failed",
+                error_code="AUTH_UNAVAILABLE",
+                reason="missing_issuer_or_audience",
+            )
             raise failure("AUTH_UNAVAILABLE", 503)
         try:
-            header = jwt.get_unverified_header(bearer)
+            header = _decode_jwt_header(bearer)
             if header.get("alg") != "RS256":
                 raise jwt.InvalidTokenError("Unsupported algorithm")
             keys = [
@@ -47,8 +74,23 @@ class JwtAuthenticator:
                 raise jwt.InvalidTokenError()
             user_id = str(UUID(claims["sub"]))
         except (jwt.PyJWTError, ValueError, TypeError, KeyError, AttributeError) as error:
+            log_event(
+                logger,
+                logging.WARNING,
+                "auth_failed",
+                error_code="AUTHENTICATION_REQUIRED",
+                reason="jwt_verification_failed",
+                exc_type=type(error).__name__,
+            )
             raise failure("AUTHENTICATION_REQUIRED", 401) from error
         if not await self._session_active(bearer):
+            log_event(
+                logger,
+                logging.WARNING,
+                "auth_failed",
+                error_code="AUTHENTICATION_REQUIRED",
+                reason="session_inactive",
+            )
             raise failure("AUTHENTICATION_REQUIRED", 401)
         return Principal(user_id, bearer)
 
@@ -74,6 +116,18 @@ class JwtAuthenticator:
                 raise ValueError("Invalid JWKS")
             return body["keys"]
         except (httpx.HTTPError, ValueError) as error:
+            status_code = (
+                error.response.status_code if isinstance(error, httpx.HTTPStatusError) else None
+            )
+            log_event(
+                logger,
+                logging.WARNING,
+                "auth_failed",
+                error_code="AUTH_UNAVAILABLE",
+                reason="jwks_unavailable",
+                status_code=status_code,
+                exc_type=type(error).__name__,
+            )
             raise failure("AUTH_UNAVAILABLE", 503, retryable=True) from error
 
     async def _session_active(self, bearer: str) -> bool:
@@ -82,6 +136,13 @@ class JwtAuthenticator:
             not settings.identity_service_key
             or not settings.identity_service_key.get_secret_value().strip()
         ):
+            log_event(
+                logger,
+                logging.WARNING,
+                "auth_failed",
+                error_code="AUTH_UNAVAILABLE",
+                reason="identity_service_key_missing",
+            )
             raise failure("AUTH_UNAVAILABLE", 503)
         try:
             async with httpx.AsyncClient(
@@ -106,4 +167,12 @@ class JwtAuthenticator:
                 raise ValueError("Invalid session-status envelope")
             return data["active"]
         except (httpx.HTTPError, ValueError) as error:
+            log_event(
+                logger,
+                logging.WARNING,
+                "auth_failed",
+                error_code="AUTH_UNAVAILABLE",
+                reason="session_status_unavailable",
+                exc_type=type(error).__name__,
+            )
             raise failure("AUTH_UNAVAILABLE", 503, retryable=True) from error
