@@ -32,6 +32,8 @@ from workflow.chat import (
     ChatPlanValidationError,
     build_chat_instruction,
     missing_business_clarification,
+    sanitize_unverified_clarification,
+    schema_revision_instruction,
     validate_chat_context,
     validate_chat_output,
 )
@@ -353,7 +355,37 @@ class AdkChatRuntime:
                         payload, pool.documents, settings.context_max_age_seconds, datetime.now(UTC)
                     )
                     try:
-                        output = validate_chat_output(raw, pool.documents)
+                        try:
+                            output = validate_chat_output(raw, pool.documents)
+                        except ChatEvidenceRequired as error:
+                            if (
+                                error.reason == "missing_permissions"
+                                and not any(
+                                    doc.domain == "permissions" for doc in pool.documents.values()
+                                )
+                                and callable(getattr(pool, "get_action_permissions", None))
+                            ):
+                                if tool_calls >= settings.max_context_tool_calls:
+                                    raise budget_exceeded("tool") from None
+                                tool_calls += 1
+                                log_event(
+                                    logger,
+                                    logging.DEBUG,
+                                    "chat_tool_call_started",
+                                    project_id=payload.project_id,
+                                    tool_name="get_action_permissions",
+                                    tool_calls=tool_calls,
+                                )
+                                await pool.get_action_permissions()
+                                validate_chat_context(
+                                    payload,
+                                    pool.documents,
+                                    settings.context_max_age_seconds,
+                                    datetime.now(UTC),
+                                )
+                                output = validate_chat_output(raw, pool.documents)
+                            else:
+                                raise
                         log_event(
                             logger,
                             logging.INFO,
@@ -376,17 +408,37 @@ class AdkChatRuntime:
                             project_id=payload.project_id,
                             attempt=attempt,
                             retrying=retrying,
+                            reason=error.reason,
+                            result_kind=error.result_kind,
                             docs_count=len(pool.documents),
                             domains=sorted({doc.domain for doc in pool.documents.values()}),
                         )
                         if not retrying:
+                            if error.reason == "unverified_clarification_option":
+                                clarification = sanitize_unverified_clarification(
+                                    raw, pool.documents
+                                )
+                                if clarification is not None:
+                                    log_event(
+                                        logger,
+                                        logging.INFO,
+                                        "chat_runtime_clarification_fallback",
+                                        project_id=payload.project_id,
+                                        attempt=attempt,
+                                        reason=error.reason,
+                                        model_calls=model_calls,
+                                        tool_calls=tool_calls,
+                                        output_tokens=output_tokens,
+                                        duration_ms=round((monotonic() - started) * 1000, 2),
+                                    )
+                                    return clarification
                             raise ServiceError(
                                 "CONTEXT_UNAVAILABLE",
                                 "Chưa xác minh đủ dữ liệu để đề xuất thay đổi. "
                                 "Vui lòng gửi lại yêu cầu.",
                                 502,
                             ) from None
-                        prompt = (
+                        prompt = error.revision_instruction or (
                             str(error)
                             + " Hãy dùng công cụ đọc dữ liệu cần thiết. Nếu còn thiếu thông tin "
                             "nghiệp vụ từ người dùng, trả câu hỏi làm rõ, không bịa dữ liệu."
@@ -461,10 +513,8 @@ class AdkChatRuntime:
                                 "Chưa tạo được phản hồi hợp lệ. Vui lòng diễn đạt lại yêu cầu.",
                                 422,
                             ) from None
-                        # Không đưa raw output hay lỗi validation có dữ liệu vào prompt sửa.
-                        prompt = (
-                            "Phản hồi chưa đúng cấu trúc. Hãy trả duy nhất JSON theo schema đã cấp."
-                        )
+                        # Chỉ đưa đường dẫn trường schema an toàn, không đưa raw output hay dữ liệu.
+                        prompt = schema_revision_instruction(error)
                 raise AssertionError("Unreachable bounded revision loop")
         except TimeoutError:
             log_event(

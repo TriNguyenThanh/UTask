@@ -1153,6 +1153,9 @@ components:
           type: array
           maxItems: 100
           title: Options
+          description: Chỉ dùng khi chọn giữa các đối tượng thực tế đã đọc từ công
+            cụ (value là đúng UUID đối tượng). Để mảng rỗng [] cho câu hỏi tự do hoặc
+            lựa chọn không phải đối tượng đã đọc.
       additionalProperties: false
       type: object
       required:
@@ -1342,6 +1345,9 @@ components:
           type: string
           pattern: ^[a-zA-Z][a-zA-Z0-9_-]{0,63}$
           title: Action Id
+          description: Tham chiếu tới action_id tạo mới trước đó trong cùng plan (chỉ
+            gồm trường action_id, không kèm kind/task_id/sprint_id/version; bắt buộc
+            khai báo action_id này trong depends_on).
       additionalProperties: false
       type: object
       required:

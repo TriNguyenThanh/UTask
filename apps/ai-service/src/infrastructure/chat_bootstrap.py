@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import re
 from datetime import UTC, datetime
 
 import httpx
@@ -48,6 +49,22 @@ def build_chat_application(
     )
 
 
+_SQLSTATE_RE = re.compile(r"^[0-9A-Z]{5}$")
+_SQLSTATE_REASONS = {
+    "42P01": "undefined_table",
+    "42501": "insufficient_privilege",
+    "42703": "undefined_column",
+}
+
+
+def _database_error_reason(exc: Exception) -> str | None:
+    orig = getattr(exc, "orig", None)
+    code = getattr(orig, "sqlstate", None) or getattr(orig, "pgcode", None)
+    if not isinstance(code, str) or not _SQLSTATE_RE.fullmatch(code):
+        return None
+    return _SQLSTATE_REASONS.get(code, f"sqlstate:{code}")
+
+
 async def maintain_chat(application: ChatApplicationService):
     logger = logging.getLogger(__name__)
     while True:
@@ -62,5 +79,6 @@ async def maintain_chat(application: ChatApplicationService):
                 logging.WARNING,
                 "chat_plan_cleanup_failed",
                 exc_type=type(exc).__name__,
+                reason=_database_error_reason(exc),
             )
         await asyncio.sleep(30)
