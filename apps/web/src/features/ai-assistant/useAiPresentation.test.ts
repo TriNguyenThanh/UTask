@@ -2,10 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 import { useAiPresentation } from "@/features/ai-assistant/hooks/useAiPresentation";
-
-function setViewportWidth(width: number) {
-  Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: width });
-}
+import { setViewportWidth } from "@/test/viewport";
 
 function attachLauncher(result: { current: ReturnType<typeof useAiPresentation> }) {
   const launcher = document.createElement("button");

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from "react";
 
 import { AiChatLauncher } from "@/features/ai-assistant/components/AiChatLauncher";
+import { AiChatContext, useAiChat } from "@/features/ai-assistant/hooks/useAiChat";
 import { AiPresentationContext, type AiPresentation } from "@/features/ai-assistant/hooks/useAiPresentation";
 
 const AiChatSurface = lazy(() => import("@/features/ai-assistant/components/AiChatSurface"));
@@ -16,6 +17,8 @@ function hasOpenModalDialog(): boolean {
  */
 export function AiAssistantMount({ presentation }: Readonly<{ presentation: AiPresentation }>) {
   const { isOpen, hasOpened, open, toggle, launcherRef } = presentation;
+  // Hội thoại sống ở đây (trên `<Outlet />`, ngoài khung chat) nên không mất khi đổi route hay đổi dạng hiển thị.
+  const chat = useAiChat();
 
   // Alt+Shift+A mở/đóng. Dùng `code` vì trên macOS Option+Shift+A cho ra ký tự khác với `key`.
   useEffect(() => {
@@ -33,13 +36,15 @@ export function AiAssistantMount({ presentation }: Readonly<{ presentation: AiPr
 
   return (
     <AiPresentationContext.Provider value={presentation}>
-      {isOpen ? null : <AiChatLauncher ref={launcherRef} onOpen={open} />}
-      {hasOpened ? (
-        // Cột đã được layout dành chỗ ngay khi mở: giữ nền cột trong lúc nạp thân chat để không thấy ô trống.
-        <Suspense fallback={isOpen && presentation.surface === "column" ? <div aria-hidden="true" className="border-l bg-card" /> : null}>
-          <AiChatSurface />
-        </Suspense>
-      ) : null}
+      <AiChatContext.Provider value={chat}>
+        {isOpen ? null : <AiChatLauncher ref={launcherRef} onOpen={open} />}
+        {hasOpened ? (
+          // Cột đã được layout dành chỗ ngay khi mở: giữ nền cột trong lúc nạp thân chat để không thấy ô trống.
+          <Suspense fallback={isOpen && presentation.surface === "column" ? <div aria-hidden="true" className="border-l bg-card" /> : null}>
+            <AiChatSurface />
+          </Suspense>
+        ) : null}
+      </AiChatContext.Provider>
     </AiPresentationContext.Provider>
   );
 }

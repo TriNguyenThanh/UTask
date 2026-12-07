@@ -3,14 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { leaderTestSession, renderAppRoutes } from "@/test/render";
+import { setViewportWidth } from "@/test/viewport";
 
 const MODE_KEY = "utask.ai.mode";
 const OPEN_NAME = "Mở trợ lý UTask";
 const PANEL_NAME = "Trợ lý UTask";
-
-function setViewportWidth(width: number) {
-  Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: width });
-}
 
 async function renderAtWidth(width: number, route = "/my-work") {
   setViewportWidth(width);

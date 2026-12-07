@@ -1,15 +1,21 @@
 import { useEffect, useRef, type ElementType, type KeyboardEvent } from "react";
 
+import { AiChatComposer } from "@/features/ai-assistant/components/AiChatComposer";
 import { AiChatHeader } from "@/features/ai-assistant/components/AiChatHeader";
+import { AiContextBar } from "@/features/ai-assistant/components/AiContextBar";
+import { AiMessageList } from "@/features/ai-assistant/components/AiMessageList";
+import { useAiChatContext } from "@/features/ai-assistant/hooks/useAiChat";
 import { useAiPresentationContext } from "@/features/ai-assistant/hooks/useAiPresentation";
 import { cn } from "@/lib/utils";
 
 /**
- * Khung chung của mọi dạng hiển thị: tiêu đề + thân.
+ * Khung chung của mọi dạng hiển thị: tiêu đề, ngữ cảnh, tin nhắn, ô nhập.
  *
  * Khung modal (Radix Dialog) tự lo `Esc` và focus đầu vào. Cột và cửa sổ nổi (`nonModal`) không có Radix nên
- * khung tự làm hai việc đó: `Esc` đóng khi focus đang nằm trong khung, và khi vừa mở thì chuyển focus vào
- * khung (nút mở chat đã biến mất, nếu không thì focus rơi về `body` và người dùng bàn phím phải Tab qua cả trang).
+ * khung tự làm hai việc đó: `Esc` đóng khi focus đang nằm trong khung, và khi vừa mở thì chuyển focus vào khung
+ * (nút mở chat đã biến mất, nếu không thì focus rơi về `body` và người dùng bàn phím phải Tab qua cả trang).
+ *
+ * Vùng `role="status"` là nơi **duy nhất** thông báo trạng thái động của chat cho trình đọc màn hình.
  */
 export function AiChatShell({
   TitleComponent,
@@ -17,6 +23,7 @@ export function AiChatShell({
   className,
 }: Readonly<{ TitleComponent?: ElementType; nonModal?: boolean; className?: string }>) {
   const presentation = useAiPresentationContext();
+  const { announcement } = useAiChatContext();
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -43,9 +50,11 @@ export function AiChatShell({
       onKeyDown={handleKeyDown}
     >
       <AiChatHeader TitleComponent={TitleComponent} />
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 p-6 text-center">
-        <p className="text-sm font-medium text-foreground">Chưa có tin nhắn nào</p>
-        <p className="text-sm text-muted-foreground">Hội thoại với trợ lý sẽ hiện ở đây.</p>
+      <AiContextBar />
+      <AiMessageList />
+      <AiChatComposer />
+      <div role="status" aria-atomic="true" className="sr-only">
+        {announcement}
       </div>
     </div>
   );

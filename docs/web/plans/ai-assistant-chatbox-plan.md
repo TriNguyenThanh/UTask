@@ -171,6 +171,8 @@ apps/web/src/features/ai-assistant/
 │  └─ focusTargets.ts            # allowlist khu vực focus
 ├─ context/
 │  └─ pageContext.ts             # store ngữ cảnh trang + vòng đời (mục 6)
+├─ lib/
+│  └─ normalizeVietnamese.ts     # bỏ dấu + chữ thường, dùng cho adapter và intentMatcher
 ├─ hooks/
 │  ├─ useAiPresentation.ts       # mode / isOpen / điểm gãy / localStorage / đóng có xác nhận
 │  ├─ useAiChat.ts               # hội thoại + phiếu yêu cầu (mục 5.5)
@@ -213,7 +215,7 @@ interface AiChatState {
 
 type AiMessage =
   | { id: string; role: "user"; kind: "text"; text: string; at: string }
-  | { id: string; role: "assistant"; kind: "text"; text: string; paragraphs?: string[]; at: string }
+  | { id: string; role: "assistant"; kind: "text"; text: string; at: string }
   | { id: string; role: "assistant"; kind: "navigation"; text: string; intent: NavigationIntent; at: string }
   | { id: string; role: "assistant"; kind: "choice"; text: string; options: ChoiceOption[]; at: string }
   | { id: string; role: "assistant"; kind: "error"; text: string; retryOf: string; at: string }
@@ -663,6 +665,23 @@ Mỗi đợt là một lần bàn giao riêng: mã + test + báo cáo, không g�
 - **Test**: nhiều lượt hỏi đáp; không gửi khi rỗng/đang xử lý; `Shift+Enter`; nút thử lại sau lỗi;
   tự cuộn chỉ khi ở gần cuối; `role="status"` thông báo đúng câu.
 - **Xong khi**: demo được hội thoại nhiều lượt không cần backend.
+- **Trạng thái F2: `Đã triển khai`** (test: `aiChatReducer.test.ts`, `useAiChat.test.tsx`,
+  `AiChatConversation.test.tsx`; chưa smoke trên trình duyệt thật). Khác bản kế hoạch ban đầu, có lý do:
+  - `AiContextBar` cần ngữ cảnh trang nên **kho `pageContext` (mục 6) được làm ngay ở F2**; F3 chỉ còn
+    việc gọi `useRegisterAiPageContext` trong 3 layout và dùng ngữ cảnh cho resolver.
+  - Hội thoại và bản nháp đang gõ nằm trong `useAiChat`, gọi từ `AiAssistantMount` (trên `<Outlet />`,
+    ngoài khung chat) để đổi dạng hiển thị — vốn dựng lại khung — không làm mất chữ. `AiChatState` có
+    thêm `announcement` (câu đầy đủ cho vùng `role="status"` duy nhất).
+  - Tin trả lời không có trường `paragraphs`: nhiều đoạn ngăn bằng dòng trống trong `text`.
+  - `mockChatAdapter` được import tĩnh (vài KB; kịch bản lỗi chỉ ở lần gửi đầu, `attempt === 0`, để nút
+    "Thử lại" demo được). Bộ chuẩn hóa tiếng Việt dùng chung nằm ở `lib/normalizeVietnamese.ts` để F3 tái sử dụng.
+  - Gợi ý nhanh ở F2 chỉ là câu hỏi; gợi ý điều hướng theo ngữ cảnh thêm ở F3 khi đã có resolver.
+  - Phản hồi `navigation` / `choice` và `NavigationIntent` thuộc F3, chưa có trong `AiMessage` hiện tại.
+  - **Kết quả rà soát F2 (Opus)**: không có P0/P1. Đã sửa: chiều cao ô nhập chưa tính viền (xuất hiện thanh
+    cuộn từ dòng thứ hai; trần 6 dòng là `max-h-[10.125rem]`); chuyển/xóa sang hội thoại đang chờ không còn
+    xóa thông báo `role="status"`; thêm test cho `pageContext` (đăng ký, hủy đúng chủ), axe trên khung chat
+    và menu đang mở, `Esc` trong menu không đóng cả khung, không ghi nội dung chat vào storage. Giữ nguyên:
+    import tĩnh `mockChatAdapter` (vài KB; resolver ở F3 cần chạy cùng ngữ cảnh/kho danh sách ở bundle chính).
 
 ### F3 — Bộ máy điều hướng
 
