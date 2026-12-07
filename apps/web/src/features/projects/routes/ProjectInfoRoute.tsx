@@ -13,6 +13,8 @@ import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { ApiError } from "@/lib/api/errors";
 import { UNKNOWN_NAME } from "@/lib/api/classroom/teacherLoaders";
 import { useRealProjectContext } from "@/features/projects/components/RealProjectLayout";
+import { AiRiskButton } from "@/features/projects/components/ai/AiRiskDialog";
+import { isAiAvailable } from "@/lib/config/services";
 import { ProjectDashboardSection } from "@/features/projects/components/ProjectDashboard";
 import { parseCapacity } from "@/features/projects/lib/capacity";
 import { issueWriteErrorMessage } from "@/features/projects/lib/moveErrors";
@@ -455,6 +457,18 @@ function RealProjectInfo() {
       ) : null}
 
       <ProjectDashboardSection projectId={projectId} members={members} />
+
+      {isAiAvailable() ? (
+        <section className="rounded-md border bg-card">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+            <h2 className="font-semibold">Rủi ro dự án</h2>
+            <AiRiskButton target={{ type: "project", id: projectId }} />
+          </div>
+          <p className="p-4 text-sm text-muted-foreground">
+            Nhờ AI đánh giá tiến độ, việc bị chặn và hoạt động GitHub để nêu rủi ro. Kết quả chỉ để tham khảo.
+          </p>
+        </section>
+      ) : null}
 
       {/* Members */}
       <section className="rounded-md border bg-card">

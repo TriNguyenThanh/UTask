@@ -159,7 +159,9 @@ describe("AI task decomposition", () => {
     setup({}, { failWith: { status: 429, code: "RATE_LIMITED", message: "x", retryAfter: "7" } });
     await openAndGenerate(user);
 
-    expect(await screen.findByText("Bạn đã gửi quá nhiều yêu cầu AI. Thử lại sau 7 giây.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Bạn gửi yêu cầu AI quá nhanh hoặc còn yêu cầu chưa xong. Thử lại sau 7 giây."),
+    ).toBeInTheDocument();
   });
 
   it("says so when the AI suggests nothing", async () => {

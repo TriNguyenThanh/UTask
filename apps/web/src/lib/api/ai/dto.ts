@@ -110,10 +110,13 @@ export interface AiBacklogRequest {
   };
 }
 
+export type AiRiskFocusDto = "deadline" | "blocked_task" | "github_activity" | "progress";
+
+/** `risk_analysis.v1`: đích là dự án hoặc sprint; `input` có thể để trống (AI tự chọn phạm vi). */
 export interface AiRiskRequest {
   intent: "risk_analysis";
-  target: { type: "project"; id: string };
-  input: Record<string, never>;
+  target: { type: "project" | "sprint"; id: string };
+  input: { focus?: AiRiskFocusDto[]; analysis_window?: { from: string; to: string } };
 }
 
 export type AiRequestBody = AiDecompositionRequest | AiBacklogRequest | AiRiskRequest;

@@ -73,7 +73,7 @@ intent còn thiếu.
 |---|---|---|---|
 | B-1 | Smoke trình duyệt hai luồng đã có với AI thật: "AI gợi ý backlog" và "AI tách nhiệm vụ con" | `POST /api/ai/v1/requests`, `GET .../{id}` | cần `VITE_REAL_SERVICES` có `ai` và `work`; ghi lại thời gian chờ thật |
 | B-2 | Màn "AI phân tích rủi ro" (chỉ đọc): mức rủi ro, bằng chứng, `limitations` | `intent: "risk_analysis"`, `target: project\|sprint` | DTO đã có ở `lib/api/ai/dto.ts:62-78`; đặt nút ở trang Thông tin dự án và thanh Sprint |
-| B-3 | Xử lý giới hạn tần suất rõ ràng: 5 yêu cầu/phút, 2 yêu cầu đang chạy | `429 RATE_LIMIT_EXCEEDED` | hiện thông báo chờ, không tự thử lại |
+| B-3 | Xử lý giới hạn tần suất rõ ràng: 5 yêu cầu/phút, 2 yêu cầu đang chạy | `429 RATE_LIMITED` (kèm `Retry-After`) | hiện thông báo chờ, không tự thử lại |
 | B-4 | Hiển thị trạng thái khi AI không khả dụng thay vì lỗi thô | lỗi `{error:{code,message,...}}` của AI | liên quan DEF-T4-01 (503 HTML của gateway) |
 
 Không làm trong đợt này: áp dụng đề xuất hàng loạt (`bulk-apply-ai`) — xem
@@ -82,6 +82,22 @@ Không làm trong đợt này: áp dụng đề xuất hàng loạt (`bulk-apply
 
 Nghiệm thu: ba intent chạy được từ trình duyệt với AI thật trên local; đóng hộp thoại
 giữa chừng không làm hỏng trạng thái; vượt giới hạn hiện thông báo nghiệp vụ.
+
+Trạng thái Đợt B (2026-12-07):
+
+- B-1: `Đã triển khai`, smoke trình duyệt (Chromium + Vite dev, gateway local `http://localhost:8080`, AI thật,
+  tài khoản Leader): "AI gợi ý backlog" ra đề xuất sau ~3 giây, "AI tách nhiệm vụ con" ~3 giây (chưa bấm
+  "Tạo" để không ghi dữ liệu). Chưa xác minh trên staging (**B32**).
+- B-2: `Đã triển khai`, nút "AI phân tích rủi ro" ở Thông tin dự án và "AI rủi ro sprint" ở sprint đang chạy;
+  smoke trình duyệt với AI thật: dự án ~4–5 giây, sprint ~4–6 giây, mức "Rủi ro trung bình", hiện
+  `limitations` và ngữ cảnh nhóm thiếu một phần. Chỉ gửi `input: {}`; chưa có giao diện chọn `focus` và
+  `analysis_window`.
+- B-3: `Đã triển khai` (MSW + test; chưa tạo 429 trên trình duyệt). Mã lỗi đúng là `RATE_LIMITED`.
+  429 kèm thời gian chờ → "Thử lại sau N giây"; 429 không kèm thời gian chờ (`BUDGET_EXCEEDED`, không thử
+  lại được) → "AI đã đạt giới hạn xử lý cho yêu cầu này".
+- B-4: `Đã triển khai` (test đơn vị): 502/503/504 không có `error.code` (trang HTML của gateway) hiện
+  "AI tạm thời không khả dụng". Chưa tái hiện 503 HTML thật trên trình duyệt.
+- Thời gian chờ thật ở trên là dữ liệu local một lần đo, không phải cam kết.
 
 ## 3. Đợt C — Tệp đính kèm (ưu tiên 3)
 

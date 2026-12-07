@@ -73,9 +73,9 @@ VITE_API_BASE_URL=
 | 14 | Work: bình luận, lịch sử hoạt động, tệp đính kèm, phản hồi của giảng viên cho dự án | Một phần (đã smoke API thật trên staging; giao diện chỉ có test thành phần; upload từ trình duyệt có thể bị CORS của R2 chặn, B30) |
 | 14 (GitHub) | Work + Integration: tài khoản GitHub, chọn repository cho dự án, tab Code thật, xác nhận/gỡ liên kết GitHub của task | Một phần (mã và test đã có, bật bằng cờ `integrations`; chưa chạy với Integration thật, xem mục Phase 5) |
 | 15 | Work: Trang chủ (My Work) và Sidebar dựng từ dự án thật, tiến độ dự án cho giảng viên | Một phần (đã kiểm API đọc trên staging; chưa smoke giao diện; xem giới hạn) |
-| 16 | AI: nền (client, cờ `ai`, polling) và AI tách nhiệm vụ con (`task_decomposition`) | Một phần (smoke trình duyệt với AI giả qua MSW; AI thật đã chạy được trên local ngày 2026-12-06, chưa smoke trình duyệt và chưa xác minh trên staging) |
-| 17 | AI: gợi ý backlog (`backlog_generation`) | Một phần (đã gọi được AI thật qua gateway local ngày 2026-12-06, trả `succeeded`; giao diện mới smoke với AI qua MSW) |
-| 18 | AI: phân tích rủi ro (`risk_analysis`, chỉ đọc) | Chưa triển khai (DTO `AiRiskRequest` và mock đã có, không có giao diện; hợp đồng AI đã nhận intent này) |
+| 16 | AI: nền (client, cờ `ai`, polling) và AI tách nhiệm vụ con (`task_decomposition`) | Một phần (smoke trình duyệt với AI thật trên local ngày 2026-12-07 đạt, ~3 giây; chưa xác minh trên staging) |
+| 17 | AI: gợi ý backlog (`backlog_generation`) | Một phần (smoke trình duyệt với AI thật trên local ngày 2026-12-07 đạt, ~3 giây, chưa bấm tạo issue; chưa xác minh trên staging) |
+| 18 | AI: phân tích rủi ro (`risk_analysis`, chỉ đọc) | Một phần (Đợt B: nút "AI phân tích rủi ro" ở Thông tin dự án và "AI rủi ro sprint" ở sprint đang chạy, `AiRiskDialog`; smoke trình duyệt với AI thật trên local đạt cho dự án và sprint, ~4–6 giây; chưa xác minh trên staging) |
 | 19+ | Admin: danh sách và chi tiết người dùng, vai trò, phiên, tạo/xóa mềm, nhật ký kiểm toán (`/admin/*`) | Một phần (đã có test với MSW; chưa smoke trên staging; xem mục Phase 2) |
 
 ## Phiên và token (Phase 1–2)
@@ -523,7 +523,7 @@ Hợp nhất Core (ADR-006) **không đòi web sửa gì**: tiền tố `/api/au
 | FE-6 | `POST /api/auth/users/me/email-change/{request,confirm}`, `DELETE /api/auth/users/me` (Đợt 6) | Đã nối (Đợt A, MSW + test; chưa smoke backend thật); xác nhận đổi email nhập mã bằng tay | BE-6 cho email đổi địa chỉ |
 | FE-7 | Đính kèm cấp dự án `GET/POST /api/work/projects/{id}/attachments/` + presign/download/delete (`contracts/api/work-service.yaml:1214-1532`) | web chỉ có đính kèm cấp task | B30 |
 | FE-8 | `PATCH /api/work/projects/{id}/members/{uid}/github/` và `.../request-verification/` (`work-service.yaml:3115-3201`) | không có lời gọi nào | `WORK_GITHUB_CONNECTION_ENABLED=true` |
-| FE-9 | AI `intent: "risk_analysis"` trên `POST /api/ai/v1/requests` | chỉ có DTO và mock, không có giao diện | cờ `ai` |
+| FE-9 | AI `intent: "risk_analysis"` trên `POST /api/ai/v1/requests` | Đã nối (Đợt B, MSW + test): `features/projects/components/ai/AiRiskDialog.tsx`; chỉ hiện khi `ai` và `work` cùng thật hoặc cùng mock | cờ `ai` |
 | FE-10 | `PATCH /api/classroom/courses/{id}/`, `archive/`, `unarchive/` (`classroom-service.yaml:2069-2296`) | web chỉ gọi `POST /courses/` | không |
 | FE-11 | Tab Code, chọn repository, liên kết GitHub của task (Đợt 5 phần Work) | mã đã có, mới test với MSW | `WORK_GITHUB_CONNECTION_ENABLED=true` + Integration chạy thật |
 | FE-12 | Thông báo: `contracts/api/notification-service-v1.yaml` và tuyến `/api/notifications/` trong `infra/nginx/nginx.conf:144` | web đã có nhánh `isRealService("notifications")` | cần notification-service chạy; bản local 2026-12-06 trả 503 (DEF-T4-01) |
@@ -573,8 +573,19 @@ Cập nhật B32 (local, 2026-12-06): trên máy local, AI Service chạy cùng 
 `http://localhost:8080` đã nhận access token Identity thật. `POST /api/ai/v1/requests`
 với `intent: backlog_generation` do tài khoản Leader gửi trả `200` kèm `status: succeeded`
 và 2 mục đề xuất (nhà cung cấp Gemini qua LiteLLM). Cấu hình nằm trong `.env` local, không
-phải `infra/env/*.env`. **Chưa xác minh trên staging** và chưa smoke từ trình duyệt;
-`task_decomposition` và `risk_analysis` chưa thử với AI thật.
+phải `infra/env/*.env`. **Chưa xác minh trên staging**. Ngày 2026-12-07 đã smoke trình duyệt
+cả ba intent (`backlog_generation`, `task_decomposition`, `risk_analysis`) với AI thật trên local.
+
+Rà soát Đợt B (local, 2026-12-07; API và smoke trình duyệt): `risk_analysis` cho `target`
+dự án và sprint trả `200 succeeded` kèm `overall_level`, `risks[].evidence`, `limitations` và
+ngữ cảnh `team: partial`. Giới hạn đã quan sát: (1) 429 `RATE_LIMITED` kèm header
+`Retry-After` và `error.details = {reason: "REQUEST_RATE_LIMIT", retry_after_seconds}`; (2) 429
+`RATE_LIMITED` **không** có thời gian chờ và `details.reason = "BUDGET_EXCEEDED"`, `retryable: false`:
+một yêu cầu vượt giới hạn xử lý của AI, chờ không giúp ích; (3) một lần `502` trả từ `POST` khi gọi
+liên tiếp, nguyên nhân chưa xác minh. Mã lỗi 429 của AI là `RATE_LIMITED`, không phải
+`RATE_LIMIT_EXCEEDED` (mã này thuộc Identity/Work). Web (`features/projects/lib/aiErrors.ts`) phân nhánh
+theo `error.code` và HTTP status, không chuyển thông báo của server cho người dùng; trang HTML 502/503/504
+của gateway (không có `error.code`) hiện "AI tạm thời không khả dụng".
 
 ## Kiểm tra đã chạy
 
