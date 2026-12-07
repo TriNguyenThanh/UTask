@@ -1,4 +1,4 @@
-import type { CommentTarget } from "@/lib/api/work/endpoints.collab";
+import type { AttachmentTarget, CommentTarget } from "@/lib/api/work/endpoints.collab";
 import { Download, History, MessageSquare, Paperclip, Trash2 } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -19,7 +19,7 @@ import {
   useDeleteComment,
   usePatchComment,
   useTaskActivities,
-  useTaskAttachments,
+  useAttachments,
   useUploadAttachment,
 } from "@/lib/query/workCollabHooks";
 import { cn } from "@/lib/utils";
@@ -355,14 +355,19 @@ export function RealActivity({
 /* Tệp đính kèm                                                        */
 /* ------------------------------------------------------------------ */
 
-export function RealAttachments({ taskId, actor }: Readonly<{ taskId: string; actor: CollabActor }>) {
+export function RealAttachments({
+  target,
+  canUpload,
+  title = "Tệp đính kèm",
+  className = SECTION,
+}: Readonly<{ target: AttachmentTarget; canUpload: boolean; title?: string; className?: string }>) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
-  const query = useTaskAttachments(taskId);
-  const upload = useUploadAttachment(taskId);
-  const remove = useDeleteAttachment(taskId);
-  const download = useAttachmentDownload(taskId);
+  const query = useAttachments(target);
+  const upload = useUploadAttachment(target);
+  const remove = useDeleteAttachment(target);
+  const download = useAttachmentDownload(target);
 
   function choose(file: File | undefined) {
     if (!file) return;
@@ -387,15 +392,15 @@ export function RealAttachments({ taskId, actor }: Readonly<{ taskId: string; ac
   }
 
   const rows = query.data ?? [];
-  const target = rows.find((row) => row.id === removing);
+  const pendingRemoval = rows.find((row) => row.id === removing);
 
   return (
-    <section className={SECTION}>
+    <section className={className}>
       <h3 className={HEADING}>
         <Paperclip className="size-4" aria-hidden />
-        Tệp đính kèm
+        {title}
       </h3>
-      {actor.canUpload ? (
+      {canUpload ? (
         <div className="space-y-1">
           <input
             ref={inputRef}
@@ -431,7 +436,7 @@ export function RealAttachments({ taskId, actor }: Readonly<{ taskId: string; ac
                 <Button size="icon-sm" variant="ghost" aria-label={`Tải ${row.file_name}`} onClick={() => open(row.id)} disabled={download.isPending}>
                   <Download aria-hidden />
                 </Button>
-                {actor.canUpload ? (
+                {canUpload ? (
                   <Button size="icon-sm" variant="ghost" aria-label={`Xóa ${row.file_name}`} onClick={() => setRemoving(row.id)}>
                     <Trash2 aria-hidden />
                   </Button>
@@ -442,9 +447,13 @@ export function RealAttachments({ taskId, actor }: Readonly<{ taskId: string; ac
         </ul>
       ) : null}
       <ConfirmDialog
-        open={target !== undefined}
+        open={pendingRemoval !== undefined}
         title="Xóa tệp đính kèm?"
-        description={target ? `Tệp "${target.file_name}" sẽ bị gỡ khỏi issue.` : ""}
+        description={
+          pendingRemoval
+            ? `Tệp "${pendingRemoval.file_name}" sẽ bị gỡ khỏi ${"taskId" in target ? "issue" : "dự án"}.`
+            : ""
+        }
         confirmLabel="Xóa tệp"
         destructive
         pending={remove.isPending}
@@ -467,7 +476,7 @@ export function RealAttachments({ taskId, actor }: Readonly<{ taskId: string; ac
 export function collabSlots(taskId: string, actor: CollabActor, people: readonly Person[], lookup?: ActivityLookup) {
   return {
     commentsSlot: <RealComments key={taskId} target={{ taskId }} actor={actor} people={people} />,
-    attachmentsSlot: <RealAttachments key={taskId} taskId={taskId} actor={actor} />,
+    attachmentsSlot: <RealAttachments key={taskId} target={{ taskId }} canUpload={actor.canUpload} />,
     historySlot: <RealActivity key={taskId} taskId={taskId} people={people} lookup={lookup} />,
     // Liên kết GitHub đầy đủ (có trạng thái xác nhận) chỉ có khi Integration thật chạy.
     gitLinksSlot: isRealService("integrations") ? <RealGitLinks key={taskId} taskId={taskId} canWrite={actor.canUpload} /> : undefined,

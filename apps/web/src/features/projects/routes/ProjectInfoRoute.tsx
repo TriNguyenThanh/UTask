@@ -13,6 +13,7 @@ import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { ApiError } from "@/lib/api/errors";
 import { UNKNOWN_NAME } from "@/lib/api/classroom/teacherLoaders";
 import { useRealProjectContext } from "@/features/projects/components/RealProjectLayout";
+import { RealAttachments } from "@/features/projects/components/RealCollab";
 import { AiRiskButton } from "@/features/projects/components/ai/AiRiskDialog";
 import { isAiAvailable } from "@/lib/config/services";
 import { ProjectDashboardSection } from "@/features/projects/components/ProjectDashboard";
@@ -469,6 +470,13 @@ function RealProjectInfo() {
           </p>
         </section>
       ) : null}
+
+      <RealAttachments
+        target={{ projectId }}
+        canUpload={myRole !== null && !isArchived}
+        title="Tài liệu dự án"
+        className="space-y-3 rounded-md border bg-card p-4"
+      />
 
       {/* Members */}
       <section className="rounded-md border bg-card">

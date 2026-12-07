@@ -113,6 +113,19 @@ Nếu bucket chưa mở CORS thì chỉ làm phần danh sách và tải xuống
 Nghiệm thu: tải lên từ trình duyệt thành công, tệp hiện trong danh sách, tải xuống mở
 đúng nội dung, xóa cập nhật danh sách; tệp sai loại hoặc quá cỡ bị chặn ở client.
 
+Trạng thái Đợt C (2026-12-07):
+
+- C-1, C-2: `Đã triển khai` (MSW + test). Đính kèm cấp task và cấp dự án dùng chung một bộ hàm
+  (`AttachmentTarget` trong `lib/api/work/endpoints.collab.ts`) và một thành phần `RealAttachments`; khối "Tài liệu
+  dự án" nằm ở `/projects/:id/info`, thành viên tải lên/xóa được, giảng viên và dự án đã lưu trữ chỉ xem và tải.
+- Smoke trình duyệt với backend local (Leader): danh sách, tải xuống (liên kết R2 có hạn, nội dung đúng) và xóa
+  chạy đúng. **Tải lên từ trình duyệt thất bại**: `OPTIONS` tới URL presign R2 trả 403 không có `access-control-*`
+  (B30 vẫn còn), web hiện "Không tải được tệp lên kho lưu trữ. Hãy thử lại." và danh sách không đổi. Tải lên qua
+  API (presign → `PUT` từ máy chủ → xác nhận) thành công. Chưa ẩn nút tải lên vì web không biết trước CORS; nút
+  sẽ hoạt động ngay khi backend mở CORS cho origin web.
+- C-3: `Một phần`: đính kèm cấp task mới có test MSW và smoke API; chưa smoke trình duyệt riêng (cùng thành phần
+  với cấp dự án, cùng bị B30 chặn tải lên).
+
 ## 4. Đợt D — GitHub (ưu tiên 4)
 
 Mã đã có sẵn từ Phase 5 nhưng mới test với MSW. Đợt này là bật thật và bổ sung phần thiếu.
