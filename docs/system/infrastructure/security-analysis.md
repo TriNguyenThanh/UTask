@@ -4,9 +4,11 @@
 trên SonarCloud ở nhánh `main`, commit `adb057e5`, đối chiếu ngày 07/12/2026.
 Bản sửa được chuẩn bị trên nhánh `feat/notification-service`, nền `1944266`.
 Chưa merge hoặc phát hành bản sửa; số issue trên `main` không tự thay đổi khi
-chỉ sửa worktree cục bộ. Bảy issue được xác nhận nhận diện nhầm trong bảng đã
-được chuyển sang `FALSE_POSITIVE` trên Cloud; không chấp nhận rủi ro HTTP thay
-người vận hành hoặc đóng các issue còn chờ mã nguồn được phân tích lại.
+chỉ sửa worktree cục bộ. Tám issue nhận diện nhầm, gồm cảnh báo HTTP loopback,
+đã được chuyển sang `FALSE_POSITIVE` trên Cloud. Cảnh báo AI→Work dùng HTTP
+được chuyển sang `ACCEPTED` theo lựa chọn rõ ràng của người dùng ngày 07/12/2026:
+giữ kết nối nội bộ hiện tại và chấp nhận rủi ro chưa mã hóa. Các issue chờ mã
+nguồn mới được phân tích lại vẫn mở.
 
 Các kết luận dưới đây phân biệt thay đổi mã, nhận diện nhầm (false positive)
 và rủi ro cần đánh giá theo môi trường. Không coi việc analyzer ngừng cảnh báo
@@ -22,11 +24,11 @@ Số dòng là vị trí trong commit `adb057e5`; đường dẫn dẫn đến n
 | `AaJPvzzG0TcRibo9qrxH` | `githubactions:S8544`, [release-staging.yml](../../../.github/workflows/release-staging.yml):122 | Cùng bằng chứng ghim phiên bản và giới hạn build như trên. Không đổi workflow. |
 | `AaJPvzyo0TcRibo9qrxA` | `python:S2068`, [mail_templates.py](../../../apps/notification-service/notifications/mail_templates.py):10 | Nhận diện nhầm: giá trị là tiêu đề email tiếng Việt, không phải mật khẩu; `render_email` dùng làm `subject`. Giữ nguyên template key và nội dung. |
 | `AaJPvzzX0TcRibo9qrxJ` | `python:S2068`, [seed_core.py](../../../mock-data/seed_core.py):20 | Bỏ mật khẩu mẫu cố định, sinh giá trị mới mỗi lần nạp module và bảo đảm chính sách mật khẩu. Giữ giới hạn development/test và giao diện truyền mật khẩu rõ ràng. Xem [dữ liệu phát triển](../../core-service/development-data.md). |
-| `AaJPvzub0TcRibo9qrwd` | `python:S5332`, [config.py](../../../apps/ai-service/src/config.py):17 | HTTP nội bộ là cấu hình hiện hành theo [kết nối AI](../../ai-service/service-integration.md#cấu-hình) và [quy tắc môi trường](environment.md). Không đổi sang HTTPS khi Core chưa cung cấp TLS. Đây không phải kết luận HTTP luôn an toàn: nếu lưu lượng đi qua mạng không tin cậy, cần quyết định bảo vệ đường truyền và nghiệm thu riêng. |
+| `AaJPvzub0TcRibo9qrwd` | `python:S5332`, [config.py](../../../apps/ai-service/src/config.py):17 | `ACCEPTED` theo lựa chọn của người dùng: giữ HTTP nội bộ theo [kết nối AI](../../ai-service/service-integration.md#cấu-hình) và [quy tắc môi trường](environment.md). Đường truyền vẫn chưa mã hóa; đây không phải sửa bằng TLS hoặc nhận diện nhầm. Nếu lưu lượng đi qua mạng không tin cậy, cần đánh giá lại và triển khai bảo vệ đường truyền. |
 | `AaJPvzuL0TcRibo9qrwc` | `docker:S8541`, [Dockerfile Core](../../../apps/core-service/Dockerfile):16 | Thêm `--no-build` và ngoại lệ theo tên cho `dj-rest-auth` chỉ có sdist trong lockfile. Giảm phạm vi thực thi build backend; ngoại lệ vẫn còn rủi ro, xem [giới hạn build](ci-cd.md#giới-hạn-build-dependency-python). |
 | `AaJPvznF0TcRibo9qrvb` | `python:S2068`, [passwords.py](../../../apps/core-service/apps/authentication/serializers/passwords.py):69 | Nhận diện nhầm: giá trị là thông báo lỗi khi mật khẩu mới giống mật khẩu hiện tại. `check_password` kiểm tra dữ liệu người dùng gửi; không có credential cố định tại đây. Giữ nguyên field và thông báo tiếng Việt. |
 | `AaJPvzWb0TcRibo9qrtm` | `python:S2068`, [smoke_notification_domains.py](../../../scripts/smoke_notification_domains.py):129 | Thay mật khẩu SMTP fixture cố định bằng bí mật ngẫu nhiên cho từng stack kiểm thử. Mật khẩu tài khoản và mật khẩu sau reset trong cùng script cũng được sinh và dùng nhất quán. |
-| `AaJPvzWb0TcRibo9qrtq` | `python:S5332`, [smoke_notification_domains.py](../../../scripts/smoke_notification_domains.py):361 | Kiểm tra địa chỉ Docker publish phải là IP loopback và cổng hợp lệ trước khi tạo HTTP URL. Từ chối wildcard, hostname và IP ngoài máy; giữ HTTP cho kiểm thử cục bộ, ghi rõ lý do tại dòng ngoại lệ. Không suy ra script legacy đã chạy được sau hợp nhất Core. |
+| `AaJPvzWb0TcRibo9qrtq` | `python:S5332`, [smoke_notification_domains.py](../../../scripts/smoke_notification_domains.py):361 | `FALSE_POSITIVE`: cả commit đã quét lẫn hiện tại chỉ publish cổng fixture trên `127.0.0.1`. Bản sửa còn kiểm tra IP loopback và cổng hợp lệ trước khi tạo URL, từ chối wildcard/hostname/IP ngoài máy. Giữ HTTP cho kiểm thử cục bộ; không suy ra script legacy đã chạy được sau hợp nhất Core. |
 | `AaJPvzWb0TcRibo9qrtr` | `python:S2068`, [smoke_notification_domains.py](../../../scripts/smoke_notification_domains.py):605 | Nhận diện nhầm: giá trị `smtp_link_confirmed_old_session_revoked` là nhãn kết quả kiểm thử trong báo cáo, không phải mật khẩu. Giữ nguyên trường `password_reset`. |
 | `AaFglRSr46DznnCzfjrn` | `python:S4830`, [mail.py](../../../apps/notification-service/notifications/mail.py):208 | `create_default_context()` trước sửa đã xác minh chứng chỉ và hostname. Biểu đạt rõ bằng `SSLContext(PROTOCOL_TLS_CLIENT)` cùng kho CA mặc định; kiểm thử STARTTLS thật xác nhận từ chối chứng chỉ không tin cậy/sai hostname trước AUTH/DATA. Không diễn giải đây là phát hiện một kết nối vốn tắt xác minh TLS. |
 | `AaFNiodd8MHJz7DdIxON` | `githubactions:S8544`, [python-service.yml](../../../.github/workflows/python-service.yml):77 | Nhận diện nhầm: lệnh đã ghim `PyYAML==6.0.3` và dùng `--no-build`; bước cài dependency service riêng có `--locked`. Không đổi workflow. |
@@ -75,16 +77,19 @@ Automatic Analysis được bật lại sau lượt quét. Lượt này không t
 fixture, `python:S4830` của SMTP và `docker:S8541` của Docker Core. Đây là bằng
 chứng analyzer trên worktree; rủi ro build ngoại lệ nêu trong bảng vẫn còn.
 
-Bảy issue nhận diện nhầm đã được chuyển trạng thái trên Cloud và đọc lại xác
-nhận đủ **7/7 `FALSE_POSITIVE`**, không gửi thông báo. Hai finding HTTP vẫn được
-analyzer báo; ngoại lệ `NOSONAR` loopback không làm finding biến mất khỏi đầu ra
-protobuf thô trước bước lọc trên máy chủ. Không dùng comment này làm bằng chứng
-đã loại bỏ cảnh báo trên Cloud.
+Bảy issue nhận diện nhầm ban đầu đã được chuyển trạng thái trên Cloud và đọc
+lại xác nhận đủ **7/7 `FALSE_POSITIVE`**. Sau khi người dùng chọn giữ HTTP,
+đã chuyển riêng AI→Work sang `ACCEPTED` và cảnh báo loopback sang
+`FALSE_POSITIVE`, đọc lại xác nhận đúng cả hai trạng thái, không gửi thông báo.
+Hai finding HTTP vẫn có thể được analyzer phát hiện trong đầu ra protobuf thô;
+trạng thái review trên Cloud không đồng nghĩa mã nguồn đã dùng HTTPS. Ngoại lệ
+`NOSONAR` cũng không phải bằng chứng đã mã hóa đường truyền.
 
-Sau phân loại, API nhánh `main` còn **6 vulnerability đang mở**: bốn issue đã có
-bản sửa chờ merge/phân tích lại và hai issue HTTP chưa đổi trạng thái. Không
-đánh dấu bốn issue đã sửa là đóng khi `main` chưa chứa mã mới. Lựa chọn giữ HTTP
-với ngoại lệ được ghi nhận hay triển khai HTTPS nội bộ đang chờ người dùng.
+Sau phân loại, API nhánh `main` còn **4 vulnerability đang mở**, đều đã có bản
+sửa trong commit `b9f6ec8` chờ merge/phân tích lại. Kết quả `main` được API xác
+nhận vẫn ở commit `adb057e5`; không đánh dấu bốn issue này là đóng khi `main`
+chưa chứa mã mới. Quyết định giữ HTTP chỉ áp dụng cho trường hợp nội bộ nêu
+trong bảng; không mở rộng thành cho phép HTTP với API công khai hoặc nhà cung cấp.
 
 Token hiện tại không đọc được issue/Quality Gate nhánh phụ: Cloud trả HTTP 403
 với lý do tổ chức không được truy cập dữ liệu nhánh ngoài `main`. Vì vậy,
