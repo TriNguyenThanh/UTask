@@ -1,5 +1,7 @@
 """Xác minh JWT bất đối xứng và session cho API/worker."""
 
+import base64
+import json
 import logging
 from uuid import UUID
 
@@ -12,6 +14,20 @@ from models.logging_context import log_event
 from models.security import Principal
 
 logger = logging.getLogger(__name__)
+
+
+def _decode_jwt_header(token: str) -> dict:
+    parts = token.split(".")
+    if len(parts) != 3 or not parts[0]:
+        raise jwt.InvalidTokenError("Malformed JWT header")
+    try:
+        padded = parts[0] + "=" * (-len(parts[0]) % 4)
+        header = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")))
+    except (ValueError, TypeError) as exc:
+        raise jwt.InvalidTokenError("Malformed JWT header") from exc
+    if not isinstance(header, dict):
+        raise jwt.InvalidTokenError("Malformed JWT header")
+    return header
 
 
 class JwtAuthenticator:
@@ -31,7 +47,7 @@ class JwtAuthenticator:
             )
             raise failure("AUTH_UNAVAILABLE", 503)
         try:
-            header = jwt.get_unverified_header(bearer)
+            header = _decode_jwt_header(bearer)
             if header.get("alg") != "RS256":
                 raise jwt.InvalidTokenError("Unsupported algorithm")
             keys = [

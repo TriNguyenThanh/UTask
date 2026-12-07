@@ -19,18 +19,17 @@ class StaleJobLease(RuntimeError):
     pass
 
 
-def run_job(job_id):
-    now = timezone.now()
+def _claim_job(job_id, now):
     with transaction.atomic():
         row = GitHubJob.objects.select_for_update().filter(pk=job_id).first()
         if row is None or row.status in {"DONE", "IGNORED", "FAILED"}:
-            return
+            return None
         if row.kind != "REVOKE_TOKEN":
             require_enabled()
         if row.status == "PROCESSING" and row.lease_until > now:
-            return
+            return None
         if row.available_at > now:
-            return
+            return None
         if row.attempts >= 5:
             row.status, row.claim, row.lease_until, row.last_error = (
                 "FAILED",
@@ -40,80 +39,90 @@ def run_job(job_id):
             )
             row.save()
             record_job_failure(row)
-            return
+            return None
         row.status = "PROCESSING"
         row.attempts += 1
         row.version += 1
         row.claim = uuid4()
         row.lease_until = now + timedelta(seconds=60)
         row.save()
-        claim, version, payload, kind = row.claim, row.version, row.payload, row.kind
-        secret_expires_at = row.secret_expires_at
+        return row.claim, row.version, row.payload, row.kind, row.secret_expires_at, row.attempts
+
+
+def _execute_revoke_token(payload, secret_expires_at):
+    from infrastructure.github_app import GitHubAppClient, GitHubNotFound
+
+    if secret_expires_at is not None and secret_expires_at <= timezone.now():
+        return
+    if payload["client_id"] != settings.INTEGRATION_GITHUB_CLIENT_ID:
+        raise ValueError("REGISTRATION_CHANGED")
+    try:
+        GitHubAppClient().revoke(access_token=decrypt_secret(payload["encrypted_token"]))
+    except GitHubNotFound:
+        pass  # Already revoked or no longer present at GitHub.
+
+
+def _execute_webhook(job_id, claim, version, payload):
+    from apps.github_installations.services import invalidate_installation
+
+    # Metadata updates and receipt completion commit atomically under the lease.
+    with transaction.atomic():
+        current = GitHubJob.objects.select_for_update().get(pk=job_id)
+        if (
+            current.claim != claim
+            or current.version != version
+            or current.lease_until <= timezone.now()
+        ):
+            return
+        invalidate_installation(
+            installation_id=payload["installation_id"],
+            event=payload["action"],
+            removed_repository_ids=payload.get("removed_repository_ids", []),
+        )
+        if not _complete(job_id, claim, version):
+            raise StaleJobLease()
+
+
+def _record_job_exception(job_id, claim, version, attempts, exc):
+    # Class names only; exception text may contain request credentials.
+    status = getattr(exc, "status_code", 503)
+    retryable = status in {429, 500, 502, 503, 504} and not isinstance(exc, (ValueError, KeyError))
+    delay = min(300, 2**attempts + random.uniform(0, 1))
+    retry_after = getattr(exc, "wait", None)
+    if retry_after is not None:
+        delay = max(delay, float(retry_after))
+    with transaction.atomic():
+        current = GitHubJob.objects.select_for_update().get(pk=job_id)
+        if (
+            current.claim != claim
+            or current.version != version
+            or current.lease_until <= timezone.now()
+        ):
+            return
+        current.status = "PENDING" if retryable and current.attempts < 5 else "FAILED"
+        current.claim, current.lease_until = None, None
+        current.available_at = timezone.now() + timedelta(seconds=delay)
+        current.last_error = type(exc).__name__[:80]
+        current.save()
+        if current.status == "FAILED":
+            record_job_failure(current)
+
+
+def run_job(job_id):
+    claimed = _claim_job(job_id, timezone.now())
+    if claimed is None:
+        return
+    claim, version, payload, kind, secret_expires_at, attempts = claimed
     try:
         if kind == "REVOKE_TOKEN":
-            from infrastructure.github_app import GitHubAppClient
-
-            if secret_expires_at is not None and secret_expires_at <= timezone.now():
-                _complete(job_id, claim, version)
-                return
-            if payload["client_id"] != settings.INTEGRATION_GITHUB_CLIENT_ID:
-                raise ValueError("REGISTRATION_CHANGED")
-            if secret_expires_at is None or secret_expires_at > timezone.now():
-                from infrastructure.github_app import GitHubNotFound
-
-                try:
-                    GitHubAppClient().revoke(
-                        access_token=decrypt_secret(payload["encrypted_token"])
-                    )
-                except GitHubNotFound:
-                    pass  # Already revoked or no longer present at GitHub.
+            _execute_revoke_token(payload, secret_expires_at)
         elif kind == "WEBHOOK":
-            from apps.github_installations.services import invalidate_installation
-
-            # Metadata updates and receipt completion commit atomically under the lease.
-            with transaction.atomic():
-                current = GitHubJob.objects.select_for_update().get(pk=job_id)
-                if (
-                    current.claim != claim
-                    or current.version != version
-                    or current.lease_until <= timezone.now()
-                ):
-                    return
-                invalidate_installation(
-                    installation_id=payload["installation_id"],
-                    event=payload["action"],
-                    removed_repository_ids=payload.get("removed_repository_ids", []),
-                )
-                if not _complete(job_id, claim, version):
-                    raise StaleJobLease()
+            _execute_webhook(job_id, claim, version, payload)
             return
         else:
             raise ValueError("UNKNOWN_JOB")
     except Exception as exc:
-        # Class names only; exception text may contain request credentials.
-        status = getattr(exc, "status_code", 503)
-        retryable = status in {429, 500, 502, 503, 504} and not isinstance(
-            exc, (ValueError, KeyError)
-        )
-        delay = min(300, 2**row.attempts + random.uniform(0, 1))
-        retry_after = getattr(exc, "wait", None)
-        if retry_after is not None:
-            delay = max(delay, float(retry_after))
-        with transaction.atomic():
-            current = GitHubJob.objects.select_for_update().get(pk=job_id)
-            if (
-                current.claim != claim
-                or current.version != version
-                or current.lease_until <= timezone.now()
-            ):
-                return
-            current.status = "PENDING" if retryable and current.attempts < 5 else "FAILED"
-            current.claim, current.lease_until = None, None
-            current.available_at = timezone.now() + timedelta(seconds=delay)
-            current.last_error = type(exc).__name__[:80]
-            current.save()
-            if current.status == "FAILED":
-                record_job_failure(current)
+        _record_job_exception(job_id, claim, version, attempts, exc)
         return
     _complete(job_id, claim, version)
 

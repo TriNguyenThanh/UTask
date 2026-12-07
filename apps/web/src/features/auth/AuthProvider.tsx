@@ -139,7 +139,7 @@ export function AuthProvider({
       return;
     }
     let cancelled = false;
-    (async () => {
+    void (async () => {
       try {
         const accessToken = await refreshAccessToken();
         if (!accessToken) {

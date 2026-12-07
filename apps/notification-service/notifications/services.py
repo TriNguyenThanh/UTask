@@ -113,6 +113,32 @@ def recipients(envelope):
     return sorted({UUID(value) for value in values})
 
 
+def _dispatch_inbox_row(row):
+    if row.envelope["event_type"] == "notification.deadletter.reported":
+        data = row.envelope["data"]
+        record_incident(
+            row.envelope["producer"],
+            data["failure_id"],
+            data["error_code"],
+            data["reference"],
+            data["attempts"],
+            parse_datetime(row.envelope["occurred_at"]),
+        )
+        return
+    if row.source == "identity" or row.envelope["event_type"] == "notification.email.requested":
+        EmailDelivery.objects.get_or_create(inbox=row, user_id=row.envelope["data"]["user_id"])
+        return
+    for user_id in recipients(row.envelope):
+        resolved = clients.resolve(row, user_id)
+        if resolved is None:
+            continue
+        Notification.objects.get_or_create(inbox=row, user_id=user_id)
+        category = WORK_EVENTS[row.envelope["event_type"]]
+        preference, _ = Preference.objects.get_or_create(user_id=user_id)
+        if category and getattr(preference, category):
+            EmailDelivery.objects.get_or_create(inbox=row, user_id=user_id)
+
+
 def process_inbox(inbox_id):
     with transaction.atomic():
         row = Inbox.objects.select_for_update().get(pk=inbox_id)
@@ -120,33 +146,7 @@ def process_inbox(inbox_id):
             return
         try:
             with transaction.atomic():
-                if row.envelope["event_type"] == "notification.deadletter.reported":
-                    data = row.envelope["data"]
-                    record_incident(
-                        row.envelope["producer"],
-                        data["failure_id"],
-                        data["error_code"],
-                        data["reference"],
-                        data["attempts"],
-                        parse_datetime(row.envelope["occurred_at"]),
-                    )
-                elif (
-                    row.source == "identity"
-                    or row.envelope["event_type"] == "notification.email.requested"
-                ):
-                    EmailDelivery.objects.get_or_create(
-                        inbox=row, user_id=row.envelope["data"]["user_id"]
-                    )
-                else:
-                    for user_id in recipients(row.envelope):
-                        resolved = clients.resolve(row, user_id)
-                        if resolved is None:
-                            continue
-                        Notification.objects.get_or_create(inbox=row, user_id=user_id)
-                        category = WORK_EVENTS[row.envelope["event_type"]]
-                        preference, _ = Preference.objects.get_or_create(user_id=user_id)
-                        if category and getattr(preference, category):
-                            EmailDelivery.objects.get_or_create(inbox=row, user_id=user_id)
+                _dispatch_inbox_row(row)
             row.status = "processed"
         except clients.DependencyUnavailable:
             row.attempts += 1

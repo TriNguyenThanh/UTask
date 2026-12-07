@@ -71,22 +71,33 @@ def claim():
         return row
 
 
+def _reserve_daily_quota(owned):
+    with transaction.atomic():
+        quota, _ = DailyQuota.objects.get_or_create(day=timezone.now().date())
+        quota = DailyQuota.objects.select_for_update().get(pk=quota.pk)
+        if quota.reserved >= settings.NOTIFICATION_EMAILS_PER_DAY:
+            raise QuotaExceeded()
+        quota.reserved += 1
+        quota.save(update_fields=["reserved"])
+        quota_day = quota.day
+    if not owned.filter(lease_until__gt=timezone.now()).update(smtp_started=True):
+        raise PermanentFailure("lease_lost")
+    return quota_day
+
+
+def _release_daily_quota(quota_day):
+    from django.db.models import F
+
+    DailyQuota.objects.filter(pk=quota_day, reserved__gt=0).update(reserved=F("reserved") - 1)
+
+
 def deliver(row):
     owned = EmailDelivery.objects.filter(pk=row.pk, status="sending", lease_token=row.lease_token)
     quota_day = None
 
     def before_data():
         nonlocal quota_day
-        with transaction.atomic():
-            quota, _ = DailyQuota.objects.get_or_create(day=timezone.now().date())
-            quota = DailyQuota.objects.select_for_update().get(pk=quota.pk)
-            if quota.reserved >= settings.NOTIFICATION_EMAILS_PER_DAY:
-                raise QuotaExceeded()
-            quota.reserved += 1
-            quota.save(update_fields=["reserved"])
-            quota_day = quota.day
-        if not owned.filter(lease_until__gt=timezone.now()).update(smtp_started=True):
-            raise PermanentFailure("lease_lost")
+        quota_day = _reserve_daily_quota(owned)
 
     try:
         send(row, before_data)
@@ -114,9 +125,7 @@ def deliver(row):
             "dependency_or_transport_error",
         )
     if quota_day and state not in {"accepted_by_smtp", "delivery_unknown"}:
-        from django.db.models import F
-
-        DailyQuota.objects.filter(pk=quota_day, reserved__gt=0).update(reserved=F("reserved") - 1)
+        _release_daily_quota(quota_day)
     with transaction.atomic():
         updated = owned.update(
             status=state,

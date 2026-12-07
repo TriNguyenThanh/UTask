@@ -84,6 +84,38 @@ def identity_content(inbox):
         raise PermanentFailure("invalid_secret") from exc
 
 
+def _apply_requested_secret(key, inbox, context):
+    plain = decrypt_request(inbox.envelope)
+    if key == "otp":
+        code = plain.get("code")
+        if not isinstance(code, str) or not code or len(code) > 64:
+            raise ValueError()
+        context["code"] = code
+        return
+    if key == "password_reset":
+        if not all(isinstance(plain.get(k), str) and plain[k] for k in ["uid", "token"]):
+            raise ValueError()
+        context["url"] = (
+            settings.NOTIFICATION_FRONTEND_URL
+            + "/auth/reset?"
+            + urlencode({"uid": plain["uid"], "token": plain["token"]})
+        )
+        title = "Đặt lại mật khẩu UTask"
+    else:
+        if not isinstance(plain.get("key"), str) or not plain["key"]:
+            raise ValueError()
+        context["url"] = (
+            settings.NOTIFICATION_FRONTEND_URL
+            + "/auth/activate?"
+            + urlencode({"key": plain["key"]})
+        )
+        title = "Kích hoạt tài khoản UTask"
+    context.update(
+        title=title,
+        body="Dùng liên kết sau để hoàn tất yêu cầu của bạn. Liên kết có thời hạn.",
+    )
+
+
 def requested_content(inbox):
     data = inbox.envelope["data"]
     expiry = parse_datetime(data["expires_at"])
@@ -93,35 +125,7 @@ def requested_content(inbox):
     context = {**data["context"], "expires_at": data["expires_at"]}
     try:
         if key not in {"login_alert", "student_account_created"}:
-            plain = decrypt_request(inbox.envelope)
-            if key == "otp":
-                code = plain.get("code")
-                if not isinstance(code, str) or not code or len(code) > 64:
-                    raise ValueError()
-                context["code"] = code
-            elif key == "password_reset":
-                if not all(isinstance(plain.get(k), str) and plain[k] for k in ["uid", "token"]):
-                    raise ValueError()
-                context["url"] = (
-                    settings.NOTIFICATION_FRONTEND_URL
-                    + "/auth/reset?"
-                    + urlencode({"uid": plain["uid"], "token": plain["token"]})
-                )
-            else:
-                if not isinstance(plain.get("key"), str) or not plain["key"]:
-                    raise ValueError()
-                context["url"] = (
-                    settings.NOTIFICATION_FRONTEND_URL
-                    + "/auth/activate?"
-                    + urlencode({"key": plain["key"]})
-                )
-            if key != "otp":
-                context.update(
-                    title="Đặt lại mật khẩu UTask"
-                    if key == "password_reset"
-                    else "Kích hoạt tài khoản UTask",
-                    body="Dùng liên kết sau để hoàn tất yêu cầu của bạn. Liên kết có thời hạn.",
-                )
+            _apply_requested_secret(key, inbox, context)
         if key == "student_account_created":
             context = {
                 "email": data["email"],
@@ -135,7 +139,7 @@ def requested_content(inbox):
         raise PermanentFailure("invalid_secret") from exc
 
 
-def send(delivery, before_data):
+def _prepare_delivery_content(delivery):
     inbox = delivery.inbox
     if delivery.recipient_email:
         if (
@@ -144,18 +148,12 @@ def send(delivery, before_data):
             or delivery.recipient_email not in settings.NOTIFICATION_OPERATIONS_EMAILS
         ):
             raise PermanentFailure("recipient_unavailable")
-        recipient = delivery.recipient_email
-        template_key = "deadletter_digest"
-        context = inbox.envelope["data"]["context"]
-    else:
-        user = clients.contact(delivery.user_id)
-        if user is None:
-            raise PermanentFailure("recipient_unavailable")
-        recipient = user["email"]
-    if (
-        not delivery.recipient_email
-        and inbox.envelope["event_type"] == "notification.email.requested"
-    ):
+        return delivery.recipient_email, "deadletter_digest", inbox.envelope["data"]["context"]
+    user = clients.contact(delivery.user_id)
+    if user is None:
+        raise PermanentFailure("recipient_unavailable")
+    recipient = user["email"]
+    if inbox.envelope["event_type"] == "notification.email.requested":
         if user["email"].casefold() != inbox.envelope["data"]["email"].casefold():
             raise PermanentFailure("recipient_email_changed")
         if (
@@ -164,11 +162,11 @@ def send(delivery, before_data):
         ):
             raise PermanentFailure("recipient_inactive")
         template_key, context = requested_content(inbox)
-    elif not delivery.recipient_email and inbox.source == "identity":
+        return recipient, template_key, context
+    if inbox.source == "identity":
         if user["email"].casefold() != inbox.envelope["data"]["email"].casefold():
             raise PermanentFailure("recipient_email_changed")
         subject, url = identity_content(inbox)
-        body = "Dùng liên kết sau để hoàn tất yêu cầu của bạn. Liên kết có thời hạn."
         template_key = {
             "identity.password_reset.requested": "password_reset",
             "identity.activation.requested": "activation",
@@ -176,35 +174,32 @@ def send(delivery, before_data):
         }[inbox.envelope["event_type"]]
         context = {
             "title": subject,
-            "body": body,
+            "body": "Dùng liên kết sau để hoàn tất yêu cầu của bạn. Liên kết có thời hạn.",
             "url": url,
             "expires_at": inbox.envelope["data"]["expires_at"],
         }
-    elif not delivery.recipient_email:
-        if user["account_status"] != "ACTIVE":
-            raise PermanentFailure("recipient_inactive")
-        category = WORK_EVENTS[inbox.envelope["event_type"]]
-        pref, _ = Preference.objects.get_or_create(user_id=delivery.user_id)
-        if not category or not getattr(pref, category):
-            raise PermanentFailure("email_disabled")
-        result = clients.resolve(inbox, delivery.user_id)
-        if result is None:
-            raise PermanentFailure("no_longer_eligible")
-        subject, body = result["title"], result["body"]
-        url = target_url(result.get("target"))
-        template_key = category
-        context = {"title": subject, "body": body, "url": url}
-    try:
-        subject, text_body, html_body = render_email(template_key, context)
-    except ValueError as exc:
-        raise PermanentFailure("invalid_template_data") from exc
-    message = EmailMessage()
-    message["Subject"] = subject
-    message["From"] = settings.SMTP_FROM_EMAIL
-    message["To"] = recipient
-    message["Message-ID"] = f"<notification-{delivery.id}@utask.internal>"
-    message.set_content(text_body)
-    message.add_alternative(html_body, subtype="html")
+        return recipient, template_key, context
+    if user["account_status"] != "ACTIVE":
+        raise PermanentFailure("recipient_inactive")
+    category = WORK_EVENTS[inbox.envelope["event_type"]]
+    pref, _ = Preference.objects.get_or_create(user_id=delivery.user_id)
+    if not category or not getattr(pref, category):
+        raise PermanentFailure("email_disabled")
+    result = clients.resolve(inbox, delivery.user_id)
+    if result is None:
+        raise PermanentFailure("no_longer_eligible")
+    return (
+        recipient,
+        category,
+        {
+            "title": result["title"],
+            "body": result["body"],
+            "url": target_url(result.get("target")),
+        },
+    )
+
+
+def _deliver_via_smtp(message, recipient, before_data):
     started = False
     accepted = False
     try:
@@ -242,6 +237,22 @@ def send(delivery, before_data):
         if isinstance(exc, smtplib.SMTPResponseException) and exc.smtp_code >= 500:
             raise PermanentFailure("smtp_permanent_rejection") from exc
         raise
+
+
+def send(delivery, before_data):
+    recipient, template_key, context = _prepare_delivery_content(delivery)
+    try:
+        subject, text_body, html_body = render_email(template_key, context)
+    except ValueError as exc:
+        raise PermanentFailure("invalid_template_data") from exc
+    message = EmailMessage()
+    message["Subject"] = subject
+    message["From"] = settings.SMTP_FROM_EMAIL
+    message["To"] = recipient
+    message["Message-ID"] = f"<notification-{delivery.id}@utask.internal>"
+    message.set_content(text_body)
+    message.add_alternative(html_body, subtype="html")
+    _deliver_via_smtp(message, recipient, before_data)
 
 
 def target_url(target):

@@ -1,10 +1,12 @@
 import os
 
-from .base import *  # noqa: F403
+from . import base as _base
+
+globals().update({k: v for k, v in vars(_base).items() if k.isupper()})
 
 SECRET_KEY = "test-only"
 DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
-if os.environ.get("NOTIFICATION_TEST_DB_HOST"):  # noqa: F405
+if os.environ.get("NOTIFICATION_TEST_DB_HOST"):
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -20,4 +22,4 @@ if os.environ.get("NOTIFICATION_TEST_DB_HOST"):  # noqa: F405
             },
             "TEST": {"NAME": os.environ.get("TEST_DATABASE_NAME", "test_notification_test")},
         }
-    }  # noqa: F405
+    }

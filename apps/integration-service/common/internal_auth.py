@@ -7,6 +7,24 @@ from django.conf import settings
 from rest_framework.permissions import BasePermission
 
 
+def _validate_caller_keys(caller, values, seen):
+    if caller not in {"work", "ai"}:
+        return None
+    normalized = [values] if isinstance(values, str) else values
+    if not isinstance(normalized, list) or not 1 <= len(normalized) <= 2:
+        return None
+    keys = []
+    for value in normalized:
+        if not isinstance(value, str) or not value.isascii() or not value.isprintable():
+            return None
+        key = value.encode("ascii")
+        if len(key) < 32 or len(key) > 4096 or value.strip() != value or key in seen:
+            return None
+        seen.add(key)
+        keys.append(key)
+    return keys
+
+
 def service_keys():
     """Return validated keys; an invalid entry closes the entire boundary."""
     configured = getattr(settings, "INTEGRATION_SERVICE_KEYS", {})
@@ -18,20 +36,10 @@ def service_keys():
         result = {}
         seen = set()
         for caller, values in configured.items():
-            if caller not in {"work", "ai"}:
+            validated = _validate_caller_keys(caller, values, seen)
+            if validated is None:
                 return None
-            values = [values] if isinstance(values, str) else values
-            if not isinstance(values, list) or not 1 <= len(values) <= 2:
-                return None
-            result[caller] = []
-            for value in values:
-                if not isinstance(value, str) or not value.isascii() or not value.isprintable():
-                    return None
-                key = value.encode("ascii")
-                if len(key) < 32 or len(key) > 4096 or value.strip() != value or key in seen:
-                    return None
-                seen.add(key)
-                result[caller].append(key)
+            result[caller] = validated
         return result
     except (ValueError, TypeError, UnicodeError):
         return None
