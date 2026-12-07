@@ -19,30 +19,34 @@ import {
   listClassActivities,
   listCourses,
   listGroupActivities,
+  patchCourse,
   lockGrouping,
   MAX_STUDENTS_PER_REQUEST,
   patchClass,
   setClassState,
+  setCourseArchived,
   transferLeader,
   type ClassFields,
 } from "@/lib/api/classroom/endpoints";
 import { newIdempotencyKey } from "@/lib/api/idempotency";
-import { usersBatch } from "@/lib/api/identity/endpoints";
+import { searchUsers, usersBatch } from "@/lib/api/identity/endpoints";
 import { classroomKeys } from "@/lib/query/classroomHooks";
 import { teacherKeys } from "@/lib/query/teacherFlowHooks";
+import { myWorkKeys } from "@/features/my-work/queries";
 
 /**
  * Lệnh quản lý lớp của giảng viên. Không cập nhật lạc quan: sau khi thành
  * công, và cả khi 409 (phiên bản đang hiển thị đã cũ), tải lại dữ liệu giảng
  * viên và Classroom. `idempotencyKey` do nơi gọi sinh cho mỗi lần bấm.
  */
-function useTeacherCommand<V, R>(run: (client: ApiClient, variables: V) => Promise<R>) {
+export function useTeacherCommand<V, R>(run: (client: ApiClient, variables: V) => Promise<R>) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const refetch = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: classroomKeys.all }),
+      queryClient.invalidateQueries({ queryKey: myWorkKeys.all }),
       user ? queryClient.invalidateQueries({ queryKey: teacherKeys.all(user.id) }) : undefined,
     ]);
   return useMutation({
@@ -56,18 +60,40 @@ function useTeacherCommand<V, R>(run: (client: ApiClient, variables: V) => Promi
   });
 }
 
-/** Môn học hiện có (mọi vai trò đều thấy tất cả môn), để chọn khi tạo lớp. */
+/** Môn chưa lưu trữ, để chọn khi tạo lớp (môn đã lưu trữ chỉ xem được trong "Quản lý môn học"). */
 export function useCourseOptions() {
   const client = useApiClient();
   return useQuery({
     queryKey: ["classroom", "course-options"],
-    queryFn: () => listCourses(client),
+    queryFn: () => listCourses(client, "false"),
   });
 }
 
 export function useCreateCourse() {
   return useTeacherCommand((client, input: { code: string; name: string; idempotencyKey: string }) =>
     createCourse(client, input),
+  );
+}
+
+/** Toàn bộ môn, kể cả môn đã lưu trữ, cho hộp thoại quản lý môn học. */
+export function useCourseCatalog() {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: ["classroom", "course-catalog"],
+    queryFn: () => listCourses(client, "all"),
+  });
+}
+
+export function usePatchCourse() {
+  return useTeacherCommand(
+    (client, input: { courseId: string; fields: { code?: string; name?: string }; idempotencyKey: string }) =>
+      patchCourse(client, input.courseId, input),
+  );
+}
+
+export function useSetCourseArchived() {
+  return useTeacherCommand((client, input: { courseId: string; archived: boolean; idempotencyKey: string }) =>
+    setCourseArchived(client, input.courseId, input),
   );
 }
 
@@ -102,7 +128,7 @@ export function useIssueClassJoinCode(classId: string) {
 }
 
 export function useLockGrouping(classId: string) {
-  return useTeacherCommand((client, input: { version: number; idempotencyKey: string }) =>
+  return useTeacherCommand((client, input: { version: number; force?: boolean; idempotencyKey: string }) =>
     lockGrouping(client, classId, input),
   );
 }
@@ -122,11 +148,14 @@ export function useAssignTeacher(classId: string) {
   );
 }
 
-/** Tra người dùng theo UUID để hiện tên trước khi phân công (chưa có API tra theo e-mail, B9). */
-export function useUserLookup() {
+/** Tìm kiếm giảng viên theo từ khóa (tối thiểu 2 ký tự, debounce 300ms ở component). */
+export function useUserSearch(q: string) {
   const client = useApiClient();
-  return useMutation({
-    mutationFn: async (userId: string) => (await usersBatch(client, [userId]))[0] ?? null,
+  return useQuery({
+    queryKey: ["user-search", q],
+    queryFn: () => searchUsers(client, { q, role: "TEACHER", limit: 10 }),
+    enabled: q.trim().length >= 2,
+    staleTime: 30_000,
   });
 }
 

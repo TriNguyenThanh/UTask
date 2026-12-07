@@ -1,5 +1,5 @@
 import { isRealService } from "@/lib/config/services";
-import { WorkModuleNotIntegrated } from "@/features/projects/components/WorkModuleNotIntegrated";
+import { RealProjectSettings } from "@/features/projects/components/RealProjectSettings";
 import { KeyRound, LoaderCircle, Sparkles, Users } from "lucide-react";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
@@ -321,6 +321,6 @@ export default function ProjectSettingsRoute() {
   );
 }
 export function Component() {
-  if (isRealService("work")) return <WorkModuleNotIntegrated module="settings" />;
+  if (isRealService("work")) return <RealProjectSettings />;
   return <ProjectSettingsRoute />;
 }

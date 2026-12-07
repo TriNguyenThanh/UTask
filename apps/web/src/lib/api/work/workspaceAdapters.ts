@@ -9,7 +9,15 @@ import type {
   Sprint,
 } from "@/features/projects/types";
 import type { WorkProjectShell } from "@/lib/api/work/adapters";
-import type { EpicDto, SprintDto, StateDto, TaskDto } from "@/lib/api/work/dto";
+import type {
+  BoardCardDto,
+  BoardColumnDto,
+  EpicDto,
+  SprintDto,
+  StateDto,
+  TaskDto,
+  TaskGitHubLinkDto,
+} from "@/lib/api/work/dto";
 
 /** Work không lưu màu epic (D6): màu suy ra từ `id` nên ổn định giữa các lần tải. */
 const EPIC_COLORS = ["#7c3aed", "#2563eb", "#0891b2", "#059669", "#d97706", "#dc2626", "#db2777", "#475569"];
@@ -115,15 +123,53 @@ export function toSprint(dto: SprintDto, issues: readonly Issue[]): Sprint {
   };
 }
 
+/** Thẻ Board → `Issue`. `null` cho SUBTASK dù Board đã xin `include_subtasks=false`. */
+export function toBoardIssue(
+  card: BoardCardDto,
+  column: Pick<BoardColumnDto, "state_id" | "state_group">,
+  context: { userId: string; sprintId: string },
+): Issue | null {
+  if (card.type === "SUBTASK") return null;
+  const group = (column.state_group as ProjectState["group"]) ?? "UNSTARTED";
+  const assignee = card.assignees[0];
+  return {
+    id: card.id,
+    key: card.code,
+    type: TYPES[card.type] ?? "task",
+    title: card.title,
+    status: statusForGroup(group),
+    statusId: column.state_id,
+    stateGroup: group,
+    priority: card.priority === "LOW" ? "low" : card.priority === "MEDIUM" ? "medium" : "high",
+    storyPoints: card.story_points ?? 0,
+    epicId: card.epic_id,
+    sprintId: context.sprintId,
+    assignee: assignee
+      ? { userId: assignee.user_id, displayName: assignee.display_name, initials: initialsOf(assignee.display_name) }
+      : null,
+    hasPullRequest: card.has_pull_request,
+    isMine: card.assignees.some((member) => member.user_id === context.userId),
+    dueAt: card.due_date,
+    updatedAt: "",
+    rank: card.sort_order,
+    version: card.version,
+    blocked: card.is_blocked,
+    blockedReason: card.blocked_reason,
+    labels: card.labels.map(({ id, name, color }) => ({ id, name, color })),
+  };
+}
+
 export interface WorkspaceInput {
   shell: WorkProjectShell;
   userId: string;
   states: readonly StateDto[];
   epics: readonly EpicDto[];
-  tasks: readonly TaskDto[];
+  tasks?: readonly TaskDto[];
   sprints: readonly SprintDto[];
   /** `taskId → sprintId`, ghép từ các lời gọi `sprint_id=<id>` (D4). */
-  sprintByTask: ReadonlyMap<string, string>;
+  sprintByTask?: ReadonlyMap<string, string>;
+  /** Board dựng từ `kanban`: thẻ đã thành `Issue`, thay cho `tasks`. */
+  boardIssues?: readonly Issue[];
 }
 
 /** Ghép dữ liệu Work thành `ProjectWorkspace` mà Board/Backlog hiện có đang đọc. */
@@ -131,10 +177,12 @@ export function buildWorkspace(input: WorkspaceInput): ProjectWorkspace {
   const { shell, userId } = input;
   const states = sortStates(input.states.map(toProjectState));
   const statesById = new Map(states.map((state) => [state.id, state]));
-  const issues = input.tasks
-    .map((task) => toIssue(task, { userId, statesById, sprintByTask: input.sprintByTask }))
-    .filter((issue): issue is Issue => issue !== null)
-    .sort((a, b) => a.rank - b.rank || a.key.localeCompare(b.key));
+  const issues: Issue[] =
+    (input.boardIssues ? [...input.boardIssues] : undefined) ??
+    (input.tasks ?? [])
+      .map((task) => toIssue(task, { userId, statesById, sprintByTask: input.sprintByTask ?? new Map() }))
+      .filter((issue): issue is Issue => issue !== null)
+      .sort((a, b) => a.rank - b.rank || a.key.localeCompare(b.key));
 
   const epics = input.epics
     .filter((epic) => epic.deleted_at === null)
@@ -169,9 +217,33 @@ export function buildWorkspace(input: WorkspaceInput): ProjectWorkspace {
   };
 }
 
+const GIT_LINK_KINDS: Partial<Record<string, IssueDetail["gitLinks"][number]["kind"]>> = {
+  BRANCH: "branch",
+  COMMIT: "commit",
+  PULL_REQUEST: "pr",
+};
+
+/** Tiêu đề (hoặc mã tham chiếu) kèm phần đường dẫn sau `owner/repo`, ví dụ `pull/42`. */
+function gitLinkLabel(link: TaskGitHubLinkDto): string {
+  const title = link.github_title ?? link.github_ref_id;
+  if (!link.github_url) {
+    return title;
+  }
+  try {
+    const path = new URL(link.github_url).pathname.split("/").filter(Boolean).slice(2).join("/");
+    if (!path || title.includes(path)) {
+      return title;
+    }
+    // Không có tiêu đề: tránh lặp mã tham chiếu (`9a4d8c2 · commit/9a4d8c2`).
+    return !link.github_title && path.endsWith(link.github_ref_id) ? path : `${title} · ${path}`;
+  } catch {
+    return title;
+  }
+}
+
 /**
- * Chi tiết task cho `IssuePanel`. Bình luận, lịch sử và liên kết Git chưa có ở Phase 10
- * (Phase 14 nối), nên để rỗng thay vì bịa dữ liệu.
+ * Chi tiết task cho `IssuePanel`. Bình luận và lịch sử do hook cộng tác nối vào; liên kết Git
+ * lấy từ `github_links` của trang chi tiết.
  */
 export function toIssueDetail(
   dto: TaskDto,
@@ -194,6 +266,9 @@ export function toIssueDetail(
       title: subtask.title,
       done: subtask.completed_at !== null,
     })),
-    gitLinks: [],
+    gitLinks: (dto.github_links ?? []).flatMap((link) => {
+      const kind = GIT_LINK_KINDS[link.link_type];
+      return kind ? [{ kind, label: gitLinkLabel(link), url: link.github_url, status: link.github_status }] : [];
+    }),
   };
 }

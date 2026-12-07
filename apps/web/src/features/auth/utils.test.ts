@@ -10,7 +10,7 @@ describe("defaultLandingPath", () => {
     [["STUDENT"], "/my-work"],
     [["TEACHER"], "/teacher"],
     [["TEACHER", "STUDENT"], "/my-work"],
-    [["SYSTEM_ADMIN"], "/settings/profile"],
+    [["SYSTEM_ADMIN"], "/admin/users"],
     [["SYSTEM_ADMIN", "TEACHER"], "/teacher"],
     [["SYSTEM_ADMIN", "STUDENT"], "/my-work"],
   ] as const)("roles %j -> %s", (roles, expected) => {

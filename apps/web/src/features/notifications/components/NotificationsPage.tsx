@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { segmentedTabClass, segmentedTabsListClass } from "@/components/navigation/segmentedTabs";
@@ -12,7 +13,6 @@ import {
 
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { ErrorState } from "@/components/feedback/ErrorState";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -98,7 +98,7 @@ export function NotificationsPage() {
 
   const now = useMemo(() => new Date(), []);
 
-  const notifications = notificationsQuery.data ?? [];
+  const notifications = useMemo(() => notificationsQuery.data ?? [], [notificationsQuery.data]);
   const unreadCount = unreadQuery.data?.count ?? notifications.filter((item) => !item.read).length;
 
   const visible = useMemo(() => {
@@ -259,33 +259,31 @@ export function NotificationsPage() {
                   !item.read && "bg-primary/5",
                 )}
               >
-                <button
-                  type="button"
-                  className="flex min-w-0 flex-1 cursor-pointer items-start gap-4 text-left"
-                  onClick={() => handleRowClick(item)}
-                  aria-label={item.read ? "Thông báo đã đọc" : "Thông báo chưa đọc"}
+                <NotificationBody
+                  unread={!item.read}
+                  label={`Đánh dấu đã đọc: ${item.title}`}
+                  onMarkRead={() => handleRowClick(item)}
                 >
-                  <div className="flex shrink-0 items-center gap-2.5 pt-0.5">
-                    <span
-                      title={item.read ? "Đã đọc" : "Chưa đọc"}
-                      className={cn(
-                        "size-2 rounded-full",
-                        item.read ? "bg-transparent" : "bg-primary",
-                      )}
-                      aria-hidden
-                    />
-                    <div
-                      className={cn(
-                        "flex size-9 items-center justify-center rounded-lg",
-                        item.read
-                          ? "bg-secondary text-muted-foreground"
-                          : item.category === "ai-risk"
-                            ? "bg-primary/10 text-primary"
-                            : "bg-secondary text-foreground",
-                      )}
-                    >
-                      {categoryIcon(item.category)}
-                    </div>
+                <div className="flex shrink-0 items-center gap-2.5 pt-0.5">
+                  <span
+                    title={item.read ? "Đã đọc" : "Chưa đọc"}
+                    className={cn(
+                      "size-2 rounded-full",
+                      item.read ? "bg-transparent" : "bg-primary",
+                    )}
+                    aria-hidden
+                  />
+                  <div
+                    className={cn(
+                      "flex size-9 items-center justify-center rounded-lg",
+                      item.read
+                        ? "bg-secondary text-muted-foreground"
+                        : item.category === "ai-risk"
+                          ? "bg-primary/10 text-primary"
+                          : "bg-secondary text-foreground",
+                    )}
+                  >
+                    {categoryIcon(item.category)}
                   </div>
                   <div className="min-w-0 flex-1">
                     <p
@@ -303,7 +301,8 @@ export function NotificationsPage() {
                       <span>{formatRelative(item.at, now)}</span>
                     </div>
                   </div>
-                </button>
+                </div>
+                </NotificationBody>
                 {item.actionLabel && item.target ? (
                   <div className="shrink-0 pt-0.5">
                     <Button
@@ -329,5 +328,21 @@ export function NotificationsPage() {
         </Button>
       ) : null}
     </div>
+  );
+}
+
+/** Thông báo chưa đọc là một nút thật (chuột và bàn phím cùng đánh dấu đã đọc); đã đọc không còn thao tác. */
+function NotificationBody({
+  unread,
+  label,
+  onMarkRead,
+  children,
+}: Readonly<{ unread: boolean; label: string; onMarkRead: () => void; children: ReactNode }>) {
+  const className = "flex min-w-0 flex-1 items-start gap-4 text-left";
+  if (!unread) return <div className={className}>{children}</div>;
+  return (
+    <button type="button" className={cn(className, "cursor-pointer rounded-md")} aria-label={label} onClick={onMarkRead}>
+      {children}
+    </button>
   );
 }

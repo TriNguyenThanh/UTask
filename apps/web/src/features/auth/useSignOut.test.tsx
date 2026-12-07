@@ -25,8 +25,8 @@ function setup() {
 
 describe("useSignOut", () => {
   it("navigates to /login without a warning when the session was revoked", async () => {
-    server.use(http.get("/api/auth/sessions", () =>
-      HttpResponse.json({ success: true, message: "OK", data: [], meta: null, error: null })));
+    server.use(http.post("/api/auth/logout", () =>
+      HttpResponse.json({ success: true, message: "OK", data: null, meta: null, error: null })));
     setup();
     await userEvent.click(screen.getByText("out"));
     expect(await screen.findByRole("heading", { name: "Trang đăng nhập" })).toBeInTheDocument();
@@ -34,7 +34,7 @@ describe("useSignOut", () => {
   });
 
   it("warns when the server could not revoke the session, still leaving", async () => {
-    server.use(http.get("/api/auth/sessions", () => HttpResponse.error()));
+    server.use(http.post("/api/auth/logout", () => HttpResponse.error()));
     setup();
     await userEvent.click(screen.getByText("out"));
     expect(await screen.findByRole("heading", { name: "Trang đăng nhập" })).toBeInTheDocument();

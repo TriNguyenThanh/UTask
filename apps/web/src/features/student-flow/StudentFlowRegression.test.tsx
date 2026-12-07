@@ -225,8 +225,9 @@ describe("per-user state isolation", () => {
 
     // Click the first unread notification row → the leader's read set
     // gains exactly that id; the member's stays empty.
-    const unreadRows = await screen.findAllByRole("button", { name: "Thông báo chưa đọc" });
-    await user.click(unreadRows[0]);
+    const unreadRows = await screen.findAllByRole("button", { name: /^Đánh dấu đã đọc:/ });
+    unreadRows[0].focus();
+    await user.keyboard("{Enter}");
 
     await waitFor(() => {
       expect(repository.db.notificationReadByUser[LEADER_ID] ?? []).toHaveLength(1);

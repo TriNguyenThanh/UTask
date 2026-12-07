@@ -36,25 +36,40 @@ def scrub_text_file(path: Path) -> None:
 
 
 def _parse_testcase(tc: ET.Element) -> dict:
-    """Extract name, status, duration, and note from one JUnit `<testcase>` element."""
+    """Extract name, case id, status, duration, and note from one JUnit `<testcase>`."""
     name = tc.attrib.get("name", "")
     duration = round(float(tc.attrib.get("time", "0") or 0), 2)
     failure_el = tc.find("failure")
     error_el = tc.find("error")
     skipped_el = tc.find("skipped")
+    props = {
+        p.attrib.get("name", ""): p.attrib.get("value", "")
+        for p in tc.iterfind("properties/property")
+    }
 
     if failure_el is not None or error_el is not None:
         err = failure_el if failure_el is not None else error_el
         status = "FAIL"
         note = (err.attrib.get("message") or err.text or "")[:300]
     elif skipped_el is not None:
-        status = "XFAIL" if skipped_el.attrib.get("type", "") == "pytest.xfail" else "SKIP"
         note = skipped_el.attrib.get("message", "")
+        if skipped_el.attrib.get("type") == "pytest.xfail":
+            status = "XFAIL"
+        elif note.startswith("ENVIRONMENT BLOCKED:"):
+            status = "BLOCKED"
+        else:
+            status = "SKIP"
     else:
         status = "PASS"
-        note = "Đạt kỳ vọng trên trình duyệt Chromium"
+        note = "Đạt kỳ vọng trên trình duyệt đã chạy"
 
-    return {"name": name, "status": status, "duration": duration, "note": note}
+    return {
+        "name": name,
+        "case_id": props.get("case_id", ""),
+        "status": status,
+        "duration": duration,
+        "note": note,
+    }
 
 
 def parse_junit(junit_path: Path) -> tuple[dict, list[dict]]:
@@ -63,14 +78,31 @@ def parse_junit(junit_path: Path) -> tuple[dict, list[dict]]:
     root = tree.getroot()
     suite = root.find("testsuite") if root.tag == "testsuites" else root
     if suite is None:
-        return {"tests": 0, "passed": 0, "xfail": 0, "failed": 0, "time": 0.0}, []
+        return {
+            "tests": 0,
+            "definitions": 0,
+            "passed": 0,
+            "xfail": 0,
+            "failed": 0,
+            "blocked": 0,
+            "skipped": 0,
+            "time": 0.0,
+        }, []
 
     cases = [_parse_testcase(tc) for tc in suite.findall("testcase")]
     summary = {
         "tests": len(cases),
+        "definitions": len(
+            {
+                (tc.get("classname", ""), tc.get("name", "").split("[", 1)[0])
+                for tc in suite.findall("testcase")
+            }
+        ),
         "passed": sum(1 for c in cases if c["status"] == "PASS"),
         "xfail": sum(1 for c in cases if c["status"] == "XFAIL"),
         "failed": sum(1 for c in cases if c["status"] == "FAIL"),
+        "blocked": sum(1 for c in cases if c["status"] == "BLOCKED"),
+        "skipped": sum(1 for c in cases if c["status"] == "SKIP"),
         "time": round(float(suite.attrib.get("time", "0") or 0), 2),
     }
     return summary, cases
@@ -91,11 +123,17 @@ def render_html(
         else []
     )
     generated_at = datetime.now(UTC).astimezone().strftime("%Y-%m-%d %H:%M:%S")
-    overall_ok = summary["failed"] == 0
+    if summary["failed"]:
+        overall_label, overall_badge = "CÓ LƯỢT KHÔNG ĐẠT", "badge-fail"
+    elif summary["blocked"] or summary["skipped"] or summary["xfail"]:
+        overall_label, overall_badge = "CHƯA XÁC MINH ĐỦ", "badge-blocked"
+    else:
+        overall_label, overall_badge = "ĐẠT", "badge-pass"
 
     case_rows = "\n".join(
         f"<tr>"
         f"<td class='mono'>{html.escape(c['name'])}</td>"
+        f"<td class='mono'>{html.escape(c['case_id'])}</td>"
         f"<td class='num'>{c['duration']} s</td>"
         f"<td><span class='badge badge-{c['status'].lower()}'>{html.escape(c['status'])}</span></td>"
         f"<td>{html.escape(c['note'])}</td>"
@@ -133,6 +171,7 @@ def render_html(
     .badge-pass {{ background: #dcfce7; color: #166534; }}
     .badge-xfail {{ background: #fef3c7; color: #92400e; }}
     .badge-fail {{ background: #fee2e2; color: #991b1b; }}
+    .badge-blocked, .badge-skip {{ background: #fef3c7; color: #92400e; }}
     .shots {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }}
     figure {{ margin: 0; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; }}
     figcaption {{ font-size: 13px; font-weight: 600; margin-bottom: 8px; color: #0f3a60; }}
@@ -142,22 +181,25 @@ def render_html(
 <body>
   <h1>Báo cáo Automation UI / E2E (Playwright + Page Object Model)</h1>
   <div class="meta">
-    Trình duyệt: <strong>Chromium</strong>
+    Trình duyệt: <strong>Playwright</strong> &bull; Môi trường: Vite và Docker cục bộ
     &bull; Thời điểm xuất: {html.escape(generated_at)}
-    &bull; Trạng thái chạy: <span class="badge {"badge-pass" if overall_ok else "badge-fail"}">{"ĐẠT KẾ HOẠCH (phát hiện đúng BUG-01)" if overall_ok else "CÓ LỖI BẤT THƯỜNG"}</span>
+    &bull; Trạng thái chạy: <span class="badge {overall_badge}">{overall_label}</span>
   </div>
 
   <div class="cards">
-    <div class="card"><div class="label">Tổng Test E2E</div><div class="value">{summary["tests"]}</div></div>
+    <div class="card"><div class="label">Tổng lượt E2E</div><div class="value">{summary["tests"]}</div></div>
+    <div class="card"><div class="label">Định nghĩa kiểm thử</div><div class="value">{summary["definitions"]}</div></div>
     <div class="card"><div class="label">Pass</div><div class="value">{summary["passed"]}</div></div>
-    <div class="card"><div class="label">XFail (BUG-01)</div><div class="value">{summary["xfail"]}</div></div>
-    <div class="card"><div class="label">Fail ngoài dự kiến</div><div class="value">{summary["failed"]}</div></div>
+    <div class="card"><div class="label">XFail</div><div class="value">{summary["xfail"]}</div></div>
+    <div class="card"><div class="label">Fail</div><div class="value">{summary["failed"]}</div></div>
+    <div class="card"><div class="label">Bị chặn bởi môi trường</div><div class="value">{summary["blocked"]}</div></div>
+    <div class="card"><div class="label">Bỏ qua khác</div><div class="value">{summary["skipped"]}</div></div>
     <div class="card"><div class="label">Tổng thời gian</div><div class="value">{summary["time"]} s</div></div>
   </div>
 
   <h2>1. Kết quả từng kịch bản E2E</h2>
   <table>
-    <thead><tr><th>Test Case</th><th class="num">Thời gian</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead>
+    <thead><tr><th>Test Case</th><th>Mã kịch bản</th><th class="num">Thời gian</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead>
     <tbody>{case_rows}</tbody>
   </table>
 

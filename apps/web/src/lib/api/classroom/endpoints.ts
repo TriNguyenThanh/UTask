@@ -4,6 +4,7 @@ import type {
   ActivityDto,
   AdjustResultDto,
   ClassDto,
+  ClassSummaryDto,
   ClassStatus,
   CourseDto,
   EnrollmentDto,
@@ -13,6 +14,7 @@ import type {
   ImportResultDto,
   MemberDto,
   MemberStatus,
+  MyGroupDto,
   ProjectLinkDto,
   StudentRowInput,
   TeacherDto,
@@ -54,9 +56,23 @@ export async function getClass(client: ApiClient, classId: string) {
   return data;
 }
 
-/** Danh sách môn không phân trang. */
-export async function listCourses(client: ApiClient) {
-  const { data } = await client.requestEnvelope<CourseDto[]>(`${ROOT}/courses/`);
+/**
+ * Nhóm của người dùng hiện tại trong lớp.
+ * - `null` khi có ghi danh nhưng chưa có nhóm.
+ * - Ném `ApiError` 403 (`ENROLLMENT_REQUIRED`) khi người gọi không có ghi danh ACTIVE.
+ * - Ném `ApiError` 404 khi không tìm thấy lớp.
+ */
+export async function getMyGroup(client: ApiClient, classId: string): Promise<MyGroupDto | null> {
+  const { data } = await client.requestEnvelope<MyGroupDto | null>(
+    `${ROOT}/classes/${encodeURIComponent(classId)}/my-group/`,
+  );
+  return data;
+}
+
+/** Danh sách môn không phân trang. `archived` lọc theo trạng thái lưu trữ; bỏ trống thì backend trả cả hai loại. */
+export async function listCourses(client: ApiClient, archived?: "true" | "false" | "all") {
+  const query = archived ? `?archived=${archived}` : "";
+  const { data } = await client.requestEnvelope<CourseDto[]>(`${ROOT}/courses/${query}`);
   return data;
 }
 
@@ -160,7 +176,7 @@ async function memberCommand(
   client: ApiClient,
   groupId: string,
   command: MemberCommand,
-  body: { version: number; reason: string; user_id?: string },
+  body: { version: number; reason: string; user_id?: string; dissolve_if_sole_member?: boolean },
   idempotencyKey: string,
 ) {
   const { data } = await client.requestEnvelope<GroupDto>(`${ROOT}/groups/${encodeURIComponent(groupId)}/${command}/`, {
@@ -171,8 +187,23 @@ async function memberCommand(
   return data;
 }
 
-export function leaveGroup(client: ApiClient, groupId: string, input: { version: number; reason: string } & CommandOptions) {
-  return memberCommand(client, groupId, "leave", { version: input.version, reason: input.reason }, input.idempotencyKey);
+/** `dissolveIfSoleMember` chỉ gửi khi người dùng đã xác nhận giải thể; thiếu trường này backend từ chối Trưởng nhóm duy nhất rời nhóm. */
+export function leaveGroup(
+  client: ApiClient,
+  groupId: string,
+  input: { version: number; reason: string; dissolveIfSoleMember?: boolean } & CommandOptions,
+) {
+  return memberCommand(
+    client,
+    groupId,
+    "leave",
+    {
+      version: input.version,
+      reason: input.reason,
+      ...(input.dissolveIfSoleMember ? { dissolve_if_sole_member: true } : {}),
+    },
+    input.idempotencyKey,
+  );
 }
 
 export function transferLeader(
@@ -226,6 +257,34 @@ export async function createCourse(client: ApiClient, input: { code: string; nam
     body: { code: input.code, name: input.name },
     idempotencyKey: input.idempotencyKey,
   });
+  return data;
+}
+
+/** Sửa mã hoặc tên môn do mình tạo; chỉ gửi trường có trong `fields`. */
+export async function patchCourse(
+  client: ApiClient,
+  courseId: string,
+  input: { fields: { code?: string; name?: string } } & CommandOptions,
+) {
+  const { data } = await client.requestEnvelope<CourseDto>(`${ROOT}/courses/${encodeURIComponent(courseId)}/`, {
+    method: "PATCH",
+    body: input.fields,
+    idempotencyKey: input.idempotencyKey,
+  });
+  return data;
+}
+
+/** Lưu trữ (ngừng dùng) hoặc mở lại một môn; hai lệnh không có nội dung ngoài `{}`. */
+export async function setCourseArchived(
+  client: ApiClient,
+  courseId: string,
+  input: { archived: boolean } & CommandOptions,
+) {
+  const action = input.archived ? "archive" : "unarchive";
+  const { data } = await client.requestEnvelope<CourseDto>(
+    `${ROOT}/courses/${encodeURIComponent(courseId)}/${action}/`,
+    { method: "POST", body: {}, idempotencyKey: input.idempotencyKey },
+  );
   return data;
 }
 
@@ -311,11 +370,11 @@ export async function issueClassJoinCode(
   return data;
 }
 
-/** Chốt giai đoạn lập nhóm; không có API mở lại. */
-export async function lockGrouping(client: ApiClient, classId: string, input: { version: number } & CommandOptions) {
+/** Chốt giai đoạn lập nhóm; `force` chỉ gửi sau khi giảng viên xác nhận bỏ qua điều kiện. */
+export async function lockGrouping(client: ApiClient, classId: string, input: { version: number; force?: boolean } & CommandOptions) {
   const { data } = await client.requestEnvelope<ClassDto>(
     `${ROOT}/classes/${encodeURIComponent(classId)}/lock-grouping/`,
-    { method: "POST", body: { version: input.version }, idempotencyKey: input.idempotencyKey },
+    { method: "POST", body: { version: input.version, ...(input.force === undefined ? {} : { force: input.force }) }, idempotencyKey: input.idempotencyKey },
   );
   return data;
 }
@@ -403,4 +462,11 @@ export async function listGroupActivities(client: ApiClient, groupId: string) {
     pageSize: ACTIVITY_PAGE_SIZE,
   });
   return data;
+}
+
+/** Danh sách lớp giảng viên phụ trách kèm số liệu tổng hợp. Chỉ có ở `GET /teacher/classes/summary/`. */
+export async function listTeacherClassSummaries(client: ApiClient): Promise<ClassSummaryDto[]> {
+  return collectAllPages((cursor) =>
+    fetchPage<ClassSummaryDto, never>(client, "/teacher/classes/summary/", { cursor }),
+  );
 }

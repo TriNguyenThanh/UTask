@@ -48,6 +48,11 @@ function fail(status: number, code: string, message: string, details: { field?: 
 /** Link demo: `/auth/activate?key=mock-activation-key`, `/auth/reset?uid=mock&token=mock-reset-token`. */
 export const MOCK_ACTIVATION_KEY = "mock-activation-key";
 export const MOCK_RESET_TOKEN = "mock-reset-token";
+export const MOCK_EMAIL_CHANGE_TOKEN = "mock-email-change-token";
+export const MOCK_GOOGLE_CODE = "mock-google-code";
+export const MOCK_GOOGLE_STATE = "mock-google-state";
+const MOCK_STORAGE_ORIGIN = "https://mock-storage.utask.test";
+const AVATAR_EXTENSIONS: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 const PROFILE_FIELDS = new Set([
   "student_id",
@@ -83,6 +88,38 @@ export function createAuthHandlers(
   const { db } = repository;
   const sessions = new Map<string, MockSession>();
   let sequence = 0;
+  let pendingEmailChange: { userId: string; newEmail: string } | null = null;
+
+  function openSession(userId: string, deviceName: string): string {
+    sequence += 1;
+    const sessionId = `mock-session-${sequence}`;
+    const now = new Date();
+    sessions.set(sessionId, {
+      userId,
+      dto: {
+        id: sessionId,
+        token_family: `mock-family-${sequence}`,
+        device_name: deviceName,
+        ip_address: "127.0.0.1",
+        created_at: now.toISOString(),
+        expires_at: new Date(now.getTime() + 7 * 24 * 3600 * 1000).toISOString(),
+      },
+    });
+    setRefreshCookie(`mock-refresh:${userId}:${sessionId}`);
+    return `mock-access:${userId}:${sessionId}`;
+  }
+
+  function revokeAllSessions(userId: string) {
+    for (const [id, session] of sessions) {
+      if (session.userId === userId) {
+        sessions.delete(id);
+      }
+    }
+    setRefreshCookie("", 0);
+  }
+
+  const unauthenticated = () =>
+    fail(401, "AUTHENTICATION_REQUIRED", "Yêu cầu thông tin xác thực để thực hiện thao tác.");
 
   return [
     http.post("/api/auth/register", async ({ request }) => {
@@ -158,29 +195,26 @@ export function createAuthHandlers(
       if (!user || body.password !== DEMO_PASSWORD) {
         return fail(401, "INVALID_CREDENTIALS", "Email hoặc mật khẩu không đúng.");
       }
-      sequence += 1;
-      const sessionId = `mock-session-${sequence}`;
-      const now = new Date();
-      sessions.set(sessionId, {
-        userId: user.id,
-        dto: {
-          id: sessionId,
-          token_family: `mock-family-${sequence}`,
-          device_name: body.device_name ?? "Trình duyệt web",
-          ip_address: "127.0.0.1",
-          created_at: now.toISOString(),
-          expires_at: new Date(now.getTime() + 7 * 24 * 3600 * 1000).toISOString(),
-        },
-      });
-      setRefreshCookie(`mock-refresh:${user.id}:${sessionId}`);
-      return ok({ access: `mock-access:${user.id}:${sessionId}`, refresh: "", user });
+      return ok({ access: openSession(user.id, body.device_name ?? "Trình duyệt web"), refresh: "", user });
     }),
 
-    // Backend đặt cookie `csrftoken` khi mở trang docs; web dùng nó làm điểm lấy CSRF.
-    http.get("/api/auth/docs/", () =>
-      new HttpResponse("<html></html>", {
-        headers: { "Content-Type": "text/html", "Set-Cookie": "csrftoken=mock-csrf; Path=/" },
-      })),
+    // Backend đặt cookie `csrftoken` ở endpoint CSRF riêng; MSW không áp `Set-Cookie` nên ghi thẳng vào document.
+    http.get("/api/auth/csrf", () => {
+      document.cookie = "csrftoken=mock-csrf; Path=/";
+      return ok({ csrf_token: "mock-csrf" });
+    }),
+
+    http.post("/api/auth/logout", async ({ request }) => {
+      await sleepFor(scenario);
+      const user = userForToken(db, request);
+      const sessionId = currentSessionId(request);
+      if (!user || !sessionId || sessions.get(sessionId)?.userId !== user.id) {
+        return fail(401, "TOKEN_REVOKED", "Phiên đăng nhập đã bị thu hồi.");
+      }
+      sessions.delete(sessionId);
+      setRefreshCookie("", 0);
+      return ok(null);
+    }),
 
     http.post("/api/auth/refresh", async () => {
       await sleepFor(scenario);
@@ -274,13 +308,7 @@ export function createAuthHandlers(
       const updated = { ...user, ...body, student_id: normalizedStudentId };
       updated.display_name = `${updated.last_name} ${updated.first_name}`.trim();
       db.authUsersById[user.id] = updated;
-      return ok({
-        display_name: updated.display_name,
-        student_id: updated.student_id,
-        phone_number: updated.phone_number,
-        bio: updated.bio,
-        preferences: updated.preferences,
-      });
+      return ok(updated);
     }),
 
     http.post("/api/auth/password-change", async ({ request }) => {
@@ -317,6 +345,169 @@ export function createAuthHandlers(
         return fail(401, "AUTHENTICATION_REQUIRED", "Yêu cầu thông tin xác thực để thực hiện thao tác.");
       }
       return ok(user);
+    }),
+
+    http.post("/api/auth/password-set", async ({ request }) => {
+      await sleepFor(scenario);
+      const user = userForToken(db, request);
+      if (!user) {
+        return unauthenticated();
+      }
+      if (user.has_usable_password) {
+        return fail(400, "PASSWORD_ALREADY_SET", "Tài khoản đã có mật khẩu. Vui lòng dùng chức năng đổi mật khẩu.");
+      }
+      const body = await request.json() as Record<string, string>;
+      if (body.new_password1 !== body.new_password2) {
+        return fail(400, "VALIDATION_ERROR", "Dữ liệu đầu vào không hợp lệ.",
+          [{ field: "new_password2", issue: "The two password fields didn't match." }]);
+      }
+      db.authUsersById[user.id] = { ...user, has_usable_password: true };
+      revokeAllSessions(user.id);
+      return ok(null);
+    }),
+
+    http.post("/api/auth/users/me/email-change/request", async ({ request }) => {
+      await sleepFor(scenario);
+      const user = userForToken(db, request);
+      if (!user) {
+        return unauthenticated();
+      }
+      const body = await request.json() as { new_email?: string; current_password?: string };
+      if (user.has_usable_password && body.current_password !== DEMO_PASSWORD) {
+        return fail(400, "INCORRECT_CURRENT_PASSWORD", "Mật khẩu hiện tại không đúng.");
+      }
+      const newEmail = (body.new_email ?? "").trim().toLowerCase();
+      if (
+        newEmail === user.email.toLowerCase() ||
+        Object.values(db.authUsersById).some((candidate) => candidate.email.toLowerCase() === newEmail)
+      ) {
+        return fail(400, "VALIDATION_ERROR", "Dữ liệu đầu vào không hợp lệ.",
+          [{ field: "new_email", issue: "Địa chỉ email này đã được sử dụng bởi tài khoản khác." }]);
+      }
+      pendingEmailChange = { userId: user.id, newEmail };
+      return ok({ new_email: newEmail, expires_in: 1800 });
+    }),
+
+    http.post("/api/auth/users/me/email-change/confirm", async ({ request }) => {
+      await sleepFor(scenario);
+      const user = userForToken(db, request);
+      if (!user) {
+        return unauthenticated();
+      }
+      const body = await request.json() as { token?: string };
+      if (body.token !== MOCK_EMAIL_CHANGE_TOKEN || pendingEmailChange?.userId !== user.id) {
+        return fail(400, "INVALID_EMAIL_CHANGE_TOKEN", "Mã xác minh đổi email không hợp lệ hoặc đã được sử dụng.");
+      }
+      const updated = { ...user, email: pendingEmailChange.newEmail };
+      db.authUsersById[user.id] = updated;
+      pendingEmailChange = null;
+      return ok(updated);
+    }),
+
+    http.delete("/api/auth/users/me", async ({ request }) => {
+      await sleepFor(scenario);
+      const user = userForToken(db, request);
+      if (!user) {
+        return unauthenticated();
+      }
+      const body = await request.json().catch(() => ({})) as { current_password?: string };
+      if (user.has_usable_password && body.current_password !== DEMO_PASSWORD) {
+        return fail(400, "INCORRECT_CURRENT_PASSWORD", "Mật khẩu hiện tại không đúng.");
+      }
+      revokeAllSessions(user.id);
+      return ok({ user_id: user.id, account_status: "DELETED", deleted_at: new Date().toISOString() });
+    }),
+
+    http.post("/api/auth/users/me/avatar/presigned-url", async ({ request }) => {
+      await sleepFor(scenario);
+      const user = userForToken(db, request);
+      if (!user) {
+        return unauthenticated();
+      }
+      const body = await request.json() as { content_type?: string; file_size?: number };
+      const extension = AVATAR_EXTENSIONS[body.content_type ?? ""];
+      if (!extension) {
+        return fail(400, "INVALID_IMAGE_TYPE", "Chỉ hỗ trợ JPEG, PNG hoặc WebP.");
+      }
+      if ((body.file_size ?? 0) > 5 * 1024 * 1024) {
+        return fail(400, "FILE_SIZE_EXCEEDS_LIMIT", "Ảnh không được vượt 5 MB.");
+      }
+      const fileKey = `avatars/${user.id}/1700000000_${"a".repeat(32)}.${extension}`;
+      return ok({
+        upload_url: `${MOCK_STORAGE_ORIGIN}/${fileKey}`,
+        public_url: `${MOCK_STORAGE_ORIGIN}/${fileKey}`,
+        file_key: fileKey,
+        expires_in: 600,
+      });
+    }),
+
+    http.put(`${MOCK_STORAGE_ORIGIN}/avatars/*`, () => new HttpResponse(null, { status: 200 })),
+
+    http.post("/api/auth/users/me/avatar/confirm", async ({ request }) => {
+      await sleepFor(scenario);
+      const user = userForToken(db, request);
+      if (!user) {
+        return unauthenticated();
+      }
+      const body = await request.json() as { file_key?: string };
+      if (!body.file_key?.startsWith(`avatars/${user.id}/`)) {
+        return fail(400, "INVALID_UPLOAD_REFERENCE", "Thông tin ảnh tải lên không hợp lệ.");
+      }
+      const avatarUrl = `${MOCK_STORAGE_ORIGIN}/${body.file_key}`;
+      db.authUsersById[user.id] = { ...user, avatar_url: avatarUrl };
+      return ok({ avatar_url: avatarUrl });
+    }),
+
+    http.delete("/api/auth/users/me/avatar", async ({ request }) => {
+      await sleepFor(scenario);
+      const user = userForToken(db, request);
+      if (!user) {
+        return unauthenticated();
+      }
+      db.authUsersById[user.id] = { ...user, avatar_url: null };
+      return ok({ avatar_url: null });
+    }),
+
+    http.post("/api/auth/oauth/google/start", async ({ request }) => {
+      await sleepFor(scenario);
+      const body = await request.json() as { redirect_uri?: string };
+      if (!body.redirect_uri?.endsWith("/auth/google/callback")) {
+        return fail(400, "VALIDATION_ERROR", "Dữ liệu đầu vào không hợp lệ.",
+          [{ field: "redirect_uri", issue: "Địa chỉ quay lại sau đăng nhập không được chấp nhận." }]);
+      }
+      const callback = new URLSearchParams({ code: MOCK_GOOGLE_CODE, state: MOCK_GOOGLE_STATE });
+      return ok({ authorization_url: `${body.redirect_uri}?${callback.toString()}`, expires_in: 600 });
+    }),
+
+    http.post("/api/auth/oauth/google", async ({ request }) => {
+      await sleepFor(scenario);
+      const body = await request.json() as { code?: string; state?: string };
+      if (body.code !== MOCK_GOOGLE_CODE || body.state !== MOCK_GOOGLE_STATE) {
+        return fail(400, "OAUTH_AUTHENTICATION_FAILED", "Không thể xác minh tài khoản đăng nhập bên ngoài.");
+      }
+      const base = MOCK_USERS.find((candidate) => candidate.roles.includes("STUDENT"));
+      if (!base) {
+        return fail(400, "OAUTH_AUTHENTICATION_FAILED", "Không thể xác minh tài khoản đăng nhập bên ngoài.");
+      }
+      const user = { ...(db.authUsersById[base.id] ?? base), linked_providers: ["google"] };
+      db.authUsersById[user.id] = user;
+      return ok({ access: openSession(user.id, "Google OAuth"), refresh: "", user });
+    }),
+
+    http.delete("/api/auth/oauth/google", async ({ request }) => {
+      await sleepFor(scenario);
+      const user = userForToken(db, request);
+      if (!user) {
+        return unauthenticated();
+      }
+      if (!user.has_usable_password) {
+        return fail(400, "CANNOT_UNLINK_ONLY_AUTH_METHOD", "Vui lòng đặt mật khẩu trước khi hủy liên kết Google.");
+      }
+      db.authUsersById[user.id] = {
+        ...user,
+        linked_providers: user.linked_providers.filter((provider) => provider !== "google"),
+      };
+      return ok(null);
     }),
   ];
 }

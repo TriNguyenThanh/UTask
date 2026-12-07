@@ -22,7 +22,7 @@ describe("ensureCsrfToken", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("warms up through the docs page and reads the cookie it sets", async () => {
+  it("warms up through the dedicated CSRF endpoint and reads the cookie it sets", async () => {
     const fetchMock = vi.fn<typeof fetch>(async () => {
       document.cookie = "csrftoken=fresh; Path=/";
       return new Response("");
@@ -30,7 +30,7 @@ describe("ensureCsrfToken", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     expect(await ensureCsrfToken("https://api.test/")).toBe("fresh");
-    expect(fetchMock).toHaveBeenCalledWith("https://api.test/api/auth/docs/", { credentials: "include" });
+    expect(fetchMock).toHaveBeenCalledWith("https://api.test/api/auth/csrf", { credentials: "include" });
   });
 
   it("returns null when the backend sets no cookie or is unreachable", async () => {

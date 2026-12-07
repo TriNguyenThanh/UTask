@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { isRealService, parseRealServices } from "@/lib/config/services";
 
 describe("parseRealServices", () => {
-  it("accepts notifications independently", () => {
-    expect([...parseRealServices("notifications")]).toEqual(["notifications"]);
+  it("accepts notifications next to auth", () => {
+    expect([...parseRealServices("auth,notifications")].sort()).toEqual(["auth", "notifications"]);
   });
   it("returns an empty set for undefined, empty and blank input", () => {
     expect(parseRealServices(undefined).size).toBe(0);
@@ -31,5 +31,23 @@ describe("isRealService", () => {
 
     vi.stubEnv("VITE_REAL_SERVICES", "");
     expect(isRealService("auth")).toBe(false);
+  });
+});
+
+describe("parseRealServices combinations", () => {
+  it("requires auth for any other real service", () => {
+    expect(() => parseRealServices("work")).toThrow("phải bật cả auth");
+    expect(() => parseRealServices("classroom,work")).toThrow("phải bật cả auth");
+    expect(() => parseRealServices("notifications")).toThrow("phải bật cả auth");
+  });
+
+  it("rejects ai, which is no longer a per-service flag", () => {
+    expect(() => parseRealServices("auth,ai")).toThrow(
+      "VITE_REAL_SERVICES chứa giá trị không hợp lệ: ai",
+    );
+  });
+
+  it("accepts integrations next to auth", () => {
+    expect([...parseRealServices("auth,integrations")].sort()).toEqual(["auth", "integrations"]);
   });
 });

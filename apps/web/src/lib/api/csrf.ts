@@ -1,6 +1,6 @@
 const CSRF_COOKIE = "csrftoken";
-/** Backend chưa có endpoint CSRF riêng; trang docs đặt cookie `csrftoken` (JS đọc được). */
-const WARMUP_PATH = "/api/auth/docs/";
+/** `GET /api/auth/csrf` đặt cookie `csrftoken` (JS đọc được) và trả `Cache-Control: no-store`. */
+const WARMUP_PATH = "/api/auth/csrf";
 
 function readCsrfCookie(): string | null {
   const entry = document.cookie.split("; ").find((item) => item.startsWith(`${CSRF_COOKIE}=`));

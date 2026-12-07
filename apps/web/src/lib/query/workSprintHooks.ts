@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useApiClient } from "@/lib/api/ApiClientProvider";
+import { newIdempotencyKey } from "@/lib/api/idempotency";
 import {
   closeSprint,
   createSprint,
@@ -10,6 +11,8 @@ import {
   getSprintBurndown,
   getSprintProgress,
   patchMemberCapacity,
+  requestGithubVerification,
+  declareGithubUsername,
   patchSprint,
   startSprint,
   type SprintFieldsInput,
@@ -96,4 +99,16 @@ export function useSetMemberCapacity(projectId: string) {
   const client = useApiClient();
   return useRefetchingMutation(({ userId, weeklyCapacity }: { userId: string; weeklyCapacity: number }) =>
     patchMemberCapacity(client, projectId, userId, weeklyCapacity));
+}
+
+export function useDeclareGithubUsername(projectId: string) {
+  const client = useApiClient();
+  return useRefetchingMutation(({ userId, username }: { userId: string; username: string }) =>
+    declareGithubUsername(client, projectId, userId, username));
+}
+
+export function useRequestGithubVerification(projectId: string) {
+  const client = useApiClient();
+  return useRefetchingMutation((userId: string) =>
+    requestGithubVerification(client, projectId, userId, newIdempotencyKey()));
 }

@@ -61,7 +61,7 @@ function fixture(): ClassroomFixture {
 }
 
 describe("loadTeacherCourses", () => {
-  it("counts students and groups and leaves Work-owned figures null instead of zero", async () => {
+  it("maps summary fields including counts from the summary endpoint", async () => {
     server.use(...classroomHandlers(fixture()));
     const { courses } = await loadTeacherCourses(client);
     expect(courses).toEqual([
@@ -72,8 +72,9 @@ describe("loadTeacherCourses", () => {
         name: "Đồ án phần mềm",
         studentCount: 3,
         teamCount: 1,
-        studentsWithoutTeam: null,
-        teamsWithoutProject: null,
+        // summary endpoint trả số thực; fixture summaryFrom tính từ enrollments/groups
+        studentsWithoutTeam: 0,
+        teamsWithoutProject: 0,
         teamsWithSignals: null,
         overdue: null,
         lastActivity: null,
@@ -86,9 +87,11 @@ describe("loadTeacherCourses", () => {
     expect((await loadTeacherCourses(client)).courses).toEqual([]);
   });
 
-  it("falls back to the class code when its course is not in the course list", async () => {
-    server.use(...classroomHandlers({ ...fixture(), courses: [] }));
-    expect((await loadTeacherCourses(client)).courses[0].courseCode).toBe("SE100.N11");
+  it("uses course_summary.code from the summary endpoint", async () => {
+    server.use(...classroomHandlers(fixture()));
+    const { courses } = await loadTeacherCourses(client);
+    // course_summary.code = "SE100" (from fixture buildCourse)
+    expect(courses[0].courseCode).toBe("SE100");
   });
 });
 
@@ -250,9 +253,10 @@ describe("toTeacherCourseDetail with projectsByGroup", () => {
     expect(toTeacherCourseDetail(roster, noInstructors, projectsByGroup).teamsWithoutProject).toBe(2);
   });
 
-  it("loadTeacherCourses still returns teamsWithoutProject null (unchanged)", async () => {
+  it("loadTeacherCourses populates teamsWithoutProject from summary endpoint", async () => {
     server.use(...classroomHandlers(fixture()));
     const { courses } = await loadTeacherCourses(client);
-    expect(courses[0].teamsWithoutProject).toBeNull();
+    // summary endpoint trả số thực; fixture summaryFrom defaults groups_without_project_count=0
+    expect(courses[0].teamsWithoutProject).toBe(0);
   });
 });

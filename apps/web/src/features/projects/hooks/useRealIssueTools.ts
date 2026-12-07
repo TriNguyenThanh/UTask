@@ -9,8 +9,9 @@ import { useRealIssueWrites, useToggleSubtask } from "@/lib/query/workWriteHooks
 export function useRealIssueTools(
   projectId: string,
   states: readonly ProjectState[],
+  source: "board" | "backlog" = "backlog",
 ): { writes: IssueWrites; toggleSubtask: (subtaskId: string, done: boolean) => void } {
-  const writes = useRealIssueWrites(projectId);
+  const writes = useRealIssueWrites(projectId, source);
   const toggle = useToggleSubtask(projectId, states);
   const toggleSubtask = (subtaskId: string, done: boolean) =>
     toggle.mutate({ subtaskId, done }, { onError: (error) => toast.error(issueWriteErrorMessage(error)) });

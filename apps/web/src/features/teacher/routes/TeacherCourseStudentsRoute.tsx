@@ -14,6 +14,7 @@ import { useTeacherCourseContext } from "@/features/teacher/courseContext";
 import type { TeacherStudent } from "@/lib/api/teacherFlow";
 import { useTeacherStudents } from "@/lib/query/teacherFlowHooks";
 import { cn } from "@/lib/utils";
+import { InactiveEnrollmentsPanel } from "@/features/teacher/components/InactiveEnrollmentsPanel";
 
 type TeamFilter = "all" | "has-team" | "no-team";
 
@@ -67,8 +68,8 @@ function ExitButton({
 }: Readonly<{ student: TeacherStudent; onExit: (student: TeacherStudent) => void }>) {
   return (
     <Button type="button" variant="outline" size="sm" onClick={() => onExit(student)}>
-      Loại khỏi lớp{" "}
-      <span className="sr-only">{student.name}</span>
+      Loại khỏi lớp
+      <span className="sr-only"> {student.name}</span>
     </Button>
   );
 }
@@ -171,7 +172,9 @@ export function Component() {
             {visible.length} / {all.length} sinh viên
           </p>
 
-          <div className="hidden overflow-x-auto rounded-lg border bg-card md:block">
+          {/* `relative`: nhãn sr-only trong bảng là absolute, không có khối chứa thì chúng nong
+              chiều rộng của cả trang và làm trang cuộn ngang trên màn hình hẹp. */}
+          <div className="relative hidden overflow-x-auto rounded-lg border bg-card md:block">
             <table className="w-full text-left text-sm">
               <thead className="border-b bg-muted text-[11px] uppercase tracking-wider text-muted-foreground">
                 <tr>
@@ -236,6 +239,7 @@ export function Component() {
       {canExit ? (
         <StudentExitDialog classId={course.courseId} student={exiting} onClose={() => setExiting(null)} />
       ) : null}
+      {course.classroom ? <InactiveEnrollmentsPanel classId={course.courseId} canReactivate={course.classroom.status === "OPEN"} /> : null}
     </div>
   );
 }

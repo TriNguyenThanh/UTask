@@ -1,10 +1,11 @@
-export type RealService = "auth" | "classroom" | "work" | "notifications";
+export type RealService = "auth" | "classroom" | "work" | "notifications" | "integrations";
 
-const REAL_SERVICES: ReadonlySet<RealService> = new Set(["auth", "classroom", "work", "notifications"]);
+const REAL_SERVICES: ReadonlySet<RealService> = new Set(["auth", "classroom", "work", "notifications", "integrations"]);
 
 /**
  * Phân tích `VITE_REAL_SERVICES` (danh sách cách nhau bởi dấu phẩy).
- * Giá trị lạ làm lỗi ngay để tránh gõ sai tên mà vẫn chạy mock.
+ * Giá trị lạ hoặc tổ hợp không dùng được làm lỗi ngay để tránh gõ sai tên mà vẫn chạy mock:
+ * service thật khác `auth` cần `auth` thật, vì token mock không được service thật chấp nhận.
  */
 export function parseRealServices(raw: string | undefined): ReadonlySet<RealService> {
   const result = new Set<RealService>();
@@ -20,6 +21,9 @@ export function parseRealServices(raw: string | undefined): ReadonlySet<RealServ
     result.add(name as RealService);
   }
 
+  if (result.size > 0 && !result.has("auth")) {
+    throw new Error("VITE_REAL_SERVICES: dùng service thật khác thì phải bật cả auth, vì token mock không dùng được với service thật");
+  }
   return result;
 }
 

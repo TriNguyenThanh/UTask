@@ -90,10 +90,10 @@ def main() -> None:
         [
             "uv",
             "run",
-            "--no-project",
+            "--project",
+            "scripts",
+            "--locked",
             "--no-build",
-            "--with",
-            "PyYAML==6.0.3",
             "python",
             "-m",
             "unittest",

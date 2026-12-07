@@ -186,7 +186,7 @@ describe("RealActivity", () => {
 describe("RealAttachments", () => {
   function mountAttachments(actor: CollabActor, fixture: Partial<WorkFixture> = {}) {
     const served = serve({ actorId: actor.userId, ...fixture });
-    renderApp(<RealAttachments taskId={TASK} actor={actor} />);
+    renderApp(<RealAttachments target={{ taskId: TASK }} canUpload={actor.canUpload} />);
     return served;
   }
 

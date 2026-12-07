@@ -181,8 +181,11 @@ Trong kiến trúc Modular Monolith ([ADR-006](../adr/006-consolidate-core-monol
 Các script CI là automation chung của repository, không phải Python service hoặc
 project triển khai riêng. Khi chạy script cần đọc YAML, workflow dùng
 `uv run --no-project --no-build --with PyYAML==6.0.3`: uv tạo môi trường tạm với dependency
-được pin, không mượn dependency của Identity và không tạo `pyproject.toml` trong
-`scripts/`. `read_python_services` đọc manifest, `validate_runtime` kiểm tra
+được pin, không mượn dependency của Identity. Bộ test trong `scripts/tests` cần
+thêm `cryptography` và `jsonschema` nên dùng `scripts/pyproject.toml` và
+`scripts/uv.lock` (chỉ khai báo công cụ kiểm thử, không phải service) cùng
+`uv run --project scripts --locked --no-build`, để toàn bộ dependency gián tiếp được khóa
+phiên bản. `read_python_services` đọc manifest, `validate_runtime` kiểm tra
 Compose, `discover_services` xuất matrix; các hàm này không khởi động container
 hoặc đọc secret.
 
@@ -325,7 +328,7 @@ regression deployment.
 Kiểm tra regression của cấu hình lựa chọn service và việc dừng deploy khi migration lỗi:
 
 ```bash
-uv run --no-project --with PyYAML==6.0.3 python -m unittest discover -s scripts/tests -p 'test_*.py'
+uv run --project scripts --locked --no-build python -m unittest discover -s scripts/tests -p 'test_*.py'
 ```
 
 Test shell deploy chạy [deploy_staging.sh](../../../scripts/deploy_staging.sh) trên Linux,

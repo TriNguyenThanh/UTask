@@ -81,8 +81,12 @@ function UserSummary({
           aria-label={collapsed ? (user?.display_name ?? "Tài khoản") : undefined}
           className="flex min-h-11 short:min-h-9 w-full items-center gap-3 rounded-lg px-1 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-subtle text-xs font-bold text-primary">
-            {user?.display_name.slice(0, 1).toUpperCase()}
+          <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-primary-subtle text-xs font-bold text-primary">
+            {user?.avatar_url ? (
+              <img src={user.avatar_url} alt="" className="size-full object-cover" />
+            ) : (
+              user?.display_name.slice(0, 1).toUpperCase()
+            )}
           </span>
           <span
             className={cn(
@@ -180,6 +184,7 @@ function SidebarShell({
 export function AuthenticatedLayout() {
   const auth = useAuth();
   const signOut = useSignOut();
+
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pinned, setPinned] = useState(readSidebarPinned);
   const [hovered, setHovered] = useState(false);
@@ -254,6 +259,7 @@ export function AuthenticatedLayout() {
           aside inside it animates its own width and floats over the page. */}
       <div className="relative hidden lg:block lg:min-h-0">
         <aside
+          aria-label="Điều hướng chính"
           className={cn(
             "absolute inset-y-0 left-0 z-30 flex flex-col overflow-hidden border-r border-sidebar-border bg-sidebar transition-[width,box-shadow] duration-200 ease-in-out",
             collapsed ? "w-[var(--sidebar-rail-width)]" : "w-[var(--sidebar-width)]",

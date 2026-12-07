@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Component as CourseTeamRoute } from "@/features/courses/routes/CourseTeamRoute";
 import { LEADER_ID, MEMBER_ID } from "@/mocks/data/database";
@@ -13,12 +14,18 @@ import {
   buildCourse,
   buildGroup,
   buildMember,
+  buildMyGroupDto,
   classroomHandlers,
   envelope,
   envelopeError,
   type ClassroomFixture,
 } from "@/test/classroomHandlers";
 import { leaderTestSession, memberTestSession, renderApp } from "@/test/render";
+
+// Thông báo (sonner) nằm ngoài cây React nên không tự dọn giữa các test.
+afterEach(() => {
+  toast.dismiss();
+});
 
 const routes = [{ path: "/courses/:courseId", element: <CourseTeamRoute /> }];
 const future = () => new Date(Date.now() + 86_400_000).toISOString();
@@ -179,6 +186,8 @@ describe("leave group", () => {
   it("is disabled for the leader, who must transfer leadership first", async () => {
     setup(teamFixture());
     expect(await screen.findByRole("button", { name: "Rời nhóm" })).toBeDisabled();
+    // Với nhóm còn thành viên khác, không có lối tắt giải thể nhóm.
+    expect(screen.queryByRole("button", { name: "Giải thể nhóm" })).not.toBeInTheDocument();
   });
 
   it("on a version conflict shows the stale-data message and refetches the group", async () => {
@@ -187,9 +196,17 @@ describe("leave group", () => {
     setup(
       teamFixture(),
       memberTestSession,
-      http.get("/api/classroom/classes/class-1/groups/", () => {
+      http.get("/api/classroom/classes/class-1/my-group/", () => {
         fetches += 1;
-        return envelope([buildGroup({ source_version: 3 })]);
+        return envelope(
+          buildMyGroupDto({
+            source_version: 3,
+            my_role: "MEMBER",
+            leader_id: LEADER_ID,
+            member_count: 2,
+            members: teamFixture().members!["group-1"],
+          }),
+        );
       }),
       http.post("/api/classroom/groups/group-1/leave/", () => envelopeError(409, "VERSION_CONFLICT", "Nhóm học tập đã thay đổi. Vui lòng tải lại dữ liệu.")),
     );
@@ -201,7 +218,7 @@ describe("leave group", () => {
     await waitFor(() => expect(fetches).toBeGreaterThan(1));
   });
 
-  it("shows the server message when leaving is forbidden", async () => {
+  it("explains when grouping is locked", async () => {
     const user = userEvent.setup();
     setup(
       teamFixture(),
@@ -212,7 +229,128 @@ describe("leave group", () => {
     await user.type(await screen.findByLabelText("Lý do"), "Đổi nhóm");
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Rời nhóm" }));
 
-    expect(await screen.findByText(/Lớp đã chốt nhóm/)).toBeInTheDocument();
+    expect(await screen.findByText("Lớp đã chốt nhóm. Hãy liên hệ giảng viên phụ trách nếu cần thay đổi.")).toBeInTheDocument();
+  });
+});
+
+describe("dissolve group", () => {
+  function soleLeaderFixture(): ClassroomFixture {
+    return teamFixture({
+      members: {
+        "group-1": [buildMember({ id: "m1", user_id: LEADER_ID, role: "LEADER", profile: { display_name: "Trưởng Nhóm" } })],
+      },
+    });
+  }
+
+  it("offers dissolving instead of leaving only to a leader with no other active member", async () => {
+    setup(soleLeaderFixture());
+    expect(await screen.findByRole("button", { name: "Giải thể nhóm" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Rời nhóm" })).not.toBeInTheDocument();
+  });
+
+  it("does not offer dissolving to a regular member", async () => {
+    setup(teamFixture(), memberTestSession);
+    expect(await screen.findByRole("button", { name: "Rời nhóm" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Giải thể nhóm" })).not.toBeInTheDocument();
+  });
+
+  it("explains the consequence, needs a reason, and sends dissolve_if_sole_member only after confirming", async () => {
+    const calls: Call[] = [];
+    const user = userEvent.setup();
+    setup(soleLeaderFixture(), leaderTestSession, record("/api/classroom/groups/group-1/leave/", calls));
+    await user.click(await screen.findByRole("button", { name: "Giải thể nhóm" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/thành viên duy nhất của nhóm/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/không thể hoàn tác/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Giải thể nhóm" }));
+    expect(await within(dialog).findByRole("alert")).toBeInTheDocument();
+    expect(calls).toHaveLength(0);
+
+    await user.type(within(dialog).getByLabelText("Lý do"), "Nhóm không còn hoạt động");
+    await user.click(within(dialog).getByRole("button", { name: "Giải thể nhóm" }));
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].body).toEqual({ version: 3, reason: "Nhóm không còn hoạt động", dissolve_if_sole_member: true });
+    expect(calls[0].key).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("sends nothing when the confirmation is cancelled", async () => {
+    const calls: Call[] = [];
+    const user = userEvent.setup();
+    setup(soleLeaderFixture(), leaderTestSession, record("/api/classroom/groups/group-1/leave/", calls));
+    await user.click(await screen.findByRole("button", { name: "Giải thể nhóm" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Hủy" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(calls).toHaveLength(0);
+  });
+
+  it("returns to the no-group screen after success and tells the leader the group is dissolved", async () => {
+    const fixture = soleLeaderFixture();
+    const user = userEvent.setup();
+    setup(
+      fixture,
+      leaderTestSession,
+      http.post("/api/classroom/groups/group-1/leave/", () => {
+        fixture.members!["group-1"] = fixture.members!["group-1"].map((member) => ({ ...member, status: "LEFT" }));
+        return envelope(buildGroup({ status: "ARCHIVED" }));
+      }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Giải thể nhóm" }));
+    await user.type(await screen.findByLabelText("Lý do"), "Nhóm không còn hoạt động");
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Giải thể nhóm" }));
+
+    expect(await screen.findByText("Đã giải thể nhóm.")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Tạo nhóm mới/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Giải thể nhóm" })).not.toBeInTheDocument();
+  });
+
+  it("on a version conflict shows the stale-data message, refetches, and does not claim success", async () => {
+    let fetches = 0;
+    const user = userEvent.setup();
+    setup(
+      soleLeaderFixture(),
+      leaderTestSession,
+      http.get("/api/classroom/classes/class-1/my-group/", () => {
+        fetches += 1;
+        return envelope(
+          buildMyGroupDto({
+            source_version: 3,
+            my_role: "LEADER",
+            leader_id: LEADER_ID,
+            member_count: 1,
+            members: soleLeaderFixture().members!["group-1"],
+          }),
+        );
+      }),
+      http.post("/api/classroom/groups/group-1/leave/", () => envelopeError(409, "VERSION_CONFLICT", "Nhóm học tập đã thay đổi. Vui lòng tải lại dữ liệu.")),
+    );
+    await user.click(await screen.findByRole("button", { name: "Giải thể nhóm" }));
+    await user.type(await screen.findByLabelText("Lý do"), "Nhóm không còn hoạt động");
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Giải thể nhóm" }));
+
+    expect(await screen.findByText("Dữ liệu nhóm đã thay đổi, hãy thử lại.")).toBeInTheDocument();
+    await waitFor(() => expect(fetches).toBeGreaterThan(1));
+    expect(screen.queryByText("Đã giải thể nhóm.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Giải thể nhóm" })).toBeInTheDocument();
+  });
+
+  it("asks the leader to transfer leadership when someone joined before the dissolve was confirmed", async () => {
+    const user = userEvent.setup();
+    setup(
+      soleLeaderFixture(),
+      leaderTestSession,
+      http.post("/api/classroom/groups/group-1/leave/", () =>
+        envelopeError(409, "LEADER_SUCCESSOR_REQUIRED", "Hãy chuyển quyền trưởng nhóm trước khi rời hoặc loại thành viên này."),
+      ),
+    );
+    await user.click(await screen.findByRole("button", { name: "Giải thể nhóm" }));
+    await user.type(await screen.findByLabelText("Lý do"), "Nhóm không còn hoạt động");
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Giải thể nhóm" }));
+
+    expect(await screen.findByText(/Hãy chuyển quyền Trưởng nhóm cho một thành viên trước khi rời nhóm/)).toBeInTheDocument();
+    expect(screen.queryByText("Đã giải thể nhóm.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Giải thể nhóm" })).toBeInTheDocument();
   });
 });
 

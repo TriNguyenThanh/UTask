@@ -10,9 +10,12 @@ describe("groupErrorMessage", () => {
     expect(groupErrorMessage(err(409, "VERSION_CONFLICT", "Nhóm học tập đã thay đổi."))).toBe(STALE_GROUP_MESSAGE);
   });
 
-  it("keeps the server message for other business conflicts and errors", () => {
-    expect(groupErrorMessage(err(409, "GROUP_FULL", "Nhóm đã đủ số thành viên tối đa."))).toBe("Nhóm đã đủ số thành viên tối đa.");
-    expect(groupErrorMessage(err(403, "PERMISSION_DENIED", "Bạn không có quyền."))).toBe("Bạn không có quyền.");
+  it("maps business errors without exposing server diagnostics", () => {
+    expect(groupErrorMessage(err(409, "GROUP_FULL", "internal diagnostic"))).toBe("Nhóm đã đủ số thành viên tối đa.");
+    expect(groupErrorMessage(err(403, "PERMISSION_DENIED", "internal diagnostic"))).toBe("Bạn không có quyền thực hiện thao tác này.");
+    expect(groupErrorMessage(err(409, "CLASS_NOT_OPEN", "internal diagnostic"))).toBe("Lớp đã đóng hoặc được lưu trữ. Bạn không thể thay đổi nhóm.");
+    expect(groupErrorMessage(err(409, "SOLE_LEADER_DISSOLVE_REQUIRED", "internal diagnostic"))).toBe("Bạn là thành viên cuối cùng của nhóm. Hãy giải thể nhóm thay vì rời nhóm.");
+    expect(groupErrorMessage(err(500, "UNKNOWN", "SQL traceback"))).not.toContain("SQL");
   });
 
   it("falls back for non-API errors", () => {
