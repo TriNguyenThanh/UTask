@@ -40,6 +40,14 @@ password SMTP host khác được giữ nguyên. Không cần ghi secret vào t�
 Quota `NOTIFICATION_EMAILS_PER_DAY` mặc định 100 là giới hạn vận hành bảo thủ,
 không phải quota Google; chọn theo loại tài khoản và lưu lượng thực tế.
 
+**Đã triển khai:** SMTP dùng `SSLContext(PROTOCOL_TLS_CLIENT)` với kho chứng chỉ
+CA mặc định để xác minh chuỗi chứng chỉ và tên máy chủ. Đăng nhập và gửi nội dung
+chỉ diễn ra sau khi STARTTLS thành công; chứng chỉ không tin cậy hoặc sai tên
+máy chủ khiến kết nối thất bại trước các bước này. Kiểm thử
+`tests/test_smtp_tls.py` dùng SMTP STARTTLS thật trên loopback, không gửi Gmail.
+Kho CA vẫn nhận `SSL_CERT_FILE` của process, như SMTP fixture trong smoke;
+chứng chỉ tự ký chỉ được chấp nhận khi được thêm rõ vào kho tin cậy kiểm thử.
+
 Kafka dùng `KAFKA_*` chung, `IDENTITY_KAFKA_TOPIC`, `WORK_KAFKA_TOPIC` và các
 nhóm `NOTIFICATION_IDENTITY_KAFKA_GROUP`, `NOTIFICATION_WORK_KAFKA_GROUP`.
 Chuẩn bị topic/ACL trên Kafka ngoài; broker local đã có topic Identity/Work.

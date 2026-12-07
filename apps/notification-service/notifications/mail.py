@@ -200,12 +200,15 @@ def _prepare_delivery_content(delivery):
 
 
 def _deliver_via_smtp(message, recipient, before_data):
+    # Client mode requires a trusted certificate and a matching SMTP hostname.
+    tls_context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    tls_context.load_default_certs()
     started = False
     accepted = False
     try:
         with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=20) as smtp:
             smtp.ehlo()
-            smtp.starttls(context=ssl.create_default_context())
+            smtp.starttls(context=tls_context)
             smtp.ehlo()
             smtp.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
             code, _ = smtp.mail(settings.SMTP_FROM_EMAIL)

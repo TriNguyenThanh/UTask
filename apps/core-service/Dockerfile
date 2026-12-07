@@ -13,7 +13,7 @@ WORKDIR /app
 
 COPY --from=uv /uv /uvx /usr/local/bin/
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN uv sync --frozen --no-dev --no-install-project --no-build --no-binary-package dj-rest-auth
 
 COPY config ./config
 COPY common ./common
