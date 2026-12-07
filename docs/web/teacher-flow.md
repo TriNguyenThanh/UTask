@@ -30,7 +30,7 @@ hay giảng viên của lớp).
 | HTML/asset thiết kế Teacher | **Không có.** Repo chỉ có [apps/web/index.html](../../apps/web/index.html); `.stitch-assets` nhắc trong README web không có trong repo. Bố cục ở §5 là **đề xuất** bám UI hiện có |
 | Backend trong HEAD | **Không có.** `apps/` chỉ có `web`; [docker-compose.yml](../../docker-compose.yml) và [nginx.conf](../../infra/nginx/nginx.conf) tham chiếu `identity-service`, `work-service`, `classroom-service`… nhưng thư mục không tồn tại |
 | `contracts/` | Chỉ có [api/README.md](../../contracts/api/README.md) và [events/README.md](../../contracts/events/README.md); không có hợp đồng máy đọc được |
-| Identity Service | Có ở `origin/main` (`apps/identity-service`, `docs/architecture/Identity_Service_API_Specification.md` v1.8, trạng thái tự ghi "Một phần") |
+| Identity Service | Có ở `origin/main` (`apps/identity-service`, `docs/identity-service/api-specification.md` v1.8, trạng thái tự ghi "Một phần") |
 | Classroom Service | Ở `origin/feat/classroom-service` chỉ có khung Django + `/healthz` (`config/urls.py`); tài liệu `docs/classroom-service/{data-model,objects,chuc-nang}.md` ghi "Thiết kế mục tiêu, cần review" |
 | Project/Work, Progress Service | Không có mã ở bất kỳ nhánh nào đã kiểm tra |
 | AI Service | `origin/feat/ai-service:contracts/api/ai-service-v1.yaml` ghi `x-utask-status: designed-not-implemented` |
@@ -54,7 +54,7 @@ Trạng thái hiện tại của từng điểm nằm ở [§13](#13-kết-quả
   Project/Classroom; "quyền trên lớp do Classroom quản lý"; JWT không chứa roles.
 - Lệch hợp đồng auth (ngoài phạm vi Teacher nhưng là điều kiện tích hợp thật):
   frontend đọc `access_token`/`refresh_token`/`expires_in`/`user` ở gốc
-  ([auth.ts](../../apps/web/src/features/auth/api/auth.ts)); Identity trả
+  (`apps/web/src/features/auth/api/auth.ts` — đã gỡ ở bản refactor sau HEAD `c9df96b`); Identity trả
   envelope `{success, message, data, meta, error}` với `data.access`,
   refresh qua cookie. `ApiClient` không bóc envelope
   ([client.ts](../../apps/web/src/lib/api/client.ts)).
@@ -73,7 +73,7 @@ Trạng thái hiện tại của từng điểm nằm ở [§13](#13-kết-quả
 | [lib/permissions.ts](../../apps/web/src/lib/permissions.ts#L19) | Phải mở rộng | `ProjectPermissionContext.role: TeamRole \| null`; `canViewProject` = `role !== null` nên Teacher luôn bị từ chối |
 | [my-work/permissions.ts](../../apps/web/src/features/my-work/permissions.ts#L30) | Không dùng cho Teacher | `ROLE_PERMISSIONS` chỉ có `member`/`leader`; `task:comment` gắn với Member |
 | `ProjectWorkspace.myRole: TeamRole` | Phải mở rộng | Bắt buộc, không thể biểu diễn người xem không thuộc nhóm ([types.ts:80](../../apps/web/src/features/projects/types.ts#L80)) |
-| [AppSidebar](../../apps/web/src/components/navigation/AppSidebar.tsx) (HEAD `c9df96b`, dòng 99), [TopNavigation](../../apps/web/src/components/navigation/TopNavigation.tsx#L25) | Không dùng nguyên | Cả hai gọi `useMyWorkOverview()` (endpoint sinh viên); sidebar có "Môn học", "Dự án", "Điểm danh QR"; top bar có "Tạo task mới" |
+| [AppSidebar](../../apps/web/src/components/navigation/AppSidebar.tsx) (HEAD `c9df96b`, dòng 99), `TopNavigation.tsx` (đã gỡ sau HEAD `c9df96b`) | Không dùng nguyên | Cả hai gọi `useMyWorkOverview()` (endpoint sinh viên); sidebar có "Môn học", "Dự án", "Điểm danh QR"; top bar có "Tạo task mới" |
 
 ### 2.3 Workspace dùng chung — Một phần
 
@@ -562,8 +562,8 @@ tồn tại trong mock, **không** phải hợp đồng đã chốt và không �
 | 4 endpoint đọc Teacher | Demo MSW | [mocks/handlers/teacherFlow.ts](../../apps/web/src/mocks/handlers/teacherFlow.ts) |
 | `roles` trong `AuthUser`; `canUseTeacherSpace`, `defaultLandingPath`, `resolveLoginTarget` | Đã triển khai (frontend); nguồn `roles` là mock, auth thật **Chưa xác minh** | [auth/utils.ts](../../apps/web/src/features/auth/utils.ts) |
 | Guard `/teacher/*` và chuyển `/` theo tài khoản | Đã triển khai | [RequireTeacherSpace.tsx](../../apps/web/src/app/router/RequireTeacherSpace.tsx) |
-| Sidebar, top bar, layout Teacher; liên kết "Không gian giảng viên/sinh viên" cho tài khoản kép | Đã triển khai | [TeacherSidebar.tsx](../../apps/web/src/components/navigation/TeacherSidebar.tsx), [TeacherTopNavigation.tsx](../../apps/web/src/components/navigation/TeacherTopNavigation.tsx), [AuthenticatedLayout.tsx](../../apps/web/src/app/layouts/AuthenticatedLayout.tsx) |
-| T01 Home, T02 danh sách lớp, T04 tổng quan lớp, T05 sinh viên, T07 nhóm (chỉ đọc) | Đã triển khai trên dữ liệu Demo MSW | [features/teacher/](../../apps/web/src/features/teacher/) |
+| Sidebar, top bar, layout Teacher; liên kết "Không gian giảng viên/sinh viên" cho tài khoản kép | Đã triển khai | [TeacherSidebar.tsx](../../apps/web/src/components/navigation/TeacherSidebar.tsx), `TeacherTopNavigation.tsx` (đã refactor ở các đợt sau), [AuthenticatedLayout.tsx](../../apps/web/src/app/layouts/AuthenticatedLayout.tsx) |
+| T01 Home, T02 danh sách lớp, T04 tổng quan lớp, T05 sinh viên, T07 nhóm (chỉ đọc) | Đã triển khai trên dữ liệu Demo MSW | [features/teacher/](../../apps/web/src/features/teacher) |
 | Query key theo user và lớp; xóa cache khi đăng nhập/đăng xuất; bỏ cache con của lớp mất quyền | Đã triển khai | [teacherFlowHooks.ts](../../apps/web/src/lib/query/teacherFlowHooks.ts), [AuthProvider.tsx](../../apps/web/src/features/auth/AuthProvider.tsx), [TeacherCourseLayout.tsx](../../apps/web/src/features/teacher/routes/TeacherCourseLayout.tsx) |
 | Sửa R2 (không lộ sự tồn tại) và R3 (phạm vi thông báo) | Demo MSW | [handlers/studentFlow.ts](../../apps/web/src/mocks/handlers/studentFlow.ts) |
 | T03 tạo lớp, T06 import, T08 chi tiết nhóm, T09 workspace Teacher, T10 cài đặt lớp | **Chưa triển khai** (đúng phạm vi: Phase 2/3) | — |

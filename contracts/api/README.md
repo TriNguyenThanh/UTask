@@ -14,54 +14,69 @@ hợp đồng mục tiêu chưa triển khai; không tạo schema giả để l�
   internal Work/AI M5/M6 **đã triển khai phía provider, flags mặc định tắt**;
   Work đã có test hai backend qua HTTP/Kafka riêng với GitHub/Identity stub;
   AI và GitHub live cho Project chưa nghiệm thu.
-  Xem [ADR-004](../../docs/adr/004-integration-github-account-ownership.md) và
-  [ADR-005](../../docs/adr/005-integration-work-ai-contracts.md).
+  Xem [ADR-004](../../docs/system/adr/004-integration-github-account-ownership.md) và
+  [ADR-005](../../docs/system/adr/005-integration-work-ai-contracts.md).
 
-- [`ai-service-v1.yaml`](ai-service-v1.yaml): API AI giai đoạn 1; pipeline
-  PostgreSQL/Celery/ADK đã triển khai, tích hợp domain production chưa nghiệm thu.
-  Xem [code map](../../docs/ai-service/code-map.md).
+- [`ai-chat-v1.yaml`](ai-chat-v1.yaml): API hội thoại hiện hành; lượt tạm,
+  kế hoạch cấu trúc và xác minh nội bộ. Pipeline request-analysis cũ đã gỡ;
+  lịch sử migration và dữ liệu đã có được giữ. Xem [AI Service](../../docs/ai-service/README.md).
 - [`work-ai-context-v1.yaml`](work-ai-context-v1.yaml): contract Work nội bộ
   được [`work-service.yaml`](work-service.yaml) tham chiếu; authorization và
-  project/task/team/progress context **đã triển khai phía Work**, bắt buộc
-  Bearer actor và service key của đúng caller. AI consumer đã có adapter và
-  contract test; nghiệm thu runtime có phạm vi riêng trong
-  [hướng dẫn Work–AI](../../docs/project-service/ai-service-integration-guide.md).
+  context Work đã triển khai trong source. Provider cung cấp chín
+  domain chat theo Project với intent `chat_context`; mỗi lần đọc yêu cầu
+  Bearer actor và service key `AI_WORK_SERVICE_KEY`, rồi kiểm tra quyền Work
+  hiện hành. AI có adapter REST trong source; nghiệm thu runtime có phạm vi riêng trong
+  [hướng dẫn Work–AI](../../docs/core-service/work/ai-integration.md).
 
-- [`work-service.yaml`](work-service.yaml): sinh từ URLconf/view/serializer Work
-  bằng drf-spectacular; có POST/DELETE repository trả 202, con trỏ
-  `command_generation` và receipt nội bộ cho Integration. Xem
-  [cấu hình và giới hạn nghiệm thu](../../docs/project-service/github-integration.md).
+- [`work-service.yaml`](work-service.yaml), [`classroom-service.yaml`](classroom-service.yaml), [`identity-service.yaml`](identity-service.yaml):
+  Ba hợp đồng OpenAPI tách biệt theo miền nghiệp vụ, cùng được sinh từ URLconf/view/serializer thật trong `apps/core-service`
+  (hợp nhất theo [ADR-006](../../docs/system/adr/006-consolidate-core-monolith.md)) bằng `drf-spectacular`
+  (`manage.py export_api_contracts`).
 
-## Đối chiếu baseline mới
+## API chat và context Work
 
-[Baseline](../../docs/architecture/README.md) không tự thay URL/payload hoặc
-ngưỡng chờ của API v1. Quy tắc gateway-auth trong YAML cần đối chiếu với việc
-service xác thực token theo baseline. Internal-context API của Work đã có
-contract mục tiêu nêu trên. Các thay đổi cần version/quy tắc tương thích và kiểm thử riêng; xem
-[ADR-001](../../docs/adr/001-adopt-architecture-baseline.md).
+Hợp đồng [AI Chat v1](ai-chat-v1.yaml) được xuất từ route/model thật trong
+AI Service bằng `uv run python scripts/export_chat_contract.py`. Backend có
+thể dùng fixture trong development/test hoặc adapter REST Work khi
+`MOCK_TEST=false`; source contract không chứng minh runtime hai service.
+Contract Work mở rộng additive endpoint context hiện có cho chín domain chat
+trong phạm vi Project. Chưa có hợp đồng apply kế hoạch chat được Work triển
+khai; không coi hai contract đọc/xác minh là nghiệm thu apply. Xem
+[kết nối AI](../../docs/ai-service/service-integration.md).
 
-Identity OpenAPI 1.8 được sinh từ URLconf và serializers của
-service bằng drf-spectacular. Artifact mặc định gồm 25 thao tác; OAuth/avatar tắt mặc định
-không xuất thành route đang mở. Bật flags trong môi trường đủ cấu hình để xuất riêng.
-Trách nhiệm, luồng và cách tích hợp: [Identity Service](../../docs/identity-service/README.md).
-Khi Identity chạy local, Swagger UI ở `/docs/` và OpenAPI JSON ở
-`/openapi/`. Trên staging qua Nginx, dùng `/api/auth/docs/` và
-`/api/auth/openapi/`.
+## Đối chiếu baseline và ADR-006
 
-### Xuất hợp đồng Identity
+[Baseline](../../docs/system/architecture-baseline.md) không tự thay URL/payload hoặc
+ngưỡng chờ của API v1; [ADR-006](../../docs/system/adr/006-consolidate-core-monolith.md) hợp nhất
+Identity, Classroom và Work vào `apps/core-service` nhưng giữ nguyên 100% đường dẫn công khai
+(`/api/auth/*`, `/api/classroom/*`, `/api/work/*`), đường dẫn nội bộ và tên tệp hợp đồng.
+Các thay đổi hợp đồng cần quy tắc tương thích và kiểm thử riêng; xem
+[ADR-001](../../docs/system/adr/001-adopt-architecture-baseline.md).
 
-- Thư mục hiện chưa có artifact OpenAPI hoặc collection Reqable của Identity.
-- Khi cần artifact, xuất từ source/URLconf thật; không dùng schema giả hoặc coi collection là kết quả nghiệm thu.
-- Lệnh xuất OpenAPI mới nhất từ source code:
+- [`identity-service.yaml`](identity-service.yaml): OpenAPI miền Identity
+  (bao gồm bộ quản trị `SYSTEM_ADMIN`, `DELETE /users/me`, `POST /users/me/email-change/{request,confirm}`,
+  `POST /password-set`, `GET /users/search` và API nội bộ);
+  các thao tác OAuth và Avatar R2 bật theo cờ cấu hình môi trường.
+  Trách nhiệm, luồng và cách tích hợp: [Identity Service](../../docs/core-service/identity/README.md).
+  Qua gateway hoặc `core-service`, Swagger UI nằm ở `/api/auth/docs/` và OpenAPI JSON ở `/api/auth/openapi/`
+  (tương ứng `/api/classroom/openapi/`, `/api/work/openapi/`, và `/openapi/` tổng hợp).
+
+### Xuất và xác thực schema hợp đồng Core (`identity`, `classroom`, `work`)
+
+- Ba artifact chuẩn trong repository là [`identity-service.yaml`](identity-service.yaml), [`classroom-service.yaml`](classroom-service.yaml) và [`work-service.yaml`](work-service.yaml), được xuất từ mã nguồn thật trong `apps/core-service` qua lệnh `manage.py export_api_contracts`.
+- Khi thay đổi endpoint/serializer thuộc Identity, Classroom hoặc Work, xuất lại từ source/URLconf thật; không sửa tay schema giả hoặc coi collection là kết quả nghiệm thu.
+- Lệnh xuất từ source code và xác thực schema (đều ghi lại artifact trong thư mục đích; `--validate` không so sánh với tệp hiện có):
 
   ```bash
-  # Trong container:
-  docker compose exec identity-service /app/.venv/bin/python manage.py export_identity_api --output /tmp/identity.openapi.json
-  docker compose cp identity-service:/tmp/identity.openapi.json contracts/api/identity.openapi.json
+  # Xuất và xác thực schema của cả 3 hợp đồng trên máy local:
+  cd apps/core-service
+  uv run python manage.py export_api_contracts --validate
 
-  # Hoặc trên môi trường local có uv/python:
-  cd apps/identity-service
-  uv run --locked --env-file ../../.env python manage.py export_identity_api --output ../../contracts/api/identity.openapi.json
+  # Hoặc xuất lại toàn bộ ra contracts/api/:
+  uv run python manage.py export_api_contracts --output-dir ../../contracts/api
+
+  # Hoặc chạy trong container core-service:
+  docker compose exec core-service python manage.py export_api_contracts --validate
   ```
 
 ## Notification

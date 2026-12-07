@@ -9,7 +9,7 @@ export function jwtExpiry(token: string): number | null {
     return null;
   }
   try {
-    const base64 = segment.replace(/-/g, "+").replace(/_/g, "/");
+    const base64 = segment.replaceAll("-", "+").replaceAll("_", "/");
     const json = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "="));
     const parsed = payloadSchema.safeParse(JSON.parse(json));
     return parsed.success ? parsed.data.exp : null;

@@ -1,3 +1,6 @@
+import { AgentChatWorkspace } from "@/features/agent-chat/AgentChatWorkspace";
+import { ProjectChatContext } from "@/features/projects/components/ProjectChatContext";
+
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useMemo } from "react";
 import { Link, Outlet, useLocation, useParams } from "react-router-dom";
@@ -162,6 +165,8 @@ export default function ProjectWorkspaceLayout() {
 
   return (
     <ProjectWorkspaceContext.Provider value={contextValue}>
+      <AgentChatWorkspace projectId={projectId} projectName={workspaceData.name}>
+        <ProjectChatContext />
       {/* On desktop the board fills the viewport under the header and scrolls
           per column; other modules scroll as a whole inside <main>. */}
       <div
@@ -173,11 +178,12 @@ export default function ProjectWorkspaceLayout() {
         <ProjectWorkspaceHeader workspace={workspaceData} />
         <Outlet />
       </div>
+      </AgentChatWorkspace>
     </ProjectWorkspaceContext.Provider>
   );
 }
 
-function ProjectWorkspaceHeader({ workspace }: { workspace: ProjectWorkspace }) {
+function ProjectWorkspaceHeader({ workspace }: Readonly<{ workspace: ProjectWorkspace }>) {
   const { activeModule, projectId, readOnly } = useProjectWorkspaceContext();
   const teacherBase = `/teacher/courses/${workspace.courseId}`;
 

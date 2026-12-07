@@ -1,11 +1,10 @@
 [project]
 name = "utask-ai-service"
 version = "0.1.0"
-description = "Internal bounded-agent API for UTask AI proposals."
+description = "Project chatbot API with bounded context tools and reviewed plans."
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.14,<2",
-    "celery[redis]>=5.5,<6",
     "cryptography>=44",
     "fastapi>=0.115,<1",
     "google-adk>=2.0,<3",

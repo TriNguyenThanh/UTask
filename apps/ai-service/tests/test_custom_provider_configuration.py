@@ -1,7 +1,7 @@
 import pytest
 from pydantic import SecretStr
 
-from config import WORK_CONTEXT_PAIRS, Settings
+from config import Settings
 from errors import ServiceError
 from infrastructure.providers import build_litellm_model
 
@@ -12,14 +12,9 @@ def model_settings(**overrides):
         "jwt_issuer": "https://identity.utask.internal",
         "jwt_audience": "utask-platform",
         "identity_service_key": "test-identity-key",
-        "credential_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
         "llm_api_base": "https://llm.example.test/v1",
         "llm_api_key": "test-api-key",
-        "work_service_key": "test-work-key",
-        "authorization_urls": {
-            kind: "https://work/authorize/{target_id}" for kind in ("project", "task", "sprint")
-        },
-        "context_urls": {pair: "https://work/context/{target_id}" for pair in WORK_CONTEXT_PAIRS},
+        "work_service_key": "test-work-key-32-characters-for-test-only-key",
     }
     values.update(overrides)
     return Settings(**values)
@@ -39,11 +34,24 @@ def test_custom_openai_compatible_provider_is_configured_explicitly(monkeypatch)
         "model": "openai/example-model",
         "api_base": "https://llm.example.test/v1",
         "api_key": "test-api-key",
-        "num_retries": 0,
-        "max_retries": 0,
+        "num_retries": 2,
+        "max_retries": 2,
         "response_format": {"type": "json_object"},
     }
     assert "test-api-key" not in repr(model)
+
+
+def test_provider_retry_count_is_bounded_and_configurable(monkeypatch):
+    captured = {}
+
+    class FakeLiteLlm:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    monkeypatch.setattr("infrastructure.providers.LiteLlm", FakeLiteLlm)
+    build_litellm_model(model_settings(llm_max_retries=1))
+    assert captured["num_retries"] == 1
+    assert captured["max_retries"] == 1
 
 
 def test_model_alias_from_local_proxy_gets_openai_prefix(monkeypatch):
@@ -69,8 +77,9 @@ def test_model_alias_from_local_proxy_gets_openai_prefix(monkeypatch):
     ],
 )
 def test_missing_or_unsupported_provider_configuration_fails_closed(overrides, reason):
+    configuration = model_settings(**overrides)
     with pytest.raises(ServiceError) as error:
-        build_litellm_model(model_settings(**overrides))
+        build_litellm_model(configuration)
     assert error.value.code == "PROVIDER_UNAVAILABLE"
     assert error.value.details == {"reason": reason}
     assert not error.value.retryable
@@ -88,8 +97,9 @@ def test_missing_or_unsupported_provider_configuration_fails_closed(overrides, r
     ],
 )
 def test_custom_provider_endpoint_must_be_safe(api_base, environment):
+    configuration = model_settings(llm_api_base=api_base, environment=environment)
     with pytest.raises(ServiceError) as error:
-        build_litellm_model(model_settings(llm_api_base=api_base, environment=environment))
+        build_litellm_model(configuration)
     assert error.value.details == {"reason": "AI_LLM_API_BASE_INVALID"}
 
 

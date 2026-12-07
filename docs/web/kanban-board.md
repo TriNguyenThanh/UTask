@@ -28,8 +28,8 @@ khác nằm ở [student-flow.md](student-flow.md) và
 **Cờ tính năng.** Các thao tác ghi chỉ bật khi `VITE_ENABLE_MOCKS=true`
 ([featureFlags.ts](../../apps/web/src/lib/featureFlags.ts)). Với backend thật,
 Board và Backlog giữ chế độ chỉ đọc như trước, để không có nút nào giả vờ lưu.
-Đây là ngoại lệ có chủ đích cho nguyên tắc "nút ghi chỉ bật khi có hợp đồng" ở
-[roadmap §3](frontend-roadmap.md#3-nguyên-tắc-cho-giai-đoạn-tích-hợp): ngoại lệ
+Đây là ngoại lệ có chủ đích cho nguyên tắc "không thành công giả / nút ghi chỉ bật khi có hợp đồng" ở
+[roadmap §5](frontend-roadmap.md#5-lộ-trình-tích-hợp-identity): ngoại lệ
 này chỉ tồn tại ở lớp mock và phải gỡ khi Project Service có hợp đồng.
 
 ## 2. Ai được làm gì
@@ -65,7 +65,7 @@ quả.
 
 Thêm một issue vào Sprint `active`, hoặc đưa nó ra khỏi Sprint `active`, bắt
 buộc nhập lý do (US-3.4). Hộp thoại
-([ReasonDialog.tsx](../../apps/web/src/features/projects/components/ReasonDialog.tsx))
+([ReasonDialog.tsx](../../apps/web/src/components/feedback/ReasonDialog.tsx))
 hiện ra trước khi gọi API; hủy hộp thoại thì không đổi gì. Chuyển giữa Sprint
 `upcoming` và Product Backlog không cần lý do. Lý do được ghi vào Lịch sử của
 issue. Handler mock cũng từ chối (422) nếu thiếu lý do.

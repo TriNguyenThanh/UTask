@@ -6,6 +6,8 @@ case "${1:-}" in
     gunicorn|*/gunicorn)
         "${1%gunicorn}python" manage.py migrate --noinput
         ;;
+    *)
+        ;;
 esac
 
 exec "$@"

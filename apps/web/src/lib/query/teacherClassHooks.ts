@@ -189,7 +189,7 @@ export function useActivities(scope: { classId: string } | { groupId: string }) 
 /** Tên người dùng theo id; id không tra được bị bỏ qua (người gọi dùng nhãn thay thế). */
 export function useUserNames(userIds: readonly string[]) {
   const client = useApiClient();
-  const ids = [...new Set(userIds)].sort();
+  const ids = [...new Set(userIds)].sort((a, b) => a.localeCompare(b));
   return useQuery({
     queryKey: ["identity", "user-names", ids],
     queryFn: async () => new Map((await usersBatch(client, ids)).map((user) => [user.id, user.display_name])),

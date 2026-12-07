@@ -1,0 +1,8 @@
+{% extends "mail/v1/base.txt" %}
+{% block content %}{% autoescape off %}Dùng mã sau để xác thực yêu cầu: {{ purpose }}.
+
+Mã xác thực: {{ code }}
+Mã có hiệu lực đến: {{ expires_at }}.
+
+Không chia sẻ mã xác thực với bất kỳ ai. Nếu bạn không thực hiện yêu cầu này, hãy bỏ qua email.
+{% endautoescape %}{% endblock %}

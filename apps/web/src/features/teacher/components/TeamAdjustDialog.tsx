@@ -77,6 +77,350 @@ function VerdictView({ verdict }: Readonly<{ verdict: Verdict }>) {
   );
 }
 
+type AdjustRosterStudent = NonNullable<ReturnType<typeof useTeacherStudents>["data"]>["students"][number];
+type AdjustTeamRow = NonNullable<ReturnType<typeof useTeacherTeams>["data"]>["teams"][number];
+type SelectOption = { value: string; label: string };
+
+function doesMoveNeedReplacement(
+  fromTeam: AdjustTeam | null,
+  student: AdjustRosterStudent | null,
+): boolean {
+  if (fromTeam === null || student === null) return false;
+  const leaders = leadersOf(fromTeam);
+  return leaders.length === 1 && leaders[0].userId === student.userId && fromTeam.members.length > 1;
+}
+
+function computeAdjustVerdict({
+  mode,
+  student,
+  fromTeam,
+  toTeam,
+  replacementId,
+  minMembers,
+  unassign,
+  leaderTeam,
+  newLeaderId,
+  real,
+  teamName,
+  founderId,
+  adjustTeams,
+}: {
+  mode: Mode;
+  student: AdjustRosterStudent | null;
+  fromTeam: AdjustTeam | null;
+  toTeam: AdjustTeam | null;
+  replacementId: string;
+  minMembers: number;
+  unassign: boolean;
+  leaderTeam: AdjustTeam | null;
+  newLeaderId: string;
+  real: boolean;
+  teamName: string;
+  founderId: string;
+  adjustTeams: AdjustTeam[];
+}): Verdict {
+  if (mode === "move") {
+    return validateMove({
+      studentId: student?.userId ?? null,
+      fromTeam,
+      toTeam,
+      replacementLeaderId: replacementId || null,
+      minMembers,
+      unassign,
+    });
+  }
+  if (mode === "leader") {
+    return validateLeaderChange({
+      team: leaderTeam,
+      newLeaderId: newLeaderId || null,
+      leaderRule: real ? "swap" : "undecided",
+    });
+  }
+  return validateNewTeam({
+    name: teamName,
+    leaderId: founderId || null,
+    existingNames: adjustTeams.map((team) => team.name),
+    minMembers,
+  });
+}
+
+function MoveStudentSection({
+  roster,
+  studentId,
+  onSelectStudent,
+  teamOptions,
+  toTeamId,
+  onSelectToTeam,
+  real,
+  needsReplacement,
+  fromTeam,
+  replacementId,
+  onSelectReplacement,
+}: Readonly<{
+  roster: AdjustRosterStudent[];
+  studentId: string;
+  onSelectStudent: (value: string) => void;
+  teamOptions: SelectOption[];
+  toTeamId: string;
+  onSelectToTeam: (value: string) => void;
+  real: boolean;
+  needsReplacement: boolean;
+  fromTeam: AdjustTeam | null;
+  replacementId: string;
+  onSelectReplacement: (value: string) => void;
+}>) {
+  return (
+    <div className="space-y-3">
+      <FilterSelect
+        label="Sinh viên"
+        value={studentId}
+        onChange={onSelectStudent}
+        options={[
+          { value: NONE, label: "Chọn sinh viên" },
+          ...roster.map((candidate) => ({
+            value: candidate.userId,
+            label: `${personLabel(candidate)} — ${candidate.team?.name ?? "chưa có nhóm"}`,
+          })),
+        ]}
+      />
+      <FilterSelect
+        label="Nhóm đích"
+        value={toTeamId}
+        onChange={onSelectToTeam}
+        options={real ? [...teamOptions, { value: REMOVE, label: "Không thuộc nhóm nào (bỏ khỏi nhóm)" }] : teamOptions}
+      />
+      {needsReplacement && fromTeam ? (
+        <FilterSelect
+          label={`Leader mới của ${fromTeam.name}`}
+          value={replacementId}
+          onChange={onSelectReplacement}
+          options={[
+            { value: NONE, label: "Chọn Leader mới" },
+            ...fromTeam.members
+              .filter((member) => member.userId !== studentId)
+              .map((member) => ({ value: member.userId, label: member.name })),
+          ]}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function LeaderChangeSection({
+  leaderTeamId,
+  onSelectLeaderTeam,
+  teamOptions,
+  newLeaderId,
+  onSelectNewLeader,
+  leaderTeam,
+}: Readonly<{
+  leaderTeamId: string;
+  onSelectLeaderTeam: (value: string) => void;
+  teamOptions: SelectOption[];
+  newLeaderId: string;
+  onSelectNewLeader: (value: string) => void;
+  leaderTeam: AdjustTeam | null;
+}>) {
+  return (
+    <div className="space-y-3">
+      <FilterSelect
+        label="Nhóm"
+        value={leaderTeamId}
+        onChange={onSelectLeaderTeam}
+        options={teamOptions}
+      />
+      <FilterSelect
+        label="Leader mới"
+        value={newLeaderId}
+        onChange={onSelectNewLeader}
+        options={[
+          { value: NONE, label: "Chọn thành viên" },
+          ...(leaderTeam?.members ?? []).map((member) => ({
+            value: member.userId,
+            label: `${member.name}${member.role === "leader" ? " (đang là Leader)" : ""}`,
+          })),
+        ]}
+      />
+    </div>
+  );
+}
+
+function CreateTeamSection({
+  teamName,
+  onTeamNameChange,
+  founderId,
+  onSelectFounder,
+  unteamed,
+}: Readonly<{
+  teamName: string;
+  onTeamNameChange: (value: string) => void;
+  founderId: string;
+  onSelectFounder: (value: string) => void;
+  unteamed: AdjustRosterStudent[];
+}>) {
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-col gap-1">
+        <label htmlFor="adjust-team-name" className="text-xs font-medium text-muted-foreground">
+          Tên nhóm
+        </label>
+        <Input id="adjust-team-name" value={teamName} onChange={(event) => onTeamNameChange(event.target.value)} />
+      </div>
+      <FilterSelect
+        label="Leader đầu tiên (sinh viên chưa có nhóm)"
+        value={founderId}
+        onChange={onSelectFounder}
+        options={[
+          { value: NONE, label: "Chọn sinh viên" },
+          ...unteamed.map((candidate) => ({
+            value: candidate.userId,
+            label: personLabel(candidate),
+          })),
+        ]}
+      />
+    </div>
+  );
+}
+
+function TeamAdjustFooter({
+  real,
+  verdict,
+  reasonRequired,
+  reason,
+  reasonValid,
+  onReasonChange,
+  failure,
+  pending,
+  onDone,
+  onApply,
+}: Readonly<{
+  real: boolean;
+  verdict: Verdict;
+  reasonRequired: boolean;
+  reason: string;
+  reasonValid: boolean;
+  onReasonChange: (value: string) => void;
+  failure: string | null;
+  pending: boolean;
+  onDone: () => void;
+  onApply: () => void;
+}>) {
+  if (!real) {
+    return (
+      <>
+        <output className="block text-sm font-medium">
+          {verdict.ok ? "Đúng điều kiện cơ bản, nhưng dữ liệu mẫu không áp dụng thay đổi." : "Chưa đủ điều kiện để xác nhận."}
+        </output>
+        <p className="text-xs text-amber-900">{TEAM_ADJUST_UNAVAILABLE}</p>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onDone}>
+            Đóng
+          </Button>
+          <DisabledAction reason={TEAM_ADJUST_UNAVAILABLE} variant="default">
+            Xác nhận thay đổi
+          </DisabledAction>
+        </DialogFooter>
+      </>
+    );
+  }
+  return (
+    <>
+      {reasonRequired ? (
+        <div className="space-y-1.5">
+          <Label htmlFor="adjust-reason">Lý do</Label>
+          <Textarea
+            id="adjust-reason"
+            rows={3}
+            value={reason}
+            aria-invalid={reason.length > 0 && !reasonValid ? true : undefined}
+            onChange={(event) => onReasonChange(event.target.value)}
+          />
+          <p className="text-xs text-muted-foreground">Bắt buộc, 3–500 ký tự.</p>
+        </div>
+      ) : null}
+      {failure ? (
+        <p role="alert" className="rounded bg-red-50 px-2 py-1 text-xs font-medium text-red-900">
+          {failure}
+        </p>
+      ) : null}
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          Đóng
+        </Button>
+        <Button type="button" disabled={!verdict.ok || (reasonRequired && !reasonValid) || pending} onClick={onApply}>
+          {pending ? "Đang áp dụng…" : "Xác nhận thay đổi"}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+function executeTeamAdjustment({
+  mode,
+  student,
+  unassign,
+  toTeamId,
+  needsReplacement,
+  replacementId,
+  leaderTeamId,
+  newLeaderId,
+  teamRows,
+  teamName,
+  founderId,
+  reason,
+  adjust,
+  transfer,
+  createTeam,
+  handlers,
+}: {
+  mode: Mode;
+  student: AdjustRosterStudent | null;
+  unassign: boolean;
+  toTeamId: string;
+  needsReplacement: boolean;
+  replacementId: string;
+  leaderTeamId: string;
+  newLeaderId: string;
+  teamRows: AdjustTeamRow[];
+  teamName: string;
+  founderId: string;
+  reason: string;
+  adjust: ReturnType<typeof useAdjustMember>;
+  transfer: ReturnType<typeof useTransferTeamLeader>;
+  createTeam: ReturnType<typeof useCreateTeam>;
+  handlers: { onSuccess: () => void; onError: (error: unknown) => void };
+}) {
+  const trimmed = reason.trim();
+  if (mode === "move" && student) {
+    adjust.mutate(
+      {
+        userId: student.userId,
+        targetGroupId: unassign ? null : toTeamId,
+        successorUserId: needsReplacement ? replacementId : undefined,
+        reason: trimmed,
+        idempotencyKey: newIdempotencyKey(),
+      },
+      handlers,
+    );
+    return;
+  }
+  if (mode === "leader") {
+    const version = teamRows.find((team) => team.teamId === leaderTeamId)?.version;
+    if (version === undefined) return;
+    transfer.mutate(
+      { groupId: leaderTeamId, version, userId: newLeaderId, reason: trimmed, idempotencyKey: newIdempotencyKey() },
+      handlers,
+    );
+    return;
+  }
+  if (mode === "create") {
+    createTeam.mutate(
+      { name: teamName.trim(), leaderId: founderId, idempotencyKey: newIdempotencyKey() },
+      handlers,
+    );
+  }
+}
+
 function Body({ onDone, onDirtyChange }: Readonly<{ onDone: () => void; onDirtyChange: (dirty: boolean) => void }>) {
   const course = useTeacherCourseContext();
   const students = useTeacherStudents(course.courseId);
@@ -125,43 +469,30 @@ function Body({ onDone, onDirtyChange }: Readonly<{ onDone: () => void; onDirtyC
   }));
   const teamById = (id: string) => adjustTeams.find((team) => team.teamId === id) ?? null;
   const roster = students.data.students;
-  const unteamed = roster.filter((student) => student.team === null);
+  const unteamed = roster.filter((candidate) => candidate.team === null);
 
   const student = roster.find((candidate) => candidate.userId === studentId) ?? null;
   const fromTeam = student?.team ? teamById(student.team.teamId) : null;
   const unassign = real && toTeamId === REMOVE;
   const toTeam = unassign ? null : teamById(toTeamId);
-  const needsReplacement =
-    fromTeam !== null &&
-    student !== null &&
-    leadersOf(fromTeam).length === 1 &&
-    leadersOf(fromTeam)[0].userId === student.userId &&
-    fromTeam.members.length > 1;
+  const leaderTeam = teamById(leaderTeamId);
+  const needsReplacement = doesMoveNeedReplacement(fromTeam, student);
 
-  let verdict: Verdict;
-  if (mode === "move") {
-    verdict = validateMove({
-      studentId: student?.userId ?? null,
-      fromTeam,
-      toTeam,
-      replacementLeaderId: replacementId || null,
-      minMembers: course.teamSize.min,
-      unassign,
-    });
-  } else if (mode === "leader") {
-    verdict = validateLeaderChange({
-      team: teamById(leaderTeamId),
-      newLeaderId: newLeaderId || null,
-      leaderRule: real ? "swap" : "undecided",
-    });
-  } else {
-    verdict = validateNewTeam({
-      name: teamName,
-      leaderId: founderId || null,
-      existingNames: adjustTeams.map((team) => team.name),
-      minMembers: course.teamSize.min,
-    });
-  }
+  const verdict = computeAdjustVerdict({
+    mode,
+    student,
+    fromTeam,
+    toTeam,
+    replacementId,
+    minMembers: course.teamSize.min,
+    unassign,
+    leaderTeam,
+    newLeaderId,
+    real,
+    teamName,
+    founderId,
+    adjustTeams,
+  });
 
   const teamOptions = [
     { value: NONE, label: "Chọn nhóm" },
@@ -173,39 +504,31 @@ function Body({ onDone, onDirtyChange }: Readonly<{ onDone: () => void; onDirtyC
 
   const teamRows = teams.data.teams;
   function apply() {
-    const trimmed = reason.trim();
     setFailure(null);
-    const handlers = {
-      onSuccess: () => {
-        toast.success("Đã cập nhật nhóm.");
-        onDone();
-      },
-      onError: (error: unknown) => setFailure(classErrorMessage(error)),
-    };
-    if (mode === "move" && student) {
-      adjust.mutate(
-        {
-          userId: student.userId,
-          targetGroupId: unassign ? null : toTeamId,
-          successorUserId: needsReplacement ? replacementId : undefined,
-          reason: trimmed,
-          idempotencyKey: newIdempotencyKey(),
+    executeTeamAdjustment({
+      mode,
+      student,
+      unassign,
+      toTeamId,
+      needsReplacement,
+      replacementId,
+      leaderTeamId,
+      newLeaderId,
+      teamRows,
+      teamName,
+      founderId,
+      reason,
+      adjust,
+      transfer,
+      createTeam,
+      handlers: {
+        onSuccess: () => {
+          toast.success("Đã cập nhật nhóm.");
+          onDone();
         },
-        handlers,
-      );
-    } else if (mode === "leader") {
-      const version = teamRows.find((team) => team.teamId === leaderTeamId)?.version;
-      if (version === undefined) return;
-      transfer.mutate(
-        { groupId: leaderTeamId, version, userId: newLeaderId, reason: trimmed, idempotencyKey: newIdempotencyKey() },
-        handlers,
-      );
-    } else if (mode === "create") {
-      createTeam.mutate(
-        { name: teamName.trim(), leaderId: founderId, idempotencyKey: newIdempotencyKey() },
-        handlers,
-      );
-    }
+        onError: (error: unknown) => setFailure(classErrorMessage(error)),
+      },
+    });
   }
 
   return (
@@ -228,139 +551,61 @@ function Body({ onDone, onDirtyChange }: Readonly<{ onDone: () => void; onDirtyC
       </fieldset>
 
       {mode === "move" ? (
-        <div className="space-y-3">
-          <FilterSelect
-            label="Sinh viên"
-            value={studentId}
-            onChange={(value) => {
-              setStudentId(value);
-              setReplacementId(NONE);
-            }}
-            options={[
-              { value: NONE, label: "Chọn sinh viên" },
-              ...roster.map((candidate) => ({
-                value: candidate.userId,
-                label: `${personLabel(candidate)} — ${candidate.team?.name ?? "chưa có nhóm"}`,
-              })),
-            ]}
-          />
-          <FilterSelect
-            label="Nhóm đích"
-            value={toTeamId}
-            onChange={setToTeamId}
-            options={real ? [...teamOptions, { value: REMOVE, label: "Không thuộc nhóm nào (bỏ khỏi nhóm)" }] : teamOptions}
-          />
-          {needsReplacement && fromTeam ? (
-            <FilterSelect
-              label={`Leader mới của ${fromTeam.name}`}
-              value={replacementId}
-              onChange={setReplacementId}
-              options={[
-                { value: NONE, label: "Chọn Leader mới" },
-                ...fromTeam.members
-                  .filter((member) => member.userId !== studentId)
-                  .map((member) => ({ value: member.userId, label: member.name })),
-              ]}
-            />
-          ) : null}
-        </div>
+        <MoveStudentSection
+          roster={roster}
+          studentId={studentId}
+          onSelectStudent={(value) => {
+            setStudentId(value);
+            setReplacementId(NONE);
+          }}
+          teamOptions={teamOptions}
+          toTeamId={toTeamId}
+          onSelectToTeam={setToTeamId}
+          real={real}
+          needsReplacement={needsReplacement}
+          fromTeam={fromTeam}
+          replacementId={replacementId}
+          onSelectReplacement={setReplacementId}
+        />
       ) : null}
 
       {mode === "leader" ? (
-        <div className="space-y-3">
-          <FilterSelect
-            label="Nhóm"
-            value={leaderTeamId}
-            onChange={(value) => {
-              setLeaderTeamId(value);
-              setNewLeaderId(NONE);
-            }}
-            options={teamOptions}
-          />
-          <FilterSelect
-            label="Leader mới"
-            value={newLeaderId}
-            onChange={setNewLeaderId}
-            options={[
-              { value: NONE, label: "Chọn thành viên" },
-              ...(teamById(leaderTeamId)?.members ?? []).map((member) => ({
-                value: member.userId,
-                label: `${member.name}${member.role === "leader" ? " (đang là Leader)" : ""}`,
-              })),
-            ]}
-          />
-        </div>
+        <LeaderChangeSection
+          leaderTeamId={leaderTeamId}
+          onSelectLeaderTeam={(value) => {
+            setLeaderTeamId(value);
+            setNewLeaderId(NONE);
+          }}
+          teamOptions={teamOptions}
+          newLeaderId={newLeaderId}
+          onSelectNewLeader={setNewLeaderId}
+          leaderTeam={leaderTeam}
+        />
       ) : null}
 
       {mode === "create" ? (
-        <div className="space-y-3">
-          <div className="flex flex-col gap-1">
-            <label htmlFor="adjust-team-name" className="text-xs font-medium text-muted-foreground">
-              Tên nhóm
-            </label>
-            <Input id="adjust-team-name" value={teamName} onChange={(event) => setTeamName(event.target.value)} />
-          </div>
-          <FilterSelect
-            label="Leader đầu tiên (sinh viên chưa có nhóm)"
-            value={founderId}
-            onChange={setFounderId}
-            options={[
-              { value: NONE, label: "Chọn sinh viên" },
-              ...unteamed.map((candidate) => ({
-                value: candidate.userId,
-                label: personLabel(candidate),
-              })),
-            ]}
-          />
-        </div>
+        <CreateTeamSection
+          teamName={teamName}
+          onTeamNameChange={setTeamName}
+          founderId={founderId}
+          onSelectFounder={setFounderId}
+          unteamed={unteamed}
+        />
       ) : null}
 
       <VerdictView verdict={verdict} />
-      {real ? (
-        <>
-          {reasonRequired ? (
-            <div className="space-y-1.5">
-              <Label htmlFor="adjust-reason">Lý do</Label>
-              <Textarea
-                id="adjust-reason"
-                rows={3}
-                value={reason}
-                aria-invalid={reason.length > 0 && !reasonValid ? true : undefined}
-                onChange={(event) => setReason(event.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">Bắt buộc, 3–500 ký tự.</p>
-            </div>
-          ) : null}
-          {failure ? (
-            <p role="alert" className="rounded bg-red-50 px-2 py-1 text-xs font-medium text-red-900">
-              {failure}
-            </p>
-          ) : null}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onDone}>
-              Đóng
-            </Button>
-            <Button type="button" disabled={!verdict.ok || (reasonRequired && !reasonValid) || pending} onClick={apply}>
-              {pending ? "Đang áp dụng…" : "Xác nhận thay đổi"}
-            </Button>
-          </DialogFooter>
-        </>
-      ) : (
-        <>
-          <output className="block text-sm font-medium">
-            {verdict.ok ? "Đúng điều kiện cơ bản, nhưng dữ liệu mẫu không áp dụng thay đổi." : "Chưa đủ điều kiện để xác nhận."}
-          </output>
-          <p className="text-xs text-amber-900">{TEAM_ADJUST_UNAVAILABLE}</p>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onDone}>
-              Đóng
-            </Button>
-            <DisabledAction reason={TEAM_ADJUST_UNAVAILABLE} variant="default">
-              Xác nhận thay đổi
-            </DisabledAction>
-          </DialogFooter>
-        </>
-      )}
+      <TeamAdjustFooter
+        real={real}
+        verdict={verdict}
+        reasonRequired={reasonRequired}
+        reason={reason}
+        reasonValid={reasonValid}
+        onReasonChange={setReason}
+        failure={failure}
+        pending={pending}
+        onDone={onDone}
+        onApply={apply}
+      />
     </div>
   );
 }

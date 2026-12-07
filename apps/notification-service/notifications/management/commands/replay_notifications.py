@@ -26,11 +26,17 @@ class Command(BaseCommand):
         inbox = row.inbox if options["email"] else row
         if inbox.created_at < timezone.now() - timedelta(days=90) or inbox.envelope.get("redacted"):
             raise CommandError("Replay payload retention has elapsed")
-        if inbox.source == "identity":
+        if (
+            inbox.source == "identity"
+            or inbox.envelope.get("event_type") == "notification.email.requested"
+        ):
             data = inbox.envelope.get("data", {})
             expiry = parse_datetime(data.get("expires_at", ""))
             if (
-                not data.get("secret")
+                (
+                    data.get("template_key") not in {"login_alert", "student_account_created"}
+                    and not data.get("secret")
+                )
                 or expiry is None
                 or timezone.is_naive(expiry)
                 or expiry <= timezone.now()

@@ -1,5 +1,8 @@
 # Checkpoint Notification Service — 22/10/2026
 
+> [!NOTE]
+> **Ngữ cảnh lịch sử trước [ADR-006](../system/adr/006-consolidate-core-monolith.md):** Bản ghi checkpoint lịch sử ngày 22/10/2026 (trước khi Identity và Work hợp nhất vào `apps/core-service` / `core_db`). Các đường dẫn mã nguồn thời điểm đó được giữ dưới dạng văn bản thuần; hiện trạng vận hành và liên kết mã nguồn hiện hành xem tại [implementation.md](implementation.md) và [operations.md](operations.md).
+
 ## Cập nhật cấu hình database sau bàn giao
 
 Theo yêu cầu dùng giống các service hiện có, Notification đã chuyển sang
@@ -44,13 +47,13 @@ Checkpoint là ảnh chụp bàn giao theo ngày, không thay thế các nguồn
 
 | Phần việc | Trạng thái | Bằng chứng source/cấu hình |
 | --- | --- | --- |
-| Django/DRF, PostgreSQL riêng, migration | Đã triển khai; migration image đã thử trên DB riêng | [models](../../apps/notification-service/notifications/models.py), [migrations](../../apps/notification-service/notifications/migrations/), [Dockerfile](../../apps/notification-service/Dockerfile) |
+| Django/DRF, PostgreSQL riêng, migration | Đã triển khai; migration image đã thử trên DB riêng | [models](../../apps/notification-service/notifications/models.py), [migrations](../../apps/notification-service/notifications/migrations), [Dockerfile](../../apps/notification-service/Dockerfile) |
 | Hai consumer Identity/Work, manual commit sau durable inbox/quarantine | Đã triển khai; Kafka local đã thử | [consumer](../../apps/notification-service/notifications/management/commands/consume_notifications.py), [persist/validation](../../apps/notification-service/notifications/services.py) |
 | Dispatcher, lease, retry, quota, retention/replay | Đã triển khai; tranh lease/quota kiểm trên PostgreSQL | [tasks](../../apps/notification-service/notifications/tasks.py), [replay](../../apps/notification-service/notifications/management/commands/replay_notifications.py) |
-| Giải mã mail Identity và SMTP TLS, template text/HTML | Đã triển khai; SMTP fixture và Gmail trực tiếp đã thử | [mail](../../apps/notification-service/notifications/mail.py), [template v1](../../apps/notification-service/notifications/templates/mail/v1/) |
-| Identity contacts và kiểm phiên cho caller Notification | Đã triển khai; test provider qua | [contacts](../../apps/identity-service/accounts/views/notification_contacts.py), [service-key permission](../../apps/identity-service/accounts/permissions.py) |
-| Work assignment event, transition bổ sung recipient, resolve đơn/lô | Đã triển khai; test provider/producer qua | [creation](../../apps/work-service/apps/tasks/services/creation.py), [mutations](../../apps/work-service/apps/tasks/services/mutations.py), [resolve](../../apps/work-service/apps/tasks/views/notification_resolution.py) |
-| API in-app, count, trạng thái đọc, preferences | Đã triển khai; API local đã thử | [API](../../apps/notification-service/notifications/api.py), [auth](../../apps/notification-service/notifications/authentication.py) |
+| Giải mã mail Identity và SMTP TLS, template text/HTML | Đã triển khai; SMTP fixture và Gmail trực tiếp đã thử | [mail](../../apps/notification-service/notifications/mail.py), [template v1](../../apps/notification-service/notifications/templates/mail/v1) |
+| Identity contacts và kiểm phiên cho caller Notification | Đã triển khai; test provider qua | contacts (`apps/identity-service/accounts/views/notification_contacts.py`), service-key permission (`apps/identity-service/accounts/permissions.py`) |
+| Work assignment event, transition bổ sung recipient, resolve đơn/lô | Đã triển khai; test provider/producer qua | creation (`apps/work-service/apps/tasks/services/creation.py`), mutations (`apps/work-service/apps/tasks/services/mutations.py`), resolve (`apps/work-service/apps/tasks/views/notification_resolution.py`) |
+| API in-app, count, trạng thái đọc, preferences | Đã triển khai; API local đã thử | [API](../../apps/notification-service/notifications/views.py), [auth](../../apps/notification-service/notifications/authentication.py) |
 | Web, polling, cache theo tài khoản, tùy chọn email | Đã triển khai; build và test UI qua | [adapter](../../apps/web/src/features/notifications/api.ts), [hooks](../../apps/web/src/lib/query/studentFlowHooks.ts), [preferences](../../apps/web/src/features/notifications/components/NotificationPreferencesPanel.tsx) |
 | Compose, migration gate, image discovery, gateway | Đã triển khai trong cấu hình; chưa deploy staging | [local](../../docker-compose.yml), [staging](../../docker-compose.staging.yml), [discovery](../../scripts/discover_services.py), [Nginx](../../infra/nginx/nginx.conf) |
 | Notification từ Integration/AI, Web Push | Chưa triển khai trong Notification hiện tại | Consumer chỉ chấp nhận nguồn `identity` hoặc `work`; không tự subscribe nguồn mới |

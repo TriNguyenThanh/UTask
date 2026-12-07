@@ -5,14 +5,11 @@ import {
   GitPullRequest,
   History,
   MessageSquare,
-  Sparkles,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Link } from "react-router-dom";
 
 import { DiscardChangesConfirm } from "@/components/feedback/DiscardChangesConfirm";
-import { DisabledAction } from "@/components/feedback/DisabledAction";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Epic, IssueDetail, ProjectState, Sprint } from "@/features/projects/types";
@@ -59,10 +56,10 @@ function formatDateTime(value: string): string {
 }
 
 function GitLinkBadge({ link }: Readonly<{ link: IssueDetail["gitLinks"][number] }>) {
-  const Icon =
-    link.kind === "branch" ? GitBranch : link.kind === "pr" ? GitPullRequest : GitCommitHorizontal;
-  const kindLabel =
-    link.kind === "branch" ? "Nhánh" : link.kind === "pr" ? "Pull Request" : "Commit";
+  const icons = { branch: GitBranch, pr: GitPullRequest, commit: GitCommitHorizontal };
+  const labels = { branch: "Nhánh", pr: "Pull Request", commit: "Commit" };
+  const Icon = icons[link.kind];
+  const kindLabel = labels[link.kind];
   return (
     <span
       className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-outline-subtle bg-card px-2 py-1 font-mono text-xs text-primary"
@@ -215,29 +212,6 @@ function useEscapeAndTabTrap(
   }, [enabled, onClose, panelRef]);
 }
 
-function AiSubtaskAction({
-  canBreakdownWithAI,
-  aiKeyMissing,
-  projectId,
-}: Readonly<{ canBreakdownWithAI: boolean; aiKeyMissing: boolean; projectId: string }>) {
-  if (canBreakdownWithAI) {
-    return (
-      <DisabledAction size="xs" reason="Chưa có API sinh sub-tasks bằng AI">
-        <Sparkles aria-hidden />
-        AI Tự động sinh Sub-tasks
-      </DisabledAction>
-    );
-  }
-  if (aiKeyMissing) {
-    return (
-      <Button asChild variant="link" size="xs" title="Cấu hình AI key tại Project Settings">
-        <Link to={`/projects/${projectId}/settings`}>Cấu hình AI key tại Project Settings</Link>
-      </Button>
-    );
-  }
-  return null;
-}
-
 function IssueTitleBlock({ issue, sprint }: Readonly<{ issue: IssueDetail["issue"]; sprint: Sprint | null }>) {
   return (
     <div className="mb-5">
@@ -337,7 +311,7 @@ function IssueDescription({ detail }: Readonly<{ detail: IssueDetail }>) {
   );
 }
 
-function SubtasksSection({ subtasks, onToggle, readOnly, projectId, canBreakdownWithAI, aiKeyMissing, createSlot, aiSlot }: Readonly<{ subtasks: { id: string; title: string; done: boolean }[]; onToggle: (id: string) => void; readOnly: boolean; projectId: string; canBreakdownWithAI: boolean; aiKeyMissing: boolean; createSlot?: ReactNode; aiSlot?: ReactNode }>) {
+function SubtasksSection({ subtasks, onToggle, readOnly, createSlot }: Readonly<{ subtasks: { id: string; title: string; done: boolean }[]; onToggle: (id: string) => void; readOnly: boolean; createSlot?: ReactNode }>) {
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -347,13 +321,6 @@ function SubtasksSection({ subtasks, onToggle, readOnly, projectId, canBreakdown
             {subtasks.filter((s) => s.done).length}/{subtasks.length} hoàn thành
           </span>
         </h3>
-        {aiSlot ?? (
-          <AiSubtaskAction
-            canBreakdownWithAI={canBreakdownWithAI}
-            aiKeyMissing={aiKeyMissing}
-            projectId={projectId}
-          />
-        )}
       </div>
       {subtasks.length > 0 ? (
         <SubtaskList subtasks={subtasks} onToggle={onToggle} readOnly={readOnly} persisted={createSlot !== undefined} />
@@ -544,14 +511,11 @@ function IssueDetailBody({
   onToggleSubtask,
   projectId,
   issueKey,
-  canBreakdownWithAI,
-  aiKeyMissing,
   readOnly,
   states,
   subtasksEditable,
   editSlot,
   subtaskCreateSlot,
-  aiSlot,
   commentsSlot,
   historySlot,
   attachmentsSlot,
@@ -567,15 +531,11 @@ function IssueDetailBody({
   onToggleSubtask: (id: string) => void;
   projectId: string;
   issueKey: string;
-  canBreakdownWithAI: boolean;
-  aiKeyMissing: boolean;
   readOnly: boolean;
   states: readonly ProjectState[];
   subtasksEditable: boolean;
   editSlot?: ReactNode;
   subtaskCreateSlot?: ReactNode;
-  /** Work thật: thay nút AI demo bằng nút AI gọi AI Service. */
-  aiSlot?: ReactNode;
   /** Work thật: thay khối bình luận, lịch sử và đính kèm bằng dữ liệu server. */
   commentsSlot?: ReactNode;
   historySlot?: ReactNode;
@@ -597,11 +557,7 @@ function IssueDetailBody({
             subtasks={subtasks}
             onToggle={onToggleSubtask}
             readOnly={readOnly || !subtasksEditable}
-            projectId={projectId}
-            canBreakdownWithAI={canBreakdownWithAI}
-            aiKeyMissing={aiKeyMissing}
             createSlot={subtaskCreateSlot}
-            aiSlot={aiSlot}
           />
           {commentsSlot ?? <CommentsSection detail={detail} readOnly={readOnly} projectId={projectId} issueKey={issueKey} />}
           {attachmentsSlot}
@@ -627,14 +583,11 @@ export function IssuePanel({
   detail,
   isLoading,
   error,
-  canBreakdownWithAI,
-  aiKeyMissing,
   readOnly = false,
   states,
   subtasksEditable = true,
   editSlot,
   subtaskCreateSlot,
-  aiSlot,
   commentsSlot,
   historySlot,
   attachmentsSlot,
@@ -652,10 +605,6 @@ export function IssuePanel({
   detail: IssueDetail | undefined;
   isLoading: boolean;
   error: unknown;
-  /** Leader + AI key configured (API itself not implemented → disabled CTA). */
-  canBreakdownWithAI: boolean;
-  /** Leader but AI key missing → link to Project Settings. */
-  aiKeyMissing: boolean;
   /** Instructor view: no subtask toggling, and a note that comments are view-only. */
   readOnly?: boolean;
   /** Cột (trạng thái) của dự án, theo thứ tự hiển thị; là các lựa chọn của ô Trạng thái. */
@@ -666,8 +615,6 @@ export function IssuePanel({
   editSlot?: ReactNode;
   /** Form thêm nhiệm vụ con (Work thật). */
   subtaskCreateSlot?: ReactNode;
-  /** Work thật: nút AI tách nhiệm vụ con (thay nút demo). */
-  aiSlot?: ReactNode;
   /** Work thật: bình luận, lịch sử và tệp đính kèm từ server thay cho khối demo. */
   commentsSlot?: ReactNode;
   historySlot?: ReactNode;
@@ -729,16 +676,21 @@ export function IssuePanel({
     <>
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 sm:p-6 md:p-8"
-      onClick={requestClose}
-      data-testid="issue-panel-overlay"
     >
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Đóng cửa sổ chi tiết issue"
+        className="absolute inset-0 cursor-default"
+        onClick={requestClose}
+        data-testid="issue-panel-overlay"
+      />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={`Chi tiết issue ${issueKey}`}
-        className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border bg-card"
-        onClick={(event) => event.stopPropagation()}
+        className="relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border bg-card"
       >
         {/* Header: breadcrumb + close */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b px-6 py-3.5">
@@ -793,14 +745,11 @@ export function IssuePanel({
             onToggleSubtask={toggleSubtask}
             projectId={projectId}
             issueKey={issueKey}
-            canBreakdownWithAI={canBreakdownWithAI}
-            aiKeyMissing={aiKeyMissing}
             readOnly={readOnly}
             states={states}
             subtasksEditable={subtasksEditable}
             editSlot={editSlot}
             subtaskCreateSlot={subtaskCreateSlot}
-            aiSlot={aiSlot}
             commentsSlot={commentsSlot}
             historySlot={historySlot}
             attachmentsSlot={attachmentsSlot}

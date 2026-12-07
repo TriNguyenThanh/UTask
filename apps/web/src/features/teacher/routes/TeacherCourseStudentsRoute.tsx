@@ -67,8 +67,8 @@ function ExitButton({
 }: Readonly<{ student: TeacherStudent; onExit: (student: TeacherStudent) => void }>) {
   return (
     <Button type="button" variant="outline" size="sm" onClick={() => onExit(student)}>
-      Loại khỏi lớp
-      <span className="sr-only"> {student.name}</span>
+      Loại khỏi lớp{" "}
+      <span className="sr-only">{student.name}</span>
     </Button>
   );
 }

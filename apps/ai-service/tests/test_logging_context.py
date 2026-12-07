@@ -14,18 +14,18 @@ async def test_api_binds_and_resets_trace_for_success_and_failure(broken):
     observed = []
 
     class Application:
-        async def get_request(self, *args, **kwargs):
+        async def get(self, *args, **kwargs):
             observed.append(request_id_context.get())
             if broken:
                 raise ValueError("private")
             from errors import failure
 
-            raise failure("REQUEST_NOT_FOUND", 404)
+            raise failure("TARGET_ACCESS_DENIED", 404)
 
-    app = create_app(application=Application(), authenticator=FakeAuthenticator())
+    app = create_app(chat_application=Application(), authenticator=FakeAuthenticator())
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         response = await client.get(
-            f"/api/ai/v1/requests/{uuid4()}",
+            f"/api/ai/v1/chat/turns/{uuid4()}",
             headers={"Authorization": "Bearer owner", "X-Request-ID": trace},
         )
     assert observed == [trace]

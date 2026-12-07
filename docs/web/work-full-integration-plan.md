@@ -1,5 +1,8 @@
 # Tích hợp đầy đủ Work Service vào apps/web (Phase 10–15, không gồm AI)
 
+> [!NOTE]
+> **Ghi chú sau [ADR-006](../system/adr/006-consolidate-core-monolith.md):** Các tham chiếu đường dẫn mã nguồn `apps/work-service/...` trong kế hoạch tích hợp này tương ứng với các app domain Work hiện nằm trong [`apps/core-service`](../../apps/core-service/README.md) trên `core_db` (giữ nguyên toàn bộ API `/api/work/...`).
+
 Tài liệu viết bằng tiếng Việt theo quy ước repo. Tên kỹ thuật giữ nguyên tiếng Anh.
 
 ## Context

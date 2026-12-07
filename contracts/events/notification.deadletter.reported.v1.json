@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "event_type",
+    "event_version",
+    "producer",
+    "occurred_at",
+    "trace_id",
+    "data"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "const": "notification.deadletter.reported"
+    },
+    "event_version": {
+      "const": 1
+    },
+    "producer": {
+      "enum": [
+        "core-service",
+        "integration-service",
+        "notification-service",
+        "ai-service"
+      ]
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "trace_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "failure_id",
+        "error_code",
+        "reference",
+        "attempts"
+      ],
+      "properties": {
+        "failure_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "error_code": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,79}$"
+        },
+        "reference": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.:/@# -]{0,199}$",
+          "minLength": 1
+        },
+        "attempts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      }
+    }
+  },
+  "title": "notification.deadletter.reported v1"
+}

@@ -1,3 +1,5 @@
+import base64
+import json
 from dataclasses import dataclass, field
 from uuid import UUID
 
@@ -16,6 +18,20 @@ class Actor:
     access_token: str = field(default="", repr=False, compare=False)
 
 
+def _decode_jwt_header(token: str) -> dict:
+    parts = token.split(".")
+    if len(parts) != 3 or not parts[0]:
+        raise jwt.InvalidTokenError("Malformed JWT header")
+    try:
+        padded = parts[0] + "=" * (-len(parts[0]) % 4)
+        header = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")))
+    except (ValueError, TypeError) as exc:
+        raise jwt.InvalidTokenError("Malformed JWT header") from exc
+    if not isinstance(header, dict):
+        raise jwt.InvalidTokenError("Malformed JWT header")
+    return header
+
+
 class NotificationAuthentication(BaseAuthentication):
     def authenticate_header(self, request):
         return "Bearer"
@@ -24,14 +40,14 @@ class NotificationAuthentication(BaseAuthentication):
         try:
             parts = get_authorization_header(request).split()
         except UnicodeError as exc:
-            raise AuthenticationFailed("Authorization không hợp lệ.") from exc
+            raise AuthenticationFailed("Thông tin xác thực không hợp lệ.") from exc
         if not parts:
             return None
         if len(parts) != 2 or parts[0].lower() != b"bearer" or len(parts[1]) > 8192:
             raise AuthenticationFailed("Mã xác thực không hợp lệ hoặc không đúng định dạng.")
         try:
             token = parts[1].decode("ascii")
-            header = jwt.get_unverified_header(token)
+            header = _decode_jwt_header(token)
             if header.get("alg") != "RS256":
                 raise jwt.InvalidTokenError("Unsupported algorithm")
             client = IdentityClient()
@@ -57,7 +73,7 @@ class NotificationAuthentication(BaseAuthentication):
             actor = Actor(UUID(claims["sub"]), access_token=token)
             if claims["token_type"] != "access":
                 raise jwt.InvalidTokenError("Access token required")
-        except (jwt.PyJWTError, ValueError, TypeError, KeyError, UnicodeError) as exc:
+        except (jwt.PyJWTError, ValueError, TypeError, KeyError) as exc:
             raise AuthenticationFailed("Mã xác thực không hợp lệ hoặc đã hết hạn.") from exc
         if not client.session_active(token):
             raise AuthenticationFailed("Phiên đăng nhập đã bị thu hồi.")

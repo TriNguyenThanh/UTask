@@ -7,6 +7,20 @@ chỉ ghi hiện trạng đã có mã nguồn và kiểm thử.
 
 Mọi thay đổi tích hợp nằm trên nhánh `feat/web-real-api-integration`.
 
+## Cấu hình Web qua .env
+
+Mẫu hiện hành tại [apps/web/.env.example](../../apps/web/.env.example) dùng
+API thật của auth, classroom, work và notifications, tắt MSW, giữ
+VITE_API_BASE_URL rỗng và chuyển tiếp /api qua Vite tới gateway local
+http://localhost:8080. Copy mẫu thành apps/web/.env; đổi VITE_API_PROXY_TARGET
+nếu gateway chạy ở địa chỉ/cổng khác. UAssistant gọi chat qua cùng gateway,
+không cần mục ai trong VITE_REAL_SERVICES hoặc key ở trình duyệt.
+
+Đây là cấu hình đầu vào, chưa chứng minh các backend đang chạy. Sau khi đổi
+file, khởi động lại Vite. File .env.local và file theo mode nếu có sẽ ưu tiên
+hơn .env; biến đã export trong shell cũng có thể ghi đè. Ví dụ bên dưới dành
+cho cách thử riêng từng dịch vụ với mock, không phải cấu hình mặc định mới.
+
 ## Cách chạy với Identity thật
 
 Tạo `apps/web/.env.local` (không commit):
@@ -59,9 +73,9 @@ VITE_API_BASE_URL=
 | 14 | Work: bình luận, lịch sử hoạt động, tệp đính kèm, phản hồi của giảng viên cho dự án | Một phần (đã smoke API thật trên staging; giao diện chỉ có test thành phần; upload từ trình duyệt có thể bị CORS của R2 chặn, B30) |
 | 14 (GitHub) | Work: repository, liên kết GitHub, username GitHub, tab Code thật | Chưa triển khai (hoãn theo yêu cầu, vẫn dùng dữ liệu mock) |
 | 15 | Work: Trang chủ (My Work) và Sidebar dựng từ dự án thật, tiến độ dự án cho giảng viên | Một phần (đã kiểm API đọc trên staging; chưa smoke giao diện; xem giới hạn) |
-| 16 | AI: nền (client, cờ `ai`, polling) và AI tách nhiệm vụ con (`task_decomposition`) | Một phần (đã smoke trình duyệt: Work thật trên staging + AI giả qua MSW; AI staging chưa dùng được, xem B32) |
-| 17 | AI: gợi ý backlog (`backlog_generation`) | Một phần (AI thật bị chặn bởi B32; smoke với AI qua MSW) |
-| 18 | AI: phân tích rủi ro (`risk_analysis`, chỉ đọc) | Hoãn, không làm theo yêu cầu (DTO `AiRiskRequest` và mock vẫn còn, không có UI) |
+| 16 | AI chat: client, SSE/GET dự phòng, phiên tạm và hủy lượt | Đã triển khai trong source ngày 06/12/2026; runtime Identity/Work/LLM thật chưa xác minh (B32). Pipeline/cờ `ai` cũ đã gỡ. |
+| 17 | AI chat: panel UAssistant theo demo, câu trả lời/làm rõ/kế hoạch, revision và Áp dụng | Đã triển khai trong source; đã nối Work apply (`chat-plans/apply/` + `Idempotency-Key` + `receipt/` + invalidate cache) với test MSW và PostgreSQL (`FakeChatPlans`). Nghiệm thu xuyên container với LLM thật chưa xác minh (B32). |
+| 18 | AI: ý định phân tích rủi ro qua chat | Thiết kế mục tiêu nghiệp vụ; không có UI request-analysis riêng, chưa nghiệm thu ý định này với runtime thật. |
 | 19+ | Admin | Chưa triển khai |
 
 ## Phiên và token (Phase 1–2)
@@ -411,14 +425,37 @@ Giới hạn:
 
 ## AI Service (Phase 16–17)
 
-- Cờ: thêm `ai` vào `VITE_REAL_SERVICES` để gọi AI Service thật. Không có `ai` thì `src/mocks/handlers/ai.ts` trả gợi ý cố định (dùng được cùng Work thật). Chỉ hiện ở chế độ Work thật; AI demo cũ (`AiSubtaskAction`, thanh "Trợ lý AI Scrum Copilot") giữ nguyên cho chế độ mock.
-- URL từ trình duyệt là `/api/ai/v1/requests`: nginx chuyển nguyên đường dẫn cho AI Service (trước đây cắt tiền tố nên URL cũ `/api/ai/api/ai/v1/...` nay trả 404 `{"detail":"Not Found"}`). Phản hồi AI **không** bọc `{success, data}`; lỗi là `{error:{code,message,details:{...},request_id,retryable}}`. `client.ts` đọc được cả hai dạng (Work: `details` là mảng, `message` ở ngoài; AI: `details` là object, `message` trong `error`, thời gian chờ ở `details.retry_after_seconds`).
-- Luồng: `POST /requests` (bắt buộc `Idempotency-Key`) trả 200 khi xong trong 10 giây hoặc 202 kèm `status_url`; web hỏi lại mỗi 1,5 giây, tối đa 45 giây (server dừng cứng ở 30 giây). Đóng hộp thoại chỉ dừng chờ ở trình duyệt; request vẫn chạy ở server và vẫn tính vào giới hạn 2 yêu cầu đang chạy / 5 yêu cầu mỗi phút.
-- AI tách nhiệm vụ con: nút "AI tách nhiệm vụ con" cạnh mục Nhiệm vụ con trong panel issue, cho Leader hoặc người được giao task (dự án chưa lưu trữ, không phải giảng viên). AI chỉ **đề xuất**; người dùng bỏ chọn/sửa tiêu đề rồi bấm Accept thì web tạo từng nhiệm vụ con qua `POST /tasks/{id}/subtasks/`, tuần tự, mỗi mục một `Idempotency-Key`. Dừng ở lỗi đầu tiên; "Thử lại phần còn lại" chỉ gửi các mục chưa tạo, giữ nguyên khóa. Người không phải Leader chỉ gửi title, mô tả, tiêu chí (backend tự giao cho họ, bỏ điểm); Leader gửi thêm `story_points = round(estimate_points)`.
-- Không dùng `bulk-apply-ai` của Work: nó cần `VerifiedProposal` từ `ai_client().verify()`, mà adapter mặc định `WORK_AI_ADAPTER` là `UnavailableProposals` (luôn 503) và AI Service không có endpoint verify, kết quả cũng thiếu `local_id`, `ai_revision`, `context_version` kiểu số (xem B31). Logic apply gom trong `src/lib/api/ai/applyProposal.ts`; khi backend xong chỉ cần thay module này. Hệ quả: nhiệm vụ con tạo ra có `source=MANUAL`, không có `ai_proposal_id`.
-- `dependencies` AI trả là chuỗi tự do, chỉ hiện dạng văn bản, không tạo liên kết task. Gợi ý không lưu khi đóng hộp thoại.
-- AI gợi ý backlog (Phase 17): nút "AI gợi ý backlog" cạnh "Tạo sprint" ở trang Backlog, chỉ Leader, dự án chưa lưu trữ. Form điền sẵn mô tả (hoặc tên nếu mô tả trống) và mục tiêu từ dự án; công nghệ để trống vì `tech_stack` của Work là object tự do (B17). Mỗi danh sách một mục mỗi dòng, tối đa 30 mục (vượt thì chặn gửi); `deadline` = hết ngày `end_date` giờ Việt Nam (+07:00); khóa rỗng không gửi vì AI Service từ chối. Accept tạo từng issue qua `POST /projects/{id}/tasks/` (loại TASK, `priority` low/medium/high/critical → LOW/MEDIUM/HIGH/URGENT, điểm = làm tròn `estimate_points`), cùng cơ chế tuần tự/thử lại như tách nhiệm vụ con; issue tạo ra có `source=MANUAL`. Logic form ở `features/projects/lib/aiBacklogForm.ts`.
-- Kiểm tra: `tsc`, test cả khi có và không có `.env.local` (97 file, 1147 test), build. ESLint không chạy được. Smoke trình duyệt (Chrome, Vite `VITE_REAL_SERVICES=auth,classroom,work`, AI qua MSW): Phase 16 hộp gợi ý hiện sau ~3 giây, Accept tạo 3 nhiệm vụ con thật; Phase 17 form điền sẵn mô tả, gợi ý hiện sau ~3 giây, Accept tạo 3 issue thật hiện trong Backlog trên dự án smoke staging; đã xóa sau khi kiểm. Lưu ý WSL: `node.exe` không thấy biến môi trường của WSL nếu thiếu `WSLENV=VITE_REAL_SERVICES:VITE_ENABLE_MOCKS`.
+**Cập nhật 05/12/2026:** các nút/dialog gợi ý backlog và phân rã, API client,
+hook, mock handler và apply tuần tự của pipeline AI request cũ đã gỡ. `ai`
+không còn là mục trong `VITE_REAL_SERVICES`. Giao diện thao tác Work thủ công
+vẫn dùng API nghiệp vụ hiện hành.
+
+**Cập nhật 06/12/2026 — Đã triển khai trong source:** UAssistant dùng
+[host chat](../../apps/web/src/features/agent-chat/AgentChatWorkspace.tsx) tại
+[workspace thật](../../apps/web/src/features/projects/components/RealProjectLayout.tsx)
+và [workspace hiện có](../../apps/web/src/features/projects/routes/ProjectWorkspaceLayout.tsx).
+Giao diện tham chiếu [demo](demos/chatbot-agent/README.md), gồm nút mở/ẩn panel,
+history, ba dạng kết quả, hủy lượt, tải lại và sửa đề xuất. Gợi ý chỉ điền
+composer, người dùng tự gửi. [Lớp phiên](../../apps/web/src/features/agent-chat/chatSession.ts)
+theo dõi SSE rồi dùng GET dự phòng; [bản tạm](../../apps/web/src/features/agent-chat/sessionStorage.ts)
+phân tách theo tài khoản/Project trong `sessionStorage`, phục hồi cùng tab và
+dọn khi đổi tài khoản/Project hoặc kết thúc phiên.
+
+Để dùng chat với dữ liệu thật, Web dùng **VITE_REAL_SERVICES=auth,classroom,work**
+và gateway hiện hành; không thêm lại mục **ai** hoặc cờ bật chat. Dự án phải có
+UUID hợp lệ từ Work. Các ID minh họa như **project-nexus** vẫn xem được panel
+nhưng không gửi yêu cầu AI. Backend AI cần chạy cùng cấu hình tại
+[biến môi trường](../system/infrastructure/environment.md#cấu-hình-ai-trong-compose-root).
+Kiểm thử UI dùng phản hồi giả lập trong test, không tạo fallback dữ liệu mẫu
+trong giao diện khi API thật lỗi.
+
+[API client](../../apps/web/src/lib/api/chat/endpoints.ts) nối
+[AI Chat contract](../../contracts/api/ai-chat-v1.yaml). **Chưa xác minh:**
+luồng với phiên Identity, REST context Work và LLM thật; các kết quả smoke
+của dialog cũ không chứng minh chat hiện hành hoạt động.
+
+**Đã triển khai trong source (chưa xác minh xuyên container với LLM thật):**
+Work đã có endpoint xác minh/áp dụng kế hoạch chat nguyên tử (`POST /api/work/projects/{project_id}/chat-plans/apply/` và `GET .../receipt/`, xem [Work AI integration](../core-service/work/ai-integration.md) và [Work OpenAPI](../../contracts/api/work-service.yaml)). [Thẻ đề xuất](../../apps/web/src/features/agent-chat/ChatPlanCard.tsx) bật nút **Áp dụng** khi kế hoạch sạch và còn hạn, gửi `{plan_id, version, digest}` cùng `Idempotency-Key` và tự làm mới dữ liệu Workspace khi thành công hoặc `VERSION_CONFLICT`; không gọi verify nội bộ từ Web. Xem [kế hoạch Web chat](ai-chatbot-plan.md).
 
 ## Việc cần backend (tổng hợp)
 
@@ -447,10 +484,13 @@ Giới hạn:
 | B20 | Work chưa có API "việc của tôi" xuyên dự án; Trang chủ và Sidebar gom bằng N+1 lời gọi (Phase 15), chậm khi sinh viên có nhiều dự án. Cần endpoint tổng hợp nếu số dự án lớn |
 | B21 | `GET /projects/{id}/members/` chậm (~5 giây trên staging); `ProjectMember.display_name` có thể rỗng khi `UserProjection` chưa đồng bộ, frontend tra lại qua `users/batch` |
 | B30 | Preflight `OPTIONS` từ origin web tới URL presign R2 trả 403, không có header `access-control-*`; `PUT` từ Node thì qua. Nếu bucket chưa cho origin của web (method `PUT`, header `Content-Type`) thì upload từ trình duyệt sẽ bị chặn. Cần backend/ops cấu hình CORS bucket và xác nhận trên trình duyệt; nếu không, ẩn khối đính kèm |
-| B31 | `bulk-apply-ai` của Work chưa dùng được đầu-cuối: `WORK_AI_ADAPTER` mặc định `UnavailableProposals` (luôn 503 `AI_DEPENDENCY_UNAVAILABLE`); AI Service không có endpoint verify; kết quả AI thiếu `local_id`/`ai_revision` cho từng mục và `context_version` kiểu số (hiện chỉ có `fingerprint` dạng chuỗi). Cần backend thống nhất hợp đồng verify/apply và bật adapter thật; sau đó web đổi `applyProposal.ts` sang bulk để có provenance (`source=AI_*`, `ai_proposal_id`) và tạo nguyên tử |
-| B32 | AI staging chưa nhận access token Identity: `GET /api/ai/v1/requests/<id>` với access token thật trả 500 `INTERNAL_ERROR` (`details.reason=AUTH_UNAVAILABLE`, "Chưa thể xác minh identity.") ngày 2026-10-21 (token rác nay trả 401), nghĩa là AI chưa có issuer hoặc khóa xác minh khớp Identity. Nguyên nhân trong [docker-compose.staging.yml](../../docker-compose.staging.yml): `AI_JWT_ISSUER` mặc định rỗng, `AI_JWT_AUDIENCE` mặc định `utask-ai` (Identity phát `aud=utask-platform`, `iss=https://identity.utask.internal`), `AI_JWT_PUBLIC_KEY`/`AI_JWT_JWKS_URL` rỗng; POST còn cần `AI_CREDENTIAL_KEY`. Backend đặt trong `.env` staging: `AI_JWT_ISSUER=https://identity.utask.internal`, `AI_JWT_AUDIENCE=utask-platform`, `AI_JWT_PUBLIC_KEY` = PEM từ `/api/auth/.well-known/jwks.json`, `AI_CREDENTIAL_KEY` = khóa Fernet. Không dùng `AI_JWT_JWKS_URL`: JWKS và token Identity không có `kid`, `PyJWKClient` bỏ khóa thiếu `kid` nên mọi token bị 401. Sau đó bật `ai` trong `VITE_REAL_SERVICES` để smoke thật |
+| B31 | Đã triển khai trong source: contract Work apply kế hoạch chat nguyên tử (`chat-plans/apply/`, `receipt/`), adapter `RemoteChatPlans` xác minh với AI Service và nút **Áp dụng** trên Web (`Idempotency-Key`, làm mới cache). Còn chờ nghiệm thu runtime thật xuyên container (B32). |
+| B32 | Nghiệm thu AI chat với phiên Identity, REST context Work và LLM thật còn chưa xác minh. Cấu hình hiện hành lấy JWKS qua Identity nội bộ, không dùng hướng dẫn PEM/JWKS URL của pipeline cũ. |
 
 ## Kiểm tra đã chạy
+
+**Snapshot lịch sử của các Phase trước migration chat (không phải kết quả kiểm tra
+chat ngày 06/12/2026):**
 
 Từ `apps/web`: `tsc --noEmit`, `vitest run`, `tsc -b && vite build` đều đạt
 (53 file test). Chạy `vitest` phải không có `apps/web/.env.local`, vì file này

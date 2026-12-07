@@ -145,15 +145,16 @@ describe("project access and permissions", () => {
     expect(screen.queryByText(/Tạo Epic/i)).not.toBeInTheDocument();
   });
 
-  it("routes a leader without an AI key to Project Settings via CTA", async () => {
+  it("keeps manual backlog actions without the retired AI key CTA", async () => {
     useScenario("student-ai-key-missing");
     renderApp(<RequireAuth><AuthenticatedLayout /></RequireAuth>, {
       route: "/projects/project-nexus/backlog",
       routes: studentRoutes(),
     });
 
-    const aiCta = await screen.findByRole("link", { name: /AI ước lượng/i });
-    expect(aiCta).toHaveAttribute("href", "/projects/project-nexus/settings");
+    expect(await screen.findByRole("heading", { name: "Backlog & Sprint Planning" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /AI ước lượng/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Tạo Epic/i })).toBeInTheDocument();
   });
 
   it("keeps the AI key input masked, empty, and never prefilled with the saved key", async () => {

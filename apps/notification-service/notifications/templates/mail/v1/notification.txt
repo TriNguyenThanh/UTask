@@ -1,7 +1,0 @@
-{{ title }}
-
-{{ body }}
-{% if url %}
-{{ url }}
-{% endif %}
-UTask

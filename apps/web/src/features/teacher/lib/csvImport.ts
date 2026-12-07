@@ -164,8 +164,9 @@ function consumeChar(state: CsvState, source: string, i: number, delimiter: stri
 export function parseCsv(text: string, delimiter: string): string[][] {
   const source = text.replace(/^﻿/, "");
   const state: CsvState = { records: [], record: [], field: "", inQuotes: false };
-  for (let i = 0; i < source.length; i += 1) {
-    i = consumeChar(state, source, i, delimiter);
+  let i = 0;
+  while (i < source.length) {
+    i = consumeChar(state, source, i, delimiter) + 1;
   }
   if (state.field !== "" || state.record.length > 0) endRecord(state);
   return state.records;

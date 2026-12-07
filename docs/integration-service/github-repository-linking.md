@@ -236,8 +236,8 @@ mới.
 GET cùng route chỉ đọc projection Work, không gọi provider. Work sở hữu quyền
 Leader và Project; Integration sở hữu việc xác minh GitHub. Contract chi tiết
 nằm trong [Work API](../../contracts/api/work-service.yaml), còn logic hiện
-tại ở [repository service](../../apps/work-service/apps/integrations/services/repositories.py)
-và [adapter contract](../../apps/work-service/infrastructure/integration.py).
+tại trong `apps/core-service` (theo [ADR-006](../system/adr/006-consolidate-core-monolith.md)) nằm ở [repository service](../../apps/core-service/apps/integrations/services/repositories.py)
+và [adapter contract](../../apps/core-service/infrastructure/integration.py).
 
 > **Giới hạn hiện trạng:** Work mặc định dùng `UnavailableIntegration`. OpenAPI
 > v1.4.0 và [guide Work](work-service-integration-guide.md) đã chốt interface
@@ -313,9 +313,9 @@ GitHub cũng không tự chuyển Task sang `COMPLETED`.
   nhận hoặc cập nhật vào repository mới. Lịch sử link cũ vẫn giữ repository ID,
   generation và source version để audit.
 
-Logic hiện tại nằm ở [link service](../../apps/work-service/apps/integrations/services/links.py),
-[TaskGitHubLink model](../../apps/work-service/apps/integrations/models.py) và
-các [integration tests](../../apps/work-service/tests/integration/test_github_api.py).
+Logic hiện tại trong `apps/core-service` nằm ở [link service](../../apps/core-service/apps/integrations/services/links.py),
+[TaskGitHubLink model](../../apps/core-service/apps/integrations/models.py) và
+bộ [kiểm thử tích hợp Work](../../apps/core-service/tests/integration/work/test_work_flows.py).
 
 ## Refresh và mất quyền
 
@@ -363,7 +363,7 @@ flow mới và không mặc định tái sử dụng installation ID cũ.
 
 Thiết kế prepare/confirm/abort/status, event
 `integration.project.connection.changed` và AI context đã được chốt tại
-[ADR-005](../adr/005-integration-work-ai-contracts.md). Provider hiện đã có source
+[ADR-005](../system/adr/005-integration-work-ai-contracts.md). Provider hiện đã có source
 và test; xem [vận hành](runtime-connections.md). Chỉ ghi “đã tích hợp runtime”
 sau E2E với implementation Work/AI thật.
 

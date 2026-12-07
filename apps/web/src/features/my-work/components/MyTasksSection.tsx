@@ -39,6 +39,86 @@ function MyTasksSkeleton() {
   );
 }
 
+const EMPTY_BUCKET_DESCRIPTIONS: Record<TaskBucketId, string> = {
+  overdue: "Bạn không có nhiệm vụ nào quá hạn. Tiếp tục phát huy!",
+  today: "Không có việc gì cần làm trong hôm nay. Xem tab 'Tuần này' để chuẩn bị trước.",
+  undated: "Mọi nhiệm vụ đang mở của bạn đều đã có hạn.",
+  week: "Không có nhiệm vụ nào trong 7 ngày tới.",
+};
+
+function TaskBucketTabs({
+  bucket,
+  overdueCount,
+  onSelect,
+}: Readonly<{ bucket: TaskBucketId; overdueCount: number; onSelect: (id: TaskBucketId) => void }>) {
+  return (
+    <div
+      className="flex items-center gap-1 rounded-md bg-secondary p-0.5 text-xs font-medium"
+      role="tablist"
+      aria-label="Phạm vi thời gian nhiệm vụ"
+    >
+      {buckets.map((item) => {
+        const active = bucket === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onSelect(item.id)}
+            className={cn(
+              "flex items-center gap-1 rounded px-3 py-1 transition-colors",
+              active
+                ? "bg-card font-semibold text-foreground"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {item.id === "overdue" && overdueCount > 0 ? (
+              <span className="flex size-4 items-center justify-center rounded-full bg-red-100 text-[10px] font-bold text-red-700">
+                {overdueCount}
+              </span>
+            ) : null}
+            {item.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function MyTasksContent({
+  error,
+  isLoading,
+  visibleTasks,
+  bucket,
+  now,
+  onRetry,
+}: Readonly<{
+  error: unknown;
+  isLoading: boolean;
+  visibleTasks: readonly MyTask[];
+  bucket: TaskBucketId;
+  now: Date;
+  onRetry: () => void;
+}>) {
+  if (error) {
+    return <ErrorState error={error} onRetry={onRetry} />;
+  }
+  if (isLoading) {
+    return <MyTasksSkeleton />;
+  }
+  if (visibleTasks.length === 0) {
+    return <EmptyState title="Không có nhiệm vụ" description={EMPTY_BUCKET_DESCRIPTIONS[bucket]} />;
+  }
+  return (
+    <ul className="divide-y border-y">
+      {visibleTasks.map((task) => (
+        <TaskRow key={task.id} task={task} now={now} />
+      ))}
+    </ul>
+  );
+}
+
 export function MyTasksSection({
   tasks,
   courses,
@@ -94,64 +174,18 @@ export function MyTasksSection({
               </SelectContent>
             </Select>
           ) : null}
-          <div
-            className="flex items-center gap-1 rounded-md bg-secondary p-0.5 text-xs font-medium"
-            role="tablist"
-            aria-label="Phạm vi thời gian nhiệm vụ"
-          >
-            {buckets.map((item) => {
-              const active = bucket === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setBucket(item.id)}
-                  className={cn(
-                    "flex items-center gap-1 rounded px-3 py-1 transition-colors",
-                    active
-                      ? "bg-card font-semibold text-foreground"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {item.id === "overdue" && overdueCount > 0 ? (
-                    <span className="flex size-4 items-center justify-center rounded-full bg-red-100 text-[10px] font-bold text-red-700">
-                      {overdueCount}
-                    </span>
-                  ) : null}
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
+          <TaskBucketTabs bucket={bucket} overdueCount={overdueCount} onSelect={setBucket} />
         </div>
       </div>
 
-      {error ? (
-        <ErrorState error={error} onRetry={onRetry} />
-      ) : isLoading ? (
-        <MyTasksSkeleton />
-      ) : visibleTasks.length === 0 ? (
-        <EmptyState
-          title="Không có nhiệm vụ"
-          description={
-            bucket === "overdue"
-              ? "Bạn không có nhiệm vụ nào quá hạn. Tiếp tục phát huy!"
-              : bucket === "today"
-                ? "Không có việc gì cần làm trong hôm nay. Xem tab 'Tuần này' để chuẩn bị trước."
-                : bucket === "undated"
-                  ? "Mọi nhiệm vụ đang mở của bạn đều đã có hạn."
-                  : "Không có nhiệm vụ nào trong 7 ngày tới."
-          }
-        />
-      ) : (
-        <ul className="divide-y border-y">
-          {visibleTasks.map((task) => (
-            <TaskRow key={task.id} task={task} now={now} />
-          ))}
-        </ul>
-      )}
+      <MyTasksContent
+        error={error}
+        isLoading={isLoading}
+        visibleTasks={visibleTasks}
+        bucket={bucket}
+        now={now}
+        onRetry={onRetry}
+      />
     </section>
   );
 }

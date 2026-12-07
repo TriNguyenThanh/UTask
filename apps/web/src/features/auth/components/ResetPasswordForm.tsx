@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, Info, RotateCcwKey, ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, type UseFormReturn } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 
@@ -31,6 +31,93 @@ const STRENGTH_BARS = [0, 1, 2] as const;
 
 type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 
+function evaluatePasswordStrength(password: string) {
+  const score = [
+    password.length >= 8,
+    /[A-Z]/.test(password),
+    /[a-z]/.test(password),
+    /\d/.test(password),
+  ].filter(Boolean).length;
+  if (password.length === 0) {
+    return { score, activeBars: 0, label: "Chưa nhập", color: "bg-red-500" };
+  }
+  if (score === 4) {
+    return { score, activeBars: 3, label: "Mạnh", color: "bg-emerald-500" };
+  }
+  if (score >= 2) {
+    return { score, activeBars: 2, label: "Trung bình", color: "bg-amber-500" };
+  }
+  return { score, activeBars: 1, label: "Yếu", color: "bg-red-500" };
+}
+
+function PasswordStrengthMeter({ password }: Readonly<{ password: string }>) {
+  const { score, activeBars, label, color } = evaluatePasswordStrength(password);
+  return (
+    <div
+      className="mt-2.5"
+      role="meter"
+      aria-label={`Độ mạnh mật khẩu: ${label}`}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={score * 25}
+    >
+      <div className="mb-1.5 grid grid-cols-3 gap-1.5">
+        {STRENGTH_BARS.map((bar) => (
+          <span
+            key={bar}
+            className={cn("h-[3px] rounded-full", bar < activeBars ? color : "bg-[#e7e5e0]")}
+          />
+        ))}
+      </div>
+      <div className="flex items-center justify-between gap-3 text-xs">
+        <span className={cn("flex items-center gap-1 font-medium", score === 4 ? "text-emerald-600" : "text-muted-foreground") }>
+          {score === 4 ? <CheckCircle2 className="size-3.5" aria-hidden="true" /> : null}
+          Độ mạnh: {label}
+        </span>
+        <span className="text-[11px] text-[#938f9f]">{score * 25}% tiêu chuẩn bảo mật</span>
+      </div>
+    </div>
+  );
+}
+
+function PasswordVisibilityToggle({
+  visible,
+  label,
+  onToggle,
+}: Readonly<{ visible: boolean; label: string; onToggle: () => void }>) {
+  return (
+    <Button
+      className="absolute right-1 top-1 size-9 text-muted-foreground hover:bg-transparent hover:text-foreground"
+      type="button"
+      variant="ghost"
+      size="icon"
+      aria-label={label}
+      onClick={onToggle}
+    >
+      {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+    </Button>
+  );
+}
+
+function handleResetSubmitError(
+  form: UseFormReturn<ResetPasswordValues>,
+  error: unknown,
+  callbacks: { onInvalidLink: () => void; onSubmitError: (message: string) => void },
+) {
+  if (!(error instanceof ApiError)) {
+    callbacks.onSubmitError("Không thể đặt lại mật khẩu. Vui lòng thử lại.");
+    return;
+  }
+  if (isInvalidResetLink(error)) {
+    callbacks.onInvalidLink();
+    return;
+  }
+  const shown = applyFieldErrors(form, error, { new_password1: "password", new_password2: "confirmPassword" });
+  if (!shown) {
+    callbacks.onSubmitError(recoveryErrorMessage(error));
+  }
+}
+
 export function ResetPasswordForm({ uid, token }: { uid: string; token: string }) {
   const client = useApiClient();
   const navigate = useNavigate();
@@ -49,15 +136,6 @@ export function ResetPasswordForm({ uid, token }: { uid: string; token: string }
   const accountLabel = requestedEmail && emailSchema.safeParse(requestedEmail).success
     ? requestedEmail
     : "Email trường học";
-  const strengthScore = [
-    password.length >= 8,
-    /[A-Z]/.test(password),
-    /[a-z]/.test(password),
-    /\d/.test(password),
-  ].filter(Boolean).length;
-  const activeBars = password.length === 0 ? 0 : strengthScore === 4 ? 3 : strengthScore >= 2 ? 2 : 1;
-  const strengthLabel = password.length === 0 ? "Chưa nhập" : strengthScore === 4 ? "Mạnh" : strengthScore >= 2 ? "Trung bình" : "Yếu";
-  const strengthColor = strengthScore === 4 ? "bg-emerald-500" : strengthScore >= 2 ? "bg-amber-500" : "bg-red-500";
 
   async function submit(values: ResetPasswordValues) {
     setSubmitError(null);
@@ -71,18 +149,10 @@ export function ResetPasswordForm({ uid, token }: { uid: string; token: string }
       });
       navigate("/login", { replace: true, state: { notice: RESET_DONE_NOTICE } });
     } catch (error) {
-      if (!(error instanceof ApiError)) {
-        setSubmitError("Không thể đặt lại mật khẩu. Vui lòng thử lại.");
-        return;
-      }
-      if (isInvalidResetLink(error)) {
-        setLinkInvalid(true);
-        return;
-      }
-      const shown = applyFieldErrors(form, error, { new_password1: "password", new_password2: "confirmPassword" });
-      if (!shown) {
-        setSubmitError(recoveryErrorMessage(error));
-      }
+      handleResetSubmitError(form, error, {
+        onInvalidLink: () => setLinkInvalid(true),
+        onSubmitError: setSubmitError,
+      });
     }
   }
 
@@ -142,41 +212,13 @@ export function ResetPasswordForm({ uid, token }: { uid: string; token: string }
                       {...field}
                     />
                   </FormControl>
-                  <Button
-                    className="absolute right-1 top-1 size-9 text-muted-foreground hover:bg-transparent hover:text-foreground"
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={showPassword ? "Ẩn mật khẩu mới" : "Hiện mật khẩu mới"}
-                    onClick={() => setShowPassword((visible) => !visible)}
-                  >
-                    {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
-                  </Button>
+                  <PasswordVisibilityToggle
+                    visible={showPassword}
+                    label={showPassword ? "Ẩn mật khẩu mới" : "Hiện mật khẩu mới"}
+                    onToggle={() => setShowPassword((visible) => !visible)}
+                  />
                 </div>
-                <div
-                  className="mt-2.5"
-                  role="meter"
-                  aria-label={`Độ mạnh mật khẩu: ${strengthLabel}`}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={strengthScore * 25}
-                >
-                  <div className="mb-1.5 grid grid-cols-3 gap-1.5">
-                    {STRENGTH_BARS.map((bar) => (
-                      <span
-                        key={bar}
-                        className={cn("h-[3px] rounded-full", bar < activeBars ? strengthColor : "bg-[#e7e5e0]")}
-                      />
-                    ))}
-                  </div>
-                  <div className="flex items-center justify-between gap-3 text-xs">
-                    <span className={cn("flex items-center gap-1 font-medium", strengthScore === 4 ? "text-emerald-600" : "text-muted-foreground") }>
-                      {strengthScore === 4 ? <CheckCircle2 className="size-3.5" aria-hidden="true" /> : null}
-                      Độ mạnh: {strengthLabel}
-                    </span>
-                    <span className="text-[11px] text-[#938f9f]">{strengthScore * 25}% tiêu chuẩn bảo mật</span>
-                  </div>
-                </div>
+                <PasswordStrengthMeter password={password} />
                 <FormMessage />
               </FormItem>
             )}
@@ -198,16 +240,11 @@ export function ResetPasswordForm({ uid, token }: { uid: string; token: string }
                       {...field}
                     />
                   </FormControl>
-                  <Button
-                    className="absolute right-1 top-1 size-9 text-muted-foreground hover:bg-transparent hover:text-foreground"
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={showConfirmation ? "Ẩn mật khẩu xác nhận" : "Hiện mật khẩu xác nhận"}
-                    onClick={() => setShowConfirmation((visible) => !visible)}
-                  >
-                    {showConfirmation ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
-                  </Button>
+                  <PasswordVisibilityToggle
+                    visible={showConfirmation}
+                    label={showConfirmation ? "Ẩn mật khẩu xác nhận" : "Hiện mật khẩu xác nhận"}
+                    onToggle={() => setShowConfirmation((visible) => !visible)}
+                  />
                 </div>
                 {confirmation.length > 0 && confirmation === password ? (
                   <p className="flex items-center gap-1 text-[11px] text-emerald-600">
@@ -236,10 +273,10 @@ export function ResetPasswordForm({ uid, token }: { uid: string; token: string }
 
       <div id="academic-support" className="mt-8 text-center">
         <p className="text-xs text-muted-foreground">
-          Cần hỗ trợ kỹ thuật? Liên hệ
-          <strong className="font-medium text-[#1a1c1c]"> Quản trị viên khoa </strong>
-          hoặc
-          <strong className="font-medium text-[#1a1c1c]"> Phòng Đào tạo</strong>.
+          Cần hỗ trợ kỹ thuật? Liên hệ{" "}
+          <strong className="font-medium text-[#1a1c1c]">Quản trị viên khoa</strong>{" "}
+          hoặc{" "}
+          <strong className="font-medium text-[#1a1c1c]">Phòng Đào tạo</strong>.
         </p>
       </div>
     </section>

@@ -21,7 +21,7 @@ các quyết định kiến trúc liên quan.
 ## Affected components
 
 Liệt kê module, entry point, workflow, tool, provider, context store và test bị
-ảnh hưởng; link tới `docs/ai-service/code-map.md` nếu có.
+ảnh hưởng; link tới tài liệu phù hợp trong `docs/ai-service/` nếu có.
 
 ## Proposed changes
 

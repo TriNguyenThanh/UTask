@@ -37,20 +37,30 @@ export function hasActiveFilters(filters: IssueFilters): boolean {
   );
 }
 
+const FLAG_PREDICATES: Record<FlagFilter, (issue: Issue, now: Date) => boolean> = {
+  mine: (issue) => issue.isMine,
+  pr: (issue) => issue.hasPullRequest,
+  bug: (issue) => issue.type === "bug",
+  unassigned: (issue) => issue.assignee === null,
+  blocked: (issue) => issue.blocked,
+  overdue: (issue, now) => isOverdue(issue, now),
+};
+
+function matchesFlags(issue: Issue, flags: readonly FlagFilter[], now: Date): boolean {
+  return flags.every((flag) => FLAG_PREDICATES[flag](issue, now));
+}
+
+function matchesSearch(issue: Issue, search: string): boolean {
+  const needle = search.trim().toLowerCase();
+  return !needle || `${issue.key} ${issue.title}`.toLowerCase().includes(needle);
+}
+
 export function matchesFilters(issue: Issue, filters: IssueFilters, now: Date = new Date()): boolean {
-  const flags = filters.flags;
-  if (flags.includes("mine") && !issue.isMine) return false;
-  if (flags.includes("pr") && !issue.hasPullRequest) return false;
-  if (flags.includes("bug") && issue.type !== "bug") return false;
-  if (flags.includes("unassigned") && issue.assignee !== null) return false;
-  if (flags.includes("blocked") && !issue.blocked) return false;
-  if (flags.includes("overdue") && !isOverdue(issue, now)) return false;
+  if (!matchesFlags(issue, filters.flags, now)) return false;
   if (filters.assignee !== null && issue.assignee?.userId !== filters.assignee) return false;
   if (filters.priority !== null && issue.priority !== filters.priority) return false;
   if (filters.epic !== null && issue.epicId !== filters.epic) return false;
-  const needle = filters.search.trim().toLowerCase();
-  if (needle && !`${issue.key} ${issue.title}`.toLowerCase().includes(needle)) return false;
-  return true;
+  return matchesSearch(issue, filters.search);
 }
 
 /** Keys owned by the filters; everything else in the query string (e.g. `issue`) is left alone. */

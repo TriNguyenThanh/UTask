@@ -13,6 +13,7 @@ MIDDLEWARE = [
 ROOT_URLCONF = "config.urls"
 USE_TZ = True
 TIME_ZONE = "UTC"
+LANGUAGE_CODE = "vi"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 DATABASES = {
     "default": {
@@ -30,6 +31,7 @@ DATABASES = {
     }
 }
 REST_FRAMEWORK = {
+    "EXCEPTION_HANDLER": "notifications.exception_handler.exception_handler",
     "DEFAULT_AUTHENTICATION_CLASSES": ["notifications.authentication.NotificationAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "UNAUTHENTICATED_USER": None,
@@ -86,4 +88,21 @@ NOTIFICATION_IDENTITY_KAFKA_GROUP = os.environ.get(
 )
 NOTIFICATION_WORK_KAFKA_GROUP = os.environ.get(
     "NOTIFICATION_WORK_KAFKA_GROUP", "notification-work-v1"
+)
+NOTIFICATION_REQUESTS_ENABLED = (
+    os.environ.get("NOTIFICATION_REQUESTS_ENABLED", "false").lower() == "true"
+)
+KAFKA_REQUESTS_TOPIC = os.environ.get("KAFKA_REQUESTS_TOPIC", "utask.notification.requests")
+NOTIFICATION_REQUESTS_KAFKA_GROUP = os.environ.get(
+    "NOTIFICATION_REQUESTS_KAFKA_GROUP", "notification-requests-v1"
+)
+NOTIFICATION_DEADLETTER_ENABLED = (
+    os.environ.get("NOTIFICATION_DEADLETTER_ENABLED", "false").lower() == "true"
+)
+NOTIFICATION_OPERATIONS_EMAILS = sorted(
+    {
+        value.strip().casefold()
+        for value in os.environ.get("NOTIFICATION_OPERATIONS_EMAILS", "").split(",")
+        if value.strip()
+    }
 )

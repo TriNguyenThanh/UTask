@@ -7,7 +7,7 @@ from rest_framework.exceptions import APIException
 
 class DependencyUnavailable(APIException):
     status_code = 503
-    default_detail = "Dịch vụ phụ thuộc hiện không khả dụng."
+    default_detail = "Không thể tải thông báo lúc này."
 
 
 def request_json(method, url, **kwargs):
@@ -125,6 +125,18 @@ def valid_target(target):
     )
 
 
+def _resolved_notification(value):
+    if not isinstance(value, dict) or type(value.get("eligible")) is not bool:
+        raise DependencyUnavailable()
+    if not value["eligible"]:
+        return None
+    if not all(isinstance(value.get(k), str) for k in ["title", "body"]) or not valid_target(
+        value.get("target")
+    ):
+        raise DependencyUnavailable()
+    return value
+
+
 def resolve_many(rows, user_id):
     """Resolve current access in bounded Work batches, preserving result order."""
     if not settings.NOTIFICATION_SERVICE_TOKEN:
@@ -151,13 +163,5 @@ def resolve_many(rows, user_id):
         values = body.get("results")
         if not isinstance(values, list) or len(values) != len(batch):
             raise DependencyUnavailable()
-        for value in values:
-            if not isinstance(value, dict) or type(value.get("eligible")) is not bool:
-                raise DependencyUnavailable()
-            if value["eligible"] and (
-                not all(isinstance(value.get(k), str) for k in ["title", "body"])
-                or not valid_target(value.get("target"))
-            ):
-                raise DependencyUnavailable()
-            results.append(value if value["eligible"] else None)
+        results.extend(_resolved_notification(value) for value in values)
     return results

@@ -72,12 +72,13 @@ export function useGroupProjects() {
 }
 
 /** Board/Backlog: states, epics, tasks, sprints ghép thành `ProjectWorkspace`. */
-export function useWorkspaceReal(shell: WorkProjectShell) {
+export function useWorkspaceReal(shell: WorkProjectShell, enabled = true) {
   const client = useApiClient();
   const userId = useUserId();
   return useQuery({
     queryKey: workKeys.workspace(userId, shell.project.id),
     queryFn: () => loadWorkspace(client, userId, shell),
+    enabled,
   });
 }
 

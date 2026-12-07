@@ -1,0 +1,3457 @@
+{
+  "info": {
+    "_postman_id": "f4c12a80-7b31-41e0-9f1a-882026btl001",
+    "name": "UTask API Verification Suite (US-01 to US-05)",
+    "description": "Bộ kiểm thử API tự động cho dự án UTask (Postman + Newman qua Nginx Gateway http://localhost:8080).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test(\"Hệ thống không phát sinh lỗi 5xx\", function () {",
+          "  pm.expect(pm.response.code).to.be.below(500);",
+          "});",
+          "pm.test(\"Thời gian phản hồi dưới 5000ms\", function () {",
+          "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Smoke & Auth",
+      "description": "Kiểm tra healthz 3 miền Core và đăng nhập các vai trò phục vụ test tự động.",
+      "item": [
+        {
+          "name": "Healthcheck - Auth",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Auth healthz trả về 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Status ok\", function () { pm.expect(pm.response.json().status).to.eql(\"ok\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/healthz",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "healthz"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "Healthcheck - Classroom",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Classroom healthz trả về 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Status ok\", function () { pm.expect(pm.response.json().status).to.eql(\"ok\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/classroom/healthz",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "classroom",
+                "healthz"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "Healthcheck - Work",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Work healthz trả về 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Status ok\", function () { pm.expect(pm.response.json().status).to.eql(\"ok\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/work/healthz",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "healthz"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "Auth Negative - Sai mật khẩu/email động (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Đăng nhập sai: status 401\", function () { pm.response.to.have.status(401); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"INVALID_CREDENTIALS\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Dùng email động để không kích hoạt khóa tài khoản Axes lên user hợp lệ.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"btl.invalid.{{$guid}}@utask.local\",\n  \"password\": \"WrongPassword!999\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login - Leader",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Đăng nhập Leader: status 200\", function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Nhận được access JWT hợp lệ\", function () {",
+                  "  pm.expect(json.data).to.be.an(\"object\");",
+                  "  pm.expect(json.data.access).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.environment.set(\"leader_token\", json.data.access);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Đăng nhập tài khoản Leader qua /api/auth/login để lấy RS256 Bearer token.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{leader_email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login - Member1 (Assigned)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Đăng nhập Member1 (Assigned): status 200\", function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Nhận được access JWT hợp lệ\", function () {",
+                  "  pm.expect(json.data).to.be.an(\"object\");",
+                  "  pm.expect(json.data.access).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.environment.set(\"member1_token\", json.data.access);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Đăng nhập tài khoản Member1 (Assigned) qua /api/auth/login để lấy RS256 Bearer token.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{member1_email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login - Member2 (Unassigned)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Đăng nhập Member2 (Unassigned): status 200\", function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Nhận được access JWT hợp lệ\", function () {",
+                  "  pm.expect(json.data).to.be.an(\"object\");",
+                  "  pm.expect(json.data.access).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.environment.set(\"member2_token\", json.data.access);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Đăng nhập tài khoản Member2 (Unassigned) qua /api/auth/login để lấy RS256 Bearer token.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{member2_email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login - Joiner Student",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Đăng nhập Joiner Student: status 200\", function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Nhận được access JWT hợp lệ\", function () {",
+                  "  pm.expect(json.data).to.be.an(\"object\");",
+                  "  pm.expect(json.data.access).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.environment.set(\"joiner_token\", json.data.access);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Đăng nhập tài khoản Joiner Student qua /api/auth/login để lấy RS256 Bearer token.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{joiner_email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login - Extra Student (Full Boundary)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Đăng nhập Extra Student (Full Boundary): status 200\", function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Nhận được access JWT hợp lệ\", function () {",
+                  "  pm.expect(json.data).to.be.an(\"object\");",
+                  "  pm.expect(json.data.access).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.environment.set(\"extra_token\", json.data.access);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Đăng nhập tài khoản Extra Student (Full Boundary) qua /api/auth/login để lấy RS256 Bearer token.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{extra_student_email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login - Outsider Student (Other Class)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Đăng nhập Outsider Student (Other Class): status 200\", function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Nhận được access JWT hợp lệ\", function () {",
+                  "  pm.expect(json.data).to.be.an(\"object\");",
+                  "  pm.expect(json.data.access).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.environment.set(\"outsider_token\", json.data.access);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Đăng nhập tài khoản Outsider Student (Other Class) qua /api/auth/login để lấy RS256 Bearer token.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{outsider_email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login - Teacher",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Đăng nhập Teacher: status 200\", function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Nhận được access JWT hợp lệ\", function () {",
+                  "  pm.expect(json.data).to.be.an(\"object\");",
+                  "  pm.expect(json.data.access).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.environment.set(\"teacher_token\", json.data.access);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Đăng nhập tài khoản Teacher qua /api/auth/login để lấy RS256 Bearer token.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{teacher_email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "01 - US-05 Join Group by Code",
+      "description": "Kiểm thử tham gia nhóm bằng mã mời: 401/403/400/404/409, idempotency replay, sĩ số biên và truy cập dự án sau khi vào nhóm.",
+      "item": [
+        {
+          "name": "TC_US05_001 - Chưa đăng nhập gọi Join Group (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Chưa xác thực: status 401\", function () { pm.response.to.have.status(401); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"AUTHENTICATION_REQUIRED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/classroom/groups/join/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "classroom",
+                "groups",
+                "join",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{valid_group_code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US05_002 - Teacher gọi Join Group (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Teacher bị chặn: status 403\", function () { pm.response.to.have.status(403); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{teacher_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/classroom/groups/join/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "classroom",
+                "groups",
+                "join",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{valid_group_code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US05_012 - Idempotency-Key không phải UUID (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Key không phải UUID: status 400\", function () { pm.response.to.have.status(400); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{joiner_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "not-a-valid-uuid"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/classroom/groups/join/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "classroom",
+                "groups",
+                "join",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{valid_group_code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US05_005 - Mã mời rỗng (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mã mời rỗng: status 400\", function () { pm.response.to.have.status(400); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{joiner_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/classroom/groups/join/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "classroom",
+                "groups",
+                "join",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US05_004 - Mã mời không tồn tại (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mã không tồn tại: status 404\", function () { pm.response.to.have.status(404); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"RESOURCE_NOT_FOUND\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{joiner_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/classroom/groups/join/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "classroom",
+                "groups",
+                "join",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"KHONGTONTAI999\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US05_006 - Mã mời hết hạn (409 ACCESS_CODE_EXPIRED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Mã hết hạn: status 409\", function () { pm.response.to.have.status(409); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"ACCESS_CODE_EXPIRED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{joiner_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/classroom/groups/join/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "classroom",
+                "groups",
+                "join",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{expired_group_code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US05_007 - Sinh viên khác lớp dùng mã đúng (403 ENROLLMENT_REQUIRED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Khác lớp học: status 403\", function () { pm.response.to.have.status(403); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"ENROLLMENT_REQUIRED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{outsider_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/classroom/groups/join/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "classroom",
+                "groups",
+                "join",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{valid_group_code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US05_003 - Sinh viên cùng lớp join nhóm hợp lệ (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Tham gia nhóm hợp lệ: status 201\", function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Vào đúng group_id và có thông báo tiếng Việt rõ ràng\", function () {",
+                  "  pm.expect(json.data.id).to.eql(pm.environment.get(\"group_id\"));",
+                  "  pm.expect(json.message).to.include(\"tham gia nhóm\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{joiner_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{join_idem_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/classroom/groups/join/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "classroom",
+                "groups",
+                "join",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{valid_group_code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US05_003B - Thành viên mới xem được dự án liên kết của nhóm (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Truy cập dự án sau khi vào nhóm: status 200\", function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Trả về đúng project của nhóm\", function () {",
+                  "  pm.expect(json.data.id).to.eql(pm.environment.get(\"project_id\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{joiner_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/projects/{{project_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "projects",
+                "{{project_id}}",
+                ""
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US05_011A - Gửi lại cùng Idempotency-Key (Replay 201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Replay cùng Idempotency-Key: status 201\", function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Replay trả đúng group_id ban đầu\", function () {",
+                  "  pm.expect(json.data.id).to.eql(pm.environment.get(\"group_id\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{joiner_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{join_idem_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/classroom/groups/join/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "classroom",
+                "groups",
+                "join",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{valid_group_code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US05_011B - Đã ở nhóm, nhập lại mã nhóm bằng key mới (409 ALREADY_IN_GROUP)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Không trùng thành viên: status 409\", function () { pm.response.to.have.status(409); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"ALREADY_IN_GROUP\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{joiner_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/classroom/groups/join/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "classroom",
+                "groups",
+                "join",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{valid_group_code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US05_008 - Đã có nhóm trong lớp, thử vào nhóm khác cùng lớp (409 ALREADY_IN_GROUP)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"1 sinh viên / 1 nhóm / lớp: status 409\", function () { pm.response.to.have.status(409); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"ALREADY_IN_GROUP\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{joiner_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/classroom/groups/join/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "classroom",
+                "groups",
+                "join",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{group2_code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US05_009 - Biên sĩ số tối đa 4/4 (409 GROUP_FULL)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Nhóm đã đủ sĩ số: status 409\", function () { pm.response.to.have.status(409); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"GROUP_FULL\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{extra_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/classroom/groups/join/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "classroom",
+                "groups",
+                "join",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{valid_group_code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US05_010 - Nhóm đã lưu trữ (409 GROUP_ARCHIVED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Nhóm đã lưu trữ: status 409\", function () { pm.response.to.have.status(409); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"GROUP_ARCHIVED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{extra_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/classroom/groups/join/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "classroom",
+                "groups",
+                "join",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{archived_group_code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 - US-04 Task Create & Assign",
+      "description": "Kiểm thử tạo công việc, phân quyền Leader-only, phân công active member, biên đầu vào và idempotency.",
+      "item": [
+        {
+          "name": "TC_US04_003 - Member thường tạo task chung (403 LEADER_PERMISSION_REQUIRED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Chặn Member: status 403\", function () { pm.response.to.have.status(403); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"LEADER_PERMISSION_REQUIRED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{member1_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/projects/{{project_id}}/tasks/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "projects",
+                "{{project_id}}",
+                "tasks",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Member không được tự tạo task\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US04_004 - Người ngoài dự án tạo task (404 RESOURCE_NOT_FOUND)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Chặn Outsider (IDOR): status 404\", function () { pm.response.to.have.status(404); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"RESOURCE_NOT_FOUND\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{outsider_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/projects/{{project_id}}/tasks/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "projects",
+                "{{project_id}}",
+                "tasks",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Outsider không được tạo task\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US04_011 - Thiếu header Idempotency-Key (400 IDEMPOTENCY_KEY_REQUIRED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Thiếu Idempotency-Key: status 400\", function () { pm.response.to.have.status(400); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"IDEMPOTENCY_KEY_REQUIRED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/projects/{{project_id}}/tasks/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "projects",
+                "{{project_id}}",
+                "tasks",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Thiếu khóa chống trùng lặp\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US04_007_008_009 - Đầu vào biên không hợp lệ: title rỗng, story_points=-1, priority sai (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Validation đầu vào: status 400\", function () { pm.response.to.have.status(400); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"VALIDATION_ERROR\");",
+                  "});",
+                  "pm.test(\"Chi tiết lỗi chứa đầy đủ 3 trường sai\", function () {",
+                  "  const fields = json.error.details.map((d) => d.field);",
+                  "  pm.expect(fields).to.include.members([\"title\", \"story_points\", \"priority\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/projects/{{project_id}}/tasks/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "projects",
+                "{{project_id}}",
+                "tasks",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"\",\n  \"story_points\": -1,\n  \"priority\": \"SUPER_URGENT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US04_005 - Phân công cho người ngoài dự án (422 MEMBER_NOT_ACTIVE)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Gán outsider: status 422\", function () { pm.response.to.have.status(422); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"MEMBER_NOT_ACTIVE\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/projects/{{project_id}}/tasks/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "projects",
+                "{{project_id}}",
+                "tasks",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Gán outsider\",\n  \"assignee_ids\": [\n    \"{{outsider_id}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US04_006 - Phân công cho thành viên đã rời nhóm (422 MEMBER_NOT_ACTIVE)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Gán người đã rời: status 422\", function () { pm.response.to.have.status(422); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"MEMBER_NOT_ACTIVE\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/projects/{{project_id}}/tasks/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "projects",
+                "{{project_id}}",
+                "tasks",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Gán left member\",\n  \"assignee_ids\": [\n    \"{{left_member_id}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US04_001 - Leader tạo task hợp lệ và giao cho Member1 (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Leader tạo task hợp lệ: status 201\", function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Task lưu đúng thuộc tính, người phụ trách và version=1\", function () {",
+                  "  pm.expect(json.data.id).to.be.a(\"string\");",
+                  "  pm.expect(json.data.code).to.be.a(\"string\").and.include(\"-\");",
+                  "  pm.expect(json.data.source).to.eql(\"MANUAL\");",
+                  "  pm.expect(json.data.priority).to.eql(\"HIGH\");",
+                  "  pm.expect(json.data.story_points).to.eql(5);",
+                  "  pm.expect(json.data.version).to.eql(1);",
+                  "  pm.expect(json.data.assignee_ids).to.include(pm.environment.get(\"member1_id\"));",
+                  "  pm.environment.set(\"created_task_id\", json.data.id);",
+                  "  pm.environment.set(\"created_task_code\", json.data.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{create_task_idem_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/projects/{{project_id}}/tasks/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "projects",
+                "{{project_id}}",
+                "tasks",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Xây dựng API đăng nhập BTL\",\n  \"description_html\": \"<p>Hỗ trợ RS256 JWT</p>\",\n  \"type\": \"TASK\",\n  \"priority\": \"HIGH\",\n  \"story_points\": 5,\n  \"due_date\": \"2026-12-20\",\n  \"assignee_ids\": [\n    \"{{member1_id}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US04_012 - Gửi lặp tạo task với cùng Idempotency-Key (Replay 201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Replay tạo task: status 201\", function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Replay trả đúng task id và code ban đầu\", function () {",
+                  "  pm.expect(json.data.id).to.eql(pm.environment.get(\"created_task_id\"));",
+                  "  pm.expect(json.data.code).to.eql(pm.environment.get(\"created_task_code\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{create_task_idem_key}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/projects/{{project_id}}/tasks/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "projects",
+                "{{project_id}}",
+                "tasks",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Xây dựng API đăng nhập BTL\",\n  \"description_html\": \"<p>Hỗ trợ RS256 JWT</p>\",\n  \"type\": \"TASK\",\n  \"priority\": \"HIGH\",\n  \"story_points\": 5,\n  \"due_date\": \"2026-12-20\",\n  \"assignee_ids\": [\n    \"{{member1_id}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US04_002 - Tạo task thứ 2 sinh mã code riêng không trùng (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Sinh mã duy nhất: status 201\", function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Task mới có ID và mã code khác task trước\", function () {",
+                  "  pm.expect(json.data.id).to.not.eql(pm.environment.get(\"created_task_id\"));",
+                  "  pm.expect(json.data.code).to.not.eql(pm.environment.get(\"created_task_code\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/projects/{{project_id}}/tasks/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "projects",
+                "{{project_id}}",
+                "tasks",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Kiểm thử sinh mã duy nhất\",\n  \"priority\": \"MEDIUM\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 - US-03 Task Blocked & Unblocked",
+      "description": "Kiểm thử đánh dấu/bỏ đánh dấu trở ngại (PATCH), phân quyền assignee/Leader, lý do rỗng, xung đột version và XSS payload.",
+      "item": [
+        {
+          "name": "TC_US03_003 - Member2 không được giao việc thử block (403 PERMISSION_DENIED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Member không được giao bị chặn: status 403\", function () { pm.response.to.have.status(403); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"PERMISSION_DENIED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{member2_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{created_task_id}}/block/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{created_task_id}}",
+                "block",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_version\": 1,\n  \"blocked_reason\": \"M2 thử chặn trái phép\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US03_004 - Outsider thử block task (404 RESOURCE_NOT_FOUND)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Outsider bị chặn: status 404\", function () { pm.response.to.have.status(404); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"RESOURCE_NOT_FOUND\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{outsider_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{created_task_id}}/block/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{created_task_id}}",
+                "block",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_version\": 1,\n  \"blocked_reason\": \"Outsider thử chặn\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US03_005 - Lý do block chỉ chứa khoảng trắng (400 VALIDATION_ERROR)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Lý do khoảng trắng: status 400\", function () { pm.response.to.have.status(400); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{member1_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{created_task_id}}/block/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{created_task_id}}",
+                "block",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_version\": 1,\n  \"blocked_reason\": \"   \\t\\n  \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US03_007 - Gửi is_blocked=false vào endpoint /block/ (400 VALIDATION_ERROR)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Chặn is_blocked=false: status 400\", function () { pm.response.to.have.status(400); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{member1_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{created_task_id}}/block/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{created_task_id}}",
+                "block",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_version\": 1,\n  \"blocked_reason\": \"Thử sai endpoint\",\n  \"is_blocked\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US03_001 - Member1 được giao việc block thành công (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Assignee block task: status 200\", function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Cập nhật is_blocked=true, blocked_reason đúng và version=2\", function () {",
+                  "  pm.expect(json.data.is_blocked).to.eql(true);",
+                  "  pm.expect(json.data.blocked_reason).to.eql(\"Đang chờ API nhóm tích hợp\");",
+                  "  pm.expect(json.data.version).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{member1_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{created_task_id}}/block/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{created_task_id}}",
+                "block",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_version\": 1,\n  \"blocked_reason\": \"Đang chờ API nhóm tích hợp\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US03_011 - Thành viên khác đọc được lý do chặn của task (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Đọc chi tiết task bị chặn: status 200\", function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Thấy trạng thái bị chặn và lý do rõ ràng\", function () {",
+                  "  pm.expect(json.data.is_blocked).to.eql(true);",
+                  "  pm.expect(json.data.blocked_reason).to.eql(\"Đang chờ API nhóm tích hợp\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{member2_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{created_task_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{created_task_id}}",
+                ""
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US03_009 - Gửi expected_version cũ (409 VERSION_CONFLICT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Optimistic Lock: status 409\", function () { pm.response.to.have.status(409); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"VERSION_CONFLICT\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{member1_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{created_task_id}}/unblock/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{created_task_id}}",
+                "unblock",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US03_010 - Member1 bỏ chặn thành công với expected_version=2 (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Bỏ chặn công việc: status 200\", function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Trạng thái is_blocked=false, blocked_reason=null, version=3\", function () {",
+                  "  pm.expect(json.data.is_blocked).to.eql(false);",
+                  "  pm.expect(json.data.blocked_reason).to.eql(null);",
+                  "  pm.expect(json.data.version).to.eql(3);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{member1_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{created_task_id}}/unblock/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{created_task_id}}",
+                "unblock",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_version\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US03_002_013 - Leader block task của Member1 với XSS payload lưu văn bản thuần (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Leader block task: status 200\", function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Leader chặn được task và giữ nguyên chuỗi văn bản, version=4\", function () {",
+                  "  pm.expect(json.data.is_blocked).to.eql(true);",
+                  "  pm.expect(json.data.blocked_reason).to.eql(\"<script>alert(1)</script> Chờ DB\");",
+                  "  pm.expect(json.data.version).to.eql(4);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{created_task_id}}/block/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{created_task_id}}",
+                "block",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_version\": 3,\n  \"blocked_reason\": \"<script>alert(1)</script> Chờ DB\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US03_008 - Không thể chặn công việc đã COMPLETED (400 INVALID_OPERATION)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Chặn task COMPLETED: status 400\", function () { pm.response.to.have.status(400); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"INVALID_OPERATION\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{completed_task_id}}/block/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{completed_task_id}}",
+                "block",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expected_version\": 1,\n  \"blocked_reason\": \"Thử chặn task đã xong\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 - US-01 Task GitHub Links",
+      "description": "Kiểm thử validate tham chiếu GitHub, từ chối khi dự án chưa nối repo, IDOR ngoài dự án, xem/xác nhận và soft-delete link.",
+      "item": [
+        {
+          "name": "TC_US01_005 - Dự án chưa kết nối GitHub từ chối tạo link (400 INVALID_OPERATION)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Dự án chưa kết nối GitHub: status 400\", function () { pm.response.to.have.status(400); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"INVALID_OPERATION\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{member1_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{unconnected_task_id}}/github-links/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{unconnected_task_id}}",
+                "github-links",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"link_type\": \"PULL_REQUEST\",\n  \"github_ref_id\": \"10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US01_004A - Commit SHA dưới biên 6 ký tự bị từ chối (400 VALIDATION_ERROR)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Commit SHA 6 ký tự: status 400\", function () { pm.response.to.have.status(400); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{member1_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{github_task_id}}/github-links/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{github_task_id}}",
+                "github-links",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"link_type\": \"COMMIT\",\n  \"github_ref_id\": \"a1b2c3\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US01_004B - Pull Request số 0 bị từ chối (400 VALIDATION_ERROR)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PR #0 không hợp lệ: status 400\", function () { pm.response.to.have.status(400); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{member1_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{github_task_id}}/github-links/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{github_task_id}}",
+                "github-links",
+                ""
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"link_type\": \"PULL_REQUEST\",\n  \"github_ref_id\": \"0\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US01_010A - Người ngoài dự án xem link GitHub (404 IDOR)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Outsider GET links: status 404\", function () { pm.response.to.have.status(404); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"RESOURCE_NOT_FOUND\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{outsider_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{github_task_id}}/github-links/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{github_task_id}}",
+                "github-links",
+                ""
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US01_010B - Người ngoài dự án xóa link GitHub (404 IDOR)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Outsider DELETE link: status 404\", function () { pm.response.to.have.status(404); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error).to.be.an(\"object\");",
+                  "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
+                  "  pm.expect(json.error.code).to.eql(\"RESOURCE_NOT_FOUND\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{outsider_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{github_task_id}}/github-links/{{confirmed_pr_link_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{github_task_id}}",
+                "github-links",
+                "{{confirmed_pr_link_id}}",
+                ""
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US01_001_003 - Member đọc danh sách GitHub links của task (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET github-links: status 200\", function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Trả về 2 liên kết PR #42 và COMMIT a1b2c3d\", function () {",
+                  "  pm.expect(json.data).to.be.an(\"array\").with.lengthOf(2);",
+                  "  const refs = json.data.map((x) => x.github_ref_id);",
+                  "  pm.expect(refs).to.include.members([\"42\", \"a1b2c3d\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{member1_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{github_task_id}}/github-links/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{github_task_id}}",
+                "github-links",
+                ""
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US01_004 - Xem chi tiết task kèm ?expand=github_links (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET task expand github_links: status 200\", function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Chi tiết task chứa github_links và URL hợp lệ\", function () {",
+                  "  pm.expect(json.data.github_links).to.be.an(\"array\").and.not.be.empty;",
+                  "  const pr = json.data.github_links.find((x) => x.github_ref_id === \"42\");",
+                  "  pm.expect(pr).to.be.an(\"object\");",
+                  "  pm.expect(pr.github_url).to.include(\"https://github.com/\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{member1_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{github_task_id}}/?expand=github_links",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{github_task_id}}",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "expand",
+                  "value": "github_links"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US01_008A - Xác nhận liên kết Commit candidate đang chờ duyệt (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Confirm candidate GitHub link: status 200\", function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Trạng thái chuyển sang CONFIRMED\", function () {",
+                  "  pm.expect(json.data.id).to.eql(pm.environment.get(\"candidate_commit_link_id\"));",
+                  "  pm.expect(json.data.confirmation_status).to.eql(\"CONFIRMED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{member1_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{confirm_link_idem_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{github_task_id}}/github-links/{{candidate_commit_link_id}}/confirm/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{github_task_id}}",
+                "github-links",
+                "{{candidate_commit_link_id}}",
+                "confirm",
+                ""
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US01_008B - Replay xác nhận liên kết với cùng Idempotency-Key (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Replay confirm GitHub link: status 200\", function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Replay trả đúng link CONFIRMED\", function () {",
+                  "  pm.expect(json.data.id).to.eql(pm.environment.get(\"candidate_commit_link_id\"));",
+                  "  pm.expect(json.data.confirmation_status).to.eql(\"CONFIRMED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{member1_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{confirm_link_idem_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{github_task_id}}/github-links/{{candidate_commit_link_id}}/confirm/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{github_task_id}}",
+                "github-links",
+                "{{candidate_commit_link_id}}",
+                "confirm",
+                ""
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US01_011A - Hủy liên kết Commit vừa xác nhận trên UTask (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Soft-delete link: status 200\", function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Trả đúng unlinked_id\", function () {",
+                  "  pm.expect(json.data.unlinked_id).to.eql(pm.environment.get(\"candidate_commit_link_id\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{member1_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{github_task_id}}/github-links/{{candidate_commit_link_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{github_task_id}}",
+                "github-links",
+                "{{candidate_commit_link_id}}",
+                ""
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "TC_US01_011B - Kiểm tra danh sách sau khi gỡ link (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Xác minh sau unlink: status 200\", function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope thành công hợp lệ (success=true)\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.error).to.eql(null);",
+                  "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.test(\"Link đã gỡ biến mất, PR #42 vẫn còn nguyên\", function () {",
+                  "  const ids = json.data.map((x) => x.id);",
+                  "  pm.expect(ids).to.not.include(pm.environment.get(\"candidate_commit_link_id\"));",
+                  "  pm.expect(ids).to.include(pm.environment.get(\"confirmed_pr_link_id\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{member1_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/tasks/{{github_task_id}}/github-links/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "tasks",
+                "{{github_task_id}}",
+                "github-links",
+                ""
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06 - OWASP A01 Gateway Internal Route Isolation",
+      "description": "Xác minh Nginx chặn truy cập từ bên ngoài vào các endpoint nội bộ giữa các microservice.",
+      "item": [
+        {
+          "name": "Nginx chặn /api/auth/api/v1/internal/* (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Gateway chặn route internal Identity (404)\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/api/v1/internal/auth/session-status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "api",
+                "v1",
+                "internal",
+                "auth",
+                "session-status"
+              ]
+            },
+            "description": ""
+          },
+          "response": []
+        },
+        {
+          "name": "Nginx chặn /api/work/api/v1/internal/* (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Gateway chặn route internal Work AI (404)\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/api/v1/internal/ai/targets/project/{{project_id}}/authorize",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "api",
+                "v1",
+                "internal",
+                "ai",
+                "targets",
+                "project",
+                "{{project_id}}",
+                "authorize"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"ai.analyze\",\n  \"intent\": \"backlog_generation\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Nginx chặn /api/ai/v1/internal/* (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Gateway chặn route internal AI (404)\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/ai/v1/internal/chat/plans/{{unknown_uuid}}/verify",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "v1",
+                "internal",
+                "chat",
+                "plans",
+                "{{unknown_uuid}}",
+                "verify"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1,\n  \"digest\": \"0000000000000000000000000000000000000000000000000000000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

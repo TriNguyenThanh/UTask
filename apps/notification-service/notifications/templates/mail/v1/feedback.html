@@ -1,0 +1,8 @@
+{% extends "mail/v1/base.html" %}
+{% block content %}
+<p>Bạn có phản hồi mới từ giảng viên trên UTask. Hãy đọc phản hồi để cập nhật công việc của nhóm.</p>
+<h2 style="font-size:18px;">{{ title|force_escape }}</h2>
+<p>{{ body|force_escape|linebreaksbr }}</p>
+{% if url %}<p style="margin:24px 0;"><a href="{{ url|force_escape }}" style="display:inline-block;padding:12px 20px;background:#2454a6;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:bold;">Xem phản hồi</a></p>
+<p style="font-size:14px;">Nếu nút không mở được, hãy sao chép liên kết sau vào trình duyệt:<br><a href="{{ url|force_escape }}" style="color:#2454a6;word-break:break-all;">{{ url|force_escape }}</a></p>{% endif %}
+{% endblock %}

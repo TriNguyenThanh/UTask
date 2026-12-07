@@ -27,9 +27,12 @@ describe("assigneeLabel", () => {
     expect(assigneeLabel("u1", members)).toBe("Đặng Thảo Linh");
   });
 
-  it("falls back to a short id for an unknown member or an empty name", () => {
-    expect(assigneeLabel("u2", members)).toBe("Thành viên u2");
-    expect(assigneeLabel("abcdef123456", members)).toBe("Thành viên abcdef");
+  it("resolves fallback names cleanly without exposing short IDs", () => {
+    expect(assigneeLabel("u2", members)).toBe("Chưa rõ tên");
+    expect(assigneeLabel("abcdef123456", members)).toBe("Chưa rõ tên");
+    expect(
+      assigneeLabel("abcdef123456", members, new Map([["abcdef123456", "Nguyễn Minh"]])),
+    ).toBe("Nguyễn Minh");
   });
 });
 

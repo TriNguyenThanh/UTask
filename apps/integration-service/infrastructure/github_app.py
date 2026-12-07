@@ -100,42 +100,53 @@ class GitHubAppClient(GitHubOAuthClient):
             raise GitHubOAuthUnavailable()
         return super()._configuration()
 
+    @staticmethod
+    def _check_response_status(response, *, empty=False):
+        if response.status_code == 401:
+            raise GitHubAppReauthorizationRequired()
+        if response.status_code == 403:
+            if response.headers.get("X-RateLimit-Remaining") == "0" or response.headers.get(
+                "Retry-After"
+            ):
+                raise GitHubRateLimited(
+                    response.headers.get("Retry-After"),
+                    response.headers.get("X-RateLimit-Reset"),
+                )
+            raise GitHubAccessDenied()
+        if response.status_code == 404:
+            raise GitHubNotFound()
+        if response.status_code == 429:
+            raise GitHubRateLimited(
+                response.headers.get("Retry-After"),
+                response.headers.get("X-RateLimit-Reset"),
+            )
+        if empty and response.status_code == 204:
+            return {}
+        if response.status_code != 200:
+            raise ValueError()
+        return None
+
+    @staticmethod
+    def _read_json_body(response, limit):
+        body = bytearray()
+        for chunk in response.iter_content(chunk_size=4096):
+            body.extend(chunk)
+            if len(body) > limit:
+                raise ValueError()
+        payload = json.loads(body)
+        if not isinstance(payload, dict) or "error" in payload:
+            raise ValueError()
+        return payload
+
     def _request_json(self, method, url, *, limit=65_536, empty=False, **kwargs):
         try:
             with requests.request(
                 method, url, timeout=(2, 3), allow_redirects=False, stream=True, **kwargs
             ) as response:
-                if response.status_code == 401:
-                    raise GitHubAppReauthorizationRequired()
-                if response.status_code == 403:
-                    if response.headers.get("X-RateLimit-Remaining") == "0" or response.headers.get(
-                        "Retry-After"
-                    ):
-                        raise GitHubRateLimited(
-                            response.headers.get("Retry-After"),
-                            response.headers.get("X-RateLimit-Reset"),
-                        )
-                    raise GitHubAccessDenied()
-                if response.status_code == 404:
-                    raise GitHubNotFound()
-                if response.status_code == 429:
-                    raise GitHubRateLimited(
-                        response.headers.get("Retry-After"),
-                        response.headers.get("X-RateLimit-Reset"),
-                    )
-                if empty and response.status_code == 204:
-                    return {}
-                if response.status_code != 200:
-                    raise ValueError()
-                body = bytearray()
-                for chunk in response.iter_content(chunk_size=4096):
-                    body.extend(chunk)
-                    if len(body) > limit:
-                        raise ValueError()
-                payload = json.loads(body)
-                if not isinstance(payload, dict) or "error" in payload:
-                    raise ValueError()
-                return payload
+                early = self._check_response_status(response, empty=empty)
+                if early is not None:
+                    return early
+                return self._read_json_body(response, limit)
         except (requests.RequestException, ValueError, TypeError, UnicodeError):
             raise GitHubOAuthUnavailable() from None
 

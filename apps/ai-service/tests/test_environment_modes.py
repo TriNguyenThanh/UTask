@@ -7,42 +7,20 @@ from dotenv import dotenv_values
 from pydantic import ValidationError
 
 from config import Settings
-from infrastructure.context_fixtures import FixtureContextAdapter
+from infrastructure.chat_context_fixtures import MockChatContextAdapter
 from scripts.setup_mock import main, prepare_mock_environment
 
 
 @pytest.mark.parametrize("environment", ["development", "test"])
 def test_mock_mode_is_allowed_only_in_local_environments(environment):
     settings = Settings(environment=environment, mock_test=True)
-    assert isinstance(FixtureContextAdapter(settings), FixtureContextAdapter)
-    assert settings.authorization_urls == settings.context_urls == {}
+    assert isinstance(MockChatContextAdapter(settings), MockChatContextAdapter)
 
 
 @pytest.mark.parametrize("environment", ["staging", "production", "invalid"])
 def test_mock_mode_rejects_non_local_environments(environment):
     with pytest.raises(ValidationError):
         Settings(environment=environment, mock_test=True)
-
-
-def test_mock_false_keeps_real_urls_and_rejects_fixture_adapter():
-    from config import WORK_CONTEXT_PAIRS
-
-    settings = Settings(
-        environment="production",
-        mock_test=False,
-        jwt_issuer="https://identity.utask.internal",
-        jwt_audience="utask-platform",
-        identity_service_key="test-identity-key",
-        credential_key="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-        context_urls={key: "http://work/context/{target_id}" for key in WORK_CONTEXT_PAIRS},
-        authorization_urls={
-            key: "http://work/authorize/{target_id}" for key in ("project", "task", "sprint")
-        },
-        work_service_key="test-work-key",
-    )
-    assert settings.context_urls["task:task"] == "http://work/context/{target_id}"
-    with pytest.raises(ValueError):
-        FixtureContextAdapter(settings)
 
 
 def test_environment_flags_and_secret_error_redaction(tmp_path, monkeypatch):
@@ -59,16 +37,26 @@ def test_environment_flags_and_secret_error_redaction(tmp_path, monkeypatch):
     assert "sensitive-key" not in str(error.value)
 
 
-async def test_setup_and_refresh_preserve_secrets_and_issue_valid_jwt(tmp_path):
+@pytest.mark.parametrize("legacy_db_password", [None, "legacy-db-password"])
+async def test_setup_and_refresh_preserve_secrets_and_issue_valid_jwt(tmp_path, legacy_db_password):
     from infrastructure.security import JwtAuthenticator
 
     (tmp_path / ".env").write_text(
         "AI_LLM_API_KEY=existing-key\nGOOGLE_API_KEY=legacy-key\nOTHER_SECRET=keep\n"
+        "POSTGRES_PASSWORD=existing-db-password\n"
+        + (f"AI_DB_PASSWORD={legacy_db_password}\n" if legacy_db_password else "")
     )
+    config = tmp_path / "infra/env/ai-service.env"
+    config.parent.mkdir(parents=True)
+    mapping = "AI_ENVIRONMENT=${AI_ENVIRONMENT:-development}\nMOCK_TEST=${MOCK_TEST:-false}\n"
+    config.write_text(mapping)
     prepare_mock_environment(tmp_path)
     before = dotenv_values(tmp_path / ".env")
-    config = tmp_path / "infra/env/ai-service.env"
-    settings = Settings(_env_file=(config, tmp_path / ".env"), identity_service_key="test-key")
+    assert "AI_CREDENTIAL_KEY" not in before
+    assert before.get("AI_DB_PASSWORD") == legacy_db_password
+    settings = Settings(_env_file=tmp_path / ".env", identity_service_key="test-key")
+    assert settings.mock_test
+    assert settings.jwt_issuer == "utask-local-mock"
     token_path = tmp_path / ".env.mock/mock-owner.jwt"
     assert (
         await JwtAuthenticator(
@@ -92,14 +80,14 @@ async def test_setup_and_refresh_preserve_secrets_and_issue_valid_jwt(tmp_path):
     for key in [
         "AI_LLM_API_KEY",
         "GOOGLE_API_KEY",
-        "AI_DB_PASSWORD",
-        "AI_CREDENTIAL_KEY",
+        "POSTGRES_PASSWORD",
         "OTHER_SECRET",
     ]:
         assert before[key] == after[key]
+    assert "AI_CREDENTIAL_KEY" not in after
+    assert after.get("AI_DB_PASSWORD") == legacy_db_password
     assert before_jwks != (tmp_path / ".env.mock/jwks.json").read_text()
-    assert "AI_MOCK_DOMAIN_URL" not in dotenv_values(config)
-    assert "GOOGLE_API_KEY" not in dotenv_values(config)
+    assert config.read_text() == mapping
     assert (tmp_path / ".env").stat().st_mode & 0o777 == 0o600
     assert (tmp_path / ".env.mock").stat().st_mode & 0o777 == 0o700
     assert all(path.stat().st_mode & 0o777 == 0o600 for path in (tmp_path / ".env.mock").iterdir())
@@ -113,17 +101,16 @@ def test_setup_rejects_invalid_expiry_without_writing(tmp_path, hours):
 
 
 def test_setup_does_not_modify_production_or_existing_public_key(tmp_path):
-    config = tmp_path / "infra/env/ai-service.env"
-    config.parent.mkdir(parents=True)
-    config.write_text("AI_ENVIRONMENT=production\n")
+    config = tmp_path / ".env"
+    config.write_text("AI_ENVIRONMENT=production\nOTHER_SECRET=keep\n")
     with pytest.raises(ValidationError):
         prepare_mock_environment(tmp_path)
-    assert not (tmp_path / ".env").exists()
-    config.write_text("AI_ENVIRONMENT=development\n")
-    (tmp_path / ".env").write_text("AI_JWT_PUBLIC_KEY=existing\n")
+    assert config.read_text() == "AI_ENVIRONMENT=production\nOTHER_SECRET=keep\n"
+    assert not (tmp_path / ".env.mock").exists()
+    config.write_text("AI_ENVIRONMENT=development\nAI_JWT_PUBLIC_KEY=existing\n")
     with pytest.raises(FileExistsError):
         prepare_mock_environment(tmp_path)
-    assert (tmp_path / ".env").read_text() == "AI_JWT_PUBLIC_KEY=existing\n"
+    assert config.read_text() == "AI_ENVIRONMENT=development\nAI_JWT_PUBLIC_KEY=existing\n"
 
 
 def test_setup_cli_uses_repo_root_and_protects_existing_keys(tmp_path, monkeypatch, capsys):
@@ -145,27 +132,91 @@ def test_setup_cli_uses_repo_root_and_protects_existing_keys(tmp_path, monkeypat
         {"jwt_issuer": " "},
         {"jwt_audience": None},
         {"jwt_audience": " "},
-        {"credential_key": None},
-        {"credential_key": "invalid-sensitive-secret"},
         {"identity_service_key": None},
         {"identity_service_key": " "},
     ],
 )
 def test_deployed_environments_reject_missing_auth_configuration(environment, overrides):
-    from test_context_contract import production_settings
-
-    with pytest.raises(ValidationError) as error:
-        production_settings(environment=environment, **overrides)
-    assert "invalid-sensitive-secret" not in str(error.value)
+    with pytest.raises(ValidationError):
+        Settings(**({"environment": environment, "identity_service_key": "test-key"} | overrides))
 
 
 @pytest.mark.parametrize("environment", ["staging", "production"])
-def test_deployed_environments_accept_complete_auth_configuration(environment):
-    from test_context_contract import production_settings
-
-    settings = production_settings(environment=environment, work_service_key=None)
+def test_deployed_environments_accept_complete_auth_configuration(environment, monkeypatch):
+    monkeypatch.delenv("AI_CREDENTIAL_KEY", raising=False)
+    settings = Settings(
+        environment=environment,
+        identity_service_key="test-key",
+        work_service_key="valid-work-service-key-for-production-test",
+    )
+    assert "credential_key" not in type(settings).model_fields
     assert settings.environment == environment
     assert settings.jwt_issuer == "https://identity.utask.internal"
     assert settings.jwt_audience == "utask-platform"
     assert settings.identity_base_url == "http://identity-service:8000"
-    assert not settings.work_service_auth_enabled
+    assert settings.work_service_key is not None
+
+
+@pytest.mark.parametrize("environment", ["development", "test", "staging", "production"])
+@pytest.mark.parametrize("key", [None, "", " ", "short", "é" * 32, "x" * 4097, " " + "x" * 32])
+def test_real_context_requires_valid_shared_key_in_every_environment(environment, key):
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            environment=environment,
+            identity_service_key="test-identity-key",
+            work_service_key=key,
+        )
+
+
+def test_mock_context_does_not_require_remote_credentials():
+    config = Settings(_env_file=None, environment="test", mock_test=True, work_service_key=None)
+    assert config.work_service_key is None
+
+
+def test_quota_and_limit_settings_load_from_dotenv_and_validate_bounds(tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "AI_WORKFLOW_TIMEOUT_SECONDS=600\n"
+        "AI_CHAT_INPUT_TTL_SECONDS=600\n"
+        "AI_REQUESTS_PER_MINUTE=30\n"
+        "AI_MAX_ACTIVE_REQUESTS_PER_USER=4\n"
+        "AI_MAX_MODEL_CALLS=20\n"
+        "AI_MAX_CONTEXT_TOOL_CALLS=25\n"
+        "AI_MAX_OUTPUT_TOKENS=32000\n"
+        "AI_MAX_REVISIONS=10\n"
+        "AI_MAX_CONTEXT_BYTES=10485760\n"
+        "AI_CHAT_MAX_HISTORY_MESSAGES=200\n"
+        "AI_CHAT_MAX_HISTORY_CHARACTERS=500000\n"
+        "AI_CHAT_VALIDATION_MAX_CONTEXT_CALLS=500\n"
+    )
+    loaded = Settings(_env_file=env_file, mock_test=True, environment="test")
+    assert loaded.workflow_timeout_seconds == 600
+    assert loaded.chat_input_ttl_seconds == 600
+    assert loaded.requests_per_minute == 30
+    assert loaded.max_active_requests_per_user == 4
+    assert loaded.max_model_calls == 20
+    assert loaded.max_context_tool_calls == 25
+    assert loaded.max_output_tokens == 32000
+    assert loaded.max_revisions == 10
+    assert loaded.max_context_bytes == 10_485_760
+    assert loaded.chat_max_history_messages == 200
+    assert loaded.chat_max_history_characters == 500_000
+    assert loaded.chat_validation_max_context_calls == 500
+
+    for invalid in (
+        {"workflow_timeout_seconds": 3601},
+        {"chat_input_ttl_seconds": 3601},
+        {"max_context_bytes": 1023},
+        {"max_context_bytes": 10_485_761},
+        {"max_model_calls": 0},
+        {"max_output_tokens": 0},
+        {"requests_per_minute": 0},
+        {"max_active_requests_per_user": 0},
+        {"max_revisions": 11},
+        {"chat_max_history_messages": 201},
+        {"chat_max_history_characters": 500_001},
+        {"chat_validation_max_context_calls": 501},
+    ):
+        with pytest.raises(ValidationError):
+            Settings(_env_file=None, environment="test", mock_test=True, **invalid)

@@ -17,7 +17,7 @@ export function Component() {
         <>
           <span className="hidden items-center gap-1.5 rounded-full border border-emerald-200/60 bg-emerald-50 px-2.5 py-1 font-medium text-emerald-700 sm:flex">
             <span className="size-2 rounded-full bg-emerald-500" aria-hidden="true" />
-            Cổng ĐHQG Online
+            <span>Cổng ĐHQG Online</span>
           </span>
           <a className="flex items-center gap-1 font-medium hover:text-[#1a1c1c]" href="#academic-support">
             <CircleHelp className="size-4" aria-hidden="true" />

@@ -247,6 +247,37 @@ def append_event(row, result):
     )
 
 
+def _verify_work_receipt(receipt, project_id, operation_id, generation, expected):
+    if (
+        receipt["project_id"] != str(project_id)
+        or receipt["operation_id"] != operation_id
+        or receipt["generation"] != generation
+        or receipt["repo_id"] != expected["repo_id"]
+        or receipt["source_version"] != expected["source_version"]
+        or receipt["applied"] is not True
+        or receipt["status"] != "PENDING"
+    ):
+        raise OperationConflict()
+
+
+def _verify_connect_access(operation, expected):
+    access = get_access_token(user_id=operation.user_id)
+    if access.generation != operation.credential_generation:
+        raise ReauthorizationRequired()
+    metadata = provider_call(
+        operation.user_id,
+        access,
+        GitHubProjectClient().find_repository,
+        access.access_token,
+        expected["repo_id"],
+    )
+    if metadata["installation_id"] != operation.installation_id or any(
+        metadata[name] != expected[name] for name in REPO_FIELDS
+    ):
+        raise VersionConflict()
+    return access
+
+
 def confirm_connection(*, project_id, operation_id, generation):
     require_connections()
     outside_transaction()
@@ -259,33 +290,9 @@ def confirm_connection(*, project_id, operation_id, generation):
         raise OperationConflict()
     receipt = WorkClient().receipt(project_id, operation_id)
     expected = operation.prepared_result
-    if (
-        receipt["project_id"] != str(project_id)
-        or receipt["operation_id"] != operation_id
-        or receipt["generation"] != generation
-        or receipt["repo_id"] != expected["repo_id"]
-        or receipt["source_version"] != expected["source_version"]
-        or receipt["applied"] is not True
-        or receipt["status"] != "PENDING"
-    ):
-        raise OperationConflict()
+    _verify_work_receipt(receipt, project_id, operation_id, generation, expected)
     fence_revision = provider_revision()
-    access = None
-    if operation.action == "CONNECT":
-        access = get_access_token(user_id=operation.user_id)
-        if access.generation != operation.credential_generation:
-            raise ReauthorizationRequired()
-        metadata = provider_call(
-            operation.user_id,
-            access,
-            GitHubProjectClient().find_repository,
-            access.access_token,
-            expected["repo_id"],
-        )
-        if metadata["installation_id"] != operation.installation_id or any(
-            metadata[name] != expected[name] for name in REPO_FIELDS
-        ):
-            raise VersionConflict()
+    access = _verify_connect_access(operation, expected) if operation.action == "CONNECT" else None
     with transaction.atomic():
         if access:
             lock_generation(operation.user_id)

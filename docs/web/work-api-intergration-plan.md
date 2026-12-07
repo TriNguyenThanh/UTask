@@ -1,5 +1,8 @@
 # Phase 9 — Tích hợp Work Projects vào frontend
 
+> [!NOTE]
+> **Ghi chú sau [ADR-006](../system/adr/006-consolidate-core-monolith.md):** Tài liệu lập kế hoạch ngày 19/10/2026 này tham chiếu đường dẫn mã nguồn cũ `apps/work-service/...`, nay đã được hợp nhất vào [`apps/core-service`](../../apps/core-service/README.md) (trên `core_db`) với cùng cấu trúc `apps/{projects,tasks,sprints,collaboration,integrations}/` và giữ nguyên toàn bộ endpoint `/api/work/...`.
+
 ## Context
 
 `apps/web` đã nối API thật cho Identity (Phase 1–4) và Classroom (Phase 5–8) sau cờ `VITE_REAL_SERVICES`; phần Work vẫn chạy MSW. Phase 9 nối **Project của Work**: danh sách dự án của tôi, vỏ dự án với trang Thông tin & thành viên, tạo dự án từ nhóm (Leader), sửa/lưu trữ dự án, và lấp các chỗ `projectId`/`project`/`teamsWithoutProject` đang để `null` từ Phase 5 và Phase 8. Board, Backlog, Sprint, Task, Comment, Dashboard, GitHub, AI **không** thuộc Phase 9: ở chế độ thật các tab đó hiển thị thông báo chưa tích hợp, không dựng số liệu giả.

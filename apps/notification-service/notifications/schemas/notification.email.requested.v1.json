@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "event_type",
+    "event_version",
+    "producer",
+    "occurred_at",
+    "trace_id",
+    "data"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "const": "notification.email.requested"
+    },
+    "event_version": {
+      "const": 1
+    },
+    "producer": {
+      "const": "identity-service"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "trace_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "template_key",
+        "template_version",
+        "user_id",
+        "email",
+        "expires_at",
+        "context",
+        "secret"
+      ],
+      "properties": {
+        "template_key": {
+          "enum": [
+            "password_reset",
+            "activation",
+            "student_activation",
+            "student_account_created",
+            "login_alert",
+            "otp"
+          ]
+        },
+        "template_version": {
+          "const": 1
+        },
+        "user_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "context": {
+          "type": "object"
+        },
+        "secret": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "key_id",
+            "expires_at",
+            "nonce",
+            "ciphertext"
+          ],
+          "properties": {
+            "key_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "expires_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "nonce": {
+              "type": "string",
+              "maxLength": 32
+            },
+            "ciphertext": {
+              "type": "string",
+              "maxLength": 90000
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "template_key": {
+                "const": "login_alert"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "secret": {
+                "type": "null"
+              },
+              "context": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "logged_in_at",
+                  "ip_address",
+                  "device_name"
+                ],
+                "properties": {
+                  "logged_in_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "ip_address": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "device_name": {
+                    "type": "string",
+                    "maxLength": 255
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "template_key": {
+                "const": "otp"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "context": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "purpose"
+                ],
+                "properties": {
+                  "purpose": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "template_key": {
+                "enum": [
+                  "password_reset",
+                  "activation",
+                  "student_activation"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "context": {
+                "type": "object",
+                "maxProperties": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "template_key": {
+                "const": "student_account_created"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "secret": {
+                "type": "null"
+              },
+              "context": {
+                "type": "object",
+                "maxProperties": 0
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "title": "notification.email.requested v1"
+}

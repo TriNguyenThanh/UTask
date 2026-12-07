@@ -36,19 +36,33 @@ describe("describeActivity", () => {
     );
   });
 
-  it("resolves ids to names per field and keeps unknown ids", () => {
+  it("resolves ids to names per field and uses safe fallbacks instead of raw ids", () => {
+    const rawUuid = "aaaaaaaa-1111-4111-8111-111111111111";
+    const sprintUuid = "bbbbbbbb-2222-4222-8222-222222222222";
+    const parentUuid = "cccccccc-3333-4333-8333-333333333333";
     const lookup = {
       state_id: (id: string) => ({ s1: "Todo", s2: "Done" })[id],
       assignee_ids: (id: string) => ({ u1: "An" })[id],
+      sprint_id: (id: string) => ({ [sprintUuid]: "Sprint 1" })[id],
+      parent_id: (id: string) => ({ [parentUuid]: "UTASK-5 — Epic auth" })[id],
     };
     expect(describeActivity({ verb: "updated", field: "state_id", old_value: "s1", new_value: "s2" }, lookup)).toBe(
       "đã đổi trạng thái: Todo → Done",
     );
     expect(describeActivity({ verb: "updated", field: "state_id", old_value: '"s1"', new_value: "zzz" }, lookup)).toBe(
-      "đã đổi trạng thái: Todo → zzz",
+      "đã đổi trạng thái: Todo → trạng thái không xác định",
     );
     expect(describeActivity({ verb: "updated", field: "assignee_ids", old_value: "[]", new_value: '["u1","u9"]' }, lookup)).toBe(
-      "đã đổi người thực hiện: (trống) → An, u9",
+      "đã đổi người thực hiện: (trống) → An, Chưa rõ tên",
+    );
+    expect(describeActivity({ verb: "updated", field: "sprint_id", old_value: rawUuid, new_value: sprintUuid }, lookup)).toBe(
+      "đã đổi chu kỳ: chu kỳ không xác định → Sprint 1",
+    );
+    expect(describeActivity({ verb: "updated", field: "parent_id", old_value: null, new_value: parentUuid }, lookup)).toBe(
+      "đã đổi công việc cha: (trống) → UTASK-5 — Epic auth",
+    );
+    expect(describeActivity({ verb: "updated", field: "custom", old_value: null, new_value: rawUuid })).toBe(
+      "đã đổi custom: (trống) → đối tượng liên quan",
     );
   });
 

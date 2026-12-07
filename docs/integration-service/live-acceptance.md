@@ -54,8 +54,8 @@ không có query và **không có body**, kể cả `{}`. Dùng
 | 9. Installation complete | POST `GITHUB/installations/complete`; JSON đúng `{"state":"<state callback>","installation_id":"<ID>","setup_action":"install"}` | Dùng `setup_action` thực nhận (`install`, `update` hoặc `request`), cùng Bearer/cookie/state của bước 7, trong 600 giây. `install/update` cần 200 và `data.status=ACTIVE`. `request` trả `PENDING_APPROVAL`, chưa đạt ca ACTIVE. |
 | 10. Đọc live | GET `GITHUB/installations?page=1&per_page=100`, rồi GET `GITHUB/installations/<ID>/repositories?page=1&per_page=100` | 200, `{items,next_page}`; theo các trang tới hết, thấy đúng installation/repository ID thử. Metadata local không thay bằng chứng quyền live. |
 
-Xem [Identity hiện hành](../identity-service/README.md#api-để-tích-hợp) và
-[đặc tả login](../architecture/Identity_Service_API_Specification.md#313-login-bằng-email-hoặc-username).
+Xem [Identity hiện hành](../core-service/identity/README.md#3-bề-mặt-api) và
+[đặc tả login](../core-service/identity/api-specification.md#313-login-bằng-email-hoặc-username).
 Không xuất access/refresh, mật khẩu, cookie, code hoặc state vào log, screenshot
 chia sẻ, checkpoint hay lịch sử lệnh.
 

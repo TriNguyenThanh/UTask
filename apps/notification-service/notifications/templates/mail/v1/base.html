@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ subject|force_escape }}</title></head>
+<body style="margin:0;padding:24px 12px;background:#f3f5fa;color:#17233b;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;">
+  <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #dce2ec;border-radius:12px;overflow:hidden;">
+    <div style="padding:20px 28px;background:#183153;color:#ffffff;font-size:23px;font-weight:bold;letter-spacing:1px;">UTask</div>
+    <main style="padding:28px;overflow-wrap:anywhere;">
+      <h1 style="margin:0 0 20px;font-size:24px;line-height:1.35;">{{ subject|force_escape }}</h1>
+      <p>{% if display_name %}Xin chào {{ display_name|force_escape }},{% else %}Xin chào bạn,{% endif %}</p>
+      {% block content %}{% endblock %}
+    </main>
+    <footer style="padding:20px 28px;border-top:1px solid #dce2ec;color:#526079;font-size:13px;">Đây là email tự động từ UTask. Vui lòng không trả lời email này.</footer>
+  </div>
+</body>
+</html>
