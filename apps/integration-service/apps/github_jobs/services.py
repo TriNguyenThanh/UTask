@@ -12,6 +12,7 @@ from django.utils import timezone
 from apps.github_accounts.credentials import decrypt_secret, require_enabled
 
 from .models import GitHubJob
+from .notification_outbox import record_job_failure
 
 
 class StaleJobLease(RuntimeError):
@@ -38,6 +39,7 @@ def run_job(job_id):
                 "RETRY_EXHAUSTED",
             )
             row.save()
+            record_job_failure(row)
             return
         row.status = "PROCESSING"
         row.attempts += 1
@@ -110,6 +112,8 @@ def run_job(job_id):
             current.available_at = timezone.now() + timedelta(seconds=delay)
             current.last_error = type(exc).__name__[:80]
             current.save()
+            if current.status == "FAILED":
+                record_job_failure(current)
         return
     _complete(job_id, claim, version)
 
