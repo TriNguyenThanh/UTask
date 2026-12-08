@@ -19,6 +19,7 @@ from rest_framework_simplejwt.tokens import UntypedToken
 from apps.authentication.adapters.session_tokens import active_public_jwk
 from apps.authentication.serializers.auth import SessionRefreshSerializer
 from common.authentication import CoreJWTAuthentication
+from common.parsers import StrictJSONParser
 
 
 class JWKSView(APIView):
@@ -66,6 +67,7 @@ class LoginView(RestAuthLoginView):
     success_message = "Đăng nhập thành công."
 
     authentication_classes = []
+    parser_classes = [StrictJSONParser]
 
     def get_authenticate_header(self, request):
         return CoreJWTAuthentication().authenticate_header(request)

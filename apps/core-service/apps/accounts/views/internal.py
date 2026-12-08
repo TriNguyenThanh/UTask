@@ -6,6 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import AccountStatus
 from apps.accounts.serializers.provisioning import ProvisionStudentsSerializer
 from apps.accounts.services.provisioning import provision_students, resend_import_activation
 from common.permissions import IdentityServiceKeyPermission, TeacherOrAdminPermission
@@ -14,6 +15,7 @@ from common.permissions import IdentityServiceKeyPermission, TeacherOrAdminPermi
 class ProvisionStudentsView(GenericAPIView):
     serializer_class = ProvisionStudentsSerializer
     permission_classes = [IsAuthenticated, IdentityServiceKeyPermission, TeacherOrAdminPermission]
+    throttle_classes = []
     service_callers = ("classroom",)
 
     @extend_schema(
@@ -49,6 +51,7 @@ class ProvisionStudentsView(GenericAPIView):
 
 class InternalActivationResendView(APIView):
     permission_classes = [IsAuthenticated, IdentityServiceKeyPermission, TeacherOrAdminPermission]
+    throttle_classes = []
     service_callers = ("classroom",)
     success_message = "Hướng dẫn kích hoạt đã được đưa vào hàng đợi."
 
@@ -67,6 +70,7 @@ class InternalActivationResendView(APIView):
 class GitHubMappingView(APIView):
     authentication_classes = []
     permission_classes = [IdentityServiceKeyPermission]
+    throttle_classes = []
     service_callers = ("integration",)
 
     @extend_schema(
@@ -84,7 +88,10 @@ class GitHubMappingView(APIView):
         user_id = field.run_validation(user_id)
         account = (
             SocialAccount.objects.filter(
-                provider="github", user_id=user_id, user__deleted_at__isnull=True
+                provider="github",
+                user_id=user_id,
+                user__account_status=AccountStatus.ACTIVE,
+                user__deleted_at__isnull=True,
             )
             .select_related("user__profile")
             .first()

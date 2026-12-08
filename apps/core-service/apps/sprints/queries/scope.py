@@ -1,11 +1,10 @@
-from django.db import transaction
 from django.utils import timezone
 
 from apps.groups.interface import get_teacher_group_ids
 from apps.projects.metrics import FORMULA_VERSION, metric_totals
 from apps.projects.permissions import active_member
 from apps.projects.queries.projects import read_project_scope, visible_project, visible_projects
-from apps.projects.services.locking import lock_project
+from apps.projects.services.locking import lock_project_shared, project_read_snapshot
 from apps.sprints.models import Sprint, SprintTask
 from apps.sprints.queries.history import BUSINESS_ZONE, burndown_history
 from apps.tasks.models import Task
@@ -59,8 +58,8 @@ def visible_sprint(actor, sprint_id, *, for_write=False):
 def scope_read(actor, sprint_id, *, burndown=False):
     sprint = visible_sprint(actor, sprint_id)
     _, teacher_proven = read_project_scope(actor, sprint.project_id)
-    with transaction.atomic():
-        project = lock_project(sprint.project_id)
+    with project_read_snapshot():
+        project = lock_project_shared(sprint.project_id)
         if active_member(project, actor) is None and not teacher_proven:
             from rest_framework.exceptions import NotFound
 

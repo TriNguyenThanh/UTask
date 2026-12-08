@@ -5,7 +5,7 @@ from rest_framework.exceptions import NotFound
 
 from apps.accounts.interface import get_user_profiles
 from apps.collaboration.models import Comment
-from apps.projects.permissions import active_member
+from apps.projects.permissions import active_member, is_project_classroom_writable
 from apps.sprints.models import Sprint, SprintTask
 from apps.tasks.models import Task, TaskRelation
 
@@ -213,19 +213,20 @@ def chat_context_data(actor, project, domain, params, warnings, base=None):
     if domain == "progress":
         return {**base, "project_id": project.pk, "sprint_id": None}
     member = active_member(project, actor)
-    leader = bool(member and member.role == "LEADER" and not project.archived_at)
+    writable = bool(member and not project.archived_at and is_project_classroom_writable(project))
+    leader = bool(writable and member.role == "LEADER")
     actions = {
         action: leader
         for action in [
             "create_task",
-            "update_task",
             "create_sprint",
             "update_sprint",
             "start_sprint",
             "complete_sprint",
         ]
     }
-    actions["add_comment"] = bool(member and not project.archived_at)
+    actions["update_task"] = writable
+    actions["add_comment"] = writable
     return {
         "project_id": project.pk,
         "actor_id": actor.id,

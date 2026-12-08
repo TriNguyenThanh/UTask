@@ -1,6 +1,6 @@
 from rest_framework.exceptions import NotFound
 
-from apps.projects.permissions import active_member
+from apps.projects.permissions import active_member, is_project_classroom_writable
 from common.errors import CoreAPIError
 
 
@@ -21,6 +21,7 @@ def require_task_writer(
     if (
         project.archived_at
         or project.deleted_at
+        or not is_project_classroom_writable(project)
         or (task and ((task.archived_at and not archived) or (task.deleted_at and not deleted)))
     ):
         raise CoreAPIError("INVALID_OPERATION", "Tài nguyên đang ở chế độ chỉ đọc.")

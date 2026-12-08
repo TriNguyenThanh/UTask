@@ -19,6 +19,7 @@ from apps.authentication.services.password_service import PasswordService
 class PasswordSetView(GenericAPIView):
     serializer_class = IdentityPasswordSetSerializer
     permission_classes = [IsAuthenticated]
+    throttle_scope = "recovery"
 
     def post(self, request):
         serializer = self.get_serializer(data=request.data)

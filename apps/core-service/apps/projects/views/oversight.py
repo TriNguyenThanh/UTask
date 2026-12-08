@@ -1,11 +1,13 @@
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.generics import GenericAPIView
+from rest_framework.permissions import IsAuthenticated
 
 from apps.projects.queries.oversight import read_teacher_oversight
 from apps.projects.serializers.oversight import (
     OversightQuerySerializer,
     TeacherOversightSerializer,
 )
+from common.permissions import TeacherPermission
 from common.responses import success_response
 from config.api_documentation import ERRORS, envelope_schema
 
@@ -35,6 +37,7 @@ OVERSIGHT_PARAMETERS = [
 
 
 class TeacherOversightProjectsView(GenericAPIView):
+    permission_classes = [IsAuthenticated, TeacherPermission]
     serializer_class = OversightQuerySerializer
 
     @extend_schema(

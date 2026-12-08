@@ -128,6 +128,7 @@ def test_chat_member_and_archived_project_permissions(context_scope):
     ProjectMember.objects.filter(project=project).update(role="MEMBER")
     data = client.get(path).json()["data"]
     assert data["actions"]["create_task"] is False
+    assert data["actions"]["update_task"] is True
     assert data["actions"]["add_comment"] is True
     project.archived_at = timezone.now()
     project.save(update_fields=["archived_at"])

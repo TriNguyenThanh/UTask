@@ -9,7 +9,7 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 
-from apps.accounts.models import AccountStatus, User
+from apps.accounts.models import AccountStatus, GlobalRoleCode, User
 from apps.accounts.serializers.provisioning import StudentRowSerializer
 from apps.accounts.services.account_access import (
     account_audit,
@@ -291,6 +291,19 @@ def resend_import_activation(request, target_id):
         user = users.get(target_id)
         if user is None or user.deleted_at:
             raise CoreAPIError("RESOURCE_NOT_FOUND", "Không tìm thấy tài khoản.", status_code=404)
+        caller_is_admin = (
+            users[request.user.pk]
+            .global_role_assignments.filter(role__code=GlobalRoleCode.SYSTEM_ADMIN)
+            .exists()
+        )
+        if not caller_is_admin:
+            target_roles = set(user.global_role_assignments.values_list("role__code", flat=True))
+            if target_roles != {GlobalRoleCode.STUDENT}:
+                raise CoreAPIError(
+                    "PERMISSION_DENIED",
+                    "Giảng viên chỉ được gửi lại liên kết kích hoạt cho tài khoản sinh viên.",
+                    status_code=403,
+                )
         if user.account_status == AccountStatus.ACTIVE:
             raise CoreAPIError("ACCOUNT_ALREADY_ACTIVE", "Tài khoản đã kích hoạt.")
         if user.account_status != AccountStatus.PENDING_ACTIVATION:

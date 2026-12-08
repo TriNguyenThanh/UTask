@@ -34,6 +34,12 @@ docker compose --profile kafka --profile integration-service up --build -d
 
 > Sau khi thay đổi biến môi trường trong `.env`, cần tạo lại container (`docker compose up -d --force-recreate`) để Compose nạp lại giá trị mới; `docker compose restart` không nạp lại biến môi trường.
 
+### Gateway Nginx, OpenAPI công khai & Giới hạn tần suất
+
+- **Tin cậy `X-Forwarded-Proto` (`infra/nginx/nginx.conf`):** Nginx dùng khối `geo $realip_remote_addr $is_cf_edge` khớp dải IP cạnh Cloudflare đã tin cậy; chỉ khi kết nối TCP nguồn thuộc Cloudflare thì `$forwarded_proto` mới nhận `X-Forwarded-Proto` gửi lên, ngược lại ép về `$scheme` thực của kết nối.
+- **OpenAPI công khai (`/openapi/`, `/api/{auth,classroom,work}/openapi/`):** Phục vụ qua `PublicSpectacularAPIView` (`config/urls_domains/public_all.py`, loại trừ các tuyến nội bộ `/api/v1/internal/` và ẩn security scheme `WorkServiceKey` qua `custom_settings={"APPEND_COMPONENTS": {}}`), cache schema 60 giây khi `DEBUG=False` theo whitelist ngôn ngữ (bỏ qua `?version=` tùy biến) và giới hạn tần suất theo scope `openapi_docs` (`30/min`). Lệnh xuất hợp đồng nội bộ `manage.py export_api_contracts` vẫn giữ nguyên `WorkServiceKey` từ `SPECTACULAR_SETTINGS`.
+- **Giới hạn tần suất mặc định (`config/settings/base.py`):** Bật toàn cục `AnonRateThrottle` (`60/min`) và `UserRateThrottle` (`300/min`) cùng `ScopedRateThrottle` (`dj_rest_auth` `120/min`, `user_lookup` `60/min`, `attachment_upload` `60/min`, `oauth` `30/min`, `user_search` `30/min`, `openapi_docs` `30/min`, `registration` `20/min`, `recovery` `20/min`, `avatar_upload` `20/min`, `classroom_join_code` `15/min`). Các tuyến S2S nội bộ trên `config/urls_internal.py` đặt `throttle_classes = []` để không bị bóp nghẹt từ IP container nội bộ.
+
 ## 2. Pipeline cấu hình môi trường
 
 Cấu hình đi theo chuỗi chuẩn: `.env` (mẫu tại [`.env.example`](../../.env.example)) → `infra/env/{database,django,core-service}.env` → Compose `env_file` → `config/settings/{base,development,production,test}.py`. Chi tiết toàn hệ thống xem tại [tài liệu biến môi trường](../system/infrastructure/environment.md).
@@ -44,7 +50,7 @@ Cấu hình đi theo chuỗi chuẩn: `.env` (mẫu tại [`.env.example`](../..
 | --- | --- | --- |
 | Cơ sở dữ liệu & Redis | `CORE_DB_NAME` (`DATABASE_NAME`), `CORE_DJANGO_SECRET_KEY` (`DJANGO_SECRET_KEY`), `CORE_REDIS_URL` | Bắt buộc cấu hình; không có secret mặc định cho production. |
 | Xác thực JWT & Phiên | `IDENTITY_JWT_PRIVATE_KEY_HOST_PATH` (mount chỉ đọc vào `/run/identity-secrets/jwt-private.pem`), `IDENTITY_JWT_ISSUER`, `IDENTITY_JWT_AUDIENCE`, `IDENTITY_ACCESS_TOKEN_SECONDS` (9000), `IDENTITY_REFRESH_TOKEN_SECONDS` (604800) | Private key không được commit vào Git. |
-| Chính sách tài khoản & Mail | `IDENTITY_REQUIRE_EMAIL_ACTIVATION` (`false`), `IDENTITY_MAIL_KEY`, `IDENTITY_MAIL_KEY_ID`, `IDENTITY_FRONTEND_URL`, `IDENTITY_CSRF_TRUSTED_ORIGINS` | Khóa AES-256-GCM dùng mã hóa secret trong sự kiện mail gửi sang `notification-service`. |
+| Chính sách tài khoản & Mail | `IDENTITY_REQUIRE_EMAIL_ACTIVATION` (`false` local; production bắt buộc `true` trừ khi bật tường minh `IDENTITY_ALLOW_EMAIL_DEFAULT_PASSWORD=true`), `IDENTITY_MAIL_KEY`, `IDENTITY_MAIL_KEY_ID`, `IDENTITY_FRONTEND_URL`, `IDENTITY_CSRF_TRUSTED_ORIGINS` | Khóa AES-256-GCM dùng mã hóa secret trong sự kiện mail gửi sang `notification-service`. |
 | Cờ OAuth & Avatar/R2 | `IDENTITY_GOOGLE_ENABLED` (`false`), `IDENTITY_GITHUB_ENABLED` (`false`), `IDENTITY_AVATAR_ENABLED` (`false`), `CORE_STORAGE_ADAPTER`, `CORE_R2_*` | Tắt mặc định; chỉ bật khi đủ cấu hình OAuth / Cloudflare R2. |
 | Mã truy cập Classroom | `CLASSROOM_ACCESS_CODE_HMAC_KEY` | Khóa HMAC-SHA-256 băm mã tham gia lớp và mã mời nhóm. |
 | Kafka | `KAFKA_BOOTSTRAP_SERVERS`, `KAFKA_SECURITY_PROTOCOL`, `KAFKA_SASL_*`, `IDENTITY_KAFKA_TOPIC`, `WORK_KAFKA_TOPIC`, `WORK_INTEGRATION_KAFKA_GROUP`, `WORK_INTEGRATION_DLQ_TOPIC` | Dùng chung cho `core-worker` (publisher) và `core-consumer` (consumer Integration). |

@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from typing import Any
 from uuid import UUID
 
-from apps.accounts.models import User, UserGlobalRole
+from apps.accounts.models import AccountStatus, User, UserGlobalRole
 from apps.accounts.services.profiles import public_users
 from apps.accounts.services.provisioning import provision_students as _provision_students
 
@@ -38,6 +38,7 @@ def get_user_roles(user_id: UUID | str) -> list[str]:
     return sorted(
         UserGlobalRole.objects.filter(
             user_id=uid,
+            user__account_status=AccountStatus.ACTIVE,
             user__deleted_at__isnull=True,
         ).values_list("role__code", flat=True)
     )
@@ -49,6 +50,7 @@ def has_global_role(user_id: UUID | str, role_code: str) -> bool:
         return False
     return UserGlobalRole.objects.filter(
         user_id=uid,
+        user__account_status=AccountStatus.ACTIVE,
         user__deleted_at__isnull=True,
         role__code=role_code,
     ).exists()

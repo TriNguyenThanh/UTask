@@ -25,6 +25,12 @@ def create_subtask(actor, parent_id, payload, scope):
     with transaction.atomic():
         project, parent = lock_task(parent_id)
         member = require_task_writer(project, actor, parent)
+        if parent.type == "SUBTASK":
+            raise CoreAPIError(
+                "VALIDATION_ERROR",
+                "Không thể tạo công việc con trực thuộc một công việc con khác.",
+                status_code=422,
+            )
         require_member_fields(member, payload, {"title", "description_html", "acceptance_criteria"})
         receipt, fresh = claim_receipt(scope, payload)
         if not fresh:

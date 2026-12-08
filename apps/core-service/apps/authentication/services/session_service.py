@@ -48,10 +48,12 @@ def require_current_session(user, token):
         )
 
 
-def revoke_sessions(user, reason, *, family=None):
+def revoke_sessions(user, reason, *, family=None, exclude_session_id=None):
     sessions = UserSession.objects.filter(user=user, is_revoked=False)
     if family is not None:
         sessions = sessions.filter(token_family=family)
+    if exclude_session_id is not None:
+        sessions = sessions.exclude(pk=exclude_session_id)
     # SimpleJWT owns outstanding tokens/blacklists; Identity selects the device scope.
     for outstanding in OutstandingToken.objects.filter(
         jti__in=sessions.exclude(refresh_jti=None).values("refresh_jti")

@@ -294,17 +294,26 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["common.renderers.EnvelopeJSONRenderer"],
     "DEFAULT_PARSER_CLASSES": [
         "common.parsers.StrictJSONParser",
-        "rest_framework.parsers.FormParser",
-        "rest_framework.parsers.MultiPartParser",
     ],
-    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+        "rest_framework.throttling.ScopedRateThrottle",
+    ],
     "NUM_PROXIES": 0,
     "DEFAULT_THROTTLE_RATES": {
-        "dj_rest_auth": "3000/min",
-        "registration": "100/min",
-        "recovery": "300/min",
-        "oauth": "100/min",
+        "anon": "60/min",
+        "user": "300/min",
+        "dj_rest_auth": "120/min",
+        "registration": "20/min",
+        "recovery": "20/min",
+        "oauth": "30/min",
         "user_search": "30/min",
+        "user_lookup": "60/min",
+        "classroom_join_code": "15/min",
+        "avatar_upload": "20/min",
+        "attachment_upload": "60/min",
+        "openapi_docs": "30/min",
     },
 }
 
@@ -468,6 +477,9 @@ if (
     )
 
 IDENTITY_REQUIRE_EMAIL_ACTIVATION = _env_bool("IDENTITY_REQUIRE_EMAIL_ACTIVATION", default=False)
+IDENTITY_ALLOW_EMAIL_DEFAULT_PASSWORD = _env_bool(
+    "IDENTITY_ALLOW_EMAIL_DEFAULT_PASSWORD", default=False
+)
 IDENTITY_GOOGLE_ENABLED = _env_bool("IDENTITY_GOOGLE_ENABLED", default=False)
 IDENTITY_GITHUB_ENABLED = _env_bool("IDENTITY_GITHUB_ENABLED", default=False)
 IDENTITY_GOOGLE_CALLBACK_URI = _first_env("IDENTITY_GOOGLE_CALLBACK_URI")

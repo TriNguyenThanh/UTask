@@ -208,6 +208,11 @@ def confirm_email_change(request, token: str) -> User:
             ) from exc
         change.consumed_at = now
         change.save(update_fields=("consumed_at",))
+        revoke_sessions(
+            user,
+            SessionRevocationReason.LOGOUT_ALL,
+            exclude_session_id=request.auth.get("session_id"),
+        )
         account_audit(
             request,
             user,

@@ -234,9 +234,37 @@ def get_teacher_mention_ids(
         ) from exc
 
 
-def link_project(project_id: UUID | str, class_id: UUID | str, group_id: UUID | str) -> bool:
+def link_project(
+    project_id: UUID | str,
+    class_id: UUID | str,
+    group_id: UUID | str,
+    *,
+    actor_id: UUID | str | None = None,
+    expected_source_version: int | None = None,
+) -> bool:
+    if actor_id is None:
+        resolved_actor = None
+    elif isinstance(actor_id, UUID):
+        resolved_actor = actor_id
+    else:
+        resolved_actor = UUID(str(actor_id))
     return project_link_services.link_project(
         project_id if isinstance(project_id, UUID) else UUID(str(project_id)),
         class_id if isinstance(class_id, UUID) else UUID(str(class_id)),
         group_id if isinstance(group_id, UUID) else UUID(str(group_id)),
+        actor_id=resolved_actor,
+        expected_source_version=expected_source_version,
     )
+
+
+def verify_admin_group_binding(class_id: UUID | str, group_id: UUID | str) -> bool:
+    try:
+        class_uuid = class_id if isinstance(class_id, UUID) else UUID(str(class_id))
+        group_uuid = group_id if isinstance(group_id, UUID) else UUID(str(group_id))
+    except (ValueError, TypeError, AttributeError):
+        return False
+    return scope_queries.admin_group_binding_active(class_uuid, group_uuid)
+
+
+def is_group_writable(class_id: UUID | str, group_id: UUID | str) -> bool:
+    return verify_admin_group_binding(class_id, group_id)

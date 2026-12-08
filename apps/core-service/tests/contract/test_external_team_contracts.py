@@ -930,9 +930,13 @@ def test_shared_infrastructure_adapter_fakes_match_runtime_contracts(settings):
     assert fake_attachment.storage_key in InMemoryStorage.deletes
 
     avatar_key = f"avatars/{uuid4()}/1_abc.png"
-    assert st.presign_avatar(avatar_key, "image/png", 2048).endswith(avatar_key)
+    avatar_url, avatar_headers = st.presign_avatar(avatar_key, "image/png", 2048)
+    assert avatar_url.endswith(avatar_key)
+    assert avatar_headers["If-None-Match"] == "*"
     InMemoryStorage.put_avatar(avatar_key, content_type="image/png", content_length=2048)
-    assert st.head_avatar(avatar_key) == {"ContentType": "image/png", "ContentLength": 2048}
+    head_meta = st.head_avatar(avatar_key)
+    assert head_meta["ContentType"] == "image/png"
+    assert head_meta["ContentLength"] == 2048
     assert st.delete_avatar(avatar_key) is True
     assert st.delete_avatar(avatar_key) is False
 
