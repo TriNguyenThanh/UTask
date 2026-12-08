@@ -21,6 +21,13 @@ class LoginPage(BasePage):
         self.page.get_by_label("Mật khẩu", exact=True).fill(password)
         self.page.get_by_role("button", name="Đăng nhập", exact=True).click()
 
+    def submit_empty(self) -> None:
+        self.page.get_by_role("button", name="Đăng nhập", exact=True).click()
+
+    def expect_field_validation_errors(self, *messages: str) -> None:
+        for msg in messages:
+            expect(self.page.get_by_text(msg, exact=True)).to_be_visible()
+
     def expect_error_visible(self) -> str:
         alert = self.page.get_by_role("alert")
         expect(alert).to_be_visible()
@@ -33,3 +40,15 @@ class LoginPage(BasePage):
         expect(self.page.get_by_role("navigation", name="Điều hướng chính")).to_be_visible(
             timeout=15_000
         )
+
+    def expect_logged_in_teacher(self) -> None:
+        expect(self.page).to_have_url(re.compile(r"/teacher(?:/|$)"), timeout=15_000)
+        expect(self.page.get_by_role("navigation", name="Điều hướng giảng viên")).to_be_visible(
+            timeout=15_000
+        )
+
+    def logout(self, display_name_or_email: str) -> None:
+        sidebar = self.page.locator("aside").first
+        sidebar.get_by_role("button", name=re.compile(re.escape(display_name_or_email))).click()
+        self.page.get_by_role("menuitem", name=re.compile(r"Đăng xuất")).click()
+        expect(self.page).to_have_url(re.compile(r"/login(?:\?|$)"), timeout=15_000)
