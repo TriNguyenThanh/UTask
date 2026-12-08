@@ -41,7 +41,7 @@ class LinkListCreateView(GenericAPIView):
         responses={201: LINK, **ERRORS, 410: ERRORS[400], 429: ERRORS[400]},
     )
     def post(self, request, task_id):
-        visible_task(request.user, task_id, for_write=True)
+        visible_task(request.user, task_id, for_write=True, hydrate=False)
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         scope = (
@@ -69,7 +69,7 @@ class LinkConfirmView(GenericAPIView):
         responses={200: LINK, **ERRORS},
     )
     def post(self, request, task_id, link_id):
-        visible_task(request.user, task_id, for_write=True)
+        visible_task(request.user, task_id, for_write=True, hydrate=False)
         self.get_serializer(data=request.data).is_valid(raise_exception=True)
         return confirm_link(
             request.user, task_id, link_id, receipt_scope(request, require_key(request))
@@ -84,6 +84,6 @@ class LinkDetailView(GenericAPIView):
         responses={200: envelope_schema("UnlinkedEnvelope", UnlinkedSerializer), **ERRORS},
     )
     def delete(self, request, task_id, link_id):
-        visible_task(request.user, task_id, for_write=True)
+        visible_task(request.user, task_id, for_write=True, hydrate=False)
         self.get_serializer(data=request.data).is_valid(raise_exception=True)
         return unlink(request.user, task_id, link_id)

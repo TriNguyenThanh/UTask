@@ -43,22 +43,26 @@ class TaskListCreateView(GenericAPIView):
             fields=params.get("fields"),
             expand=params.get("expand"),
         )
-        filters = TaskFilter(params, queryset=queryset)
-        if not filters.is_valid():
-            raise CoreAPIError(
-                "VALIDATION_ERROR",
-                "Bộ lọc công việc không hợp lệ.",
-                details=[
-                    {"field": key, "issue": issue}
-                    for key, errors in filters.errors.as_data().items()
-                    for error in errors
-                    for issue in error.messages
-                ],
-            )
+        if set(params) & set(TaskFilter.base_filters):
+            filters = TaskFilter(params, queryset=queryset)
+            if not filters.is_valid():
+                raise CoreAPIError(
+                    "VALIDATION_ERROR",
+                    "Bộ lọc công việc không hợp lệ.",
+                    details=[
+                        {"field": key, "issue": issue}
+                        for key, errors in filters.errors.as_data().items()
+                        for error in errors
+                        for issue in error.messages
+                    ],
+                )
+            filtered_qs = filters.qs
+        else:
+            filtered_qs = queryset
         pagination_params = params.copy()
         pagination_params.setdefault("page_size", "50")
         rows, meta = paginate(
-            filters.qs,
+            filtered_qs,
             pagination_params,
             scope={
                 "project": str(project_id),
@@ -119,14 +123,14 @@ class TaskDetailView(GenericAPIView):
         responses={200: TASK, **ERRORS},
     )
     def patch(self, request, task_id):
-        visible_task(request.user, task_id, for_write=True)
+        visible_task(request.user, task_id, for_write=True, hydrate=False)
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return update_task(request.user, task_id, serializer.validated_data)
 
     @extend_schema(request=TaskVersionSerializer, responses={200: TASK, **ERRORS})
     def delete(self, request, task_id):
-        visible_task(request.user, task_id, for_write=True)
+        visible_task(request.user, task_id, for_write=True, hydrate=False)
         serializer = TaskVersionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return lifecycle_task(
@@ -140,7 +144,13 @@ class TaskLifecycleView(GenericAPIView):
 
     @extend_schema(request=TaskVersionSerializer, responses={200: TASK, **ERRORS})
     def post(self, request, task_id):
-        visible_task(request.user, task_id, for_write=True, deleted=self.action == "restore")
+        visible_task(
+            request.user,
+            task_id,
+            for_write=True,
+            deleted=self.action == "restore",
+            hydrate=False,
+        )
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return lifecycle_task(

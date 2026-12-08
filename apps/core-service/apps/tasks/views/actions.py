@@ -28,7 +28,7 @@ class SubtaskView(GenericAPIView):
         request=SubtaskSerializer, parameters=[KEY_PARAMETER], responses={201: TASK, **ERRORS}
     )
     def post(self, request, parent_task_id):
-        visible_task(request.user, parent_task_id, for_write=True)
+        visible_task(request.user, parent_task_id, for_write=True, hydrate=False)
         key = require_key(request)
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -45,7 +45,7 @@ class TransitionView(GenericAPIView):
         responses={200: envelope_schema("TransitionEnvelope", WorkflowTaskSerializer), **ERRORS},
     )
     def patch(self, request, task_id):
-        visible_task(request.user, task_id, for_write=True)
+        visible_task(request.user, task_id, for_write=True, hydrate=False)
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return transition_task(request.user, task_id, serializer.validated_data)
@@ -57,7 +57,7 @@ class BlockView(GenericAPIView):
 
     @extend_schema(request=BlockSerializer, responses={200: TASK, **ERRORS})
     def patch(self, request, task_id):
-        visible_task(request.user, task_id, for_write=True)
+        visible_task(request.user, task_id, for_write=True, hydrate=False)
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return block_task(request.user, task_id, serializer.validated_data, blocked=self.blocked)
@@ -80,7 +80,7 @@ class RelationView(GenericAPIView):
         responses={201: envelope_schema("RelationEnvelope", RelationSerializer), **ERRORS},
     )
     def post(self, request, task_id):
-        visible_task(request.user, task_id, for_write=True)
+        visible_task(request.user, task_id, for_write=True, hydrate=False)
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return relation_command(request.user, task_id, serializer.validated_data)
@@ -97,5 +97,5 @@ class RelationDetailView(GenericAPIView):
         },
     )
     def delete(self, request, task_id, relation_id):
-        visible_task(request.user, task_id, for_write=True)
+        visible_task(request.user, task_id, for_write=True, hydrate=False)
         return relation_command(request.user, task_id, relation_id=relation_id)

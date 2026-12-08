@@ -1,5 +1,5 @@
 from django.apps import apps
-from django.db.models import Count, IntegerField, OuterRef, Prefetch, Q, Subquery, Value
+from django.db.models import Count, Exists, IntegerField, OuterRef, Prefetch, Q, Subquery, Value
 from django.db.models.functions import Coalesce
 from rest_framework.exceptions import NotFound
 
@@ -101,24 +101,39 @@ def task_queryset(*, fields=None, expand=frozenset()):
     return _annotate_task_counts(queryset, fields)
 
 
-def visible_task(actor, task_id, *, for_write=False, deleted=False):
-    scoped = Task.objects.filter(project__deleted_at__isnull=True)
-    member_scope = ProjectMember.objects.filter(user_id=actor.id, status="ACTIVE").values(
-        "project_id"
+def visible_task(actor, task_id, *, for_write=False, deleted=False, hydrate=True):
+    member_scope = ProjectMember.objects.filter(
+        project_id=OuterRef("project_id"),
+        user_id=actor.id,
+        status="ACTIVE",
     )
-    task = scoped.filter(project_id__in=member_scope, pk=task_id).first()
+    base_qs = (
+        task_queryset()
+        if hydrate
+        else Task.objects.select_related("project").only(
+            "id", "project_id", "deleted_at", "project__classroom_group_id"
+        )
+    )
+    task = (
+        base_qs.filter(project__deleted_at__isnull=True, pk=task_id)
+        .annotate(_is_member=Exists(member_scope))
+        .first()
+    )
     if task is None:
-        groups = [str(group_id) for group_id in get_teacher_group_ids(actor)]
-        task = scoped.filter(project__classroom_group_id__in=groups, pk=task_id).first()
-        if task is not None and for_write:
+        raise NotFound("Không tìm thấy công việc yêu cầu.")
+    if not task._is_member:
+        groups = {str(group_id) for group_id in get_teacher_group_ids(actor)}
+        if task.project.classroom_group_id not in groups:
+            raise NotFound("Không tìm thấy công việc yêu cầu.")
+        if for_write:
             raise CoreAPIError(
                 "TEACHER_MUTATION_RESTRICTED",
                 "Giảng viên chỉ có quyền xem nội dung hoặc gửi nhận xét.",
                 403,
             )
-    if task is None or (task.deleted_at and not deleted):
+    if task.deleted_at and not deleted:
         raise NotFound("Không tìm thấy công việc yêu cầu.")
-    return task_queryset().get(pk=task.pk)
+    return task
 
 
 def project_tasks(actor, project_id, *, status="active", fields=None, expand=None):

@@ -106,22 +106,18 @@ def _active_sprints_by_task(task_ids):
     if not apps.is_installed("apps.sprints"):
         return {}
     sprint_task_model = apps.get_model("sprints", "SprintTask")
-    rows = (
-        sprint_task_model.objects.filter(
-            task_id__in=task_ids,
-            ended_at__isnull=True,
-            deleted_at__isnull=True,
-        )
-        .select_related("sprint")
-        .only("task_id", "sprint__id", "sprint__name", "sprint__end_date")
-    )
+    rows = sprint_task_model.objects.filter(
+        task_id__in=task_ids,
+        ended_at__isnull=True,
+        deleted_at__isnull=True,
+    ).values_list("task_id", "sprint_id", "sprint__name", "sprint__end_date")
     return {
-        row.task_id: {
-            "id": str(row.sprint_id),
-            "name": row.sprint.name,
-            "end_date": row.sprint.end_date.isoformat() if row.sprint.end_date else None,
+        task_id: {
+            "id": str(sprint_id),
+            "name": sprint_name,
+            "end_date": end_date.isoformat() if end_date else None,
         }
-        for row in rows
+        for task_id, sprint_id, sprint_name, end_date in rows
     }
 
 
@@ -129,16 +125,15 @@ def _labels_by_task(task_ids):
     labels_by_task = defaultdict(list)
     rows = (
         TaskLabel.objects.filter(task_id__in=task_ids, label__deleted_at__isnull=True)
-        .select_related("label")
-        .only("task_id", "label__id", "label__name", "label__color")
+        .values_list("task_id", "label_id", "label__name", "label__color")
         .order_by("label__name", "label_id")
     )
-    for row in rows:
-        labels_by_task[row.task_id].append(
+    for task_id, label_id, label_name, label_color in rows:
+        labels_by_task[task_id].append(
             {
-                "id": str(row.label_id),
-                "name": row.label.name,
-                "color": row.label.color,
+                "id": str(label_id),
+                "name": label_name,
+                "color": label_color,
             }
         )
     return labels_by_task
@@ -319,7 +314,6 @@ def read_my_tasks(actor, params):
     if "search" in params:
         qs = _apply_search(qs, params["search"])
 
-    total_count = qs.count()
     scope = {
         "actor": str(actor.id),
         "ordering": normalized_ordering,
@@ -348,12 +342,14 @@ def read_my_tasks(actor, params):
     else:
         order_fields = ("-updated_at", "-id")
 
-    if params.get("cursor"):
-        ordered = _apply_cursor(ordered, params["cursor"], fingerprint, normalized_ordering)
+    cursor = params.get("cursor")
+    if cursor:
+        ordered = _apply_cursor(ordered, cursor, fingerprint, normalized_ordering)
 
     rows = list(ordered.order_by(*order_fields)[: page_size + 1])
     has_next = len(rows) > page_size
     page = rows[:page_size]
+    total_count = qs.count() if (cursor or has_next) else len(page)
     next_cursor = (
         _encode_cursor(fingerprint, normalized_ordering, page[-1]) if has_next and page else None
     )

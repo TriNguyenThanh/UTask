@@ -148,7 +148,7 @@ class TaskLabelsView(GenericAPIView):
 
     @extend_schema(request=TaskLabelsSerializer, responses={200: TASK, **ERRORS})
     def post(self, request, task_id):
-        visible_task(request.user, task_id, for_write=True)
+        visible_task(request.user, task_id, for_write=True, hydrate=False)
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return task_labels_command(request.user, task_id, serializer.validated_data)
