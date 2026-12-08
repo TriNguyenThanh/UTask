@@ -7,7 +7,7 @@ một mẫu [.env.example](../../../.env.example). Mỗi máy có `.env` riêng,
 - `database.env`: thông tin PostgreSQL dùng chung (`POSTGRES_*`).
 - `django.env`: cấu hình dùng chung cho các dịch vụ Django.
 - `postgres.env`: tên database do script khởi tạo sử dụng (`CORE_DB_NAME`, `INTEGRATION_DB_NAME`, `NOTIFICATION_DB_NAME`, `AI_DB_NAME`).
-- `core-service.env`: cấu hình thống nhất cho **Core Modular Monolith** (`apps/core-service`, hợp nhất Identity, Classroom và Work theo [ADR-006](../adr/006-consolidate-core-monolith.md)), gồm `CORE_DB_NAME`, `CORE_DJANGO_SECRET_KEY`, `CORE_REDIS_URL`, cấu hình JWT/OAuth/proxy của Identity, `CLASSROOM_ACCESS_CODE_HMAC_KEY`, lưu trữ R2 hợp nhất (`CORE_STORAGE_ADAPTER`, `CORE_R2_*` có fallback tương thích ngược sang `WORK_R2_*`/`IDENTITY_R2_*`), Kafka đối ngoại (`utask.identity.events`, `utask.work.events`, `utask.work.integration.dlq`) và adapter Integration.
+- `core-service.env`: cấu hình thống nhất cho **Core Modular Monolith** (`apps/core-service`, hợp nhất Identity, Classroom và Work theo [ADR-006](../adr/006-consolidate-core-monolith.md)), gồm `CORE_DB_NAME`, `CORE_DJANGO_SECRET_KEY`, `CORE_REDIS_URL`, cấu hình JWT/OAuth/proxy và kích hoạt/mật khẩu mặc định (`IDENTITY_REQUIRE_EMAIL_ACTIVATION`, `IDENTITY_ALLOW_EMAIL_DEFAULT_PASSWORD`) của Identity, `CLASSROOM_ACCESS_CODE_HMAC_KEY`, lưu trữ R2 hợp nhất (`CORE_STORAGE_ADAPTER`, `CORE_R2_*` có fallback tương thích ngược sang `WORK_R2_*`/`IDENTITY_R2_*`), Kafka đối ngoại (`utask.identity.events`, `utask.work.events`, `utask.work.integration.dlq`) và adapter Integration.
 - `<service>.env`: cấu hình riêng của từng service ngoài (`ai-service.env`, `integration-service.env`, `notification-service.env`).
 
 ## Quy tắc chọn `.env` hay cấu hình trong mã nguồn
