@@ -15,6 +15,7 @@ from django.db import IntegrityError, transaction
 from django.test import override_settings
 from django.utils import timezone
 
+from notifications import clients
 from notifications.deadletters import build_digests, record_incident, window_start
 from notifications.mail import (
     ExpiredEmail,
@@ -32,6 +33,7 @@ from notifications.models import (
 )
 from notifications.services import persist, process_inbox, validator
 from notifications.tasks import claim, cleanup, deliver
+from tests.fixtures.events import event
 
 pytestmark = pytest.mark.django_db
 
@@ -281,27 +283,79 @@ def test_alert_failure_does_not_create_another_incident():
     assert row.status == "failed"
 
 
-@override_settings(NOTIFICATION_DEADLETTER_ENABLED=True)
-def test_terminal_normal_delivery_records_one_incident_but_business_skip_does_not():
-    row = delivery_for(request_event())
+@override_settings(
+    NOTIFICATION_DEADLETTER_ENABLED=True,
+    NOTIFICATION_OPERATIONS_EMAILS=["ops@example.com"],
+    NOTIFICATION_MAIL_KEYS={"k1": base64.b64encode(b"k" * 32).decode()},
+)
+def test_delivery_failures_and_retry_exhaustion_do_not_record_incidents():
+    permanent_row = delivery_for(request_event("otp"))
     with patch(
         "notifications.tasks.send", side_effect=PermanentFailure("smtp_permanent_rejection")
     ):
         deliver(claim())
-    assert DeadLetterIncident.objects.get().failure_id == f"delivery:{row.pk}"
-    delivery_for(request_event())
-    with patch("notifications.tasks.send", side_effect=PermanentFailure("recipient_email_changed")):
-        deliver(claim())
-    assert DeadLetterIncident.objects.count() == 1
+    permanent_row.refresh_from_db()
+    permanent_row.inbox.refresh_from_db()
+    assert permanent_row.status == "failed"
+    assert permanent_row.inbox.envelope["data"]["secret"] is None
+
+    exhausted_row = delivery_for(request_event("otp"))
+    EmailDelivery.objects.filter(pk=exhausted_row.pk).update(attempts=5)
+    assert claim() is None
+    exhausted_row.refresh_from_db()
+    exhausted_row.inbox.refresh_from_db()
+    assert exhausted_row.status == "failed"
+    assert exhausted_row.inbox.envelope["data"]["secret"] is None
+
+    expired_lease_row = delivery_for(request_event("otp"))
+    EmailDelivery.objects.filter(pk=expired_lease_row.pk).update(
+        status="sending",
+        lease_until=timezone.now() - timedelta(minutes=1),
+        smtp_started=True,
+    )
+    assert claim() is None
+    expired_lease_row.refresh_from_db()
+    expired_lease_row.inbox.refresh_from_db()
+    assert expired_lease_row.status == "delivery_unknown"
+    assert expired_lease_row.inbox.envelope["data"]["secret"] is None
+
+    with patch(
+        "notifications.deadletters.timezone.now",
+        return_value=timezone.now() + timedelta(minutes=10),
+    ):
+        build_digests()
+    assert not DeadLetterIncident.objects.exists()
+    assert not DeadLetterDigest.objects.exists()
+    assert EmailDelivery.objects.count() == 3
 
 
-@override_settings(NOTIFICATION_DEADLETTER_ENABLED=True)
-def test_smtp_unknown_records_incident_and_does_not_automatically_retry():
-    delivery_for(request_event())
+@override_settings(
+    NOTIFICATION_DEADLETTER_ENABLED=True, NOTIFICATION_OPERATIONS_EMAILS=["ops@example.com"]
+)
+def test_smtp_unknown_does_not_automatically_retry_or_record_incident():
+    row = delivery_for(request_event())
     with patch("notifications.tasks.send", side_effect=UnknownDelivery):
         deliver(claim())
     assert claim() is None
-    assert DeadLetterIncident.objects.get().error_code == "smtp_acceptance_unknown"
+    row.refresh_from_db()
+    assert row.status == "delivery_unknown"
+    assert not DeadLetterIncident.objects.exists()
+
+
+@override_settings(
+    NOTIFICATION_DEADLETTER_ENABLED=True, NOTIFICATION_OPERATIONS_EMAILS=["ops@example.com"]
+)
+def test_inbox_dependency_exhaustion_still_records_incident():
+    inbox = persist("work", event())
+    with patch("notifications.services.clients.resolve", side_effect=clients.DependencyUnavailable):
+        for _ in range(5):
+            Inbox.objects.filter(pk=inbox.pk).update(next_attempt=timezone.now())
+            process_inbox(inbox.pk)
+    inbox.refresh_from_db()
+    assert inbox.status == "failed"
+    incident = DeadLetterIncident.objects.get()
+    assert incident.failure_id == f"inbox:{inbox.pk}"
+    assert incident.error_code == "dependency_unavailable"
 
 
 @override_settings(NOTIFICATION_DEADLETTER_ENABLED=True)

@@ -535,7 +535,7 @@ def _verify_digest_and_api(
                 "from notifications.deadletters import record_incident, build_digests, window_start\n"
                 "from notifications.models import DeadLetterIncident\n"
                 "incident = record_incident('notification-service', 'smoke-runtime-digest', "
-                "'smoke_delivery_failed', 'delivery:smoke-fixture', attempts=5)\n"
+                "'dependency_unavailable', 'inbox:smoke-fixture', attempts=5)\n"
                 "DeadLetterIncident.objects.filter(pk=incident.pk).update("
                 "window_start=window_start(timezone.now()) - timedelta(minutes=5))\n"
                 "build_digests()\n"
@@ -571,7 +571,7 @@ def _verify_digest_and_api(
     digest_message = digest_messages[0]
     assert digest_message["To"] == "operations@example.test"
     assert (
-        "smoke_delivery_failed"
+        "dependency_unavailable"
         in digest_message.get_body(preferencelist=("plain",)).get_content()
     )
     pem = private.private_bytes(
