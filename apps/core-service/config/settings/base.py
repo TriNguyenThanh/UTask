@@ -145,7 +145,7 @@ TEMPLATES: list[dict[str, object]] = [
 ]
 
 # ---------------------------------------------------------------------------
-# Database (PostgreSQL 16 — unified core_db, safe timeouts, CONN_MAX_AGE=0)
+# Database (PostgreSQL 16 — unified core_db, safe timeouts, persistent connections)
 # ---------------------------------------------------------------------------
 DATABASES = {
     "default": {
@@ -155,7 +155,8 @@ DATABASES = {
         "PASSWORD": _first_env("POSTGRES_PASSWORD", default=""),
         "HOST": _first_env("POSTGRES_HOST", default="localhost"),
         "PORT": _first_env("POSTGRES_PORT", default="5432"),
-        "CONN_MAX_AGE": 0,
+        "CONN_MAX_AGE": 60,
+        "CONN_HEALTH_CHECKS": True,
         "OPTIONS": {
             "connect_timeout": 5,
             "options": "-c statement_timeout=30000 -c lock_timeout=5000",

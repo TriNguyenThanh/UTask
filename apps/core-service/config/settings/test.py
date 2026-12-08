@@ -48,6 +48,7 @@ DATABASES["default"].update(  # noqa: F405
         ),
         "HOST": os.environ.get("CORE_TEST_DB_HOST", os.environ.get("POSTGRES_HOST", "127.0.0.1")),
         "PORT": os.environ.get("CORE_TEST_DB_PORT", os.environ.get("POSTGRES_PORT", "5432")),
+        "CONN_MAX_AGE": 0,
         "TEST": {"NAME": os.environ.get("CORE_TEST_DATABASE", "test_core_ci")},
     }
 )
