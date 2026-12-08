@@ -57,6 +57,7 @@ def context_scope(make_user, make_access_token, settings):
     return client, project, task, sprint, session
 
 
+@pytest.mark.case_id("TC_US02_001")
 def test_chat_domains_and_permission_contract(context_scope):
     client, project, task, sprint, _ = context_scope
     prefix = f"/api/v1/internal/ai/targets/project/{project.pk}"
@@ -87,6 +88,7 @@ def test_chat_domains_and_permission_contract(context_scope):
             assert body["data"]["actions"]["create_task"] is True
 
 
+@pytest.mark.case_id("TC_US02_002")
 def test_chat_rejects_cross_project_ids_and_invalid_queries(context_scope):
     client, project, _, _, _ = context_scope
     prefix = f"/api/v1/internal/ai/targets/project/{project.pk}/contexts/"
@@ -122,6 +124,7 @@ def test_chat_pages_and_revoked_membership(context_scope):
     assert client.get(path).status_code == 404
 
 
+@pytest.mark.case_id("TC_US02_003")
 def test_chat_member_and_archived_project_permissions(context_scope):
     client, project, task, _, _ = context_scope
     path = f"/api/v1/internal/ai/targets/project/{project.pk}/contexts/permissions"

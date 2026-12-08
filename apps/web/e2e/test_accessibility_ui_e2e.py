@@ -2,7 +2,7 @@
 
 Keyboard, focus, dialog, menu and ARIA behaviour are asserted directly. axe-core (the copy that ships with
 `apps/web`) is used in two ways: a strict structural rule set that must stay clean, and a full WCAG 2.x A/AA
-audit whose raw findings are saved to `tests/reports/e2e/axe-findings.json` as evidence. A clean automated
+audit whose raw findings are saved to `apps/web/e2e/reports/axe-findings.json` as evidence. A clean automated
 scan does not prove WCAG conformance; manual review is still required.
 """
 

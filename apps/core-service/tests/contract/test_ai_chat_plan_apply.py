@@ -184,6 +184,7 @@ def _receipt_url(project_id, plan_id):
     return f"/api/work/projects/{project_id}/chat-plans/{plan_id}/receipt/"
 
 
+@pytest.mark.case_id("TC_US02_005", "TC_US02_006", "TC_US02_009")
 def test_apply_chat_plan_executes_all_actions_atomically_and_returns_receipt(plan_scope):
     project = plan_scope["project"]
     leader = plan_scope["leader"]
@@ -410,6 +411,7 @@ def test_apply_chat_plan_executes_all_actions_atomically_and_returns_receipt(pla
     assert fetched_receipt.json()["data"] == body["data"]
 
 
+@pytest.mark.case_id("TC_US02_007")
 def test_apply_chat_plan_sequential_sprint_reassignment_and_removal(plan_scope):
     project = plan_scope["project"]
     leader = plan_scope["leader"]
@@ -473,6 +475,7 @@ def test_apply_chat_plan_sequential_sprint_reassignment_and_removal(plan_scope):
     assert SprintTask.objects.filter(sprint=draft_sprint, task=task, ended_at__isnull=True).exists()
 
 
+@pytest.mark.case_id("TC_US02_010")
 def test_apply_chat_plan_idempotency_replay_and_duplicate_conflict(plan_scope):
     project = plan_scope["project"]
     leader = plan_scope["leader"]
@@ -536,6 +539,7 @@ def test_apply_chat_plan_idempotency_replay_and_duplicate_conflict(plan_scope):
     assert Task.objects.filter(project=project, ai_proposal_id=str(plan_id)).count() == 1
 
 
+@pytest.mark.case_id("TC_US02_011")
 def test_apply_chat_plan_rolls_back_atomically_on_mid_plan_failure(plan_scope):
     project = plan_scope["project"]
     leader = plan_scope["leader"]
@@ -578,6 +582,7 @@ def test_apply_chat_plan_rolls_back_atomically_on_mid_plan_failure(plan_scope):
     assert not IdempotencyRecord.objects.filter(ai_proposal_id=str(plan_id)).exists()
 
 
+@pytest.mark.case_id("TC_US02_012")
 def test_apply_chat_plan_rejects_version_conflict_without_mutating(plan_scope):
     project = plan_scope["project"]
     leader = plan_scope["leader"]
@@ -616,6 +621,7 @@ def test_apply_chat_plan_rejects_version_conflict_without_mutating(plan_scope):
     assert assigned_task.title == "Xay dung man hinh chat"
 
 
+@pytest.mark.case_id("TC_US02_008")
 def test_apply_chat_plan_enforces_member_teacher_and_outsider_permissions(plan_scope):
     project = plan_scope["project"]
     member = plan_scope["member"]
@@ -746,3 +752,160 @@ def test_apply_chat_plan_enforces_member_teacher_and_outsider_permissions(plan_s
     )
     assert teacher_reply.status_code == 403
     assert teacher_reply.json()["error"]["code"] == "TEACHER_MUTATION_RESTRICTED"
+
+
+@pytest.mark.case_id("TC_US02_013")
+def test_apply_chat_plan_validation_guards_update_fields_and_missing_receipt(plan_scope):
+    """US-02: Cover create/update guards, assignee updates, expired plans, and 404 receipt."""
+    project = plan_scope["project"]
+    leader = plan_scope["leader"]
+    member = plan_scope["member"]
+    todo = plan_scope["states"]["todo"]
+    done = plan_scope["states"]["done"]
+    assigned_task = plan_scope["assigned_task"]
+    leader_client = plan_scope["client_for"](leader)
+
+    # Receipt before apply -> 404 PLAN_RECEIPT_NOT_FOUND
+    missing_receipt = leader_client.get(_receipt_url(project.id, uuid4()))
+    assert missing_receipt.status_code == 404
+    assert missing_receipt.json()["error"]["code"] == "PLAN_RECEIPT_NOT_FOUND"
+
+    # Expired plan (created_at < expires_at <= now) -> 409 PLAN_EXPIRED
+    expired_pid = uuid4()
+    FakeChatPlans.register(
+        plan_id=expired_pid,
+        project_id=project.id,
+        digest=DIGEST,
+        actions=[{"action_id": "a1", "type": "create_task", "fields": {"title": "Expired"}}],
+    )
+    now = timezone.now()
+    FakeChatPlans.plans[expired_pid]["created_at"] = (now - timedelta(minutes=40)).isoformat()
+    FakeChatPlans.plans[expired_pid]["expires_at"] = (now - timedelta(minutes=5)).isoformat()
+    expired_resp = leader_client.post(
+        _apply_url(project.id),
+        {"plan_id": str(expired_pid), "version": 1, "digest": DIGEST},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY=f"exp-{uuid4().hex}",
+    )
+    assert expired_resp.status_code == 409
+    assert expired_resp.json()["error"]["code"] == "PLAN_EXPIRED"
+
+    # Domain validation & hierarchy guards inside ai_plans service -> 422 VALIDATION_ERROR
+    existing_subtask = Task.objects.create(
+        project=project,
+        sequence_id=99,
+        state=todo,
+        type="SUBTASK",
+        parent=assigned_task,
+        title="Subtask co san",
+        created_by_user_id=leader.id,
+    )
+    invalid_actions = [
+        {"action_id": "c1", "type": "create_task", "fields": {"title": "   "}},
+        {"action_id": "c2", "type": "create_task", "fields": {"title": "Bad type", "type": "EPIC"}},
+        {
+            "action_id": "c3",
+            "type": "create_task",
+            "fields": {"title": "Bad priority", "priority": "CRITICAL"},
+        },
+        {
+            "action_id": "c4",
+            "type": "create_task",
+            "fields": {"title": "Orphan subtask", "type": "SUBTASK"},
+        },
+        {
+            "action_id": "c5",
+            "type": "create_task",
+            "fields": {
+                "title": "Task with parent",
+                "type": "TASK",
+                "parent": {"task_id": str(assigned_task.id), "version": assigned_task.version},
+            },
+        },
+        {
+            "action_id": "c6",
+            "type": "create_task",
+            "fields": {
+                "title": "Nested subtask",
+                "type": "SUBTASK",
+                "parent": {
+                    "task_id": str(existing_subtask.id),
+                    "version": existing_subtask.version,
+                },
+            },
+        },
+    ]
+    before_count = Task.objects.filter(project=project).count()
+    for action in invalid_actions:
+        pid = uuid4()
+        FakeChatPlans.register(
+            plan_id=pid,
+            project_id=project.id,
+            digest=DIGEST,
+            actions=[action],
+        )
+        resp = leader_client.post(
+            _apply_url(project.id),
+            {"plan_id": str(pid), "version": 1, "digest": DIGEST},
+            format="json",
+            HTTP_IDEMPOTENCY_KEY=f"inv-{uuid4().hex}",
+        )
+        assert resp.status_code == 422, (action["action_id"], resp.content)
+        assert resp.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert Task.objects.filter(project=project).count() == before_count
+
+    # Complete task first, then update fields (description, AC, priority, points, reopen, assignees)
+    assigned_task.state = done
+    assigned_task.completed_at = timezone.now()
+    assigned_task.save(update_fields=["state", "completed_at"])
+    assigned_task.refresh_from_db()
+
+    upd_pid = uuid4()
+    FakeChatPlans.register(
+        plan_id=upd_pid,
+        project_id=project.id,
+        digest=DIGEST,
+        actions=[
+            {
+                "action_id": "u1",
+                "type": "update_task",
+                "target": {"task_id": str(assigned_task.id), "version": assigned_task.version},
+                "fields": {
+                    "title": "Man hinh chat da cap nhat",
+                    "description_html": "<p>Mo ta moi</p>",
+                    "acceptance_criteria": "<p>AC moi</p>",
+                    "priority": "HIGH",
+                    "story_points": 5,
+                    "state_id": str(todo.id),
+                    "assignee_ids": [str(leader.id), str(member.id)],
+                },
+            }
+        ],
+    )
+    upd_resp = leader_client.post(
+        _apply_url(project.id),
+        {"plan_id": str(upd_pid), "version": 1, "digest": DIGEST},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY=f"upd-{uuid4().hex}",
+    )
+    assert upd_resp.status_code == 200, upd_resp.content
+    assigned_task.refresh_from_db()
+    assert assigned_task.title == "Man hinh chat da cap nhat"
+    assert assigned_task.priority == "HIGH"
+    assert assigned_task.story_points == 5
+    assert assigned_task.state_id == todo.id
+    assert assigned_task.completed_at is None
+    assert set(assigned_task.assignments.values_list("user_id", flat=True)) == {
+        leader.id,
+        member.id,
+    }
+
+    # Verify duplicate plan_id with a fresh Idempotency-Key returns 409 AI_OPERATION_CONFLICT
+    dup_resp = leader_client.post(
+        _apply_url(project.id),
+        {"plan_id": str(upd_pid), "version": 1, "digest": DIGEST},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY=f"upd-dup-{uuid4().hex}",
+    )
+    assert dup_resp.status_code == 409
+    assert dup_resp.json()["error"]["code"] == "AI_OPERATION_CONFLICT"

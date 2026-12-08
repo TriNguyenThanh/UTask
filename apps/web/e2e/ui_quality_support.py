@@ -12,9 +12,9 @@ from typing import Any, NamedTuple
 
 from playwright.sync_api import Page, expect
 
-WEB_DIR = Path(__file__).resolve().parents[2] / "apps" / "web"
+WEB_DIR = Path(__file__).resolve().parents[1]
 AXE_SOURCE = WEB_DIR / "node_modules" / "axe-core" / "axe.min.js"
-FINDINGS_DIR = Path(__file__).resolve().parents[1] / "reports" / "e2e"
+FINDINGS_DIR = Path(__file__).resolve().parent / "reports"
 
 MOBILE = {"width": 390, "height": 844}
 TABLET = {"width": 768, "height": 1024}

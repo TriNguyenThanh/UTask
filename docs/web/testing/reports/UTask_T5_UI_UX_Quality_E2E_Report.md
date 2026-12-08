@@ -17,7 +17,7 @@ Một định nghĩa có thể chạy nhiều lượt theo kích thước/trình
 
 ## 2. Bố cục theo kích thước màn hình
 
-[`test_responsive_ui_e2e.py`](../../../../tests/e2e/test_responsive_ui_e2e.py) chạy trên Chromium. Các kích thước là vùng hiển thị CSS, không phải thiết bị thật.
+[`test_responsive_ui_e2e.py`](../../../../apps/web/e2e/test_responsive_ui_e2e.py) chạy trên Chromium. Các kích thước là vùng hiển thị CSS, không phải thiết bị thật.
 
 | Vùng hiển thị | Lượt | Kết quả |
 |---|---:|---|
@@ -30,7 +30,7 @@ Một định nghĩa có thể chạy nhiều lượt theo kích thước/trình
 
 ## 3. Khả năng tiếp cận
 
-[`test_accessibility_ui_e2e.py`](../../../../tests/e2e/test_accessibility_ui_e2e.py): thứ tự Tab và kiểu vòng tiêu điểm khi đăng nhập; liên kết bỏ qua đứng đầu thứ tự Tab và có đích; tên và liên kết lỗi trường email; menu thao tác issue và bảng nổi của chuông dùng được bằng bàn phím; vùng nội dung chính và vùng đầu trang; hai lỗi về tiêu điểm dưới đây. Chưa xác minh điểm dừng Tab tiếp theo luôn nằm trong nội dung chính sau khi dùng liên kết bỏ qua.
+[`test_accessibility_ui_e2e.py`](../../../../apps/web/e2e/test_accessibility_ui_e2e.py): thứ tự Tab và kiểu vòng tiêu điểm khi đăng nhập; liên kết bỏ qua đứng đầu thứ tự Tab và có đích; tên và liên kết lỗi trường email; menu thao tác issue và bảng nổi của chuông dùng được bằng bàn phím; vùng nội dung chính và vùng đầu trang; hai lỗi về tiêu điểm dưới đây. Chưa xác minh điểm dừng Tab tiếp theo luôn nằm trong nội dung chính sau khi dùng liên kết bỏ qua.
 
 - `axe-core` quét 16 màn đại diện (khách, trưởng nhóm, giảng viên). Ca thu thập ghi kết quả vào `tests/reports/e2e/axe-findings.json`; PASS nghĩa là quét xong, **không** nghĩa là không có vi phạm. Ca riêng kiểm tập quy tắc cấu trúc đã chọn (tên điều khiển/nhãn, vai trò và thuộc tính ARIA) không thấy vi phạm thuộc tập đó.
 - Kết quả quét phát hiện `label-content-name-mismatch` (tên trợ năng không chứa chữ đang hiển thị) và lỗi cấu trúc `definition-list` / `dlitem` ở Thông tin dự án. Mức `serious` là phân loại của axe, không phải mức chặn phát hành của dự án. Đối chiếu tệp JSON theo từng màn; chưa xác minh mức ảnh hưởng với trình đọc màn hình/điều khiển giọng nói.
@@ -38,7 +38,7 @@ Một định nghĩa có thể chạy nhiều lượt theo kích thước/trình
 
 ## 4. Kết quả nhiều trình duyệt
 
-[`test_cross_browser_e2e.py`](../../../../tests/e2e/test_cross_browser_e2e.py) chạy hai luồng: thành viên đăng nhập rồi mở/đóng chi tiết issue; trưởng nhóm tạo issue từ Board.
+[`test_cross_browser_e2e.py`](../../../../apps/web/e2e/test_cross_browser_e2e.py) chạy hai luồng: thành viên đăng nhập rồi mở/đóng chi tiết issue; trưởng nhóm tạo issue từ Board.
 
 | Engine Playwright | Kết quả | Phạm vi |
 |---|---|---|
@@ -48,8 +48,8 @@ Một định nghĩa có thể chạy nhiều lượt theo kích thước/trình
 
 ## 5. Tương tác và ổn định
 
-- [`test_ux_interaction_e2e.py`](../../../../tests/e2e/test_ux_interaction_e2e.py): hủy lưu trữ giữ dự án hoạt động, bấm đúp Tạo Issue chỉ ghi một issue, lịch sử Back/Forward hoạt động giữa các tab dự án, tải lại URL `?issue=` giữ chi tiết và đóng thì bỏ tham số, issue mới xuất hiện khi quay lại Backlog trong cùng phiên không tải lại trang.
-- [`test_browser_stability_e2e.py`](../../../../tests/e2e/test_browser_stability_e2e.py): 10 vòng điều hướng Môn học → Dự án → Trang chủ không ghi nhận lỗi script không bắt được; ghi thời điểm từ điều hướng đến khi dấu hiệu UI của 12 màn hiện trong `tests/reports/e2e/navigation-timings-ms.json`. Đây không phải ngưỡng hiệu năng hay phép đo tải thực tế ở production.
+- [`test_ux_interaction_e2e.py`](../../../../apps/web/e2e/test_ux_interaction_e2e.py): hủy lưu trữ giữ dự án hoạt động, bấm đúp Tạo Issue chỉ ghi một issue, lịch sử Back/Forward hoạt động giữa các tab dự án, tải lại URL `?issue=` giữ chi tiết và đóng thì bỏ tham số, issue mới xuất hiện khi quay lại Backlog trong cùng phiên không tải lại trang.
+- [`test_browser_stability_e2e.py`](../../../../apps/web/e2e/test_browser_stability_e2e.py): 10 vòng điều hướng Môn học → Dự án → Trang chủ không ghi nhận lỗi script không bắt được; ghi thời điểm từ điều hướng đến khi dấu hiệu UI của 12 màn hiện trong `tests/reports/e2e/navigation-timings-ms.json`. Đây không phải ngưỡng hiệu năng hay phép đo tải thực tế ở production.
 - Khi duyệt 12 màn, không ghi nhận `pageerror` nhưng có cảnh báo React trùng khóa, nên ca ổn định **FAIL**. `tests/reports/e2e/browser-console-errors.json` tách cảnh báo React khỏi phản hồi HTTP 401/404. Các phản hồi HTTP được lưu làm bằng chứng, không khẳng định tất cả là hợp lệ và không dùng chúng để chấm ca ổn định.
 
 ## 6. Lỗi và quan sát đang mở

@@ -5,9 +5,8 @@ from __future__ import annotations
 import re
 
 from playwright.sync_api import Locator, expect
-from work_api_support import today_vn
 
-from .base_page import BasePage
+from .base_page import BasePage, today_vn
 
 
 class ProjectBoardPage(BasePage):
