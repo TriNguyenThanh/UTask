@@ -29,7 +29,6 @@ services:
   core-service:
     <<: *core_runtime
     build: ./apps/core-service
-    command: ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--preload", "--workers", "8", "--threads", "2", "--worker-class", "gthread", "--keep-alive", "5", "--access-logfile", "-", "--error-logfile", "-", "--access-logformat", "%(t)s %(m)s %(U)s status=%(s)s duration=%(L)s request_id=%({x-request-id}i)s"]
     ports:
       - "127.0.0.1:8001:8000"
     networks:
