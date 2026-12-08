@@ -27,7 +27,7 @@ import { ApiError } from "@/lib/api/errors";
 import { newIdempotencyKey } from "@/lib/api/idempotency";
 import { useAddTaskToSprint, useCreateTask } from "@/lib/query/workWriteHooks";
 
-const SHOWN_ON_FIELD = ["title", "story_points"];
+const SHOWN_ON_FIELD = ["title", "due_date", "story_points"];
 const REASON_MAX = 4000;
 
 function serverErrors(error: unknown): { fields: IssueFormErrors; form?: string } {
@@ -39,6 +39,7 @@ function serverErrors(error: unknown): { fields: IssueFormErrors; form?: string 
     const keys = Object.keys(error.fieldErrors);
     const fields: IssueFormErrors = {};
     if (error.fieldErrors.title) fields.title = error.fieldErrors.title.join(" ");
+    if (error.fieldErrors.due_date) fields.dueDate = error.fieldErrors.due_date.join(" ");
     if (error.fieldErrors.story_points) fields.storyPoints = error.fieldErrors.story_points.join(" ");
     // Lỗi của ô không có chỗ hiển thị phải hiện ở đầu form, không được mất.
     const allShown = keys.length > 0 && keys.every((key) => SHOWN_ON_FIELD.includes(key));
@@ -110,7 +111,7 @@ export function CreateIssueDialog({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const errors = validateIssueForm(values);
+    const errors = validateIssueForm(values, { requireDueDate: true });
     setClientErrors(errors);
     const missingReason = addingToSprint && !reason.trim();
     setReasonError(missingReason ? "Nhập lý do thêm issue vào Sprint đang chạy." : null);

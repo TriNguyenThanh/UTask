@@ -133,8 +133,10 @@ export function IssueFormFields({
                 id={id("due")}
                 type="date"
                 value={values.dueDate}
+                aria-invalid={errors.dueDate ? true : undefined}
                 onChange={(event) => onChange({ dueDate: event.target.value })}
               />
+              <FieldError messages={errors.dueDate ? [errors.dueDate] : undefined} />
             </div>
           </div>
 

@@ -66,4 +66,4 @@ bash tests/e2e/user_story_2/run_user_story_2_e2e_tests.sh
 bash tests/e2e/user_story_2/run_user_story_2_e2e_tests.sh --headed
 ```
 
-Báo cáo HTML và ảnh chụp màn hình được xuất tại `tests/reports/e2e/user_story_2/us2-e2e-summary.html` và `tests/reports/e2e/user_story_2/screenshots/`. Ca `test_g15_6_past_due_date_rejected_in_ui` được đánh dấu `@pytest.mark.xfail(strict=True)` để ghi nhận khoảng trống validate hạn chót quá khứ ở form tạo issue và `CreateTaskSerializer`.
+Báo cáo HTML và ảnh chụp màn hình được xuất tại `tests/reports/e2e/user_story_2/us2-e2e-summary.html` và `tests/reports/e2e/user_story_2/screenshots/`. Ca `test_g15_6_past_due_date_rejected_in_ui` kiểm chứng giao diện tạo công việc từ chối khi bỏ trống `due_date` (AC2) hoặc nhập hạn chót ở quá khứ (AC6).

@@ -4006,7 +4006,7 @@
     },
     {
       "name": "04 - G15-6 Student Create Project Task",
-      "description": "Kiểm thử 7 AC của G15-6 trên project_create_id cô lập: phân quyền thành viên/ngoài dự án, validation bắt buộc/biên/XSS, phân công thành viên thuộc dự án, kiểm chứng khoảng trống AC2/AC6 về due_date và hiển thị trong danh sách công việc.",
+      "description": "Kiểm thử 7 AC của G15-6 trên project_create_id cô lập: phân quyền thành viên/ngoài dự án, validation bắt buộc/biên/XSS, phân công thành viên thuộc dự án, ràng buộc AC2/AC6 về due_date và hiển thị trong danh sách công việc.",
       "item": [
         {
           "id": "8cfa29e7-4c69-56a2-bab0-b57887496718",
@@ -4622,8 +4622,16 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"[G15-6 AC2] Thiếu due_date phải trả 400 (hiện tại UTask cho phép optional -> phát hiện sai lệch spec)\", function () {",
+                  "pm.test(\"[G15-6 AC2] Thiếu due_date phải trả 400\", function () {",
                   "  pm.response.to.have.status(400);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope lỗi VALIDATION_ERROR và chỉ rõ trường due_date\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.data).to.eql(null);",
+                  "  pm.expect(json.error.code).to.eql(\"VALIDATION_ERROR\");",
+                  "  pm.expect(json.error.details.map((d) => d.field)).to.include(\"due_date\");",
                   "});"
                 ]
               }
@@ -4659,7 +4667,7 @@
                 ""
               ]
             },
-            "description": "Kiểm tra nghiêm ngặt G15-6 AC2 (due_date bắt buộc). Trên mã nguồn UTask hiện tại CreateTaskSerializer đặt due_date required=False nên request này trả 201 và đánh dấu FAIL sai lệch đặc tả.",
+            "description": "Kiểm tra nghiêm ngặt G15-6 AC2 (due_date bắt buộc).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"Task không có thời hạn (kiểm tra AC2)\"\n}",
@@ -4681,8 +4689,16 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"[G15-6 AC6] due_date trong quá khứ phải trả 400 (hiện tại UTask không chặn -> phát hiện sai lệch spec)\", function () {",
+                  "pm.test(\"[G15-6 AC6] due_date trong quá khứ phải trả 400\", function () {",
                   "  pm.response.to.have.status(400);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "pm.test(\"Envelope lỗi VALIDATION_ERROR và chỉ rõ trường due_date\", function () {",
+                  "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
+                  "  pm.expect(json.success).to.eql(false);",
+                  "  pm.expect(json.data).to.eql(null);",
+                  "  pm.expect(json.error.code).to.eql(\"VALIDATION_ERROR\");",
+                  "  pm.expect(json.error.details.map((d) => d.field)).to.include(\"due_date\");",
                   "});"
                 ]
               }
@@ -4718,7 +4734,7 @@
                 ""
               ]
             },
-            "description": "Kiểm tra nghiêm ngặt G15-6 AC6 (due_date >= ngày tạo). Trên mã nguồn UTask hiện tại không có validate chặn due_date < hôm nay nên request này trả 201 và đánh dấu FAIL sai lệch đặc tả.",
+            "description": "Kiểm tra nghiêm ngặt G15-6 AC6 (due_date >= ngày tạo).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"Task hạn quá khứ (kiểm tra AC6)\",\n  \"due_date\": \"2020-01-01\"\n}",

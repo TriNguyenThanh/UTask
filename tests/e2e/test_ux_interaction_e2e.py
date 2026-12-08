@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from pages import IssuePanelPage, ProjectBoardPage, ProjectInfoPage
 from playwright.sync_api import Page, expect
-from work_api_support import WorkProject, WorkWorld, ok
+from work_api_support import WorkProject, WorkWorld, ok, today_vn
 
 expect.set_options(timeout=15_000)
 
@@ -52,6 +52,7 @@ def test_double_clicking_create_issue_creates_exactly_one_issue(
     dialog.locator("#ci-title").fill(title)
     dialog.locator("#ci-description").fill("Kiểm tra gửi trùng")
     dialog.locator("#ci-points").fill("1")
+    dialog.locator("#ci-due").fill(today_vn().isoformat())
     dialog.get_by_label(MEMBER_NAME).check()
     reason = dialog.locator("#ci-sprint-reason")
     if reason.is_visible():

@@ -2,6 +2,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.generics import GenericAPIView
 
 from apps.messaging.services.receipts import receipt_scope, require_key
+from apps.projects.permissions import require_leader
 from apps.projects.queries import visible_project
 from apps.projects.views import ERRORS
 from apps.tasks.api_documentation import KEY_PARAMETER, LIST_PARAMETERS, READ_TASK, TASK, TASK_LIST
@@ -79,7 +80,8 @@ class TaskListCreateView(GenericAPIView):
         request=CreateTaskSerializer, parameters=[KEY_PARAMETER], responses={201: TASK, **ERRORS}
     )
     def post(self, request, project_id):
-        visible_project(request.user, project_id, for_write=True)
+        project = visible_project(request.user, project_id, for_write=True)
+        require_leader(project, request.user)
         key = require_key(request)
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)

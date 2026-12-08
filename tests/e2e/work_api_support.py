@@ -73,7 +73,11 @@ class WorkProject:
 
     def task(self, *, actor: str = "leader", **fields: Any) -> dict[str, Any]:
         """Create a Task; `assignees` is a list of seeded actor keys translated to user ids."""
-        body: dict[str, Any] = {"title": f"Công việc {uuid.uuid4().hex[:6]}", **fields}
+        body: dict[str, Any] = {
+            "title": f"Công việc {uuid.uuid4().hex[:6]}",
+            "due_date": today_vn().isoformat(),
+            **fields,
+        }
         if "assignees" in body:
             body["assignee_ids"] = [self.world.uid(key) for key in body.pop("assignees")]
         return ok(

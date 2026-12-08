@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from playwright.sync_api import Locator, expect
+from work_api_support import today_vn
 
 from .base_page import BasePage
 
@@ -53,20 +54,23 @@ class ProjectBoardPage(BasePage):
         points: str,
         assignee_name: str,
         sprint_reason: str,
-        due_date: str = "",
+        due_date: str | None = None,
+        expect_closed: bool = True,
     ) -> None:
         dialog = self.open_create_issue_dialog()
         dialog.locator("#ci-title").fill(title)
         dialog.locator("#ci-description").fill(description)
         dialog.locator("#ci-points").fill(points)
-        if due_date:
-            dialog.locator("#ci-due").fill(due_date)
+        resolved_due = today_vn().isoformat() if due_date is None else due_date
+        if resolved_due:
+            dialog.locator("#ci-due").fill(resolved_due)
         dialog.get_by_label(assignee_name).check()
         sprint_reason_box = dialog.locator("#ci-sprint-reason")
         if sprint_reason_box.is_visible():
             sprint_reason_box.fill(sprint_reason)
         dialog.get_by_role("button", name="Tạo Issue").click()
-        expect(dialog).to_be_hidden(timeout=15_000)
+        if expect_closed:
+            expect(dialog).to_be_hidden(timeout=15_000)
 
     def expect_card_in_column(self, column_name: str, issue_key: str) -> None:
         column = self.column(column_name)
