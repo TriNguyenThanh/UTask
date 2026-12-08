@@ -1,4 +1,4 @@
-import { BookOpen, CheckSquare2, ChevronRight, FolderKanban, GraduationCap } from "lucide-react";
+import { BookOpen, CheckSquare2, ChevronRight, FolderKanban, GraduationCap, ShieldCheck } from "lucide-react";
 import { NavLink, useParams } from "react-router-dom";
 
 import { SidebarNavItem } from "@/components/navigation/SidebarNavItem";
@@ -109,6 +109,14 @@ export function AppSidebar({
             to="/teacher"
             icon={BookOpen}
             label="Không gian giảng viên"
+            collapsed={collapsed}
+          />
+        ) : null}
+        {user?.roles.includes("SYSTEM_ADMIN") ? (
+          <SidebarNavItem
+            to="/admin/users"
+            icon={ShieldCheck}
+            label="Quản trị"
             collapsed={collapsed}
           />
         ) : null}

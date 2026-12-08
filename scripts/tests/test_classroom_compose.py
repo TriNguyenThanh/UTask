@@ -132,8 +132,12 @@ class CoreComposeTests(unittest.TestCase):
             "location ^~ /api/work/api/v1/internal/ {",
         ):
             self.assertIn(route + "\n      return 404;", nginx)
+        upstream = nginx.split("upstream core_backend {", 1)[1].split("\n  }", 1)[0]
+        self.assertIn("zone core_backend 64k;", upstream)
+        self.assertIn("server core-service:8000 resolve;", upstream)
+        self.assertIn("keepalive ", upstream)
         for prefix in ("/api/auth/", "/api/classroom/", "/api/work/"):
             public = nginx.split(f"location {prefix} {{", 1)[1].split("\n    }", 1)[0]
             self.assertIn("if ($request_method = OPTIONS) { return 204; }", public)
-            self.assertIn("set $core_backend core-service:8000;", public)
+            self.assertIn("proxy_pass http://core_backend;", public)
             self.assertNotIn("rewrite", public)

@@ -32,3 +32,20 @@ endpoint. Collection hiện kiểm tra Core và cô lập route nội bộ qua g
 không coi đây là nghiệm thu chat. API chat cần bộ kiểm thử theo
 [contract chat](../../contracts/api/ai-chat-v1.yaml), Work apply kế hoạch chat
 và Web chatbox vẫn chưa triển khai.
+
+---
+
+## Bộ kiểm thử mở rộng cho `user_story_2.md` (`G15-6` .. `G15-10`)
+
+Bộ kiểm thử API độc lập cho 5 User Story trong [user_story_2.md](../user_story_2.md) được tách riêng để không ảnh hưởng cổng CI của `US-01..US-05`:
+
+- [utask_user_story_2.postman_collection.json](utask_user_story_2.postman_collection.json): Bộ Postman Collection gồm **6 thư mục** (`00 - Smoke & Role Logins`, `01 - G15-7 Login, RBAC & Logout`, `02 - G15-8 Teacher Create Class & Join Code`, `03 - G15-9 Student Join Class by Code`, `04 - G15-6 Student Create Project Task`, `05 - G15-10 Update Task Status & Project Progress`).
+- [utask_user_story_2.postman_environment.template.json](utask_user_story_2.postman_environment.template.json): File biến môi trường mẫu không chứa mật khẩu hay token thật.
+- [seed_user_story_2_fixtures.py](seed_user_story_2_fixtures.py): Script seed dữ liệu cô lập cho 3 vai trò (`SYSTEM_ADMIN`, `TEACHER`, `STUDENT`), các trạng thái lớp/mã lớp và 2 dự án tách biệt cho `G15-6` và `G15-10`.
+- [run_user_story_2_api_tests.sh](run_user_story_2_api_tests.sh): Script bash tự động chạy Newman và xuất báo cáo sạch tại `tests/reports/api/newman-us2-summary.html`.
+
+Chạy nhanh (khi Docker Compose đang bật):
+
+```bash
+bash tests/api/run_user_story_2_api_tests.sh
+```

@@ -11,6 +11,10 @@ import type { ClassStatus } from "@/lib/api/classroom/dto";
 import { newIdempotencyKey } from "@/lib/api/idempotency";
 import type { ClassroomCourseDetail } from "@/lib/api/teacherFlow";
 import { useLockGrouping, useSetClassState } from "@/lib/query/teacherClassHooks";
+import { ApiError } from "@/lib/api/errors";
+import { useUnlockGrouping } from "@/lib/query/classroomLifecycleHooks";
+import { LifecycleReasonDialog } from "@/features/teacher/components/LifecycleReasonDialog";
+import { lifecycleErrorMessage } from "@/features/teacher/lib/lifecycleErrors";
 
 const STATUS_LABEL: Record<ClassStatus, string> = {
   OPEN: "Đang mở",
@@ -56,14 +60,16 @@ const CHANGES: Record<"close" | "reopen" | "archive", StateChange> = {
 
 type Pending =
   | { kind: "state"; change: StateChange; key: string }
-  | { kind: "lock"; key: string };
+  | { kind: "lock"; key: string; force?: boolean };
 
-/** Trạng thái lớp và chốt giai đoạn lập nhóm. Cả hai đều hỏi xác nhận; chốt lập nhóm và lưu trữ không hoàn tác được. */
+/** Trạng thái lớp và chốt hoặc mở lại giai đoạn lập nhóm. */
 export function ClassStateCard({ course }: Readonly<{ course: ClassroomCourseDetail }>) {
   const { version, status, groupingPhase, groupingLockedAt } = course.classroom;
   const setState = useSetClassState(course.courseId);
   const lock = useLockGrouping(course.courseId);
   const [pending, setPending] = useState<Pending | null>(null);
+  const unlock = useUnlockGrouping(course.courseId);
+  const [unlocking, setUnlocking] = useState(false);
 
   function ask(change: StateChange) {
     setPending({ kind: "state", change, key: newIdempotencyKey() });
@@ -89,13 +95,20 @@ export function ClassStateCard({ course }: Readonly<{ course: ClassroomCourseDet
       );
     } else {
       lock.mutate(
-        { version, idempotencyKey: pending.key },
+        { version, idempotencyKey: pending.key, ...(pending.force ? { force: true } : {}) },
         {
           onSuccess: () => {
             toast.success("Đã chốt giai đoạn lập nhóm.");
             done();
           },
-          onError: failed,
+          onError: (error) => {
+            if (!pending.force && error instanceof ApiError && error.status === 409 && error.code === "GROUPING_PRECONDITIONS_UNMET") {
+              setPending({ kind: "lock", force: true, key: newIdempotencyKey() });
+            } else {
+              toast.error(lifecycleErrorMessage(error));
+              done();
+            }
+          },
         },
       );
     }
@@ -105,10 +118,11 @@ export function ClassStateCard({ course }: Readonly<{ course: ClassroomCourseDet
     ? pending.kind === "state"
       ? pending.change
       : {
-          title: "Chốt giai đoạn lập nhóm?",
-          description:
-            "Sau khi chốt, sinh viên không tạo, vào hay rời nhóm được nữa và không có cách mở lại. Hãy chắc chắn mọi sinh viên đã có nhóm.",
-          confirmLabel: "Chốt lập nhóm",
+          title: pending.force ? "Vẫn chốt nhóm khi chưa đủ điều kiện?" : "Chốt giai đoạn lập nhóm?",
+          description: pending.force
+            ? "Vẫn còn sinh viên chưa có nhóm hoặc nhóm chưa đủ sĩ số tối thiểu. Chốt ngay sẽ ngăn sinh viên tự tạo, vào hoặc rời nhóm. Bạn có chắc muốn tiếp tục?"
+            : "Sau khi chốt, sinh viên không tạo, vào hay rời nhóm được nữa. Giảng viên có thể mở lại với lý do.",
+          confirmLabel: pending.force ? "Vẫn chốt nhóm" : "Chốt lập nhóm",
           destructive: true,
         }
     : null;
@@ -150,16 +164,19 @@ export function ClassStateCard({ course }: Readonly<{ course: ClassroomCourseDet
             <Badge variant="outline">{groupingPhase === "LOCKED" ? "Đã chốt" : "Đang lập nhóm"}</Badge>
           </div>
           {groupingPhase === "LOCKED" ? (
-            <p className="text-sm text-muted-foreground">
-              {groupingLockedAt ? `Chốt lúc ${formatDateTime(groupingLockedAt)}. ` : ""}
-              Sinh viên không còn tạo, vào hay rời nhóm được.
-            </p>
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">
+                {groupingLockedAt ? `Chốt lúc ${formatDateTime(groupingLockedAt)}. ` : ""}
+                Sinh viên không còn tạo, vào hay rời nhóm được.
+              </p>
+              {status === "OPEN" ? <Button type="button" variant="outline" onClick={() => setUnlocking(true)}>Mở lại lập nhóm</Button> : null}
+            </div>
           ) : (
             <>
               <p className="text-sm text-muted-foreground">
-                Sinh viên đang tự tạo và vào nhóm. Chốt khi hết hạn lập nhóm; không có cách mở lại.
+                Sinh viên đang tự tạo và vào nhóm. Chốt khi hết hạn lập nhóm; có thể mở lại với lý do.
               </p>
-              <Button type="button" variant="outline" onClick={() => setPending({ kind: "lock", key: newIdempotencyKey() })}>
+              <Button type="button" variant="outline" disabled={status !== "OPEN"} onClick={() => setPending({ kind: "lock", key: newIdempotencyKey() })}>
                 Chốt lập nhóm
               </Button>
             </>
@@ -175,8 +192,20 @@ export function ClassStateCard({ course }: Readonly<{ course: ClassroomCourseDet
         destructive={dialog?.destructive}
         pending={setState.isPending || lock.isPending}
         onConfirm={confirm}
-        onCancel={() => setPending(null)}
+        onCancel={() => { if (!setState.isPending && !lock.isPending) setPending(null); }}
       />
+      {unlocking ? <LifecycleReasonDialog
+        title="Mở lại giai đoạn lập nhóm?"
+        description="Sinh viên có thể tiếp tục tạo, vào và rời nhóm."
+        confirmLabel="Mở lại lập nhóm"
+        pending={unlock.isPending}
+        onClose={() => setUnlocking(false)}
+        version={version}
+        onConfirm={(reason, idempotencyKey) => unlock.mutate({ version, reason, idempotencyKey }, {
+          onSuccess: () => { toast.success("Đã mở lại giai đoạn lập nhóm."); setUnlocking(false); },
+          onError: (error) => toast.error(lifecycleErrorMessage(error)),
+        })}
+      /> : null}
     </Card>
   );
 }

@@ -1780,7 +1780,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Gán outsider\",\n  \"assignee_ids\": [\n    \"{{outsider_id}}\"\n  ]\n}",
+              "raw": "{\n  \"title\": \"Gán outsider\",\n  \"due_date\": \"2027-06-30\",\n  \"assignee_ids\": [\n    \"{{outsider_id}}\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1845,7 +1845,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Gán left member\",\n  \"assignee_ids\": [\n    \"{{left_member_id}}\"\n  ]\n}",
+              "raw": "{\n  \"title\": \"Gán left member\",\n  \"due_date\": \"2027-06-30\",\n  \"assignee_ids\": [\n    \"{{left_member_id}}\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1919,7 +1919,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Xây dựng API đăng nhập BTL\",\n  \"description_html\": \"<p>Hỗ trợ RS256 JWT</p>\",\n  \"type\": \"TASK\",\n  \"priority\": \"HIGH\",\n  \"story_points\": 5,\n  \"due_date\": \"2026-12-20\",\n  \"assignee_ids\": [\n    \"{{member1_id}}\"\n  ]\n}",
+              "raw": "{\n  \"title\": \"Xây dựng API đăng nhập BTL\",\n  \"description_html\": \"<p>Hỗ trợ RS256 JWT</p>\",\n  \"type\": \"TASK\",\n  \"priority\": \"HIGH\",\n  \"story_points\": 5,\n  \"due_date\": \"2027-06-30\",\n  \"assignee_ids\": [\n    \"{{member1_id}}\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1986,7 +1986,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Xây dựng API đăng nhập BTL\",\n  \"description_html\": \"<p>Hỗ trợ RS256 JWT</p>\",\n  \"type\": \"TASK\",\n  \"priority\": \"HIGH\",\n  \"story_points\": 5,\n  \"due_date\": \"2026-12-20\",\n  \"assignee_ids\": [\n    \"{{member1_id}}\"\n  ]\n}",
+              "raw": "{\n  \"title\": \"Xây dựng API đăng nhập BTL\",\n  \"description_html\": \"<p>Hỗ trợ RS256 JWT</p>\",\n  \"type\": \"TASK\",\n  \"priority\": \"HIGH\",\n  \"story_points\": 5,\n  \"due_date\": \"2027-06-30\",\n  \"assignee_ids\": [\n    \"{{member1_id}}\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2053,7 +2053,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Kiểm thử sinh mã duy nhất\",\n  \"priority\": \"MEDIUM\"\n}",
+              "raw": "{\n  \"title\": \"Kiểm thử sinh mã duy nhất\",\n  \"due_date\": \"2027-06-30\",\n  \"priority\": \"MEDIUM\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

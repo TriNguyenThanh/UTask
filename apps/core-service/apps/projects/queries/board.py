@@ -1,10 +1,11 @@
+import json
 from collections import defaultdict
 from uuid import UUID
 
 from django.apps import apps
 from django.contrib.postgres.aggregates import JSONBAgg
 from django.core import signing
-from django.db import transaction
+from django.db import connection
 from django.db.models import (
     BooleanField,
     Count,
@@ -26,9 +27,7 @@ from apps.accounts.interface import get_user_profiles
 from apps.messaging.services.receipts import payload_hash
 from apps.projects.filters import BoardTaskFilter
 from apps.projects.models import State
-from apps.projects.permissions import active_member
-from apps.projects.queries.projects import extract_profile, read_project_scope
-from apps.projects.services.locking import lock_project
+from apps.projects.queries.projects import extract_profile, readable_project
 from apps.tasks.models import Task, TaskAssignment, TaskLabel
 from common.errors import CoreAPIError
 
@@ -72,6 +71,8 @@ def filtered_tasks(project, params):
     if not params.get("include_subtasks", False) and params.get("type") != Task.Type.SUBTASK:
         queryset = queryset.filter(parent_id__isnull=True)
     filters = {key: params[key] for key in FILTER_FIELDS if key in params}
+    if not filters:
+        return queryset
     filterset = BoardTaskFilter(filters, queryset=queryset)
     if not filterset.is_valid():
         raise CoreAPIError("VALIDATION_ERROR", "Bộ lọc bảng công việc không hợp lệ.")
@@ -162,6 +163,81 @@ def _annotate_card_metrics(queryset):
     else:
         annotations["has_pull_request"] = Value(False, output_field=BooleanField())
     return queryset.annotate(**annotations)
+
+
+_CARD_METRICS_SQL = """
+    SELECT
+        t.id,
+        (SELECT COUNT(*) FROM tasks st WHERE st.parent_id = t.id AND st.deleted_at IS NULL),
+        COALESCE((
+            SELECT jsonb_agg(ta.user_id::text ORDER BY ta.assigned_at, ta.id)
+            FROM task_assignments ta
+            WHERE ta.task_id = t.id
+        ), '[]'::jsonb),
+        COALESCE((
+            SELECT jsonb_agg(
+                jsonb_build_object('id', tl.label_id::text, 'name', l.name, 'color', l.color)
+                ORDER BY l.name, tl.label_id
+            )
+            FROM task_labels tl
+            JOIN labels l ON l.id = tl.label_id
+            WHERE tl.task_id = t.id AND l.deleted_at IS NULL
+        ), '[]'::jsonb),
+        (SELECT COUNT(*) FROM comments c WHERE c.task_id = t.id AND c.deleted_at IS NULL),
+        (SELECT COUNT(*) FROM attachments a
+         WHERE a.task_id = t.id AND a.status = 'CONFIRMED' AND a.deleted_at IS NULL),
+        EXISTS(
+            SELECT 1 FROM task_github_links tgl
+            WHERE tgl.task_id = t.id
+              AND tgl.link_type = 'PULL_REQUEST'
+              AND tgl.confirmation_status = 'CONFIRMED'
+              AND tgl.deleted_at IS NULL
+        )
+    FROM unnest(%s::uuid[]) AS t(id)
+"""
+
+
+def _use_pg_card_hydration():
+    return (
+        connection.vendor == "postgresql"
+        and apps.is_installed("apps.collaboration")
+        and apps.is_installed("apps.integrations")
+    )
+
+
+def _parse_json_list(raw):
+    return json.loads(raw) if isinstance(raw, str) else (raw or [])
+
+
+def _apply_card_metrics(task, row):
+    if row is None:
+        task.subtasks_count = 0
+        task.card_assignee_ids = []
+        task.card_labels = []
+        task.comments_count = 0
+        task.attachments_count = 0
+        task.has_pull_request = False
+        return
+    subtasks_count, raw_assignees, raw_labels, comments_count, attachments_count, has_pr = row
+    task.subtasks_count = subtasks_count or 0
+    task.card_assignee_ids = _parse_json_list(raw_assignees)
+    task.card_labels = _parse_json_list(raw_labels)
+    task.comments_count = comments_count or 0
+    task.attachments_count = attachments_count or 0
+    task.has_pull_request = bool(has_pr)
+
+
+def _hydrate_card_metrics(tasks):
+    if not tasks:
+        return
+    with connection.cursor() as cursor:
+        cursor.execute(_CARD_METRICS_SQL, [[str(task.pk) for task in tasks]])
+        metrics_by_id = {
+            (row[0] if isinstance(row[0], UUID) else UUID(str(row[0]))): row[1:]
+            for row in cursor.fetchall()
+        }
+    for task in tasks:
+        _apply_card_metrics(task, metrics_by_id.get(task.pk))
 
 
 def _hydrate_card_assignees(tasks):
@@ -267,39 +343,66 @@ def column_page(state, rows, total, project, actor, params, size):
     }
 
 
+def _read_board_column(
+    project, actor, base_queryset, card_queryset, params, state_id, *, use_pg_hydrate
+):
+    state = State.objects.filter(project=project, pk=state_id, deleted_at__isnull=True).first()
+    if state is None:
+        raise NotFound("Không tìm thấy cột trạng thái yêu cầu.")
+    page_queryset = card_queryset.filter(state=state)
+    size = params["page_size"]
+    cursor = params.get("cursor")
+    if cursor:
+        cut = decode_cursor(cursor, cursor_scope(project, actor, state.pk, params))
+        page_queryset = page_queryset.filter(
+            Q(sort_order__gt=cut["rank"]) | Q(sort_order=cut["rank"], id__gt=cut["task_id"])
+        )
+    rows = list(page_queryset.order_by("sort_order", "id")[: size + 1])
+    total = base_queryset.filter(state=state).count() if (cursor or len(rows) > size) else len(rows)
+    page = rows[:size]
+    if use_pg_hydrate:
+        _hydrate_card_metrics(page)
+    _hydrate_card_assignees(page)
+    return {
+        "project_id": str(project.pk),
+        "board_revision": project.board_revision,
+        **column_page(state, rows, total, project, actor, params, size),
+    }
+
+
+def _fetch_board_rows(card_queryset, counts, size):
+    if max(counts.values()) <= size:
+        return card_queryset.order_by("state_id", "sort_order", "id")
+    return (
+        card_queryset.annotate(
+            _column_row=Window(
+                expression=RowNumber(),
+                partition_by=[F("state_id")],
+                order_by=[F("sort_order").asc(), F("id").asc()],
+            )
+        )
+        .filter(_column_row__lte=size + 1)
+        .order_by("state_id", "sort_order", "id")
+    )
+
+
 def read_board(actor, project_id, params, *, state_id=None):
-    # Scope check outside transaction; recheck membership under Project barrier for consistent cut.
-    _, teacher_proven = read_project_scope(actor, project_id)
-    with transaction.atomic():
-        project = lock_project(project_id)
-        if active_member(project, actor) is None and not teacher_proven:
-            raise NotFound("Không tìm thấy dự án yêu cầu.")
+    with readable_project(actor, project_id) as project:
         base_queryset = filtered_tasks(project, params)
         # Card/cursor/grouping need card columns only (never description_html/acceptance_criteria).
-        card_queryset = _annotate_card_metrics(base_queryset.only(*CARD_ONLY_FIELDS))
+        use_pg_hydrate = _use_pg_card_hydration()
+        card_base = base_queryset.only(*CARD_ONLY_FIELDS)
+        card_queryset = card_base if use_pg_hydrate else _annotate_card_metrics(card_base)
         if state_id is not None:
-            state = State.objects.filter(
-                project=project, pk=state_id, deleted_at__isnull=True
-            ).first()
-            if state is None:
-                raise NotFound("Không tìm thấy cột trạng thái yêu cầu.")
-            total = base_queryset.filter(state=state).count()
-            page_queryset = card_queryset.filter(state=state)
-            size = params["page_size"]
-            if params.get("cursor"):
-                cut = decode_cursor(
-                    params["cursor"], cursor_scope(project, actor, state.pk, params)
-                )
-                page_queryset = page_queryset.filter(
-                    Q(sort_order__gt=cut["rank"]) | Q(sort_order=cut["rank"], id__gt=cut["task_id"])
-                )
-            rows = list(page_queryset.order_by("sort_order", "id")[: size + 1])
-            _hydrate_card_assignees(rows[:size])
-            return {
-                "project_id": str(project.pk),
-                "board_revision": project.board_revision,
-                **column_page(state, rows, total, project, actor, params, size),
-            }
+            return _read_board_column(
+                project,
+                actor,
+                base_queryset,
+                card_queryset,
+                params,
+                state_id,
+                use_pg_hydrate=use_pg_hydrate,
+            )
         if params.get("cursor"):
             raise CoreAPIError(
                 "VALIDATION_ERROR",
@@ -312,22 +415,15 @@ def read_board(actor, project_id, params, *, state_id=None):
             .annotate(total=Count("id"))
             .values_list("state_id", "total")
         )
-        rows = (
-            card_queryset.annotate(
-                _column_row=Window(
-                    expression=RowNumber(),
-                    partition_by=[F("state_id")],
-                    order_by=[F("sort_order").asc(), F("id").asc()],
-                )
-            )
-            .filter(_column_row__lte=size + 1)
-            .order_by("state_id", "sort_order", "id")
-        )
+        total_tasks = sum(counts.values())
         grouped = defaultdict(list)
-        for task in rows:
-            grouped[task.state_id].append(task)
-        visible_cards = [task for state in states for task in grouped[state.pk][:size]]
-        _hydrate_card_assignees(visible_cards)
+        if total_tasks > 0:
+            for task in _fetch_board_rows(card_queryset, counts, size):
+                grouped[task.state_id].append(task)
+            visible_cards = [task for state in states for task in grouped[state.pk][:size]]
+            if use_pg_hydrate:
+                _hydrate_card_metrics(visible_cards)
+            _hydrate_card_assignees(visible_cards)
         return {
             "project_id": str(project.pk),
             "board_revision": project.board_revision,
@@ -338,5 +434,5 @@ def read_board(actor, project_id, params, *, state_id=None):
                 for state in states
             ],
             "total_columns": len(states),
-            "total_tasks": sum(counts.values()),
+            "total_tasks": total_tasks,
         }

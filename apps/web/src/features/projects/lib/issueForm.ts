@@ -11,7 +11,7 @@ export interface IssueFormValues {
   priority: TaskPriorityDto;
   /** Chuỗi nhập; rỗng = chưa ước lượng. */
   storyPoints: string;
-  /** `YYYY-MM-DD`; rỗng = không hạn. */
+  /** `YYYY-MM-DD`; bắt buộc khi tạo mới, cho phép rỗng (`null`) khi sửa. */
   dueDate: string;
   /** Rỗng = không thuộc epic. */
   epicId: string;
@@ -31,8 +31,28 @@ export const EMPTY_ISSUE_FORM: IssueFormValues = {
 };
 
 export const TITLE_MAX = 300;
+export const BUSINESS_TIME_ZONE = "Asia/Ho_Chi_Minh";
 
-export type IssueFormErrors = Partial<Record<"title" | "storyPoints", string>>;
+export type IssueFormErrors = Partial<Record<"title" | "dueDate" | "storyPoints", string>>;
+
+export interface ValidateIssueFormOptions {
+  /** Bật khi tạo mới công việc để bắt buộc `dueDate` và không nhỏ hơn hôm nay. */
+  requireDueDate?: boolean;
+  /** Ghi đè ngày `YYYY-MM-DD` (múi giờ nghiệp vụ) phục vụ unit test. */
+  todayIso?: string;
+}
+
+/** Ngày hôm nay theo múi giờ nghiệp vụ (`Asia/Ho_Chi_Minh`, định dạng `YYYY-MM-DD`). */
+export function businessTodayIso(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: BUSINESS_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
 
 /** Nhãn priority: `URGENT` có nhãn riêng thay vì bị gộp vào "Cao". */
 export const PRIORITY_OPTIONS: readonly { value: TaskPriorityDto; label: string }[] = [
@@ -57,11 +77,24 @@ export function formValuesOfTask(task: TaskDto): IssueFormValues {
   };
 }
 
-export function validateIssueForm(values: IssueFormValues): IssueFormErrors {
+export function validateIssueForm(
+  values: IssueFormValues,
+  options: ValidateIssueFormOptions = {},
+): IssueFormErrors {
   const errors: IssueFormErrors = {};
   const title = values.title.trim();
   if (!title) errors.title = "Tiêu đề không được để trống.";
   else if (title.length > TITLE_MAX) errors.title = `Tiêu đề không được vượt quá ${TITLE_MAX} ký tự.`;
+  if (options.requireDueDate) {
+    const dueDate = values.dueDate.trim();
+    if (!dueDate) {
+      errors.dueDate = "Thời hạn công việc là bắt buộc.";
+    } else if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+      errors.dueDate = "Định dạng ngày không hợp lệ.";
+    } else if (dueDate < (options.todayIso ?? businessTodayIso())) {
+      errors.dueDate = "Thời hạn công việc không được nhỏ hơn hôm nay.";
+    }
+  }
   if (values.storyPoints.trim() !== "" && !/^\d{1,9}$/.test(values.storyPoints.trim())) {
     errors.storyPoints = "Story point phải là số nguyên không âm.";
   }
@@ -98,8 +131,6 @@ function applyFullIssuePatch(
   current: IssueFormValues,
   set: <K extends keyof PatchTaskInput>(key: K, value: PatchTaskInput[K]) => void,
 ): void {
-  if (current.title.trim() !== initial.title.trim()) set("title", current.title.trim());
-  if (current.acceptanceCriteria !== initial.acceptanceCriteria) set("acceptanceCriteria", current.acceptanceCriteria);
   if (current.priority !== initial.priority) set("priority", current.priority);
   if (current.storyPoints.trim() !== initial.storyPoints.trim()) set("storyPoints", storyPointsOf(current));
   if (current.dueDate !== initial.dueDate) set("dueDate", nullableString(current.dueDate));
@@ -109,7 +140,8 @@ function applyFullIssuePatch(
 
 /**
  * Chỉ khóa đã đổi so với `initial`; `null` khi không đổi gì. `allowed` giới hạn khóa gửi đi:
- * `"text"` (thành viên thường) chỉ được sửa mô tả, khớp `require_member_fields(.., {"description_html"})` của backend.
+ * `"text"` (thành viên thường) chỉ được sửa tiêu đề, mô tả và tiêu chí nghiệm thu, khớp
+ * `require_member_fields(.., {"title", "description_html", "acceptance_criteria"})` của backend.
  */
 export function toPatchInput(
   initial: IssueFormValues,
@@ -123,7 +155,9 @@ export function toPatchInput(
     patch[key] = value;
     changed = true;
   };
+  if (current.title.trim() !== initial.title.trim()) set("title", current.title.trim());
   if (current.description !== initial.description) set("descriptionHtml", current.description);
+  if (current.acceptanceCriteria !== initial.acceptanceCriteria) set("acceptanceCriteria", current.acceptanceCriteria);
   if (allowed === "all") applyFullIssuePatch(initial, current, set);
   return changed ? patch : null;
 }

@@ -32,7 +32,8 @@ export interface GitHubIntegrationState {
   username: string | null;
   profileUrl: string | null;
   lastSyncedAt: string | null;
-  linkedRepositoryCount: number;
+  /** `null` khi nguồn dữ liệu không cho biết (Integration). */
+  linkedRepositoryCount: number | null;
 }
 
 export interface SecuritySession {

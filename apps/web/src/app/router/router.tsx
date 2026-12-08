@@ -2,10 +2,11 @@ import { createBrowserRouter, type RouteObject } from "react-router-dom";
 
 import { AuthenticatedLayout } from "@/app/layouts/AuthenticatedLayout";
 import { RequireAuth } from "@/app/router/RequireAuth";
-import { HomeRedirect, RequireTeacherSpace } from "@/app/router/RequireTeacherSpace";
+import { HomeRedirect, RequireStudentSpace, RequireTeacherSpace } from "@/app/router/RequireTeacherSpace";
 import { RequireProjectManagePermission } from "@/features/projects/routes/RequireProjectManagePermission";
 import { ProjectIndexRedirect } from "@/features/projects/routes/ProjectIndexRedirect";
 import { RouteError } from "@/app/router/RouteError";
+import { RequireSystemAdmin } from "@/app/router/RequireSystemAdmin";
 
 /** Exported so tests exercise the real route table, guards included. */
 export const appRoutes: RouteObject[] = [
@@ -17,6 +18,11 @@ export const appRoutes: RouteObject[] = [
   {
     path: "/forgot-password",
     lazy: () => import("@/features/auth/routes/ForgotPasswordRoute"),
+    errorElement: <RouteError />,
+  },
+  {
+    path: "/auth/google/callback",
+    lazy: () => import("@/features/auth/routes/GoogleCallbackRoute"),
     errorElement: <RouteError />,
   },
   {
@@ -49,14 +55,19 @@ export const appRoutes: RouteObject[] = [
         lazy: () => import("@/features/my-work/routes/MyWorkRoute"),
       },
       {
-        path: "/courses",
-        handle: { title: "Môn học" },
-        lazy: () => import("@/features/courses/routes/CoursesRoute"),
-      },
-      {
-        path: "/courses/:courseId/team",
-        handle: { title: "Môn học" },
-        lazy: () => import("@/features/courses/routes/CourseTeamRoute"),
+        element: <RequireStudentSpace />,
+        children: [
+          {
+            path: "/courses",
+            handle: { title: "Môn học" },
+            lazy: () => import("@/features/courses/routes/CoursesRoute"),
+          },
+          {
+            path: "/courses/:courseId/team",
+            handle: { title: "Môn học" },
+            lazy: () => import("@/features/courses/routes/CourseTeamRoute"),
+          },
+        ],
       },
       {
         path: "/projects",
@@ -169,9 +180,35 @@ export const appRoutes: RouteObject[] = [
         lazy: () => import("@/features/notifications/routes/SettingsIntegrationsRoute"),
       },
       {
+        path: "/settings/integrations/github/callback",
+        handle: { title: "Kết nối GitHub" },
+        lazy: () => import("@/features/notifications/routes/GitHubCallbackRoute"),
+      },
+      {
         path: "/settings/security",
         handle: { title: "Cài đặt Cá nhân & Tích hợp" },
         lazy: () => import("@/features/notifications/routes/SettingsSecurityRoute"),
+      },
+      {
+        path: "/admin",
+        element: <RequireSystemAdmin />,
+        children: [
+          {
+            path: "users",
+            handle: { title: "Quản lý người dùng" },
+            lazy: () => import("@/features/admin/routes/AdminUsersRoute"),
+          },
+          {
+            path: "users/:userId",
+            handle: { title: "Chi tiết người dùng" },
+            lazy: () => import("@/features/admin/routes/AdminUserDetailRoute"),
+          },
+          {
+            path: "audit-logs",
+            handle: { title: "Nhật ký kiểm toán" },
+            lazy: () => import("@/features/admin/routes/AdminAuditLogsRoute"),
+          },
+        ],
       },
       { path: "*", lazy: () => import("@/app/router/NotFoundRoute") },
     ] }],

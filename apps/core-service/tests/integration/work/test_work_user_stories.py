@@ -23,6 +23,7 @@ from apps.integrations.services.links import ingest_reference
 from apps.messaging.models import OutboxEvent
 from apps.projects.models import Project, ProjectMember, State
 from apps.tasks.models import Task
+from apps.tasks.queries.my_work import business_today
 from apps.tasks.services.workflow import bulk_transition
 from common.errors import CoreAPIError
 from infrastructure.integration import ReferenceFact
@@ -74,9 +75,11 @@ class WorkBtlBundle:
     project_id: str
 
     def create_task(self, title: str = "Task mặc định", **extra: Any) -> dict[str, Any]:
+        payload = {"title": title, **extra}
+        payload.setdefault("due_date", business_today().isoformat())
         resp = self.leader_client.post(
             f"/api/work/projects/{self.project_id}/tasks/",
-            {"title": title, **extra},
+            payload,
             format="json",
             **_idem(),
         )
@@ -237,11 +240,39 @@ def test_us04_task_creation_listing_assignment_idempotency_and_audit(work_btl: W
     )
     assert outsider_try.status_code == 404
 
+    # Missing/null/past due_date rejected -> 400 VALIDATION_ERROR (G15-6 AC2/AC6)
+    today_vn = business_today()
+    for bad_payload, expected_issue_fragment in [
+        ({"title": "Thiếu due_date"}, None),
+        ({"title": "due_date null", "due_date": None}, None),
+        (
+            {"title": "Hạn quá khứ", "due_date": (today_vn - timedelta(days=1)).isoformat()},
+            "Thời hạn công việc không được nhỏ hơn hôm nay.",
+        ),
+    ]:
+        bad_due = work_btl.leader_client.post(
+            f"/api/work/projects/{work_btl.project_id}/tasks/",
+            bad_payload,
+            format="json",
+            **_idem(),
+        )
+        assert bad_due.status_code == 400
+        err = bad_due.json()["error"]
+        assert err["code"] == "VALIDATION_ERROR"
+        due_details = [d for d in err["details"] if d.get("field") == "due_date"]
+        assert due_details
+        if expected_issue_fragment:
+            assert expected_issue_fragment in due_details[0]["issue"]
+
     # Outsider or LEFT assignee rejected with 422 MEMBER_NOT_ACTIVE (TC_US04_005, TC_US04_006)
     for bad_user in (work_btl.outsider, work_btl.left_member):
         bad_assign = work_btl.leader_client.post(
             f"/api/work/projects/{work_btl.project_id}/tasks/",
-            {"title": "Giao sai người", "assignee_ids": [str(bad_user.pk)]},
+            {
+                "title": "Giao sai người",
+                "due_date": (today_vn + timedelta(days=7)).isoformat(),
+                "assignee_ids": [str(bad_user.pk)],
+            },
             format="json",
             **_idem(),
         )
@@ -256,7 +287,7 @@ def test_us04_task_creation_listing_assignment_idempotency_and_audit(work_btl: W
         "type": "TASK",
         "priority": "HIGH",
         "story_points": 5,
-        "due_date": (datetime.now(UTC).date() + timedelta(days=7)).isoformat(),
+        "due_date": (today_vn + timedelta(days=7)).isoformat(),
         "assignee_ids": [str(work_btl.member1.pk)],
     }
     resp_1 = work_btl.leader_client.post(

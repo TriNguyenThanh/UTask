@@ -18,6 +18,7 @@ from infrastructure.chat_execution import ChatRequestExecutor
 from infrastructure.chat_plans import ChatPlanRow, PostgresChatPlanRepository
 from infrastructure.chat_runtime import AdkChatRuntime
 from infrastructure.db.tables import Base
+from infrastructure.notification_outbox import NotificationOutboxRow  # noqa: F401
 from main import create_app
 from scripts.export_chat_contract import SERVICE_ROOT, chat_contract
 
@@ -81,5 +82,5 @@ async def test_chat_plan_http_adk_postgres_and_contract_without_transcript_persi
             assert row.digest == plan["digest"]
             assert payload.message not in repr(row.actions) + repr(row.snapshots)
             assert "chat-user" not in repr(row.actions)
-            assert set(Base.metadata.tables) == {"ai_chat_plan"}
+            assert set(Base.metadata.tables) == {"ai_chat_plan", "ai_notification_outbox"}
     await service.close()

@@ -2,17 +2,18 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useApiClient } from "@/lib/api/ApiClientProvider";
-import { uploadTaskAttachment } from "@/lib/api/work/attachmentUpload";
+import { uploadAttachment } from "@/lib/api/work/attachmentUpload";
 import {
   createComment,
   deleteAttachment,
   deleteComment,
   getAttachmentDownloadUrl,
+  listAttachments,
   listProjectComments,
   listTaskActivities,
-  listTaskAttachments,
   listTaskComments,
   patchComment,
+  type AttachmentTarget,
   type CommentInput,
   type CommentTarget,
 } from "@/lib/api/work/endpoints";
@@ -29,7 +30,8 @@ export const workCollabKeys = {
   commentsOf: (userId: string, target: CommentTarget) =>
     ["work", userId, "comments", "taskId" in target ? `task:${target.taskId}` : `project:${target.projectId}`] as const,
   activities: (userId: string, taskId: string) => ["work", userId, "activities", taskId] as const,
-  attachments: (userId: string, taskId: string) => ["work", userId, "attachments", taskId] as const,
+  attachments: (userId: string, target: AttachmentTarget) =>
+    ["work", userId, "attachments", "taskId" in target ? `task:${target.taskId}` : `project:${target.projectId}`] as const,
 };
 
 export function useComments(target: CommentTarget, enabled = true) {
@@ -51,12 +53,12 @@ export function useTaskActivities(taskId: string) {
   });
 }
 
-export function useTaskAttachments(taskId: string) {
+export function useAttachments(target: AttachmentTarget) {
   const client = useApiClient();
   const userId = useUserId();
   return useQuery({
-    queryKey: workCollabKeys.attachments(userId, taskId),
-    queryFn: () => listTaskAttachments(client, taskId),
+    queryKey: workCollabKeys.attachments(userId, target),
+    queryFn: () => listAttachments(client, target),
   });
 }
 
@@ -86,18 +88,18 @@ export function useDeleteComment() {
   return useCollabMutation((commentId: string) => deleteComment(client, commentId), ["comments", "activities"]);
 }
 
-export function useUploadAttachment(taskId: string) {
+export function useUploadAttachment(target: AttachmentTarget) {
   const client = useApiClient();
-  return useCollabMutation((file: File) => uploadTaskAttachment(client, taskId, file), ["attachments"]);
+  return useCollabMutation((file: File) => uploadAttachment(client, target, file), ["attachments"]);
 }
 
-export function useDeleteAttachment(taskId: string) {
+export function useDeleteAttachment(target: AttachmentTarget) {
   const client = useApiClient();
-  return useCollabMutation((attachmentId: string) => deleteAttachment(client, taskId, attachmentId), ["attachments"]);
+  return useCollabMutation((attachmentId: string) => deleteAttachment(client, target, attachmentId), ["attachments"]);
 }
 
 /** Không cache: liên kết tải chỉ có hạn 300 giây. */
-export function useAttachmentDownload(taskId: string) {
+export function useAttachmentDownload(target: AttachmentTarget) {
   const client = useApiClient();
-  return useMutation({ mutationFn: (attachmentId: string) => getAttachmentDownloadUrl(client, taskId, attachmentId) });
+  return useMutation({ mutationFn: (attachmentId: string) => getAttachmentDownloadUrl(client, target, attachmentId) });
 }

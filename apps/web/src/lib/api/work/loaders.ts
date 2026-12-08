@@ -1,4 +1,4 @@
-import type { ProjectWorkspace } from "@/features/projects/types";
+import type { Issue, ProjectWorkspace } from "@/features/projects/types";
 import type { ClassDto, CourseDto, GroupDto } from "@/lib/api/classroom/dto";
 import { getClass, listClassGroups, listCourses } from "@/lib/api/classroom/endpoints";
 import type { ApiClient } from "@/lib/api/client";
@@ -12,6 +12,8 @@ import {
 } from "@/lib/api/work/adapters";
 import type { ProjectDto } from "@/lib/api/work/dto";
 import {
+  getKanban,
+  getKanbanColumnPage,
   getProject,
   listEpics,
   listProjectMembers,
@@ -21,7 +23,7 @@ import {
   listTaskIdsInSprint,
   listTasks,
 } from "@/lib/api/work/endpoints";
-import { buildWorkspace } from "@/lib/api/work/workspaceAdapters";
+import { buildWorkspace, toBoardIssue } from "@/lib/api/work/workspaceAdapters";
 
 /** Số request song song mỗi đợt, giống `loadMembers` của giảng viên. */
 const BATCH = 5;
@@ -165,5 +167,50 @@ export async function loadWorkspace(
   }
 
   const workspace = buildWorkspace({ shell, userId, states, epics: epics ?? [], tasks, sprints, sprintByTask });
+  return epics === null ? { ...workspace, partial: true } : workspace;
+}
+
+/** Mỗi cột Board xin trước ngần này thẻ; cột còn nữa được tải tiếp theo con trỏ. */
+const BOARD_COLUMN_LIMIT = 50;
+
+/**
+ * Board chỉ hiện Sprint đang chạy nên một lời gọi `kanban` (kèm `sprint_id`) thay cho
+ * danh sách toàn bộ task và các lời gọi thành viên từng chu kỳ. Không có Sprint đang chạy
+ * thì không gọi `kanban`. Thẻ có `has_pull_request` nên chip PR dùng được.
+ */
+export async function loadBoardWorkspace(
+  client: ApiClient,
+  userId: string,
+  shell: WorkProjectShell,
+): Promise<ProjectWorkspace> {
+  const projectId = shell.project.id;
+  const [states, epics, sprints] = await Promise.all([
+    listStates(client, projectId),
+    listEpics(client, projectId).catch(() => null),
+    listSprints(client, projectId),
+  ]);
+  const active = sprints.find((sprint) => sprint.status === "ACTIVE" && sprint.archived_at === null);
+
+  const boardIssues: Issue[] = [];
+  if (active) {
+    const board = await getKanban(client, projectId, { sprintId: active.id, limitPerColumn: BOARD_COLUMN_LIMIT });
+    for (const column of board.columns) {
+      const cards = [...column.tasks];
+      let { has_more: hasMore, next_cursor: cursor } = column;
+      while (hasMore && cursor) {
+        const page = await getKanbanColumnPage(client, projectId, column.state_id, { sprintId: active.id, cursor });
+        cards.push(...page.tasks);
+        hasMore = page.has_more;
+        cursor = page.next_cursor;
+      }
+      for (const card of cards) {
+        const issue = toBoardIssue(card, column, { userId, sprintId: active.id });
+        if (issue) boardIssues.push(issue);
+      }
+    }
+    boardIssues.sort((a, b) => a.rank - b.rank || a.key.localeCompare(b.key));
+  }
+
+  const workspace = buildWorkspace({ shell, userId, states, epics: epics ?? [], sprints, boardIssues });
   return epics === null ? { ...workspace, partial: true } : workspace;
 }

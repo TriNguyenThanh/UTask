@@ -11,6 +11,8 @@ export const TEACHER_ID = "00000000-0000-4000-8000-0000000000f1";
 export const TEACHER2_ID = "00000000-0000-4000-8000-0000000000f2";
 /** Teaches the 100-student demo class (largeClass.ts) and nothing else. */
 export const TEACHER3_ID = "00000000-0000-4000-8000-0000000000f5";
+/** System admin account for mock. */
+export const ADMIN_ID = "00000000-0000-4000-8000-0000000000a1";
 
 export const DEMO_PASSWORD = "demo1234";
 
@@ -21,6 +23,7 @@ export const MOCK_USERS: AuthUser[] = [
   buildMockAuthUser({ id: TEACHER_ID, email: "teacher@utask.test", display_name: "TS. Trần Minh Đức", roles: ["TEACHER"] }),
   buildMockAuthUser({ id: TEACHER2_ID, email: "teacher2@utask.test", display_name: "ThS. Lê Thị Mai", roles: ["TEACHER"] }),
   buildMockAuthUser({ id: TEACHER3_ID, email: "teacher3@utask.test", display_name: "TS. Phạm Quốc Bảo", roles: ["TEACHER"] }),
+  buildMockAuthUser({ id: ADMIN_ID, email: "admin@utask.test", display_name: "Quản trị viên", roles: ["SYSTEM_ADMIN"] }),
 ];
 
 export interface MockProfileRecord {

@@ -101,6 +101,82 @@ export function collabHandlers(fixture: TaskFixture & CollabFixture): HttpHandle
   const commentsOf = (match: (comment: CommentDto) => boolean, url: URL) =>
     listResponse(comments().filter((comment) => comment.deleted_at === null && match(comment)), url, fixture, false);
 
+  /** Cùng bộ quy tắc cho tệp của task và của dự án; chỉ khác đối tượng sở hữu. */
+  function attachmentRoutes(scope: "tasks" | "projects"): HttpHandler[] {
+    const base = `/api/work/${scope}/:ownerId/attachments`;
+    const path = (params: Record<string, unknown>, rest = "") => `/${scope}/${String(params.ownerId)}/attachments/${rest}`;
+    const owns = (row: AttachmentDto, ownerId: unknown) =>
+      scope === "tasks" ? row.task_id === ownerId : row.task_id === null && row.project_id === ownerId;
+    return [
+      http.get(`${base}/`, ({ request, params }) =>
+        listResponse(
+          attachments().filter((row) => owns(row, params.ownerId) && row.status === "CONFIRMED" && row.deleted_at === null),
+          new URL(request.url),
+          fixture,
+          false,
+        )),
+
+      http.post(`${base}/presigned-url/`, async ({ request, params }) => {
+        const body = await record(request, fixture, path(params, "presigned-url/"));
+        if (fixture.writeError) return failure(fixture.writeError);
+        if (fixture.storageUnavailable) return envelopeError(503, "SERVICE_UNAVAILABLE", "Kho lưu trữ chưa sẵn sàng.");
+        const id = `attachment-new-${++sequence}`;
+        const ownerId = String(params.ownerId);
+        pending.set(
+          id,
+          buildAttachment({
+            id,
+            ...(scope === "tasks" ? { task_id: ownerId } : { task_id: null, project_id: ownerId }),
+            file_name: String(body.file_name),
+            file_size: Number(body.file_size),
+            content_type: String(body.content_type),
+            status: "PENDING",
+            confirmed_at: null,
+            uploaded_by_user_id: actor(),
+          }),
+        );
+        return envelope({
+          attachment_id: id,
+          presigned_url: `${STORAGE_ORIGIN}/upload/${id}`,
+          headers: { "Content-Type": String(body.content_type) },
+          expires_in: 900,
+        });
+      }),
+
+      http.post(`${base}/`, async ({ request, params }) => {
+        const body = await record(request, fixture, path(params));
+        if (fixture.writeError) return failure(fixture.writeError);
+        if (!request.headers.get("Idempotency-Key")) {
+          return envelopeError(400, "IDEMPOTENCY_KEY_REQUIRED", "Thiếu Idempotency-Key.");
+        }
+        const row = pending.get(String(body.attachment_id));
+        if (!row) return NOT_FOUND();
+        if (fixture.presignExpired) return envelopeError(422, "VALIDATION_ERROR", "Phiên tải lên đã hết hạn.");
+        Object.assign(row, { status: "CONFIRMED", confirmed_at: "2026-09-03T10:00:00Z" });
+        pending.delete(row.id);
+        attachments().push(row);
+        return envelope(row);
+      }),
+
+      http.get(`${base}/:attachmentId/download/`, ({ params }) => {
+        const row = attachments().find((item) => item.id === params.attachmentId && owns(item, params.ownerId));
+        if (!row) return NOT_FOUND();
+        return envelope({ download_url: `${STORAGE_ORIGIN}/download/${row.id}`, expires_in: 300 });
+      }),
+
+      http.delete(`${base}/:attachmentId/`, async ({ request, params }) => {
+        await record(request, fixture, path(params, `${String(params.attachmentId)}/`));
+        if (fixture.writeError) return failure(fixture.writeError);
+        const row = attachments().find(
+          (item) => item.id === params.attachmentId && owns(item, params.ownerId) && item.deleted_at === null,
+        );
+        if (!row) return NOT_FOUND();
+        row.deleted_at = "2026-09-03T11:00:00Z";
+        return envelope(row);
+      }),
+    ];
+  }
+
   return [
     http.get("/api/work/tasks/:taskId/comments/", ({ request, params }) =>
       commentsOf((comment) => comment.task_id === params.taskId, new URL(request.url))),
@@ -161,40 +237,6 @@ export function collabHandlers(fixture: TaskFixture & CollabFixture): HttpHandle
     http.get("/api/work/tasks/:taskId/activities/", ({ request, params }) =>
       listResponse(fixture.activities?.[String(params.taskId)] ?? [], new URL(request.url), fixture, false)),
 
-    http.get("/api/work/tasks/:taskId/attachments/", ({ request, params }) =>
-      listResponse(
-        attachments().filter((row) => row.task_id === params.taskId && row.status === "CONFIRMED" && row.deleted_at === null),
-        new URL(request.url),
-        fixture,
-        false,
-      )),
-
-    http.post("/api/work/tasks/:taskId/attachments/presigned-url/", async ({ request, params }) => {
-      const body = await record(request, fixture, `/tasks/${String(params.taskId)}/attachments/presigned-url/`);
-      if (fixture.writeError) return failure(fixture.writeError);
-      if (fixture.storageUnavailable) return envelopeError(503, "SERVICE_UNAVAILABLE", "Kho lưu trữ chưa sẵn sàng.");
-      const id = `attachment-new-${++sequence}`;
-      pending.set(
-        id,
-        buildAttachment({
-          id,
-          task_id: String(params.taskId),
-          file_name: String(body.file_name),
-          file_size: Number(body.file_size),
-          content_type: String(body.content_type),
-          status: "PENDING",
-          confirmed_at: null,
-          uploaded_by_user_id: actor(),
-        }),
-      );
-      return envelope({
-        attachment_id: id,
-        presigned_url: `${STORAGE_ORIGIN}/upload/${id}`,
-        headers: { "Content-Type": String(body.content_type) },
-        expires_in: 900,
-      });
-    }),
-
     http.put(`${STORAGE_ORIGIN}/upload/:attachmentId`, ({ params }) => {
       fixture.calls?.push({
         method: "PUT",
@@ -205,34 +247,7 @@ export function collabHandlers(fixture: TaskFixture & CollabFixture): HttpHandle
       return new HttpResponse(null, { status: fixture.storageStatus ?? 200 });
     }),
 
-    http.post("/api/work/tasks/:taskId/attachments/", async ({ request, params }) => {
-      const body = await record(request, fixture, `/tasks/${String(params.taskId)}/attachments/`);
-      if (fixture.writeError) return failure(fixture.writeError);
-      if (!request.headers.get("Idempotency-Key")) {
-        return envelopeError(400, "IDEMPOTENCY_KEY_REQUIRED", "Thiếu Idempotency-Key.");
-      }
-      const row = pending.get(String(body.attachment_id));
-      if (!row) return NOT_FOUND();
-      if (fixture.presignExpired) return envelopeError(422, "VALIDATION_ERROR", "Phiên tải lên đã hết hạn.");
-      Object.assign(row, { status: "CONFIRMED", confirmed_at: "2026-09-03T10:00:00Z" });
-      pending.delete(row.id);
-      attachments().push(row);
-      return envelope(row);
-    }),
-
-    http.get("/api/work/tasks/:taskId/attachments/:attachmentId/download/", ({ params }) => {
-      const row = attachments().find((item) => item.id === params.attachmentId);
-      if (!row) return NOT_FOUND();
-      return envelope({ download_url: `${STORAGE_ORIGIN}/download/${row.id}`, expires_in: 300 });
-    }),
-
-    http.delete("/api/work/tasks/:taskId/attachments/:attachmentId/", async ({ request, params }) => {
-      await record(request, fixture, `/tasks/${String(params.taskId)}/attachments/${String(params.attachmentId)}/`);
-      if (fixture.writeError) return failure(fixture.writeError);
-      const row = attachments().find((item) => item.id === params.attachmentId && item.deleted_at === null);
-      if (!row) return NOT_FOUND();
-      row.deleted_at = "2026-09-03T11:00:00Z";
-      return envelope(row);
-    }),
+    ...attachmentRoutes("tasks"),
+    ...attachmentRoutes("projects"),
   ];
 }

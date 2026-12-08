@@ -1,3 +1,5 @@
+import { useAuth } from "@/features/auth/AuthProvider";
+import { RealComments } from "@/features/projects/components/RealCollab";
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
 import { isRealService } from "@/lib/config/services";
@@ -11,6 +13,8 @@ import { ConfirmDialog } from "@/components/feedback/ConfirmDialog";
 import { ApiError } from "@/lib/api/errors";
 import { UNKNOWN_NAME } from "@/lib/api/classroom/teacherLoaders";
 import { useRealProjectContext } from "@/features/projects/components/RealProjectLayout";
+import { RealAttachments } from "@/features/projects/components/RealCollab";
+import { MemberGithubCell } from "@/features/projects/components/MemberGithubCell";
 import { ProjectDashboardSection } from "@/features/projects/components/ProjectDashboard";
 import { parseCapacity } from "@/features/projects/lib/capacity";
 import { issueWriteErrorMessage } from "@/features/projects/lib/moveErrors";
@@ -325,11 +329,16 @@ function MembersTable({
   members,
   projectId,
   canEditCapacity,
+  isLeader,
+  canWrite,
 }: Readonly<{
   members: ProjectMemberDto[];
   projectId: string;
   canEditCapacity: boolean;
+  isLeader: boolean;
+  canWrite: boolean;
 }>) {
+  const { user } = useAuth();
   const userIds = members.filter((m) => !m.display_name).map((m) => m.user_id);
   const namesQuery = useUserNames(userIds);
 
@@ -343,6 +352,7 @@ function MembersTable({
               <th className="px-4 py-2 text-left font-medium">Tên</th>
               <th className="px-4 py-2 text-left font-medium">Vai trò</th>
               <th className="px-4 py-2 text-left font-medium">Giờ/tuần</th>
+              <th className="px-4 py-2 text-left font-medium">GitHub</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -362,12 +372,21 @@ function MembersTable({
                   <td className="px-4 py-2">
                     {canEditCapacity ? <CapacityCell projectId={projectId} member={member} /> : member.weekly_capacity}
                   </td>
+                  <td className="px-4 py-2">
+                    <MemberGithubCell
+                      projectId={projectId}
+                      member={member}
+                      isSelf={member.user_id === user?.id}
+                      isLeader={isLeader}
+                      canWrite={canWrite}
+                    />
+                  </td>
                 </tr>
               );
             })}
             {members.length === 0 ? (
               <tr>
-                <td colSpan={3} className="px-4 py-6 text-center text-muted-foreground">
+                <td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">
                   Chưa có thành viên
                 </td>
               </tr>
@@ -409,7 +428,7 @@ function RealProjectInfo() {
   return (
     <div className="space-y-6 p-4 md:p-6">
       {/* Info card */}
-      <section className="rounded-md border bg-card">
+      <section id="project-overview" tabIndex={-1} className="scroll-mt-24 rounded-md border bg-card">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <h2 className="font-semibold">Thông tin dự án</h2>
           {canEdit && !editing ? (
@@ -429,7 +448,7 @@ function RealProjectInfo() {
 
       {/* Archive / unarchive */}
       {isLeader ? (
-        <section className="rounded-md border bg-card">
+        <section id="project-archive" tabIndex={-1} className="scroll-mt-24 rounded-md border bg-card">
           <div className="px-4 py-3">
             <h2 className="font-semibold">{isArchived ? "Mở lại dự án" : "Lưu trữ dự án"}</h2>
           </div>
@@ -452,15 +471,30 @@ function RealProjectInfo() {
 
       <ProjectDashboardSection projectId={projectId} members={members} />
 
+      <RealAttachments
+        target={{ projectId }}
+        canUpload={myRole !== null && !isArchived}
+        title="Tài liệu dự án"
+        className="space-y-3 rounded-md border bg-card p-4"
+      />
+
       {/* Members */}
-      <section className="rounded-md border bg-card">
+      <section id="project-members" tabIndex={-1} className="scroll-mt-24 rounded-md border bg-card">
         <div className="border-b px-4 py-3">
           <h2 className="font-semibold">Thành viên</h2>
         </div>
         <div className="p-4">
-          <MembersTable members={members} projectId={projectId} canEditCapacity={isLeader && !isArchived} />
+          <MembersTable
+            members={members}
+            projectId={projectId}
+            canEditCapacity={isLeader && !isArchived}
+            isLeader={isLeader}
+            canWrite={myRole !== null && !isArchived}
+          />
         </div>
       </section>
+
+      <ProjectFeedbackSection projectId={projectId} members={members} isLeader={isLeader} isArchived={isArchived} />
 
       <ConfirmDialog
         open={archiveDialogOpen}
@@ -485,3 +519,34 @@ export function Component() {
 }
 
 export default Component;
+
+/** Phản hồi cấp dự án: thành viên và giảng viên cùng đọc, cùng gửi; dự án lưu trữ thì chỉ đọc. */
+function ProjectFeedbackSection({
+  projectId,
+  members,
+  isLeader,
+  isArchived,
+}: Readonly<{ projectId: string; members: ProjectMemberDto[]; isLeader: boolean; isArchived: boolean }>) {
+  const { user } = useAuth();
+  const namesQuery = useUserNames(members.filter((member) => !member.display_name).map((member) => member.user_id));
+  if (!user) return null;
+  const people = members.map((member) => ({
+    userId: member.user_id,
+    name: member.display_name || (namesQuery.data?.get(member.user_id) ?? UNKNOWN_NAME),
+  }));
+  return (
+    <section className="rounded-md border bg-card">
+      <div className="border-b px-4 py-3">
+        <h2 className="font-semibold">Phản hồi dự án</h2>
+      </div>
+      <div className="p-4">
+        <RealComments
+          target={{ projectId }}
+          title="Phản hồi"
+          actor={{ userId: user.id, isLeader, canComment: !isArchived, canUpload: false }}
+          people={people}
+        />
+      </div>
+    </section>
+  );
+}

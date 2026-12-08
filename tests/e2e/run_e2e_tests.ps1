@@ -70,7 +70,7 @@ $fixtureJson = $seedText.Substring($startIdx + $startMarker.Length, $endIdx - ($
 $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 [System.IO.File]::WriteAllText($FixturesPath, $fixtureJson, $utf8NoBom)
 
-Write-Host "[3/4] Chay Playwright E2E suite tren Chromium + Vite local..."
+Write-Host "[3/4] Chay bo Playwright E2E + Vite local..."
 $env:E2E_FIXTURES_FILE = $FixturesPath
 $env:E2E_HEADED = $(if ($Headed) { "1" } else { "0" })
 

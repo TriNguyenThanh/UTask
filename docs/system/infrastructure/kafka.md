@@ -10,8 +10,8 @@ cho command/query cần phản hồi trực tiếp; giao tiếp nội bộ giữ
 
 Python service ưu tiên `confluent-kafka` theo baseline. Client có thể đổi nếu
 có quyết định phù hợp, nhưng không làm thay đổi event contract. Đây là lựa
-chọn đã có trong manifest và client của `core-service`, `notification-service` và `integration-service`; không suy ra các service
-khác đã dùng Kafka.
+chọn đã có trong manifest và client của `core-service`, `notification-service`,
+`integration-service` và `ai-service` (cho producer outbox dead-letter).
 
 Danh mục sự kiện nằm trong [tài liệu hệ thống](../kafka-events.md).
 Schema máy đọc được thuộc [`contracts/events/`](../../../contracts/events);
@@ -100,14 +100,14 @@ thực tế. JSON Schema nằm trong `contracts/events/`; envelope Identity/Clas
 dùng `data`, riêng Integration dùng `payload`.
 
 Compose khai báo Kafka 3.9.0, cấu hình KRaft, volume và healthcheck. Ngoài
-các luồng Core–Notification và Core–Integration nêu trên, chưa xác minh thêm consumer runtime khác; AI bootstrap chưa
-có Kafka client. Production dùng Kafka bên ngoài theo baseline. Topic,
+các luồng Core–Notification, Core–Integration và producer dead-letter của AI
+nêu trên, chưa xác minh thêm consumer runtime khác. Production dùng Kafka bên ngoài theo baseline. Topic,
 partition, consumer group, retention, replay và SLA cần quyết định/kiểm tra
 riêng, không suy ra từ việc broker local khởi động được.
 
 ## Kafka bên ngoài
 
-**Đã triển khai:** client Kafka của `core-service`, `notification-service` và `integration-service` nhận địa chỉ cùng các
+**Đã triển khai:** client Kafka của `core-service`, `notification-service`, `integration-service` và `ai-service` nhận địa chỉ cùng các
 tùy chọn kết nối qua biến môi trường. Mọi client gửi sự kiện, nhận sự kiện và
 gửi thông điệp lỗi (DLQ) trong mỗi service dùng cùng cấu hình kết nối của service đó.
 
@@ -143,8 +143,10 @@ trước khi đổi. Không xóa volume Kafka Docker để đổi sang cloud.
 
 **Đã triển khai trong source, mặc định tắt.** Topic bổ sung
 `utask.notification.requests` nhận `notification.email.requested` (Identity)
-và `notification.deadletter.reported` (Core/Integration). Notification có
+và `notification.deadletter.reported` (Core/Integration/AI). Notification có
 consumer group `notification-requests-v1`, lưu bền vững trước commit. Lỗi cục
-bộ Notification được lưu trực tiếp tại database của Notification. AI chưa phát
-sự kiện trong đợt này. [Hợp đồng và xử lý](../../notification-service/implementation.md) và
+bộ Notification (cách ly và Inbox hết retry) được lưu trực tiếp tại database của
+Notification. AI ghi `ai_notification_outbox` và phát qua tác vụ nền khi lỗi
+kết nối/không sẵn sàng AI provider (`PROVIDER_UNAVAILABLE`); runtime thật chưa xác minh.
+[Hợp đồng và xử lý](../../notification-service/implementation.md) và
 [cấu hình vận hành](../../notification-service/operations.md) là nguồn chuẩn; các topic/domain event cũ giữ nguyên.

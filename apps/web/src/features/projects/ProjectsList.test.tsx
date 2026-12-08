@@ -17,7 +17,7 @@ import { createMockHandlers } from "@/mocks/handlers";
 import { createMemoryRepository } from "@/mocks/data/storage";
 import type { MockScenario } from "@/mocks/scenarios";
 import { server } from "@/mocks/server";
-import { renderApp, memberTestSession, studentTestSession } from "@/test/render";
+import { renderApp, memberTestSession } from "@/test/render";
 
 function useScenario(scenario: MockScenario) {
   server.use(...createMockHandlers(scenario, createMemoryRepository(scenario)));

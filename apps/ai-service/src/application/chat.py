@@ -17,7 +17,7 @@ from models.chat_transport import ChatPlanResult, ChatReadSource, ChatTurnRespon
 from models.logging_context import log_event, request_id_context, traceback_frames
 from models.security import Principal
 
-from .chat_ports import ChatExecutor
+from .chat_ports import ChatExecutor, DeadLetterRecorder
 
 logger = logging.getLogger(__name__)
 
@@ -43,8 +43,10 @@ class ChatApplicationService:
         max_history_characters: int = 24000,
         requests_per_minute: int = 5,
         max_active_per_user: int = 2,
+        deadletters: DeadLetterRecorder | None = None,
     ):
         self.executor, self.gateway, self.plans = executor, gateway, plans
+        self.deadletters = deadletters
         self.input_ttl = input_ttl_seconds
         self.retention = retention_seconds
         self.max_history_messages = max_history_messages
@@ -236,6 +238,12 @@ class ChatApplicationService:
                 duration_ms=round((monotonic() - started) * 1000, 2),
             )
         except ServiceError as error:
+            if (
+                error.code == "PROVIDER_UNAVAILABLE"
+                and error.report_deadletter
+                and self.deadletters is not None
+            ):
+                await self._record_provider_deadletter(turn_id, error.deadletter_attempts)
             error = public_error(error)
             turn.response.status = "failed"
             turn.response.error = {
@@ -280,6 +288,26 @@ class ChatApplicationService:
             )
         finally:
             turn.response.updated_at = datetime.now(UTC)
+
+    async def _record_provider_deadletter(self, turn_id: UUID, attempts: int) -> None:
+        assert self.deadletters is not None
+        identifier = f"chat-turn:{turn_id}"
+        try:
+            await self.deadletters.record_provider_failure(
+                failure_id=identifier,
+                error_code="PROVIDER_UNAVAILABLE",
+                reference=identifier,
+                attempts=max(0, attempts),
+            )
+        except Exception as exc:
+            log_event(
+                logger,
+                logging.WARNING,
+                "chat_deadletter_record_failed",
+                turn_id=turn_id,
+                error_code="PROVIDER_UNAVAILABLE",
+                exc_type=type(exc).__name__,
+            )
 
     async def get(self, turn_id: UUID, principal: Principal) -> ChatTurnResponse:
         self.prune()

@@ -28,9 +28,9 @@ export function defaultLandingPath(user: AuthUser | null | undefined): string {
   if (canUseTeacherSpace(user) && !isStudentAccount(user)) {
     return "/teacher";
   }
-  // Chưa có khu quản trị: tài khoản chỉ có SYSTEM_ADMIN không có dữ liệu sinh viên để hiển thị.
+  // Tài khoản chỉ có SYSTEM_ADMIN đi thẳng vào khu quản trị.
   if (user?.roles.length === 1 && user.roles[0] === "SYSTEM_ADMIN") {
-    return "/settings/profile";
+    return "/admin/users";
   }
   return "/my-work";
 }

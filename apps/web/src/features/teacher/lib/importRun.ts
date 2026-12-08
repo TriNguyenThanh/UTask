@@ -74,12 +74,18 @@ export type OutcomeTone = "success" | "neutral" | "problem";
 /** Tóm một dòng kết quả thành nhãn và mức độ; `FAILED` kèm lý do. */
 export function describeResult(result: ImportRowResultDto): { label: string; detail: string | null; tone: OutcomeTone } {
   if (result.enrollment_result === "ENROLLED") {
+    let detail: string | null = null;
+    if (result.account_result === "CREATED") {
+      detail =
+        result.account_status === "PENDING_ACTIVATION"
+          ? "Tài khoản chờ kích hoạt qua email."
+          : result.account_status === "ACTIVE"
+            ? "Tài khoản đã kích hoạt."
+            : null;
+    }
     return {
       label: result.account_result === "CREATED" ? "Tạo tài khoản mới và thêm vào lớp" : "Thêm vào lớp (tài khoản có sẵn)",
-      detail:
-        result.account_result === "CREATED"
-          ? "Tài khoản chờ kích hoạt; sinh viên kích hoạt qua email."
-          : null,
+      detail,
       tone: "success",
     };
   }
@@ -87,4 +93,27 @@ export function describeResult(result: ImportRowResultDto): { label: string; det
     return { label: "Đã thuộc lớp", detail: null, tone: "neutral" };
   }
   return { label: "Không thêm được", detail: reasonLabel(result.reason), tone: "problem" };
+}
+
+/** Counts for the post-import account summary banner. */
+export interface AccountSummary {
+  pendingActivation: number;
+  activeNew: number;
+  existing: number;
+}
+
+/** Builds the three-category account outcome summary from raw row results. */
+export function buildAccountSummary(results: readonly ImportRowResultDto[]): AccountSummary {
+  let pendingActivation = 0;
+  let activeNew = 0;
+  let existing = 0;
+  for (const r of results) {
+    if (r.account_result === "CREATED") {
+      if (r.account_status === "PENDING_ACTIVATION") pendingActivation += 1;
+      else activeNew += 1;
+    } else if (r.account_result === "EXISTING") {
+      existing += 1;
+    }
+  }
+  return { pendingActivation, activeNew, existing };
 }

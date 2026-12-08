@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { classErrorMessage } from "@/features/teacher/lib/classErrors";
-import { describeResult, mergeSummaries, type OutcomeTone } from "@/features/teacher/lib/importRun";
+import { buildAccountSummary, describeResult, mergeSummaries, type OutcomeTone } from "@/features/teacher/lib/importRun";
 import type { ImportRowResultDto } from "@/lib/api/classroom/dto";
 import type { ImportRun } from "@/lib/query/teacherClassHooks";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,19 @@ function ResultRow({ result }: Readonly<{ result: ImportRowResultDto }>) {
     </li>
   );
 }
-
+function AccountSummaryBanner({ rows }: Readonly<{ rows: ImportRowResultDto[] }>) {
+  const { pendingActivation, activeNew, existing } = buildAccountSummary(rows);
+  if (pendingActivation === 0 && activeNew === 0 && existing === 0) return null;
+  const parts: string[] = [];
+  if (pendingActivation > 0) parts.push(`${pendingActivation} tài khoản mới chờ kích hoạt`);
+  if (activeNew > 0) parts.push(`${activeNew} tài khoản mới đã hoạt động`);
+  if (existing > 0) parts.push(`${existing} tài khoản đã có sẵn`);
+  return (
+    <p className="rounded-md border bg-muted px-4 py-3 text-sm text-muted-foreground">
+      {parts.join(", ")}.
+    </p>
+  );
+}
 /**
  * Outcome of a real import: progress by batch, the server's summary and one
  * line per row. A failed batch stops the run; "Thử lại" resumes from it with
@@ -79,6 +91,9 @@ export function StudentImportResults({
 
       {run.results.length > 0 ? (
         <>
+          {run.phase === "done" ? (
+            <AccountSummaryBanner rows={rows} />
+          ) : null}
           <dl aria-label="Tóm tắt kết quả" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {SUMMARY_LABELS.map(([key, label]) => (
               <div key={key} className="rounded-md border bg-background p-3">

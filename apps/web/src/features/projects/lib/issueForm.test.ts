@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  businessTodayIso,
   EMPTY_ISSUE_FORM,
   formValuesOfTask,
   toCreateInput,
@@ -8,6 +9,12 @@ import {
   validateIssueForm,
 } from "@/features/projects/lib/issueForm";
 import { buildTask } from "@/test/workHandlers";
+
+describe("businessTodayIso", () => {
+  it("formats dates in Asia/Ho_Chi_Minh rather than UTC", () => {
+    expect(businessTodayIso(new Date("2026-12-08T18:00:00Z"))).toBe("2026-12-09");
+  });
+});
 
 describe("validateIssueForm", () => {
   it("requires a title within 300 characters", () => {
@@ -23,6 +30,23 @@ describe("validateIssueForm", () => {
     for (const bad of ["-1", "1.5", "abc", "1234567890"]) {
       expect(validateIssueForm({ ...base, storyPoints: bad }).storyPoints).toBeDefined();
     }
+  });
+
+  it("requires non-past dueDate on create while leaving edit mode flexible", () => {
+    const base = { ...EMPTY_ISSUE_FORM, title: "a" };
+    expect(validateIssueForm(base, { requireDueDate: true, todayIso: "2026-12-08" }).dueDate).toBe(
+      "Thời hạn công việc là bắt buộc.",
+    );
+    expect(
+      validateIssueForm({ ...base, dueDate: "2026-12-07" }, { requireDueDate: true, todayIso: "2026-12-08" })
+        .dueDate,
+    ).toBe("Thời hạn công việc không được nhỏ hơn hôm nay.");
+    expect(
+      validateIssueForm({ ...base, dueDate: "2026-12-08" }, { requireDueDate: true, todayIso: "2026-12-08" }),
+    ).toEqual({});
+    expect(
+      validateIssueForm({ ...base, dueDate: "2026-12-09" }, { requireDueDate: true, todayIso: "2026-12-08" }),
+    ).toEqual({});
   });
 });
 
@@ -60,14 +84,19 @@ describe("formValuesOfTask / toPatchInput", () => {
     expect(patch).toEqual({ expectedVersion: 4, title: "Mới", storyPoints: null, dueDate: null, epicId: null });
   });
 
-  it("limits a non-leader to the description, the only field the backend lets them change", () => {
+  it("limits a non-leader to title, description and criteria, the fields the backend lets them change", () => {
     const patch = toPatchInput(
       initial,
       { ...initial, title: "Mới", acceptanceCriteria: "Khác", description: "Mô tả mới", priority: "LOW", assigneeIds: [] },
       4,
       "text",
     );
-    expect(patch).toEqual({ expectedVersion: 4, descriptionHtml: "Mô tả mới" });
-    expect(toPatchInput(initial, { ...initial, title: "Mới", priority: "LOW" }, 4, "text")).toBeNull();
+    expect(patch).toEqual({
+      expectedVersion: 4,
+      title: "Mới",
+      descriptionHtml: "Mô tả mới",
+      acceptanceCriteria: "Khác",
+    });
+    expect(toPatchInput(initial, { ...initial, priority: "LOW", storyPoints: "99" }, 4, "text")).toBeNull();
   });
 });

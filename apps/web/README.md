@@ -2,7 +2,7 @@
 
 React 18 + Vite frontend for UTask, rebuilt one vertical slice at a time from the `.stitch-assets` reference HTML. Current slices: auth, My Work (Bàn làm việc), student flow (lớp/nhóm, thông báo, hồ sơ), project workspace, teacher class views (read-only).
 
-Architecture and per-feature status live in the canonical docs: [`docs/web/README.md`](../../docs/web/README.md) and [`docs/web/student-flow.md`](../../docs/web/student-flow.md). This README only covers how to run the app.
+Architecture and per-feature status live in the canonical docs: [`docs/web/README.md`](../../docs/web/README.md) and [`docs/web/student-flow.md`](../../docs/web/workflows/student-flow.md). This README only covers how to run the app.
 
 ## Run locally
 
@@ -38,7 +38,7 @@ All accounts use password `demo1234`.
 | Teacher (SE360, 100 sinh viên) | `teacher3@utask.test` |
 
 Teacher accounts open `/teacher`. Which classes each account sees, and the demo
-data behind them, are described in [`docs/web/teacher-flow.md`](../../docs/web/teacher-flow.md).
+data behind them, are described in [`docs/web/teacher-flow.md`](../../docs/web/workflows/teacher-flow.md).
 
 ## Mock scenarios
 

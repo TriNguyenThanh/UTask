@@ -60,6 +60,8 @@ LOG_FIELD_ALLOWLIST = frozenset(
         "dispatched_count",
         "failed_count",
         "expired_count",
+        "failure_id",
+        "published_count",
     }
 )
 

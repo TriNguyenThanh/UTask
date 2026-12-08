@@ -112,6 +112,7 @@ CLAUDE.md
 .vscode/
 .claude
 reports/
+!docs/web/testing/reports/
 apps/work-service/tools/api_workflows/
 apps/classroom-service/tools/api_workflows/
 .agents/skills/

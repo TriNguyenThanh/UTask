@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Breadcrumbs } from "@/components/navigation/Breadcrumbs";
 import { segmentedTabClass, segmentedTabsListClass } from "@/components/navigation/segmentedTabs";
 import { ApiError } from "@/lib/api/errors";
+import { isRealService } from "@/lib/config/services";
 import type { WorkProjectShell } from "@/lib/api/work/adapters";
 import { useWorkProject, useWorkspaceReal } from "@/lib/query/workHooks";
 import { useUserNames } from "@/lib/query/teacherClassHooks";
@@ -75,18 +76,25 @@ export function RealProjectLayout() {
   return <RealProjectLayoutInner projectId={projectId} shell={query.data} />;
 }
 
-/** Các tab đã nối API Work; Mã nguồn và Cài đặt thêm vào khi tích hợp xong. */
-const REAL_TABS = [
-  { id: "backlog", label: "Backlog" },
-  { id: "board", label: "Bảng công việc" },
-  { id: "info", label: "Thông tin" },
-] as const;
+/**
+ * Các tab đã nối API Work. Mã nguồn cần Integration thật; Cài đặt chỉ dành cho Trưởng nhóm
+ * (khớp với `RequireProjectManagePermission`).
+ */
+function realTabs(canManage: boolean) {
+  return [
+    { id: "backlog", label: "Backlog" },
+    { id: "board", label: "Bảng công việc" },
+    { id: "info", label: "Thông tin" },
+    ...(isRealService("integrations") ? [{ id: "code", label: "Mã nguồn" }] : []),
+    ...(canManage ? [{ id: "settings", label: "Cài đặt" }] : []),
+  ];
+}
 
 function RealProjectChatLabels({ shell }: Readonly<{ shell: WorkProjectShell }>) {
   const chat = useAgentChatContext();
   const open = chat?.open ?? false;
   const setEntityLabels = chat?.setEntityLabels;
-  const workspaceQuery = useWorkspaceReal(shell, open);
+  const workspaceQuery = useWorkspaceReal(shell, "backlog", open);
   const missingMemberIds = useMemo(
     () =>
       open
@@ -206,7 +214,7 @@ function RealProjectLayoutInner({
             aria-label="Project navigation"
             className={`${segmentedTabsListClass} my-3`}
           >
-            {REAL_TABS.map((tab) => {
+            {realTabs(shell.myRole === "LEADER").map((tab) => {
               const to = `/projects/${projectId}/${tab.id}`;
               const isActive = pathname === to;
               return (

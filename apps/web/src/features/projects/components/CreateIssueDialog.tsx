@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type RefObject } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,7 @@ import { ApiError } from "@/lib/api/errors";
 import { newIdempotencyKey } from "@/lib/api/idempotency";
 import { useAddTaskToSprint, useCreateTask } from "@/lib/query/workWriteHooks";
 
-const SHOWN_ON_FIELD = ["title", "story_points"];
+const SHOWN_ON_FIELD = ["title", "due_date", "story_points"];
 const REASON_MAX = 4000;
 
 function serverErrors(error: unknown): { fields: IssueFormErrors; form?: string } {
@@ -39,6 +39,7 @@ function serverErrors(error: unknown): { fields: IssueFormErrors; form?: string 
     const keys = Object.keys(error.fieldErrors);
     const fields: IssueFormErrors = {};
     if (error.fieldErrors.title) fields.title = error.fieldErrors.title.join(" ");
+    if (error.fieldErrors.due_date) fields.dueDate = error.fieldErrors.due_date.join(" ");
     if (error.fieldErrors.story_points) fields.storyPoints = error.fieldErrors.story_points.join(" ");
     // Lỗi của ô không có chỗ hiển thị phải hiện ở đầu form, không được mất.
     const allShown = keys.length > 0 && keys.every((key) => SHOWN_ON_FIELD.includes(key));
@@ -62,6 +63,7 @@ export function CreateIssueDialog({
   epics,
   assignees,
   activeSprint = null,
+  triggerRef,
 }: Readonly<{
   projectId: string;
   open: boolean;
@@ -69,6 +71,8 @@ export function CreateIssueDialog({
   epics: readonly Epic[];
   assignees: readonly { userId: string; name: string }[];
   activeSprint?: { id: string; name: string } | null;
+  /** Nút đã mở hộp thoại; đóng xong con trỏ bàn phím quay lại đúng nút đó. */
+  triggerRef?: RefObject<HTMLButtonElement>;
 }>) {
   const createTask = useCreateTask(projectId);
   const addToSprint = useAddTaskToSprint();
@@ -107,7 +111,7 @@ export function CreateIssueDialog({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const errors = validateIssueForm(values);
+    const errors = validateIssueForm(values, { requireDueDate: true });
     setClientErrors(errors);
     const missingReason = addingToSprint && !reason.trim();
     setReasonError(missingReason ? "Nhập lý do thêm issue vào Sprint đang chạy." : null);
@@ -140,7 +144,15 @@ export function CreateIssueDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent
+        className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+        onCloseAutoFocus={(event) => {
+          const trigger = triggerRef?.current;
+          if (!trigger) return;
+          event.preventDefault();
+          trigger.focus();
+        }}
+      >
         <form className="space-y-4" onSubmit={(event) => void submit(event)}>
           <DialogHeader>
             <DialogTitle>Tạo issue</DialogTitle>

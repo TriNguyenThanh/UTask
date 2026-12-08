@@ -1,6 +1,7 @@
 import type { ApiClient, ApiEnvelopeResult } from "@/lib/api/client";
 import { collectAllPages, DEFAULT_MAX_PAGES } from "@/lib/api/pagination";
 import type {
+  GitHubMappingDto,
   DashboardDto,
   ProjectDto,
   ProjectMemberDto,
@@ -146,6 +147,35 @@ export async function patchMemberCapacity(
   const { data } = await client.requestEnvelope<ProjectMemberDto>(
     `${ROOT}/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(userId)}/capacity/`,
     { method: "PATCH", body: { weekly_capacity: weeklyCapacity } },
+  );
+  return data;
+}
+
+const memberGithub = (projectId: string, userId: string) =>
+  `${ROOT}/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(userId)}/github/`;
+
+/**
+ * Thành viên tự khai báo tên GitHub của mình (403 nếu khai hộ người khác, 409 `INVALID_OPERATION` khi đã xác thực
+ * hoặc dự án lưu trữ). Không gửi `Idempotency-Key`: lệnh ghi đè nên lặp lại không đổi kết quả.
+ */
+export async function declareGithubUsername(client: ApiClient, projectId: string, userId: string, username: string) {
+  const { data } = await client.requestEnvelope<GitHubMappingDto>(memberGithub(projectId, userId), {
+    method: "PATCH",
+    body: { github_username: username },
+  });
+  return data;
+}
+
+/** Chỉ Leader. `Idempotency-Key` tùy chọn ở backend; luôn gửi để bấm lặp không tạo thêm yêu cầu. */
+export async function requestGithubVerification(
+  client: ApiClient,
+  projectId: string,
+  userId: string,
+  idempotencyKey: string,
+) {
+  const { data } = await client.requestEnvelope<{ project_id: string; user_id: string; requested_by_user_id: string }>(
+    `${memberGithub(projectId, userId)}request-verification/`,
+    { method: "POST", body: {}, idempotencyKey },
   );
   return data;
 }

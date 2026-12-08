@@ -23,11 +23,14 @@ flowchart LR
     API --> C
 ```
 
-Không có request-analysis v1, Celery worker, dispatcher, broker task hay
-completion listener trong luồng AI hiện hành. Lượt chạy trong process API bằng
+Không có request-analysis v1, Celery worker, dispatcher hoặc completion listener
+trong luồng AI hiện hành. Lượt chạy trong process API bằng
 `asyncio.create_task`; trạng thái và kết quả lượt chỉ ở RAM đến TTL hoặc khi
-process dừng. PostgreSQL AI giữ kế hoạch cấu trúc theo TTL. Chat không lưu
-transcript hoặc payload hội thoại vào kho kế hoạch.
+process dừng. PostgreSQL AI giữ kế hoạch cấu trúc theo TTL và bảng outbox độc
+lập (`ai_notification_outbox`) để phát cảnh báo `notification.deadletter.reported`
+qua publisher nền trong API process khi lỗi kết nối/không sẵn sàng AI provider
+(`PROVIDER_UNAVAILABLE`, mặc định tắt qua `NOTIFICATION_REQUESTS_ENABLED`). Chat
+không lưu transcript, prompt hoặc payload hội thoại vào kho kế hoạch hoặc outbox.
 
 ## Thành phần
 
@@ -69,9 +72,11 @@ và biên nhận từ Work. Không giả định endpoint apply proposal cũ cò
 
 ## Dữ liệu và migration
 
-AI PostgreSQL tiếp tục lưu kế hoạch chat. Lịch sử Alembic và dữ liệu đã có của
-pipeline cũ được giữ nguyên; việc gỡ route/process không xóa bảng, migration
-hoặc bản ghi cũ. Chat không dùng lại bảng request cũ để lưu hội thoại.
+AI PostgreSQL tiếp tục lưu kế hoạch chat (`ai_chat_plan`) và bảng outbox cảnh
+báo vận hành (`ai_notification_outbox` ở migration `0006`). Lịch sử Alembic và
+dữ liệu đã có của pipeline cũ được giữ nguyên; việc gỡ route/process không xóa
+bảng, migration hoặc bản ghi cũ. Chat không dùng lại bảng request cũ để lưu hội
+thoại và không lưu transcript vào outbox.
 
 ## Ranh giới trách nhiệm
 
@@ -88,4 +93,5 @@ hoặc bản ghi cũ. Chat không dùng lại bảng request cũ để lưu hộ
 [ADR-002](../system/adr/002-ai-request-pipeline.md) ghi quyết định cũ về request
 bền vững, dispatcher, Celery và completion inbox. Quyết định đó đã được thay
 thế cho API phân tích AI; migration và dữ liệu cũ vẫn được giữ. Chat không dùng
-queue hoặc worker và không thêm một hàng đợi mới.
+Celery queue hoặc worker cho lượt hội thoại, chỉ giữ tác vụ nền nhẹ trong API
+process cho dọn plan và outbox cảnh báo dead-letter.

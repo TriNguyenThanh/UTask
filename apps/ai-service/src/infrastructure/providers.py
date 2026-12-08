@@ -13,15 +13,18 @@ def build_litellm_model(settings: Settings) -> LiteLlm:
     if not settings.model:
         error = failure("PROVIDER_UNAVAILABLE", 502)
         error.details = {"reason": "AI_MODEL_REQUIRED"}
+        error.report_deadletter = True
         raise error
     model_name = settings.model.removeprefix("openai/")
     if not model_name:
         error = failure("PROVIDER_UNAVAILABLE", 502)
         error.details = {"reason": "LITELLM_OPENAI_MODEL_REQUIRED"}
+        error.report_deadletter = True
         raise error
     if not settings.llm_api_base:
         error = failure("PROVIDER_UNAVAILABLE", 502)
         error.details = {"reason": "AI_LLM_API_BASE_REQUIRED"}
+        error.report_deadletter = True
         raise error
     try:
         parsed_base = urlsplit(settings.llm_api_base)
@@ -40,10 +43,12 @@ def build_litellm_model(settings: Settings) -> LiteLlm:
     if not valid_base:
         error = failure("PROVIDER_UNAVAILABLE", 502)
         error.details = {"reason": "AI_LLM_API_BASE_INVALID"}
+        error.report_deadletter = True
         raise error
     if not settings.llm_api_key or not settings.llm_api_key.get_secret_value().strip():
         error = failure("PROVIDER_UNAVAILABLE", 502)
         error.details = {"reason": "AI_LLM_API_KEY_REQUIRED"}
+        error.report_deadletter = True
         raise error
     return LiteLlm(
         model=f"openai/{model_name}",

@@ -13,8 +13,9 @@ export const myWorkKeys = {
 };
 
 /**
- * Work và Classroom cùng thật: tổng quan dựng từ lớp học (môn) và fan-out theo từng dự án.
- * Chỉ một trong hai thật thì không có đủ nguồn nên giữ MSW.
+ * Tổng quan dựng từ `/me/overview/` và `/me/tasks/` của Work, ghép với danh sách lớp của Classroom
+ * (để có học kỳ và tên môn). Cần cả hai service thật; thiếu một thì giữ tổng quan demo,
+ * khớp với bộ lọc handler trong `mocks/handlers.ts`.
  */
 const useRealOverview = () => isRealService("work") && isRealService("classroom");
 
@@ -27,7 +28,8 @@ export function useMyWorkOverview() {
     queryFn: async () => {
       if (!real) return myWorkOverviewRequest(client);
       const userId = user?.id ?? "";
-      return loadMyWorkOverview(client, userId, await loadCourseEnrollments(client, userId));
+      const enrollments = await loadCourseEnrollments(client, userId);
+      return loadMyWorkOverview(client, userId, enrollments);
     },
   });
 }

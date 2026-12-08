@@ -16,6 +16,7 @@ from apps.courses.models import Enrollment
 from apps.groups.models import GroupMember, GroupProjectLink, StudyGroup
 from apps.messaging.models import OutboxEvent, OutboxProducer
 from apps.projects.models import Project, ProjectMember
+from apps.tasks.queries.my_work import business_today
 
 pytestmark = pytest.mark.integration
 
@@ -551,7 +552,10 @@ def test_teacher_feedback_mention_outbox_and_notification_internal_resolution(db
 
     task = leader_client.post(
         f"/api/work/projects/{project_id}/tasks/",
-        {"title": "Deliver Sprint Demo"},
+        {
+            "title": "Deliver Sprint Demo",
+            "due_date": (business_today() + timedelta(days=3)).isoformat(),
+        },
         format="json",
         **_idem_headers(),
     ).json()["data"]

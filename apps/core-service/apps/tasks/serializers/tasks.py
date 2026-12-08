@@ -5,6 +5,7 @@ from apps.collaboration.serializers import AttachmentSerializer
 from apps.projects.queries import extract_profile
 from apps.projects.serializers import StateSerializer
 from apps.tasks.models import Task
+from apps.tasks.queries.my_work import business_today
 from apps.tasks.serializers.metadata import EpicSerializer, LabelSerializer
 from common.serializers import StrictInputSerializer
 
@@ -191,7 +192,7 @@ class CreateTaskSerializer(StrictInputSerializer):
     story_points = serializers.IntegerField(
         min_value=0, max_value=2147483647, required=False, allow_null=True
     )
-    due_date = serializers.DateField(required=False, allow_null=True)
+    due_date = serializers.DateField()
     state_id = serializers.UUIDField(required=False)
     epic_id = serializers.UUIDField(required=False, allow_null=True)
     assignee_ids = serializers.ListField(
@@ -208,6 +209,11 @@ class CreateTaskSerializer(StrictInputSerializer):
         max_length=100,
         error_messages={"max_length": LABEL_LIMIT_MESSAGE},
     )
+
+    def validate_due_date(self, value):
+        if value < business_today():
+            raise serializers.ValidationError("Thời hạn công việc không được nhỏ hơn hôm nay.")
+        return value
 
 
 class PatchTaskSerializer(StrictInputSerializer):

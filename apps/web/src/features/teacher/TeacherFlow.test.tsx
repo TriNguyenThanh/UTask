@@ -833,9 +833,9 @@ describe("Teacher screens stay inside Teacher data", () => {
     const user = userEvent.setup();
     await screen.findByRole("region", { name: "Danh sách lớp" });
     await user.click(screen.getAllByRole("link", { name: /Công nghệ Phần mềm/ })[0]);
-    await screen.findByRole("heading", { level: 1 });
+    const classNavigation = await screen.findByRole("navigation", { name: "Các mục của lớp" });
     for (const tab of [/^Sinh viên/, /^Nhóm/, /^Giám sát/]) {
-      await user.click(within(screen.getByRole("navigation", { name: "Các mục của lớp" })).getByRole("link", { name: tab }));
+      await user.click(within(classNavigation).getByRole("link", { name: tab }));
       await waitFor(() => expect(pathname(view.router)).toMatch(/\/(students|teams|oversight)$/));
     }
     await screen.findAllByText("Team NEXUS");

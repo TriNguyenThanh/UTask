@@ -15,13 +15,16 @@ import { sendableRows, toStudentRow } from "@/features/teacher/lib/importRun";
 import { useStudentImport } from "@/lib/query/teacherClassHooks";
 import {
   MAX_IMPORT_ROWS,
+  isSpreadsheetFile,
   preflightImportFile,
   readImportFile,
+  validateRowsFromRecords,
   type ImportIssue,
   type ImportIssueLevel,
   type ImportPreview,
   type ImportRow,
 } from "@/features/teacher/lib/csvImport";
+import { readXlsxRows } from "@/features/teacher/lib/xlsxReader";
 import { cn } from "@/lib/utils";
 
 export const IMPORT_UNAVAILABLE =
@@ -53,6 +56,15 @@ function readFileAsText(file: File): Promise<string> {
     reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
     reader.onerror = () => reject(reader.error ?? new Error("Không đọc được file."));
     reader.readAsText(file, "utf-8");
+  });
+}
+
+function readFileAsArrayBuffer(file: File): Promise<ArrayBuffer> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.onerror = () => reject(reader.error ?? new Error("Không đọc được file."));
+    reader.readAsArrayBuffer(file);
   });
 }
 
@@ -313,12 +325,19 @@ export function Component() {
     }
     setReading(true);
     try {
-      const text = await readFileAsText(file);
-      const result = readImportFile(file.name, file.size, text);
+      let result;
+      if (isSpreadsheetFile(file.name)) {
+        const buffer = await readFileAsArrayBuffer(file);
+        const rows = await readXlsxRows(buffer);
+        result = validateRowsFromRecords(file.name, rows);
+      } else {
+        const text = await readFileAsText(file);
+        result = readImportFile(file.name, file.size, text);
+      }
       if (result.ok) setPreview(result.preview);
       else setProblem(result.problem);
-    } catch {
-      setProblem("Không đọc được file. Hãy thử chọn lại.");
+    } catch (err) {
+      setProblem(err instanceof Error ? err.message : "Không đọc được file. Hãy thử chọn lại.");
     } finally {
       setReading(false);
     }
@@ -357,9 +376,8 @@ export function Component() {
         <Alert>
           <AlertTitle>Gửi theo lô, kết quả từng dòng</AlertTitle>
           <AlertDescription>
-            Danh sách được gửi theo lô tối đa {MAX_STUDENTS_PER_REQUEST} dòng. Email chưa có tài khoản sẽ được tạo
-            tài khoản chờ kích hoạt và nhận email kích hoạt; tài khoản giảng viên hoặc quản trị viên bị từ chối.
-            Không ai được đưa vào nhóm.
+            Danh sách được gửi theo lô tối đa {MAX_STUDENTS_PER_REQUEST} dòng. Sinh viên chưa có tài khoản sẽ
+            được tạo tài khoản; tài khoản giảng viên hoặc quản trị viên bị từ chối. Không ai được đưa vào nhóm.
           </AlertDescription>
         </Alert>
       ) : (
@@ -372,19 +390,19 @@ export function Component() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <FileSpreadsheet className="size-4" aria-hidden /> 1. Chọn file CSV
+            <FileSpreadsheet className="size-4" aria-hidden /> 1. Chọn file CSV hoặc Excel
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex max-w-lg flex-col gap-1">
             <label htmlFor={inputId} className="text-sm font-medium">
-              File danh sách (.csv, UTF-8)
+              File danh sách (.csv hoặc .xlsx)
             </label>
             <Input
               id={inputId}
               type="file"
               accept=".csv,text/csv,.xlsx"
-              disabled={importer.run.phase === "running"}
+              disabled={reading || importer.run.phase === "running"}
               onChange={(event) => {
                 void chooseFile(event.target.files?.[0]);
                 event.target.value = "";
@@ -394,8 +412,7 @@ export function Component() {
           <p className="text-xs text-muted-foreground">
             Dòng đầu là tiêu đề. Cần ít nhất cột <code>email</code> hoặc <code>student_id</code> (mssv); cột{" "}
             <code>last_name</code> (họ và tên đệm) và <code>first_name</code> (tên) là tùy chọn. Tối đa{" "}
-            {MAX_IMPORT_ROWS} dòng mỗi file theo giới hạn của giao diện. Giao diện không tạo mật khẩu, không
-            gửi thư kích hoạt và không đưa ai vào nhóm.
+            {MAX_IMPORT_ROWS} dòng mỗi file. Không ai được đưa vào nhóm tự động.
           </p>
           <output className="block text-sm">
             {reading ? "Đang đọc file…" : ""}

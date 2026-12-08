@@ -7,7 +7,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from notifications.deadletters import build_digests, cleanup_incidents, record_local
+from notifications.deadletters import build_digests, cleanup_incidents
 from notifications.mail import ExpiredEmail, PermanentFailure, UnknownDelivery, send
 from notifications.models import DailyQuota, EmailDelivery, Inbox, Notification
 from notifications.services import process_inbox
@@ -40,10 +40,9 @@ def claim():
         expired = EmailDelivery.objects.filter(
             status="sending", lease_until__lte=now, smtp_started=True
         )
-        expired_rows = list(expired.select_related("inbox").select_for_update())
+        expired_rows = list(expired.select_for_update())
         expired.update(status="delivery_unknown", lease_token=None, lease_until=None)
         for expired_row in expired_rows:
-            report_delivery_failure(expired_row, "smtp_acceptance_unknown")
             redact_secret(expired_row.inbox_id)
         row = (
             EmailDelivery.objects.select_for_update(skip_locked=True)
@@ -59,7 +58,6 @@ def claim():
         if row.attempts >= 5:
             row.status = "failed"
             row.save(update_fields=["status"])
-            report_delivery_failure(row, "retry_exhausted")
             redact_secret(row.inbox_id)
             return None
         row.status = "sending"
@@ -137,22 +135,6 @@ def deliver(row):
         )
         if updated and state in {"failed", "expired", "accepted_by_smtp", "delivery_unknown"}:
             redact_secret(row.inbox_id)
-            if state in {"failed", "delivery_unknown"}:
-                report_delivery_failure(row, error)
-
-
-def report_delivery_failure(row, error):
-    # Operational delivery failures must never recursively generate more emails.
-    normal_outcomes = {
-        "email_disabled",
-        "no_longer_eligible",
-        "recipient_unavailable",
-        "recipient_email_changed",
-        "recipient_inactive",
-        "secret_expired",
-    }
-    if row.inbox.source != "operations" and error not in normal_outcomes:
-        record_local(f"delivery:{row.pk}", error, f"delivery:{row.pk}", row.attempts)
 
 
 def redact_secret(inbox_id):

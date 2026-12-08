@@ -3,8 +3,8 @@ import { RealWorkspaceBoundary } from "@/features/projects/components/RealWorksp
 import { useRealProjectContext } from "@/features/projects/components/RealProjectLayout";
 import { useRealIssueDetail, type IssueDetailState } from "@/features/projects/hooks/useRealIssueDetail";
 import { Plus, Zap } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useMemo, useRef, useState, type RefObject } from "react";
+import { Link, Navigate } from "react-router-dom";
 
 import { DisabledAction } from "@/components/feedback/DisabledAction";
 import { EmptyState } from "@/components/feedback/EmptyState";
@@ -132,6 +132,7 @@ function BoardToolbar({
   onClear,
   canCreate,
   onCreate,
+  createTriggerRef,
   showMine,
 }: Readonly<{
   sprint: Sprint | null;
@@ -143,6 +144,8 @@ function BoardToolbar({
   canCreate: boolean;
   /** Work thật: mở form tạo issue. Bỏ trống (demo) thì nút bị khóa vì chưa có API. */
   onCreate?: () => void;
+  /** Nút mở form tạo issue, để hộp thoại trả con trỏ bàn phím về đúng nút sau khi đóng. */
+  createTriggerRef?: RefObject<HTMLButtonElement>;
   /** An instructor has no tasks of their own, so there is no "mine" filter. */
   showMine: boolean;
 }>) {
@@ -178,7 +181,7 @@ function BoardToolbar({
 
       {canCreate ? (
         onCreate ? (
-          <Button size="sm" onClick={onCreate}>
+          <Button size="sm" onClick={onCreate} ref={createTriggerRef}>
             <Plus aria-hidden />
             Tạo Issue
           </Button>
@@ -313,6 +316,7 @@ function BoardView({
 }>) {
   const { projectId, workspace, viewer, readOnly, archived, assignees } = useProjectWorkspaceContext();
   const [createOpen, setCreateOpen] = useState(false);
+  const createTriggerRef = useRef<HTMLButtonElement>(null);
   const { openIssue } = useIssueParam();
   const { filters, setFilters, toggleFlag, clear } = useIssueFilters();
   // Only the leader can read project settings; nobody else asks for them.
@@ -376,6 +380,7 @@ function BoardView({
         onClear={clear}
         canCreate={canCreateIssue}
         onCreate={real ? () => setCreateOpen(true) : undefined}
+        createTriggerRef={createTriggerRef}
         showMine={!readOnly}
       />
 
@@ -404,6 +409,7 @@ function BoardView({
           epics={workspace.epics}
           assignees={assignees}
           activeSprint={sprint ? { id: sprint.id, name: sprint.name } : null}
+          triggerRef={createTriggerRef}
         />
       ) : null}
 
@@ -428,14 +434,19 @@ function DemoBoard() {
 function RealBoardContent() {
   const { projectId, workspace } = useProjectWorkspaceContext();
   const { shell } = useRealProjectContext();
-  const detail = useRealIssueDetail(workspace, shell, useIssueParam().issueKey);
-  const realTools = useRealIssueTools(projectId, workspace.states);
+  const { issueKey } = useIssueParam();
+  const detail = useRealIssueDetail(workspace, shell, issueKey);
+  const realTools = useRealIssueTools(projectId, workspace.states, "board");
+  // Bảng chỉ có task của Sprint đang chạy; liên kết tới task khác mở ở Backlog, nơi có đủ task.
+  if (issueKey !== null && !workspace.issues.some((issue) => issue.key === issueKey)) {
+    return <Navigate to={`/projects/${encodeURIComponent(projectId)}/backlog?issue=${encodeURIComponent(issueKey)}`} replace />;
+  }
   return <BoardView detail={detail} real realTools={realTools} />;
 }
 
 function RealBoard() {
   return (
-    <RealWorkspaceBoundary>
+    <RealWorkspaceBoundary source="board">
       <RealBoardContent />
     </RealWorkspaceBoundary>
   );

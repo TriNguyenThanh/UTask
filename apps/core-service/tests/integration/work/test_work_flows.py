@@ -25,6 +25,7 @@ from apps.messaging.models import ConsumedEvent, OutboxEvent, OutboxProducer
 from apps.projects.models import Project, ProjectMember, State
 from apps.sprints.models import Sprint, SprintTask
 from apps.tasks.models import Task
+from apps.tasks.queries.my_work import business_today
 from apps.tasks.tasks import scan_deadlines
 from infrastructure.integration import ConnectionFact, ReferenceFact
 from infrastructure.storage import ObjectFacts
@@ -131,6 +132,7 @@ class WorkFixtureBundle:
     ) -> dict[str, Any]:
         active_client = client or self.leader_client
         payload = {"title": title, **extra}
+        payload.setdefault("due_date", business_today().isoformat())
         response = active_client.post(
             f"/api/work/projects/{project_id}/tasks/",
             payload,
@@ -471,7 +473,7 @@ def test_project_lifecycle_states_capacity_board_dashboard_overview_and_oversigh
         title="Verify release candidate",
         state_id=custom_state_id,
         story_points=5,
-        due_date=date.today().isoformat(),
+        due_date=business_today().isoformat(),
         assignee_ids=[str(work_workspace.member.pk)],
     )
     delete_without_target = work_workspace.leader_client.delete(
@@ -819,7 +821,7 @@ def test_task_crud_expand_subtasks_workflow_relations_metadata_lifecycle_and_dea
     )
 
     # Create root tasks A & B.
-    today_vn = timezone.localdate(timezone=timezone.get_fixed_timezone(420))
+    today_vn = business_today()
     task_a = work_workspace.create_task(
         project_id,
         title="Build Auth Layer",

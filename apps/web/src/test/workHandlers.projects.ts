@@ -175,5 +175,19 @@ export function projectHandlers(fixture: ProjectFixture): HttpHandler[] {
       member.weekly_capacity = body.weekly_capacity as number;
       return envelope(member);
     }),
+    http.patch("/api/work/projects/:projectId/members/:userId/github/", async ({ request, params }) => {
+      const body = await record(request, fixture, `/projects/${String(params.projectId)}/members/${String(params.userId)}/github/`);
+      const member = fixture.members?.[String(params.projectId)]?.find((row) => row.user_id === params.userId);
+      if (!member) return notFound();
+      if (member.is_github_verified) {
+        return envelopeError(409, "INVALID_OPERATION", "Liên kết tài khoản đã xác thực chỉ có thể thay đổi thông qua cổng ủy quyền OAuth.");
+      }
+      member.github_username = body.github_username as string;
+      return envelope({ user_id: member.user_id, github_username: member.github_username, is_github_verified: false });
+    }),
+    http.post("/api/work/projects/:projectId/members/:userId/github/request-verification/", async ({ request, params }) => {
+      await record(request, fixture, `/projects/${String(params.projectId)}/members/${String(params.userId)}/github/request-verification/`);
+      return envelope({ project_id: String(params.projectId), user_id: String(params.userId), requested_by_user_id: "leader" });
+    }),
   ];
 }

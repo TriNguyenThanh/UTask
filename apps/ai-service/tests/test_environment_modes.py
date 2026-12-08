@@ -220,3 +220,48 @@ def test_quota_and_limit_settings_load_from_dotenv_and_validate_bounds(tmp_path)
     ):
         with pytest.raises(ValidationError):
             Settings(_env_file=None, environment="test", mock_test=True, **invalid)
+
+
+def test_notification_requests_kafka_settings_validation_and_secret_redaction():
+    defaults = Settings(_env_file=None, environment="test", mock_test=True)
+    assert defaults.notification_requests_enabled is False
+    assert defaults.notification_requests_topic == "utask.notification.requests"
+
+    with pytest.raises(ValidationError) as sasl_error:
+        Settings(
+            _env_file=None,
+            environment="test",
+            mock_test=True,
+            notification_requests_enabled=True,
+            kafka_security_protocol="SASL_SSL",
+            kafka_sasl_mechanism="PLAIN",
+            kafka_sasl_username="ai-user",
+            kafka_sasl_password=None,
+        )
+    assert "ai-user" not in str(sasl_error.value)
+
+    for invalid in (
+        {"notification_requests_topic": "bad topic"},
+        {"kafka_security_protocol": "INVALID"},
+        {"kafka_security_protocol": "SASL_SSL", "kafka_sasl_mechanism": "BAD"},
+    ):
+        with pytest.raises(ValidationError):
+            Settings(
+                _env_file=None,
+                environment="test",
+                mock_test=True,
+                notification_requests_enabled=True,
+                **invalid,
+            )
+
+    configured = Settings(
+        _env_file=None,
+        environment="test",
+        mock_test=True,
+        notification_requests_enabled=True,
+        kafka_security_protocol="SASL_SSL",
+        kafka_sasl_mechanism="SCRAM-SHA-256",
+        kafka_sasl_username="ai-user",
+        kafka_sasl_password="super-secret-kafka-password",
+    )
+    assert "super-secret-kafka-password" not in repr(configured)

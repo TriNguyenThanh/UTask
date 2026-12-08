@@ -34,7 +34,33 @@ export interface ClassDto {
   updated_at: string;
 }
 
-/** Môn học (code, name). Không có `GET /courses/{id}/`, chỉ có danh sách. */
+/** Tóm tắt môn học; chỉ có trong các endpoint tổng hợp của giảng viên. */
+export interface CourseSummaryDto {
+  id: string;
+  code: string;
+  name: string;
+}
+
+/** Tóm tắt lớp trả bởi `GET /teacher/classes/summary/`. */
+export interface ClassSummaryDto {
+  class_id: string;
+  code: string;
+  name: string;
+  term: string;
+  status: ClassStatus;
+  grouping_phase: GroupingPhase;
+  group_min_size: number;
+  group_max_size: number;
+  course_summary: CourseSummaryDto;
+  enrolled_active_count: number;
+  active_group_count: number;
+  students_without_team_count: number;
+  groups_below_min_size_count: number;
+  groups_without_project_count: number;
+  group_ids: string[];
+}
+
+/** Môn học (code, name). Có `GET /courses/{id}/` nhưng web dùng danh sách `GET /courses/`. */
 export interface CourseDto {
   id: string;
   code: string;
@@ -93,6 +119,30 @@ export interface MemberDto {
   joined_at: string;
   left_at: string | null;
   profile?: ProfileDto;
+  skills?: string[];
+  responsibility?: string;
+}
+
+/**
+ * Kết quả `GET /classes/{id}/my-group/`.
+ * `my_role` là vai trò của người gọi; `members` là danh sách thành viên ACTIVE.
+ */
+export interface MyGroupDto {
+  id: string;
+  name: string;
+  status: string;
+  member_count: number;
+  leader_id: string | null;
+  my_role: MemberRole;
+  members: MemberDto[];
+  source_version: number;
+  invite_expires_at: string | null;
+  is_recruiting: boolean;
+  recruitment_note: string;
+  needed_skills: unknown;
+  created_at?: string;
+  updated_at: string;
+  class_section: string;
 }
 
 export interface ProjectLinkDto {

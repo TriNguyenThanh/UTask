@@ -405,6 +405,7 @@ mapping và thêm `infra/env/database.env` cho PostgreSQL. Không đưa toàn b�
 | `AI_MODEL`, `AI_LLM_API_BASE`, `AI_LLM_API_KEY` | Model, endpoint và credential nhà cung cấp LLM. Không dùng proxy development làm cấu hình staging mặc định. |
 | `AI_LOG_LEVEL`, `AI_GITHUB_CONTEXT_ENABLED` | Mức log và tool GitHub minh họa; chat REST chưa đọc GitHub, cờ GitHub chỉ gắn tool mock. |
 | `AI_WORKFLOW_TIMEOUT_SECONDS`, `AI_CHAT_INPUT_TTL_SECONDS`, `AI_REQUESTS_PER_MINUTE`, `AI_MAX_ACTIVE_REQUESTS_PER_USER`, `AI_MAX_MODEL_CALLS`, `AI_MAX_CONTEXT_TOOL_CALLS`, `AI_MAX_OUTPUT_TOKENS`, `AI_MAX_REVISIONS`, `AI_MAX_CONTEXT_BYTES`, `AI_CHAT_MAX_HISTORY_MESSAGES`, `AI_CHAT_MAX_HISTORY_CHARACTERS`, `AI_CHAT_VALIDATION_MAX_CONTEXT_CALLS` | Ngân sách thực thi mỗi lượt chat (timeout/TTL đến `3600` giây), giới hạn tần suất/số lượt đồng thời theo user, dung lượng context tích lũy tối đa (đến `10_485_760` byte) và giới hạn lịch sử (đến `200` tin / `500_000` ký tự) cùng xác minh kế hoạch (đến `500` lần gọi). Mapping `infra/env/ai-service.env` đặt sẵn giá trị mặc định cho hội thoại dài; `src/config.py` giữ giá trị fallback khi chạy trực tiếp ngoài Compose. |
+| `KAFKA_*`, `NOTIFICATION_REQUESTS_ENABLED`, `NOTIFICATION_REQUESTS_TOPIC` | Dùng chung với nhóm Kafka/Notification trong `.env`. Mặc định `NOTIFICATION_REQUESTS_ENABLED=false`; khi bật, `ai-service` ghi `ai_notification_outbox` và phát `notification.deadletter.reported` lên Kafka nếu không kết nối được AI provider (`PROVIDER_UNAVAILABLE`). Compose gắn `/run/kafka-certificates` chỉ đọc cho `ai-service` giống các service dùng Kafka khác. |
 
 URL Identity và `WORK_TARGET_URL` nằm trong `src/config.py`; hostname
 `identity-service`/`work-service` là network alias của Core theo
@@ -443,11 +444,13 @@ email được bật độc lập. Gmail credential không nằm trong source ha
 ### Email chung và cảnh báo vận hành
 
 `NOTIFICATION_REQUESTS_ENABLED` (false) và `NOTIFICATION_REQUESTS_TOPIC`
-(`utask.notification.requests`) được ánh xạ vào Core/Integration/Notification;
+(`utask.notification.requests`) được ánh xạ vào Core/Integration/AI/Notification;
 Notification nhận tên topic runtime `KAFKA_REQUESTS_TOPIC`. Consumer mới còn nhận
 `NOTIFICATION_REQUESTS_KAFKA_GROUP`. `NOTIFICATION_DEADLETTER_ENABLED` (false) và
 `NOTIFICATION_OPERATIONS_EMAILS` (địa chỉ vận hành theo môi trường) chỉ cấp cho
 Notification. `.env.example` và các mapping chứa mặc định an toàn; không sửa
 `.env` thật để bật tính năng khi chưa chuẩn bị vận hành. Khoảng gộp 5 phút và
 quy tắc template là hành vi ổn định trong code, không có biến env mới cho chúng.
-AI được triển khai sau, không nhận các biến mới. Xem [runbook](../../notification-service/operations.md#bật-yêu-cầu-email-chung-và-cảnh-báo-vận-hành).
+AI nhận thêm mapping `KAFKA_*` để phát `notification.deadletter.reported` khi
+lỗi kết nối/không sẵn sàng AI provider (`PROVIDER_UNAVAILABLE`), mặc định tắt.
+Xem [runbook](../../notification-service/operations.md#bật-yêu-cầu-email-chung-và-cảnh-báo-vận-hành).

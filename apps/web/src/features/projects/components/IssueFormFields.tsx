@@ -23,7 +23,7 @@ const TYPE_OPTIONS: readonly { value: IssueFormType; label: string }[] = [
 
 /**
  * Các ô của form issue, dùng chung cho tạo mới và sửa. `textOnly`: thành viên thường chỉ sửa được
- * mô tả (backend từ chối title/tiêu chí), nên title và tiêu chí chỉ đọc và các ô còn lại bị ẩn.
+ * tiêu đề, mô tả và tiêu chí nghiệm thu (đúng quyền của backend), nên các ô còn lại bị ẩn.
  * `idPrefix` giữ id ô duy nhất khi hai form cùng hiện.
  */
 export function IssueFormFields({
@@ -54,7 +54,6 @@ export function IssueFormFields({
           id={id("title")}
           value={values.title}
           maxLength={TITLE_MAX}
-          readOnly={textOnly}
           autoComplete="off"
           aria-invalid={errors.title ? true : undefined}
           onChange={(event) => onChange({ title: event.target.value })}
@@ -77,7 +76,6 @@ export function IssueFormFields({
         <Textarea
           id={id("criteria")}
           rows={3}
-          readOnly={textOnly}
           value={values.acceptanceCriteria}
           onChange={(event) => onChange({ acceptanceCriteria: event.target.value })}
         />
@@ -135,8 +133,10 @@ export function IssueFormFields({
                 id={id("due")}
                 type="date"
                 value={values.dueDate}
+                aria-invalid={errors.dueDate ? true : undefined}
                 onChange={(event) => onChange({ dueDate: event.target.value })}
               />
+              <FieldError messages={errors.dueDate ? [errors.dueDate] : undefined} />
             </div>
           </div>
 

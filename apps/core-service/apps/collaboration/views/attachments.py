@@ -30,7 +30,7 @@ ATTACHMENT = envelope_schema("AttachmentEnvelope", AttachmentSerializer)
 
 def resolve_subject(request, task_id=None, project_id=None, *, write=False):
     return (
-        visible_task(request.user, task_id, for_write=write)
+        visible_task(request.user, task_id, for_write=write, hydrate=False)
         if task_id
         else visible_project(request.user, project_id, for_write=write)
     )

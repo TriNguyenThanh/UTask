@@ -173,7 +173,9 @@ Notification thành `KAFKA_REQUESTS_TOPIC`; group là
 `NOTIFICATION_REQUESTS_KAFKA_GROUP` (mặc định `notification-requests-v1`).
 
 Đặt `NOTIFICATION_DEADLETTER_ENABLED=true` và `NOTIFICATION_OPERATIONS_EMAILS`
-là danh sách địa chỉ vận hành phân tách dấu phẩy để ghi lỗi cục bộ/tổng hợp.
+là danh sách địa chỉ vận hành phân tách dấu phẩy để ghi lỗi cục bộ (cách ly sự
+kiện và Inbox hết retry; lỗi gửi email không gửi mail cảnh báo và được theo dõi
+qua `notification_status`) rồi tổng hợp gửi định kỳ.
 Production kiểm định địa chỉ và yêu cầu danh sách không rỗng khi bật. Cờ email
 `NOTIFICATION_EMAIL_ENABLED` vẫn quyết định có thực sự gửi SMTP hay không.
 Không có người nhận thì không tạo digest; incident đã nhận vẫn giữ để xử lý sau.

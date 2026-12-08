@@ -97,6 +97,32 @@ class Settings(BaseSettings):
     identity_base_url: str = "http://identity-service:8000"
     mock_data_dir: Path | None = MOCK_DATA_DIR
 
+    # Cảnh báo dead-letter tới Notification Service qua Kafka (tắt mặc định).
+    notification_requests_enabled: bool = Field(
+        default=False, validation_alias="NOTIFICATION_REQUESTS_ENABLED"
+    )
+    notification_requests_topic: str = Field(
+        default="utask.notification.requests",
+        min_length=1,
+        validation_alias="NOTIFICATION_REQUESTS_TOPIC",
+    )
+    kafka_bootstrap_servers: str = Field(
+        default="kafka:9092", min_length=1, validation_alias="KAFKA_BOOTSTRAP_SERVERS"
+    )
+    kafka_security_protocol: str = Field(
+        default="PLAINTEXT", validation_alias="KAFKA_SECURITY_PROTOCOL"
+    )
+    kafka_sasl_mechanism: str = Field(default="PLAIN", validation_alias="KAFKA_SASL_MECHANISM")
+    kafka_sasl_username: str | None = Field(default=None, validation_alias="KAFKA_SASL_USERNAME")
+    kafka_sasl_password: SecretStr | None = Field(
+        default=None, validation_alias="KAFKA_SASL_PASSWORD"
+    )
+    kafka_ssl_ca_location: str | None = Field(
+        default=None, validation_alias="KAFKA_SSL_CA_LOCATION"
+    )
+    deadletter_publish_batch_size: int = Field(default=20, ge=1, le=100)
+    deadletter_retention_days: int = Field(default=30, ge=1, le=90)
+
     # Định danh và chuẩn giao thức cố định.
     app_name: str = "utask-ai-service"
     llm_provider: Literal["litellm"] = "litellm"
@@ -140,6 +166,22 @@ class Settings(BaseSettings):
                 raise ValueError("AI_JWT_AUDIENCE là bắt buộc")
             if not _has_text(self.identity_service_key):
                 raise ValueError("AI_IDENTITY_SERVICE_KEY là bắt buộc")
+        if self.notification_requests_enabled:
+            if any(char.isspace() for char in self.notification_requests_topic):
+                raise ValueError("NOTIFICATION_REQUESTS_TOPIC không hợp lệ")
+            protocol = self.kafka_security_protocol.strip().upper()
+            if protocol not in {"PLAINTEXT", "SSL", "SASL_PLAINTEXT", "SASL_SSL"}:
+                raise ValueError("KAFKA_SECURITY_PROTOCOL không được hỗ trợ")
+            if protocol.startswith("SASL_"):
+                mechanism = self.kafka_sasl_mechanism.strip().upper()
+                if mechanism not in {"PLAIN", "SCRAM-SHA-256", "SCRAM-SHA-512"}:
+                    raise ValueError("KAFKA_SASL_MECHANISM không được hỗ trợ")
+                if not _has_text(self.kafka_sasl_username) or not _has_text(
+                    self.kafka_sasl_password
+                ):
+                    raise ValueError(
+                        "Cấu hình SASL yêu cầu KAFKA_SASL_USERNAME và KAFKA_SASL_PASSWORD"
+                    )
         return self
 
 
