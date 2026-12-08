@@ -60,6 +60,8 @@ class StudentRegisterView(RegisterView):
 class ActivationView(VerifyEmailView):
     """Library verification plus SetPasswordForm for imported, unusable-password accounts."""
 
+    throttle_scope = "recovery"
+
     def get_object(self, queryset=None):
         return RegistrationService.get_activation_confirmation(self.kwargs["key"])
 

@@ -7,24 +7,41 @@ from rest_framework.permissions import BasePermission
 
 from common.errors import CoreAPIError
 
+_SYSTEM_ADMIN_ROLE = "SYSTEM_ADMIN"
+
 
 def require_global_roles(user, allowed: set[str]) -> None:
-    if not user.global_role_assignments.filter(role__code__in=allowed).exists():
-        code = (
-            "FORBIDDEN_ADMIN_ONLY" if allowed == {"SYSTEM_ADMIN"} else "FORBIDDEN_TEACHER_OR_ADMIN"
+    if not getattr(user, "is_authenticated", False):
+        raise CoreAPIError(
+            "AUTHENTICATION_REQUIRED",
+            "Vui lòng đăng nhập để thực hiện thao tác này.",
+            status_code=401,
         )
+    if not user.global_role_assignments.filter(role__code__in=allowed).exists():
+        if allowed == {_SYSTEM_ADMIN_ROLE}:
+            code = "FORBIDDEN_ADMIN_ONLY"
+        elif allowed == {"TEACHER"}:
+            code = "FORBIDDEN_TEACHER_ONLY"
+        else:
+            code = "FORBIDDEN_TEACHER_OR_ADMIN"
         raise CoreAPIError(code, "Bạn không có vai trò toàn cục cần thiết.", status_code=403)
 
 
 class SystemAdminPermission(BasePermission):
     def has_permission(self, request, view):
-        require_global_roles(request.user, {"SYSTEM_ADMIN"})
+        require_global_roles(request.user, {_SYSTEM_ADMIN_ROLE})
+        return True
+
+
+class TeacherPermission(BasePermission):
+    def has_permission(self, request, view):
+        require_global_roles(request.user, {"TEACHER"})
         return True
 
 
 class TeacherOrAdminPermission(BasePermission):
     def has_permission(self, request, view):
-        require_global_roles(request.user, {"SYSTEM_ADMIN", "TEACHER"})
+        require_global_roles(request.user, {_SYSTEM_ADMIN_ROLE, "TEACHER"})
         return True
 
 
@@ -113,4 +130,8 @@ class NotificationServicePermission(BasePermission):
     def has_permission(self, request, view):
         expected = getattr(settings, "NOTIFICATION_SERVICE_TOKEN", "")
         token = request.headers.get("X-Service-Token", "")
-        return bool(expected) and secrets.compare_digest(token, expected)
+        return (
+            isinstance(expected, str)
+            and bool(expected)
+            and secrets.compare_digest(token.encode("utf-8"), expected.encode("utf-8"))
+        )

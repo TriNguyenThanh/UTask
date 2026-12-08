@@ -14,6 +14,7 @@ class SessionStatusView(APIView):
 
     authentication_classes = []
     permission_classes = [AllowAny, IdentityServiceKeyPermission]
+    throttle_classes = []
     service_callers = ("work", "classroom", "ai", "notification")
 
     @extend_schema(

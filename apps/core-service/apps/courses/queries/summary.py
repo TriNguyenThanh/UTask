@@ -91,13 +91,13 @@ def class_summary(request, section):
 
 def teacher_classes_summary(request):
     roles = actor_roles(request)
-    if "TEACHER" in roles:
+    if "SYSTEM_ADMIN" in roles:
+        qs = ClassSection.objects.all()
+    elif "TEACHER" in roles:
         qs = ClassSection.objects.filter(
             teachers__user_id=request.user.id,
             teachers__status="ACTIVE",
         ).distinct()
-    elif "SYSTEM_ADMIN" in roles:
-        qs = ClassSection.objects.all()
     else:
         raise CoreAPIError(
             "PERMISSION_DENIED",

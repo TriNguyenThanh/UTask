@@ -406,6 +406,7 @@ def main() -> None:
             title="Công việc ở dự án chưa kết nối GitHub",
             created_by_user_id=users["leader"].id,
         )
+        TaskAssignment.objects.create(task=unconnected_task, user_id=users["member1"].id)
 
     env_payload = _make_postman_env(
         {

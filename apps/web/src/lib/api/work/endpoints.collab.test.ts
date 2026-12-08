@@ -112,13 +112,26 @@ describe("attachments", () => {
   });
 
   it("sends the file straight to storage with the presigned headers and no auth", async () => {
-    let seen: { url: string; init: RequestInit | undefined } | null = null;
+    const seen: Array<{ url: string; init: RequestInit | undefined }> = [];
     const fetchImpl = ((url: string, init?: RequestInit) => {
-      seen = { url, init };
+      seen.push({ url, init });
       return Promise.resolve(new Response(null, { status: 200 }));
     }) as unknown as typeof fetch;
-    await uploadToStorage({ presigned_url: "https://r2.test/x", headers: { "Content-Type": "image/png" } }, png, fetchImpl);
-    expect(seen).toMatchObject({ url: "https://r2.test/x", init: { method: "PUT", headers: { "Content-Type": "image/png" } } });
+    await uploadToStorage(
+      {
+        presigned_url: "https://r2.test/x",
+        headers: { "Content-Type": "image/png", "Content-Length": "10", "If-None-Match": "*" },
+      },
+      png,
+      fetchImpl,
+    );
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({
+      url: "https://r2.test/x",
+      init: { method: "PUT", headers: { "Content-Type": "image/png", "If-None-Match": "*" } },
+    });
+    expect(seen[0]?.init?.headers).not.toHaveProperty("Content-Length");
+    expect(seen[0]?.init?.headers).not.toHaveProperty("content-length");
   });
 
   it("reports a storage rejection and a network/CORS failure as ApiError", async () => {

@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from datetime import timedelta
 from pathlib import Path
 
@@ -286,6 +287,34 @@ REST_AUTH = {
 # ---------------------------------------------------------------------------
 # Django REST Framework & OpenAPI 3.1.0 (drf-spectacular)
 # ---------------------------------------------------------------------------
+_RATE_20_PER_MIN = "20/min"
+_RATE_30_PER_MIN = "30/min"
+_RATE_60_PER_MIN = "60/min"
+_THROTTLE_RATE_PATTERN = re.compile(r"[1-9]\d*/(?:sec|min|hour|day|s|m|h|d)")
+
+CORE_THROTTLE_RATE_OVERRIDE = (_first_env("CORE_THROTTLE_RATE_OVERRIDE", default="") or "").strip()
+
+_DEFAULT_THROTTLE_RATES = {
+    "anon": "240/min",
+    "user": "300/min",
+    "dj_rest_auth": "120/min",
+    "registration": _RATE_20_PER_MIN,
+    "recovery": _RATE_20_PER_MIN,
+    "oauth": _RATE_30_PER_MIN,
+    "user_search": _RATE_30_PER_MIN,
+    "user_lookup": _RATE_60_PER_MIN,
+    "classroom_join_code": "15/min",
+    "avatar_upload": _RATE_20_PER_MIN,
+    "attachment_upload": _RATE_60_PER_MIN,
+    "openapi_docs": _RATE_30_PER_MIN,
+}
+if CORE_THROTTLE_RATE_OVERRIDE:
+    if not _THROTTLE_RATE_PATTERN.fullmatch(CORE_THROTTLE_RATE_OVERRIDE):
+        raise ImproperlyConfigured(
+            "CORE_THROTTLE_RATE_OVERRIDE must use DRF rate syntax like '10000/min'."
+        )
+    _DEFAULT_THROTTLE_RATES = dict.fromkeys(_DEFAULT_THROTTLE_RATES, CORE_THROTTLE_RATE_OVERRIDE)
+
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "config.api_documentation.CoreAutoSchema",
     "DEFAULT_AUTHENTICATION_CLASSES": ["common.authentication.CoreJWTAuthentication"],
@@ -294,18 +323,14 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["common.renderers.EnvelopeJSONRenderer"],
     "DEFAULT_PARSER_CLASSES": [
         "common.parsers.StrictJSONParser",
-        "rest_framework.parsers.FormParser",
-        "rest_framework.parsers.MultiPartParser",
     ],
-    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+        "rest_framework.throttling.ScopedRateThrottle",
+    ],
     "NUM_PROXIES": 0,
-    "DEFAULT_THROTTLE_RATES": {
-        "dj_rest_auth": "3000/min",
-        "registration": "100/min",
-        "recovery": "300/min",
-        "oauth": "100/min",
-        "user_search": "30/min",
-    },
+    "DEFAULT_THROTTLE_RATES": _DEFAULT_THROTTLE_RATES,
 }
 
 SPECTACULAR_SETTINGS = {
@@ -468,6 +493,9 @@ if (
     )
 
 IDENTITY_REQUIRE_EMAIL_ACTIVATION = _env_bool("IDENTITY_REQUIRE_EMAIL_ACTIVATION", default=False)
+IDENTITY_ALLOW_EMAIL_DEFAULT_PASSWORD = _env_bool(
+    "IDENTITY_ALLOW_EMAIL_DEFAULT_PASSWORD", default=False
+)
 IDENTITY_GOOGLE_ENABLED = _env_bool("IDENTITY_GOOGLE_ENABLED", default=False)
 IDENTITY_GITHUB_ENABLED = _env_bool("IDENTITY_GITHUB_ENABLED", default=False)
 IDENTITY_GOOGLE_CALLBACK_URI = _first_env("IDENTITY_GOOGLE_CALLBACK_URI")

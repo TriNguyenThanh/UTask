@@ -22,6 +22,7 @@ class InternalReadView(APIView):
     """Base view for internal non-envelope JSON endpoints with no-store caching."""
 
     renderer_classes = [InternalJSONRenderer]
+    throttle_classes = []
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)

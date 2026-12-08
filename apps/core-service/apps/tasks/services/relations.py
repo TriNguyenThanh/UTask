@@ -70,7 +70,7 @@ def relation_data(relation, project_id):
 def relation_command(actor, task_id, payload=None, *, relation_id=None):
     with transaction.atomic():
         project, task = lock_task(task_id)
-        require_task_writer(project, actor, task)
+        require_task_writer(project, actor, task, leader_only=True)
         if relation_id:
             relation = (
                 TaskRelation.objects.select_for_update()

@@ -3,6 +3,7 @@
 from dj_rest_auth.app_settings import api_settings
 from dj_rest_auth.registration.views import SocialAccountDisconnectView, SocialLoginView
 from django.conf import settings
+from django.middleware.csrf import rotate_token
 from drf_spectacular.utils import extend_schema, extend_schema_view, inline_serializer
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -34,6 +35,7 @@ class OAuthDisconnectView(SocialAccountDisconnectView):
 )
 class GoogleLoginView(SocialLoginView, OAuthDisconnectView):
     http_method_names = ["post", "delete", "options"]
+    throttle_scope = "oauth"
 
     def get_authenticators(self):
         return [CoreJWTAuthentication()] if self.request and self.request.method == "DELETE" else []
@@ -48,6 +50,12 @@ class GoogleLoginView(SocialLoginView, OAuthDisconnectView):
     @property
     def callback_url(self):
         return settings.IDENTITY_GOOGLE_CALLBACK_URI
+
+    def get_response(self):
+        response = super().get_response()
+        rotate_token(self.request)
+        response["Cache-Control"] = "no-store"
+        return response
 
 
 class OAuthStartView(APIView):

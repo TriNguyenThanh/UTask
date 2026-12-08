@@ -26,6 +26,8 @@ from config.api_documentation import ERRORS, envelope_schema
 
 
 class GroupJoinView(ClassroomAPIView):
+    throttle_scope = "classroom_join_code"
+
     @extend_schema(
         request=JoinCodeSerializer,
         parameters=[KEY],

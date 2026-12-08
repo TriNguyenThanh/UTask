@@ -190,15 +190,21 @@ export async function presignAvatar(client: ApiClient, body: AvatarPresignDto) {
 
 /** `PUT` thẳng lên kho lưu trữ (không qua `ApiClient`, không gửi token). Lỗi mạng/CORS → `ApiError` status 0. */
 export async function uploadAvatarToStorage(
-  presign: Pick<AvatarPresignDataDto, "upload_url">,
+  presign: Pick<AvatarPresignDataDto, "upload_url" | "headers">,
   file: Blob,
   fetchImpl: typeof fetch = fetch,
 ) {
   let response: Response;
+  const headers: Record<string, string> = {
+    "Content-Type": file.type,
+    ...presign.headers,
+  };
+  delete headers["Content-Length"];
+  delete headers["content-length"];
   try {
     response = await fetchImpl(presign.upload_url, {
       method: "PUT",
-      headers: { "Content-Type": file.type },
+      headers,
       body: file,
     });
   } catch {

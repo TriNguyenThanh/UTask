@@ -13,12 +13,32 @@ from apps.collaboration.serializers.events import (
 )
 from apps.groups.interface import VerifiedFeedbackScope
 from apps.messaging.services.outbox import emit_work_event
-from apps.projects.permissions import active_member
+from apps.projects.permissions import active_member, is_project_classroom_writable
 from apps.projects.services.locking import lock_project
 from apps.tasks.models import Task
 from common.content import clean_content
 from common.errors import CoreAPIError
 from common.responses import success_response
+
+
+def _require_comment_actor_permission(project, comment, actor, member, *, delete: bool) -> None:
+    if comment is None or comment.user_id == actor.id:
+        return
+    author_is_project_member = (
+        not comment.is_teacher_feedback and project.members.filter(user_id=comment.user_id).exists()
+    )
+    can_leader_delete = (
+        delete and member is not None and member.role == "LEADER" and author_is_project_member
+    )
+    if can_leader_delete:
+        return
+    message = (
+        "Không thể xóa nhận xét của giảng viên hoặc bình luận ngoài phạm vi thành viên dự án."
+        if delete and member is not None and member.role == "LEADER"
+        else "Chỉ tác giả mới có quyền sửa bình luận; tác giả hoặc trưởng nhóm "
+        "có quyền xóa bình luận thành viên."
+    )
+    raise CoreAPIError("PERMISSION_DENIED", message, 403)
 
 
 def comment_command(
@@ -47,7 +67,13 @@ def comment_command(
             if task_id
             else None
         )
-        if (task_id and task is None) or project.archived_at or (task and task.archived_at):
+        classroom_readonly = member is not None and not is_project_classroom_writable(project)
+        if (
+            (task_id and task is None)
+            or project.archived_at
+            or classroom_readonly
+            or (task and task.archived_at)
+        ):
             raise CoreAPIError(
                 "INVALID_OPERATION", "Nội dung được bình luận hiện không thể chỉnh sửa."
             )
@@ -64,16 +90,7 @@ def comment_command(
             or comment.project_id != (None if task_id else project.pk)
         ):
             raise NotFound("Không tìm thấy bình luận yêu cầu.")
-        if (
-            comment
-            and comment.user_id != actor.id
-            and (not delete or member is None or member.role != "LEADER")
-        ):
-            raise CoreAPIError(
-                "PERMISSION_DENIED",
-                "Chỉ tác giả mới có quyền sửa bình luận; tác giả hoặc trưởng nhóm có quyền xóa.",
-                403,
-            )
+        _require_comment_actor_permission(project, comment, actor, member, delete=delete)
         if delete:
             comment.deleted_at = timezone.now()
             comment.save(update_fields=["deleted_at", "updated_at"])

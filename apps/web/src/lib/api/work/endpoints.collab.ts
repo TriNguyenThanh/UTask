@@ -98,8 +98,11 @@ export async function uploadToStorage(
   fetchImpl: typeof fetch = fetch,
 ) {
   let response: Response;
+  const headers: Record<string, string> = { ...presign.headers };
+  delete headers["Content-Length"];
+  delete headers["content-length"];
   try {
-    response = await fetchImpl(presign.presigned_url, { method: "PUT", headers: presign.headers, body: file });
+    response = await fetchImpl(presign.presigned_url, { method: "PUT", headers, body: file });
   } catch {
     throw new ApiError({ status: 0, message: "Không tải được tệp lên kho lưu trữ. Hãy thử lại." });
   }

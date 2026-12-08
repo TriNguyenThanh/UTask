@@ -10,6 +10,8 @@ from apps.projects.models import ProjectMember
 from apps.projects.services.locking import lock_project
 from common.errors import CoreAPIError
 
+_CLASSROOM_UNAVAILABLE_CODE = "CLASSROOM_UNAVAILABLE"
+
 
 @dataclass(frozen=True)
 class GroupMemberFact:
@@ -48,7 +50,7 @@ class GroupSnapshot:
             or invalid_status_state
         ):
             raise CoreAPIError(
-                "CLASSROOM_UNAVAILABLE", "Dữ liệu thành viên nhóm học tập không hợp lệ.", 503
+                _CLASSROOM_UNAVAILABLE_CODE, "Dữ liệu thành viên nhóm học tập không hợp lệ.", 503
             )
         return self
 
@@ -101,8 +103,131 @@ def coerce_group_snapshot(raw) -> GroupSnapshot:
         raise
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
         raise CoreAPIError(
-            "CLASSROOM_UNAVAILABLE", "Dữ liệu thành viên nhóm học tập không hợp lệ.", 503
+            _CLASSROOM_UNAVAILABLE_CODE, "Dữ liệu thành viên nhóm học tập không hợp lệ.", 503
         ) from exc
+
+
+_GITHUB_USERNAME_FIELD = "github_username"
+_GROUP_SOURCE_VERSION_FIELD = "group_source_version"
+_UPDATED_AT_FIELD = "updated_at"
+
+
+def _clear_project_member_github(member, *, save=False):
+    if not member.github_username:
+        return []
+    record_activity(
+        member,
+        None,
+        "updated",
+        field=_GITHUB_USERNAME_FIELD,
+        old=member.github_username,
+        new=None,
+    )
+    member.github_username = None
+    fields = [_GITHUB_USERNAME_FIELD]
+    if member.is_github_verified:
+        member.is_github_verified = False
+        fields.append("is_github_verified")
+    if save:
+        member.save(update_fields=[*fields, _UPDATED_AT_FIELD])
+    return fields
+
+
+def _resolve_reactivation_github_conflict(project, member):
+    if not member.github_username:
+        return
+    collider = (
+        ProjectMember.objects.select_for_update()
+        .filter(
+            project=project,
+            status="ACTIVE",
+            github_username__iexact=member.github_username,
+        )
+        .exclude(pk=member.pk)
+        .first()
+    )
+    if collider is None:
+        return
+    if member.is_github_verified and not collider.is_github_verified:
+        _clear_project_member_github(collider, save=True)
+        return
+    _clear_project_member_github(member, save=False)
+
+
+def _update_existing_project_member(project, member, fact, source_version, now):
+    was_active = member.status == "ACTIVE"
+    for field in ("role", "status"):
+        old, new = getattr(member, field), getattr(fact, field)
+        if old == new:
+            continue
+        record_activity(member, None, "updated", field=field, old=old, new=new)
+        if field == "status":
+            member.left_at = None if new == "ACTIVE" else now
+            if new == "ACTIVE":
+                member.joined_at = now
+        setattr(member, field, new)
+    if not was_active and member.status == "ACTIVE":
+        _resolve_reactivation_github_conflict(project, member)
+    elif was_active and member.status != "ACTIVE" and not member.is_github_verified:
+        _clear_project_member_github(member, save=False)
+    member.group_source_version = source_version
+    member.save()
+
+
+def _demote_stale_leaders(slots, members):
+    new_leader = next(
+        (m.user_id for m in members if m.status == "ACTIVE" and m.role == "LEADER"),
+        None,
+    )
+    for member in slots.values():
+        if member.status == "ACTIVE" and member.role == "LEADER" and member.user_id != new_leader:
+            record_activity(member, None, "updated", field="role", old=member.role, new="MEMBER")
+            member.role = "MEMBER"
+            member.save(update_fields=["role", _UPDATED_AT_FIELD])
+
+
+def _remove_absent_members(slots, snapshot, now):
+    facts = {m.user_id: m for m in snapshot.members}
+    for user_id, member in slots.items():
+        if user_id in facts or member.status != "ACTIVE":
+            continue
+        record_activity(member, None, "removed", field="status", old="ACTIVE", new="REMOVED")
+        member.status, member.left_at = "REMOVED", now
+        member.group_source_version = snapshot.source_version
+        fields = ["status", "left_at", _GROUP_SOURCE_VERSION_FIELD, _UPDATED_AT_FIELD]
+        if not member.is_github_verified:
+            fields.extend(_clear_project_member_github(member))
+        member.save(update_fields=fields)
+
+
+def _same_version_matches(slots, snapshot) -> bool:
+    current = {(m.user_id, m.role, m.status) for m in slots.values() if m.status == "ACTIVE"}
+    incoming = {(m.user_id, m.role, m.status) for m in snapshot.members if m.status == "ACTIVE"}
+    if current != incoming:
+        return False
+    return all(
+        fact.user_id in slots
+        and slots[fact.user_id].role == fact.role
+        and slots[fact.user_id].status == fact.status
+        for fact in snapshot.members
+    )
+
+
+def _sync_member_fact(project, slots, fact, source_version, now):
+    member = slots.get(fact.user_id)
+    if member is None:
+        member = ProjectMember.objects.create(
+            project=project,
+            user_id=fact.user_id,
+            role=fact.role,
+            status=fact.status,
+            group_source_version=source_version,
+            joined_at=now,
+            left_at=None if fact.status == "ACTIVE" else now,
+        )
+        record_activity(member, None, "joined", new={"role": member.role, "status": member.status})
+        return
+    _update_existing_project_member(project, member, fact, source_version, now)
 
 
 def synchronize_membership(project_id, snapshot):
@@ -110,11 +235,11 @@ def synchronize_membership(project_id, snapshot):
     snapshot = coerce_group_snapshot(snapshot)
     with transaction.atomic():
         project = lock_project(project_id)
-        if project.archived_at is not None:
-            return False
         if snapshot.group_id != project.classroom_group_id or snapshot.class_id != project.class_id:
             raise CoreAPIError(
-                "CLASSROOM_UNAVAILABLE", "Dữ liệu thành viên không khớp với phạm vi của dự án.", 503
+                _CLASSROOM_UNAVAILABLE_CODE,
+                "Dữ liệu thành viên không khớp với phạm vi của dự án.",
+                503,
             )
         if snapshot.source_version < project.group_source_version:
             return False
@@ -125,19 +250,7 @@ def synchronize_membership(project_id, snapshot):
             .order_by("id")
         }
         if snapshot.source_version == project.group_source_version:
-            current = {
-                (m.user_id, m.role, m.status) for m in slots.values() if m.status == "ACTIVE"
-            }
-            incoming = {
-                (m.user_id, m.role, m.status) for m in snapshot.members if m.status == "ACTIVE"
-            }
-            incoming_facts_match = all(
-                fact.user_id in slots
-                and slots[fact.user_id].role == fact.role
-                and slots[fact.user_id].status == fact.status
-                for fact in snapshot.members
-            )
-            if current != incoming or not incoming_facts_match:
+            if not _same_version_matches(slots, snapshot):
                 raise CoreAPIError(
                     "SOURCE_VERSION_CONFLICT",
                     "Dữ liệu thành viên bị xung đột phiên bản với hệ thống đồng bộ.",
@@ -145,60 +258,11 @@ def synchronize_membership(project_id, snapshot):
                 )
             return False
         # Demote before promoting to respect the immediate partial unique constraint.
-        new_leader = next(
-            (m.user_id for m in snapshot.members if m.status == "ACTIVE" and m.role == "LEADER"),
-            None,
-        )
-        for member in slots.values():
-            if (
-                member.status == "ACTIVE"
-                and member.role == "LEADER"
-                and member.user_id != new_leader
-            ):
-                record_activity(
-                    member, None, "updated", field="role", old=member.role, new="MEMBER"
-                )
-                member.role = "MEMBER"
-                member.save(update_fields=["role", "updated_at"])
+        _demote_stale_leaders(slots, snapshot.members)
         now = timezone.now()
-        facts = {m.user_id: m for m in snapshot.members}
-        for user_id, member in slots.items():
-            if user_id not in facts and member.status == "ACTIVE":
-                record_activity(
-                    member, None, "removed", field="status", old="ACTIVE", new="REMOVED"
-                )
-                member.status, member.left_at = "REMOVED", now
-                member.group_source_version = snapshot.source_version
-                member.save(
-                    update_fields=["status", "left_at", "group_source_version", "updated_at"]
-                )
+        _remove_absent_members(slots, snapshot, now)
         for fact in snapshot.members:
-            member = slots.get(fact.user_id)
-            if member is None:
-                member = ProjectMember.objects.create(
-                    project=project,
-                    user_id=fact.user_id,
-                    role=fact.role,
-                    status=fact.status,
-                    group_source_version=snapshot.source_version,
-                    joined_at=now,
-                    left_at=None if fact.status == "ACTIVE" else now,
-                )
-                record_activity(
-                    member, None, "joined", new={"role": member.role, "status": member.status}
-                )
-            else:
-                for field in ("role", "status"):
-                    old, new = getattr(member, field), getattr(fact, field)
-                    if old != new:
-                        record_activity(member, None, "updated", field=field, old=old, new=new)
-                        if field == "status":
-                            member.left_at = None if new == "ACTIVE" else now
-                            if new == "ACTIVE":
-                                member.joined_at = now
-                        setattr(member, field, new)
-                member.group_source_version = snapshot.source_version
-                member.save()
+            _sync_member_fact(project, slots, fact, snapshot.source_version, now)
         if (
             snapshot.group_status == "ACTIVE"
             and not ProjectMember.objects.filter(
@@ -210,7 +274,7 @@ def synchronize_membership(project_id, snapshot):
             )
         project.group_source_version = snapshot.source_version
         project.version += 1
-        project.save(update_fields=["group_source_version", "version", "updated_at"])
+        project.save(update_fields=[_GROUP_SOURCE_VERSION_FIELD, "version", _UPDATED_AT_FIELD])
         emit_event(
             project,
             "project.membership.synchronized",

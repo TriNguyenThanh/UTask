@@ -600,7 +600,7 @@ def test_us03_task_blocking_unblocking_and_workflow_ordering_guards(work_btl: Wo
     "TC_US01_014",
 )
 def test_us01_github_task_links_lifecycle_dedup_and_pr_merged_rule(work_btl: WorkBtlBundle):
-    task = work_btl.create_task("Liên kết PR GitHub")
+    task = work_btl.create_task("Liên kết PR GitHub", assignee_ids=[str(work_btl.member1.pk)])
 
     # Project not connected yet -> 400 INVALID_OPERATION (TC_US01_005)
     no_conn = work_btl.member1_client.post(

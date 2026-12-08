@@ -12,6 +12,7 @@ from config.api_documentation import ERRORS, envelope_schema
 class ConnectionReceiptView(APIView):
     authentication_classes = []
     permission_classes = [IntegrationCallerPermission]
+    throttle_classes = []
 
     @extend_schema(
         operation_id="internal_integration_github_receipt",
