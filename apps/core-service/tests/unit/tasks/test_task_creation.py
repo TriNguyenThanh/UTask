@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from contextlib import nullcontext
+from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 import pytest
 
+from apps.tasks.queries.my_work import business_today
 from apps.tasks.serializers.tasks import (
     CreateTaskSerializer,
     PatchTaskSerializer,
@@ -22,41 +24,92 @@ pytestmark = pytest.mark.unit
 
 @pytest.mark.case_id("TC_US04_007", "TC_US04_008", "TC_US04_009", "TC_US04_010")
 def test_create_task_serializer_bva_and_ep():
+    valid_due_date = (business_today() + timedelta(days=1)).isoformat()
+
     # Title BVA: empty / 301 fail; 1 / 300 pass
     for bad_title in ["", "A" * 301]:
-        assert not CreateTaskSerializer(data={"title": bad_title}).is_valid()
+        assert not CreateTaskSerializer(
+            data={"title": bad_title, "due_date": valid_due_date}
+        ).is_valid()
     for good_title in ["A", "A" * 300]:
-        assert CreateTaskSerializer(data={"title": good_title}).is_valid()
+        assert CreateTaskSerializer(
+            data={"title": good_title, "due_date": valid_due_date}
+        ).is_valid()
 
     # Story points BVA: -1 / 2^31 fail; 0 / None / 2^31-1 pass
     for bad_sp in [-1, 2147483648]:
-        assert not CreateTaskSerializer(data={"title": "T", "story_points": bad_sp}).is_valid()
+        assert not CreateTaskSerializer(
+            data={"title": "T", "due_date": valid_due_date, "story_points": bad_sp}
+        ).is_valid()
     for good_sp in [0, None, 2147483647]:
-        assert CreateTaskSerializer(data={"title": "T", "story_points": good_sp}).is_valid()
+        assert CreateTaskSerializer(
+            data={"title": "T", "due_date": valid_due_date, "story_points": good_sp}
+        ).is_valid()
 
     # Enum EP: TASK/BUG/STORY valid; EPIC or bad priority invalid
     for task_type in ["TASK", "BUG", "STORY"]:
-        assert CreateTaskSerializer(data={"title": "T", "type": task_type}).is_valid()
-    assert not CreateTaskSerializer(data={"title": "T", "type": "EPIC"}).is_valid()
-    assert not CreateTaskSerializer(data={"title": "T", "priority": "SUPER_URGENT"}).is_valid()
+        assert CreateTaskSerializer(
+            data={"title": "T", "due_date": valid_due_date, "type": task_type}
+        ).is_valid()
+    assert not CreateTaskSerializer(
+        data={"title": "T", "due_date": valid_due_date, "type": "EPIC"}
+    ).is_valid()
+    assert not CreateTaskSerializer(
+        data={"title": "T", "due_date": valid_due_date, "priority": "SUPER_URGENT"}
+    ).is_valid()
 
     # Assignee / label list BVA: 0 and 100 pass; 101 fail
-    assert CreateTaskSerializer(data={"title": "T", "assignee_ids": []}).is_valid()
+    assert CreateTaskSerializer(
+        data={"title": "T", "due_date": valid_due_date, "assignee_ids": []}
+    ).is_valid()
     hundred = [str(uuid4()) for _ in range(100)]
     hundred_one = [*hundred, str(uuid4())]
-    assert CreateTaskSerializer(data={"title": "T", "assignee_ids": hundred}).is_valid()
-    bad_assignees = CreateTaskSerializer(data={"title": "T", "assignee_ids": hundred_one})
+    assert CreateTaskSerializer(
+        data={"title": "T", "due_date": valid_due_date, "assignee_ids": hundred}
+    ).is_valid()
+    bad_assignees = CreateTaskSerializer(
+        data={"title": "T", "due_date": valid_due_date, "assignee_ids": hundred_one}
+    )
     assert not bad_assignees.is_valid()
     assert "không được vượt quá 100" in str(bad_assignees.errors)
-    assert not CreateTaskSerializer(data={"title": "T", "label_ids": hundred_one}).is_valid()
+    assert not CreateTaskSerializer(
+        data={"title": "T", "due_date": valid_due_date, "label_ids": hundred_one}
+    ).is_valid()
 
     # StrictInputSerializer rejects unknown extra fields
-    assert not CreateTaskSerializer(data={"title": "T", "unknown_field": 1}).is_valid()
+    assert not CreateTaskSerializer(
+        data={"title": "T", "due_date": valid_due_date, "unknown_field": 1}
+    ).is_valid()
 
-    # PatchTaskSerializer & SubtaskSerializer sanity checks
+    # PatchTaskSerializer & SubtaskSerializer remain flexible for clearing/inheriting due_date
     assert PatchTaskSerializer(data={"expected_version": 1, "title": "Updated"}).is_valid()
+    assert PatchTaskSerializer(data={"expected_version": 1, "due_date": None}).is_valid()
+    assert PatchTaskSerializer(data={"expected_version": 1, "due_date": "2020-01-01"}).is_valid()
     assert not PatchTaskSerializer(data={"expected_version": 0}).is_valid()
     assert SubtaskSerializer(data={"title": "Subtask"}).is_valid()
+
+
+@pytest.mark.case_id("G15-6-AC2", "G15-6-AC6")
+def test_create_task_serializer_requires_non_past_due_date(monkeypatch):
+    monkeypatch.setattr("apps.tasks.serializers.tasks.business_today", lambda: date(2026, 12, 9))
+
+    missing = CreateTaskSerializer(data={"title": "Thiếu hạn"})
+    assert not missing.is_valid()
+    assert "due_date" in missing.errors
+
+    null_due = CreateTaskSerializer(data={"title": "Hạn null", "due_date": None})
+    assert not null_due.is_valid()
+    assert "due_date" in null_due.errors
+
+    past_due = CreateTaskSerializer(data={"title": "Hạn quá khứ", "due_date": "2026-12-08"})
+    assert not past_due.is_valid()
+    assert "Thời hạn công việc không được nhỏ hơn hôm nay." in str(past_due.errors["due_date"])
+
+    today_due = CreateTaskSerializer(data={"title": "Hạn hôm nay", "due_date": "2026-12-09"})
+    assert today_due.is_valid(), today_due.errors
+
+    future_due = CreateTaskSerializer(data={"title": "Hạn tương lai", "due_date": "2026-12-10"})
+    assert future_due.is_valid(), future_due.errors
 
 
 @pytest.mark.case_id("TC_US04_005", "TC_US04_006")

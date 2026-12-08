@@ -203,7 +203,13 @@ export default function runUs2LoadScenario(data) {
       if (listRes.status === 200) {
         const items = listRes.json("data") || [];
         if (items.length > 0) {
-          prevTaskId = items[items.length - 1].id;
+          const tailTask = items.reduce((best, cur) =>
+            cur.sort_order > best.sort_order ||
+            (cur.sort_order === best.sort_order && cur.id > best.id)
+              ? cur
+              : best,
+          );
+          prevTaskId = tailTask.id;
         }
       }
       const transRes = http.patch(

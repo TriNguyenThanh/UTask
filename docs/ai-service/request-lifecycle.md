@@ -111,7 +111,14 @@ xác nhận áp dụng. Hiện trạng triển khai và nghiệm thu của luồ
 ## Thông báo lỗi
 
 Lỗi trước khi tạo lượt trả qua HTTP; lỗi thực thi được ghi vào `turn.error`
-để client đọc qua GET/SSE. Context thiếu hoặc không sẵn sàng không được dùng
+để client đọc qua GET/SSE. Khi lượt thất bại do không kết nối được hoặc không
+sẵn sàng AI provider (`PROVIDER_UNAVAILABLE` do lỗi mạng/timeout/phản hồi lỗi từ
+provider hoặc thiếu/sai cấu hình endpoint/key, loại trừ `disallowed_tool_call`) và
+`NOTIFICATION_REQUESTS_ENABLED=true`, application ghi bản ghi an toàn vào
+`ai_notification_outbox` (`failure_id=chat-turn:<turn_id>`, không lưu prompt,
+context hay credential) để publisher nền phát `notification.deadletter.reported`
+lên topic `utask.notification.requests`; lỗi ghi outbox không làm mất trạng thái
+lỗi của lượt chat. Context thiếu hoặc không sẵn sàng không được dùng
 làm bằng chứng. Lỗi Work `422 CONTEXT_TOO_LARGE` được nhận diện từ body có
 giới hạn, giữ mã công khai và hướng dẫn người dùng thu gọn yêu cầu; chi tiết
 ánh xạ tại [kết nối service](service-integration.md#lỗi-và-dữ-liệu).

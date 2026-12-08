@@ -3,11 +3,16 @@
 from uuid import UUID
 
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 from rest_framework.authentication import get_authorization_header
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.authentication import JWTAuthentication
+from rest_framework_simplejwt.exceptions import (
+    AuthenticationFailed as SimpleJWTAuthenticationFailed,
+)
 from rest_framework_simplejwt.exceptions import ExpiredTokenError, InvalidToken, TokenError
 from rest_framework_simplejwt.settings import api_settings
+from rest_framework_simplejwt.utils import get_md5_hash_password
 
 
 def bearer_token(request) -> str:
@@ -40,21 +45,30 @@ class CoreJWTAuthentication(JWTAuthentication):
         from apps.accounts.models import UserSession
 
         try:
-            UUID(str(validated_token["sub"]))
-        except (KeyError, TypeError, ValueError) as exc:
-            raise InvalidToken(code="INVALID_TOKEN") from exc
-        user = super().get_user(validated_token)
-        try:
+            user_id = UUID(str(validated_token[api_settings.USER_ID_CLAIM]))
             session_id = UUID(str(validated_token["session_id"]))
             family = UUID(str(validated_token["token_family"]))
         except (KeyError, TypeError, ValueError) as exc:
             raise InvalidToken(code="INVALID_TOKEN") from exc
-        if not UserSession.objects.filter(
-            pk=session_id,
-            user=user,
-            token_family=family,
-            is_revoked=False,
-            expires_at__gt=timezone.now(),
-        ).exists():
-            raise AuthenticationFailed({"code": "TOKEN_REVOKED", "message": "Session revoked."})
-        return user
+
+        session = (
+            UserSession.objects.select_related("user")
+            .filter(pk=session_id, user_id=user_id, token_family=family)
+            .first()
+        )
+        if session is not None:
+            user = session.user
+            if api_settings.CHECK_USER_IS_ACTIVE and not user.is_active:
+                raise SimpleJWTAuthenticationFailed(_("User is inactive"), code="user_inactive")
+            if api_settings.CHECK_REVOKE_TOKEN and validated_token.get(
+                api_settings.REVOKE_TOKEN_CLAIM
+            ) != get_md5_hash_password(user.password):
+                raise SimpleJWTAuthenticationFailed(
+                    _("The user's password has been changed."), code="password_changed"
+                )
+            if session.is_revoked or session.expires_at <= timezone.now():
+                raise AuthenticationFailed({"code": "TOKEN_REVOKED", "message": "Session revoked."})
+            return user
+
+        super().get_user(validated_token)
+        raise AuthenticationFailed({"code": "TOKEN_REVOKED", "message": "Session revoked."})

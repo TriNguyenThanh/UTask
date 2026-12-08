@@ -15,15 +15,18 @@ Work → AI internal REST: xác minh plan/version/digest (không apply)
 
 Không có API phân tích request v1, Celery worker, dispatcher, Redis broker
 hoặc completion listener trong luồng hiện hành. Lượt chat tạm nằm trong RAM;
-plan có cấu trúc nằm trong PostgreSQL AI. Việc bỏ pipeline cũ không xóa lịch
+plan có cấu trúc và outbox cảnh báo dead-letter (`ai_notification_outbox`) nằm
+trong PostgreSQL AI. Khi `NOTIFICATION_REQUESTS_ENABLED=true`, publisher nền trong
+process API phát `notification.deadletter.reported` lên Kafka khi không kết nối
+được với AI provider (`PROVIDER_UNAVAILABLE`). Việc bỏ pipeline cũ không xóa lịch
 sử Alembic hoặc bản ghi đã có.
 
 ## Cấu hình
 
 | Nơi đặt | Giá trị |
 | --- | --- |
-| `.env` root và `infra/env/ai-service.env` | `AI_DATABASE_URL`, model/LLM endpoint/key, issuer/audience JWT, `AI_IDENTITY_SERVICE_KEY`, `AI_WORK_SERVICE_KEY`, `MOCK_TEST`, cấu hình log và các biến hạn mức/quota chat (`AI_WORKFLOW_TIMEOUT_SECONDS`, `AI_CHAT_INPUT_TTL_SECONDS`, `AI_REQUESTS_PER_MINUTE`, `AI_MAX_ACTIVE_REQUESTS_PER_USER`, `AI_MAX_MODEL_CALLS`, `AI_MAX_CONTEXT_TOOL_CALLS`, `AI_MAX_OUTPUT_TOKENS`, `AI_MAX_REVISIONS`, `AI_MAX_CONTEXT_BYTES`, `AI_CHAT_MAX_HISTORY_MESSAGES`, `AI_CHAT_MAX_HISTORY_CHARACTERS`, `AI_CHAT_VALIDATION_MAX_CONTEXT_CALLS`). |
-| `src/config.py` | URL nội bộ Identity/Work, fallback mặc định của quota khi chạy không qua Compose, `llm_max_retries` (mặc định `2`, giới hạn `0..3`), `http_timeout_seconds`, `context_max_age_seconds` và TTL lượt/plan. |
+| `.env` root và `infra/env/ai-service.env` | `AI_DATABASE_URL`, model/LLM endpoint/key, issuer/audience JWT, `AI_IDENTITY_SERVICE_KEY`, `AI_WORK_SERVICE_KEY`, `MOCK_TEST`, cấu hình log, các biến hạn mức/quota chat (`AI_WORKFLOW_TIMEOUT_SECONDS`, `AI_CHAT_INPUT_TTL_SECONDS`, `AI_REQUESTS_PER_MINUTE`, `AI_MAX_ACTIVE_REQUESTS_PER_USER`, `AI_MAX_MODEL_CALLS`, `AI_MAX_CONTEXT_TOOL_CALLS`, `AI_MAX_OUTPUT_TOKENS`, `AI_MAX_REVISIONS`, `AI_MAX_CONTEXT_BYTES`, `AI_CHAT_MAX_HISTORY_MESSAGES`, `AI_CHAT_MAX_HISTORY_CHARACTERS`, `AI_CHAT_VALIDATION_MAX_CONTEXT_CALLS`) và bộ biến Kafka/rollout dead-letter (`KAFKA_*`, `NOTIFICATION_REQUESTS_ENABLED`, `NOTIFICATION_REQUESTS_TOPIC`). |
+| `src/config.py` | URL nội bộ Identity/Work, fallback mặc định của quota khi chạy không qua Compose, `llm_max_retries` (mặc định `2`, giới hạn `0..3`), `http_timeout_seconds`, `context_max_age_seconds`, TTL lượt/plan và thông số batch/retention cho outbox dead-letter. |
 
 AI→Work REST luôn gửi Bearer actor và `X-Service-Key: AI_WORK_SERVICE_KEY`;
 không có chế độ tắt service key. Khóa phải hợp lệ tối thiểu 32 ký tự ASCII.

@@ -16,18 +16,41 @@ expect.set_options(timeout=15_000)
 
 @pytest.mark.case_id("WORK_MY_WORK_BROWSER")
 def test_my_work_tabs_group_assigned_tasks_by_due_date(
-    page: Page, vite_base_url: str, screenshot_dir: Path, sign_in, project: WorkProject
+    page: Page,
+    vite_base_url: str,
+    screenshot_dir: Path,
+    sign_in,
+    work_world: WorkWorld,
+    project: WorkProject,
 ) -> None:
     today = today_vn()
+    leader = work_world.actor("leader")
     due_today = project.task(
         assignees=["member"], title="Việc đến hạn hôm nay", due_date=today.isoformat()
     )
-    late = project.task(
-        assignees=["member"],
-        title="Việc đã quá hạn",
-        due_date=(today - timedelta(days=2)).isoformat(),
+    late_seed = project.task(
+        assignees=["member"], title="Việc đã quá hạn", due_date=today.isoformat()
     )
-    undated = project.task(assignees=["member"], title="Việc chưa đặt hạn")
+    late = ok(
+        leader.write(
+            "PATCH",
+            f"/api/work/tasks/{late_seed['id']}/",
+            {
+                "expected_version": late_seed["version"],
+                "due_date": (today - timedelta(days=2)).isoformat(),
+            },
+        )
+    )
+    undated_seed = project.task(
+        assignees=["member"], title="Việc chưa đặt hạn", due_date=today.isoformat()
+    )
+    undated = ok(
+        leader.write(
+            "PATCH",
+            f"/api/work/tasks/{undated_seed['id']}/",
+            {"expected_version": undated_seed["version"], "due_date": None},
+        )
+    )
     project.task(assignees=["member_b"], title="Việc của người khác", due_date=today.isoformat())
 
     sign_in("member")

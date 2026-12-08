@@ -15,3 +15,14 @@ class ChatExecution:
 
 class ChatExecutor(Protocol):
     async def execute(self, payload: ChatTurnInput, principal: Principal) -> ChatExecution: ...
+
+
+class DeadLetterRecorder(Protocol):
+    async def record_provider_failure(
+        self,
+        *,
+        failure_id: str,
+        error_code: str,
+        reference: str,
+        attempts: int,
+    ) -> None: ...

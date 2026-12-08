@@ -55,8 +55,9 @@ GitHub/AI từ các ví dụ mục tiêu. Quy tắc gửi và trạng thái nghi
   `context={}`, `secret=null`; Notification dựng hướng dẫn đăng nhập theo chính sách
   mật khẩu ban đầu bằng email chuẩn hóa. Không dùng mẫu này cho tài khoản đang chờ kích hoạt.
 - [notification.deadletter.reported v1](notification.deadletter.reported.v1.json):
-  mã lỗi cuối và tham chiếu công việc; Core/Integration/Notification tích hợp.
-  AI chỉ nằm trong hợp đồng mở rộng, producer được triển khai sau.
+  mã lỗi cuối và tham chiếu công việc; Core/Integration/Notification/AI tích hợp
+  trong source (AI ghi outbox khi lỗi kết nối/không sẵn sàng provider
+  `PROVIDER_UNAVAILABLE`, mặc định tắt qua `NOTIFICATION_REQUESTS_ENABLED`).
 
 Topic `utask.notification.requests`, envelope `data`. Trường, AAD và danh sách
 mẫu được mô tả tại [tích hợp Notification](../../docs/notification-service/implementation.md#template-và-yêu-cầu-email-dùng-chung).

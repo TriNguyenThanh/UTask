@@ -37,6 +37,12 @@ export const options = {
   },
 };
 
+function defaultDueDate() {
+  return new Date(Date.now() + 30 * 86400 * 1000).toISOString().slice(0, 10);
+}
+
+const DEFAULT_DUE_DATE = defaultDueDate();
+
 function uuid4() {
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
     const r = Math.trunc(Math.random() * 16);
@@ -81,6 +87,7 @@ export default function runLoadScenario() {
       JSON.stringify({
         title: `Load task VU${__VU}-${__ITER}`,
         priority: "MEDIUM",
+        due_date: DEFAULT_DUE_DATE,
       }),
       {
         headers: {

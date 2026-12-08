@@ -96,8 +96,10 @@ chắn vào Inbox thay vì Spam.
 
 **Đã triển khai trong source, mặc định tắt.** Topic bổ sung
 `utask.notification.requests` nhận `notification.email.requested` (Identity)
-và `notification.deadletter.reported` (Core/Integration). Notification có
+và `notification.deadletter.reported` (Core/Integration/AI). Notification có
 consumer group `notification-requests-v1`, lưu bền vững trước commit. Lỗi cục
-bộ Notification được lưu trực tiếp tại database của Notification. AI chưa phát
-sự kiện trong đợt này. [Hợp đồng và xử lý](../notification-service/implementation.md) và
+bộ Notification (cách ly và Inbox hết retry) được lưu trực tiếp tại database của
+Notification. AI phát cảnh báo từ `ai_notification_outbox` khi lỗi kết nối/không
+sẵn sàng provider (`PROVIDER_UNAVAILABLE`); runtime thật chưa xác minh.
+[Hợp đồng và xử lý](../notification-service/implementation.md) và
 [cấu hình vận hành](../notification-service/operations.md) là nguồn chuẩn; các topic/domain event cũ giữ nguyên.

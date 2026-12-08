@@ -106,22 +106,18 @@ def _active_sprints_by_task(task_ids):
     if not apps.is_installed("apps.sprints"):
         return {}
     sprint_task_model = apps.get_model("sprints", "SprintTask")
-    rows = (
-        sprint_task_model.objects.filter(
-            task_id__in=task_ids,
-            ended_at__isnull=True,
-            deleted_at__isnull=True,
-        )
-        .select_related("sprint")
-        .only("task_id", "sprint__id", "sprint__name", "sprint__end_date")
-    )
+    rows = sprint_task_model.objects.filter(
+        task_id__in=task_ids,
+        ended_at__isnull=True,
+        deleted_at__isnull=True,
+    ).values_list("task_id", "sprint_id", "sprint__name", "sprint__end_date")
     return {
-        row.task_id: {
-            "id": str(row.sprint_id),
-            "name": row.sprint.name,
-            "end_date": row.sprint.end_date.isoformat() if row.sprint.end_date else None,
+        task_id: {
+            "id": str(sprint_id),
+            "name": sprint_name,
+            "end_date": end_date.isoformat() if end_date else None,
         }
-        for row in rows
+        for task_id, sprint_id, sprint_name, end_date in rows
     }
 
 
@@ -129,16 +125,15 @@ def _labels_by_task(task_ids):
     labels_by_task = defaultdict(list)
     rows = (
         TaskLabel.objects.filter(task_id__in=task_ids, label__deleted_at__isnull=True)
-        .select_related("label")
-        .only("task_id", "label__id", "label__name", "label__color")
+        .values_list("task_id", "label_id", "label__name", "label__color")
         .order_by("label__name", "label_id")
     )
-    for row in rows:
-        labels_by_task[row.task_id].append(
+    for task_id, label_id, label_name, label_color in rows:
+        labels_by_task[task_id].append(
             {
-                "id": str(row.label_id),
-                "name": row.label.name,
-                "color": row.label.color,
+                "id": str(label_id),
+                "name": label_name,
+                "color": label_color,
             }
         )
     return labels_by_task
@@ -300,14 +295,7 @@ def _apply_cursor(qs, token, fingerprint, ordering):
         ) from exc
 
 
-def read_my_tasks(actor, params):
-    today = business_today()
-    include_completed = params.get("include_completed", False)
-    ordering = params.get("ordering", "due_date")
-    normalized_ordering = "updated_at" if ordering == "-updated_at" else ordering
-    page_size = params.get("page_size", 20)
-
-    qs = assigned_tasks_queryset(actor, include_completed=include_completed)
+def _filter_my_tasks(qs, params, today):
     if "project_id" in params:
         qs = qs.filter(project_id=params["project_id"])
     if "priority" in params:
@@ -318,8 +306,44 @@ def read_my_tasks(actor, params):
         qs = _apply_due_bucket(qs, params["due_bucket"], today)
     if "search" in params:
         qs = _apply_search(qs, params["search"])
+    return qs
 
-    total_count = qs.count()
+
+def _order_my_tasks(qs, normalized_ordering):
+    ordered = qs.select_related("project", "state").only(*TASK_CARD_COLUMNS)
+    if normalized_ordering == "due_date":
+        return ordered.annotate(_due_is_null=due_null_flag_expression()), (
+            "_due_is_null",
+            "due_date",
+            "id",
+        )
+    if normalized_ordering == "-due_date":
+        return ordered.annotate(_due_is_null=due_null_flag_expression()), (
+            "_due_is_null",
+            "-due_date",
+            "id",
+        )
+    if normalized_ordering == "priority":
+        ordered = ordered.annotate(
+            _priority_rank=priority_rank_expression(),
+            _due_is_null=due_null_flag_expression(),
+        )
+        return ordered, ("_priority_rank", "_due_is_null", "due_date", "id")
+    return ordered, ("-updated_at", "-id")
+
+
+def read_my_tasks(actor, params):
+    today = business_today()
+    include_completed = params.get("include_completed", False)
+    ordering = params.get("ordering", "due_date")
+    normalized_ordering = "updated_at" if ordering == "-updated_at" else ordering
+    page_size = params.get("page_size", 20)
+
+    qs = _filter_my_tasks(
+        assigned_tasks_queryset(actor, include_completed=include_completed),
+        params,
+        today,
+    )
     scope = {
         "actor": str(actor.id),
         "ordering": normalized_ordering,
@@ -331,29 +355,16 @@ def read_my_tasks(actor, params):
         "search": params.get("search"),
     }
     fingerprint = payload_hash(scope)
+    ordered, order_fields = _order_my_tasks(qs, normalized_ordering)
 
-    ordered = qs.select_related("project", "state").only(*TASK_CARD_COLUMNS)
-    if normalized_ordering == "due_date":
-        ordered = ordered.annotate(_due_is_null=due_null_flag_expression())
-        order_fields = ("_due_is_null", "due_date", "id")
-    elif normalized_ordering == "-due_date":
-        ordered = ordered.annotate(_due_is_null=due_null_flag_expression())
-        order_fields = ("_due_is_null", "-due_date", "id")
-    elif normalized_ordering == "priority":
-        ordered = ordered.annotate(
-            _priority_rank=priority_rank_expression(),
-            _due_is_null=due_null_flag_expression(),
-        )
-        order_fields = ("_priority_rank", "_due_is_null", "due_date", "id")
-    else:
-        order_fields = ("-updated_at", "-id")
-
-    if params.get("cursor"):
-        ordered = _apply_cursor(ordered, params["cursor"], fingerprint, normalized_ordering)
+    cursor = params.get("cursor")
+    if cursor:
+        ordered = _apply_cursor(ordered, cursor, fingerprint, normalized_ordering)
 
     rows = list(ordered.order_by(*order_fields)[: page_size + 1])
     has_next = len(rows) > page_size
     page = rows[:page_size]
+    total_count = qs.count() if (cursor or has_next) else len(page)
     next_cursor = (
         _encode_cursor(fingerprint, normalized_ordering, page[-1]) if has_next and page else None
     )

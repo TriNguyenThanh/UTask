@@ -42,7 +42,7 @@ quan. P2 là hoàn thiện vận hành/mở rộng sau khi luồng cơ bản đ�
 | Cảnh báo khi một job lỗi lại sau replay | P2 | Một phần; cần chốt chính sách chống trùng | Integration và Notification |
 | Theo dõi tồn đọng, tải và hạn mức gửi | P2 | Một phần; chưa nghiệm thu tải lớn | Notification, Integration, vận hành |
 | Mở yêu cầu mail chung cho nghiệp vụ/service khác | P2 khi có nhu cầu cụ thể | Một phần; schema hiện giới hạn mail tài khoản Identity | Service nguồn và Notification |
-| AI job, retry và phát dead letter | Đã hoãn theo yêu cầu | Chưa triển khai trong đợt email này | AI; Notification nhận theo hợp đồng khi tích hợp |
+| AI phát dead-letter khi lỗi kết nối provider (`PROVIDER_UNAVAILABLE`) | P1 | Một phần: đã triển khai trong source qua `ai_notification_outbox`; runtime thật với Kafka/LLM chưa xác minh | AI và Notification |
 
 ## Các mục cần triển khai hoặc sửa
 
@@ -172,19 +172,21 @@ Work chỉ để dùng chung đường gửi.
 **Tiêu chí hoàn thành:** service mới chỉ gửi được loại thư thuộc phạm vi của
 mình; event/schema cũ vẫn hoạt động, không phát hai yêu cầu cho cùng email.
 
-## AI: phần đã hoãn, cần một đợt triển khai riêng
+## AI: outbox cảnh báo provider và phần còn lại
 
-**Chưa triển khai trong đợt này, theo yêu cầu người dùng.** Chat hiện tạo task
-trong process tại [application/chat.py](../../apps/ai-service/src/application/chat.py#L148);
-lỗi lượt được giữ trong trạng thái tạm, shutdown xóa bộ nhớ tại
-[close](../../apps/ai-service/src/application/chat.py#L327). Tên `ai-service` trong
-[schema báo lỗi](../../contracts/events/notification.deadletter.reported.v1.json)
-chỉ chuẩn bị khả năng nhận, không chứng minh AI đã phát sự kiện.
+**Đã triển khai trong source cho nhánh chat `PROVIDER_UNAVAILABLE` (mặc định tắt
+qua `NOTIFICATION_REQUESTS_ENABLED`); runtime thật với Kafka/LLM/Notification chưa
+xác minh.** Khi lượt chat tại [application/chat.py](../../apps/ai-service/src/application/chat.py)
+thất bại do không kết nối được hoặc không sẵn sàng AI provider (`PROVIDER_UNAVAILABLE`,
+loại trừ `disallowed_tool_call`), adapter outbox ghi bản ghi an toàn vào bảng
+`ai_notification_outbox` (không chứa prompt/transcript/context/secret) và
+publisher nền trong API process phát `notification.deadletter.reported` lên
+Kafka theo hợp đồng chuẩn. Agent/domain tool vẫn không gọi Kafka hay DB; không
+khôi phục Celery/pipeline cũ.
 
-Đợt AI cần chốt thiết kế job, trạng thái bền vững nếu cần, loại lỗi được retry,
-giới hạn/thời gian thử lại, hủy và phát lỗi cuối; quyết định được ghi trong tài
-liệu AI trước khi triển khai. Agent/domain tool không được tự gọi Kafka hay DB.
-Không tự phục hồi kiến trúc pipeline cũ hoặc lưu transcript/prompt/context.
+Nếu về sau mở rộng AI sang mô hình job bất đồng bộ ngoài lượt chat RAM, cần
+chốt riêng thiết kế job, retry/backoff, hủy và tiêu chí lỗi cuối trong tài liệu
+AI trước khi triển khai.
 
 Khi được giao triển khai, kiểm thử lỗi tạm thời, lỗi cuối, hủy, process chết,
 Kafka gián đoạn và chống trùng; Notification nhận một incident cho một lỗi cuối

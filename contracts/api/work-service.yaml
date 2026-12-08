@@ -8339,9 +8339,7 @@ components:
           maximum: 2147483647
           minimum: 0
         due_date:
-          type:
-          - string
-          - 'null'
+          type: string
           format: date
         state_id:
           type: string
@@ -8364,6 +8362,7 @@ components:
             format: uuid
           maxItems: 100
       required:
+      - due_date
       - title
     CreatedStateEnvelope:
       type: object

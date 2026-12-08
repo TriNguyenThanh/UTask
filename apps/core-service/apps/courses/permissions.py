@@ -1,4 +1,4 @@
-from django.db.models import Q
+from django.db.models import Exists, OuterRef
 
 from apps.accounts.interface import get_user_roles
 from apps.courses.models import ClassSection, ClassTeacher, Course, Enrollment
@@ -60,12 +60,22 @@ def visible_courses(request):
 
 def visible_classes(request):
     qs = ClassSection.objects.all()
-    if "SYSTEM_ADMIN" in actor_roles(request):
+    roles = actor_roles(request)
+    if "SYSTEM_ADMIN" in roles:
         return qs
-    scope = Q(enrollments__user_id=request.user.id, enrollments__status="ACTIVE")
-    if "TEACHER" in actor_roles(request):
-        scope |= Q(teachers__user_id=request.user.id, teachers__status="ACTIVE")
-    return qs.filter(scope).distinct()
+    enrolled = Exists(
+        Enrollment.objects.filter(
+            class_section_id=OuterRef("pk"), user_id=request.user.id, status="ACTIVE"
+        )
+    )
+    if "TEACHER" in roles:
+        teaching = Exists(
+            ClassTeacher.objects.filter(
+                class_section_id=OuterRef("pk"), user_id=request.user.id, status="ACTIVE"
+            )
+        )
+        return qs.filter(enrolled | teaching)
+    return qs.filter(enrolled)
 
 
 def require_open(section, *, forming=False):

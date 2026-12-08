@@ -42,7 +42,7 @@ def paginate(
         raise CoreAPIError(
             "VALIDATION_ERROR", "Số lượng bản ghi mỗi trang (page_size) phải từ 1 đến 100."
         ) from exc
-    total_count = queryset.count()
+    base_queryset = queryset
     fingerprint = payload_hash({"scope": scope, "order": [time_field, id_field]})
     cursor = params.get("cursor")
     if cursor:
@@ -65,6 +65,7 @@ def paginate(
     rows = list(queryset.order_by("-" + time_field, "-" + id_field)[: page_size + 1])
     has_next = len(rows) > page_size
     rows = rows[:page_size]
+    total_count = base_queryset.count() if (cursor or has_next) else len(rows)
     next_cursor = None
     if has_next:
         last = rows[-1]

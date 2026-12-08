@@ -14,6 +14,46 @@ code trong `apps/ai-service/**`, agent phải cập nhật file này trong cùng
 
 ## Đã hoàn thành
 
+### 2026-12-08 — Gửi dead-letter qua outbox khi không kết nối được AI provider
+
+- `apps/ai-service/pyproject.toml`, `apps/ai-service/uv.lock`, `apps/ai-service/src/config.py`:
+  thêm dependency `confluent-kafka>=2.12,<3` (`2.16.2` trong `uv.lock`) và ánh xạ
+  cấu hình `NOTIFICATION_REQUESTS_ENABLED` (mặc định `false`),
+  `NOTIFICATION_REQUESTS_TOPIC` (`utask.notification.requests`), `KAFKA_*`, cùng
+  thông số batch/retention trong `Settings`.
+- `apps/ai-service/migrations/versions/0006_notification_outbox.py`,
+  `apps/ai-service/migrations/env.py`,
+  `apps/ai-service/src/infrastructure/notification_outbox.py`: tạo bảng
+  `ai_notification_outbox` (unique `failure_id`, partial index hàng chờ và đã
+  phát, lease/backoff và dọn bản ghi đã phát; không lưu prompt/transcript/secret)
+  cùng `PostgresNotificationOutbox`, `PostgresDeadLetterRecorder` và
+  `NotificationOutboxPublisher` chạy nền trong API process (không thêm Celery/worker).
+- `apps/ai-service/src/errors.py`, `apps/ai-service/src/infrastructure/{providers.py,chat_runtime.py,chat_bootstrap.py}`,
+  `apps/ai-service/src/application/{chat_ports.py,chat.py}`,
+  `apps/ai-service/src/main.py`, `apps/ai-service/src/models/logging_context.py`:
+  đánh dấu các lỗi không kết nối/không sẵn sàng AI provider (`PROVIDER_UNAVAILABLE`
+  từ lỗi kết nối/timeout/phản hồi lỗi provider hoặc cấu hình endpoint/key, loại
+  trừ `disallowed_tool_call`), ghi `notification.deadletter.reported` qua port
+  `DeadLetterRecorder` mà không làm chậm hoặc hỏng trạng thái lỗi trả về client.
+- Hạ tầng & Tài liệu: cập nhật `.env.example`, `infra/env/ai-service.env`,
+  `infra/compose/{ai.yml,staging/ai.yml}` (mount chỉ đọc `/run/kafka-certificates`),
+  `docs/ai-service/{architecture,service-integration,request-lifecycle}.md`,
+  `docs/system/{kafka-events.md,infrastructure/environment.md,infrastructure/kafka.md}`,
+  `docs/notification-service/{README,implementation,email-delivery-backlog}.md` và
+  `contracts/events/README.md`.
+- Kiểm tra:
+  - AI Service (`UV_PROJECT_ENVIRONMENT=/tmp/utask-ai-venv`): `uv run --no-sync ruff check .`
+    và `uv run --no-sync ruff format --check .` đạt (`85 files already formatted`);
+    `uv run --no-sync pytest -v` đạt **464 passed, 3 skipped** (bỏ qua 3 ca
+    PostgreSQL riêng do không đặt `TEST_DATABASE_URL`, gồm
+    `test_postgres_outbox_dedupe_lease_fencing_and_cleanup` trong
+    `tests/test_provider_deadletters.py`).
+  - `scripts/tests`: `210` test đạt, gồm `test_ai_compose.py`, `test_notification_compose.py`
+    và `test_kafka_profiles.py`; `docker compose config --quiet` (local & staging) đạt.
+- Chưa xác minh: thực thi PostgreSQL integration tests (`TEST_DATABASE_URL` cho
+  `ai_test`), Docker build image AI mới và luồng runtime xuyên container
+  `AI → Kafka → Notification → SMTP` với LLM provider thật.
+
 ### 2026-12-07 — Sửa cấu hình SonarQube và xử lý 4 lỗi chặn Quality Gate PR #92
 
 - `apps/ai-service/src/application/chat.py`: bổ sung `raise` trong nhánh

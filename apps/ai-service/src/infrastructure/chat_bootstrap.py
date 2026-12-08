@@ -9,6 +9,7 @@ import httpx
 
 from application.chat import ChatApplicationService
 from application.chat_plans import ChatPlanService
+from application.chat_ports import DeadLetterRecorder
 from config import Settings
 from models.logging_context import log_event
 
@@ -17,11 +18,49 @@ from .chat_context_http import HttpChatContextAdapter
 from .chat_execution import ChatRequestExecutor
 from .chat_plans import PostgresChatPlanRepository
 from .chat_runtime import AdkChatRuntime
+from .notification_outbox import (
+    NotificationOutboxPublisher,
+    PostgresDeadLetterRecorder,
+    PostgresNotificationOutbox,
+)
+
+
+def build_deadletter_components(
+    settings: Settings, sessions
+) -> tuple[DeadLetterRecorder | None, NotificationOutboxPublisher | None]:
+    if not settings.notification_requests_enabled:
+        return None, None
+    wake_event = asyncio.Event()
+    outbox = PostgresNotificationOutbox(sessions)
+    recorder = PostgresDeadLetterRecorder(outbox, enabled=True, wake_event=wake_event)
+    publisher = NotificationOutboxPublisher(outbox, settings, wake_event=wake_event)
+    return recorder, publisher
+
+
+def build_deadletter_publisher(
+    settings: Settings,
+    sessions,
+    deadletters: DeadLetterRecorder | None = None,
+) -> NotificationOutboxPublisher | None:
+    if not settings.notification_requests_enabled:
+        return None
+    if isinstance(deadletters, PostgresDeadLetterRecorder):
+        return NotificationOutboxPublisher(
+            deadletters.outbox, settings, wake_event=deadletters.wake_event
+        )
+    outbox = PostgresNotificationOutbox(sessions)
+    return NotificationOutboxPublisher(outbox, settings)
 
 
 def build_chat_application(
-    settings: Settings, sessions, client: httpx.AsyncClient
+    settings: Settings,
+    sessions,
+    client: httpx.AsyncClient,
+    *,
+    deadletters: DeadLetterRecorder | None = None,
 ) -> ChatApplicationService:
+    if deadletters is None and settings.notification_requests_enabled:
+        deadletters, _ = build_deadletter_components(settings, sessions)
     gateway = (
         MockChatContextAdapter(settings)
         if settings.mock_test
@@ -46,6 +85,7 @@ def build_chat_application(
         max_history_characters=settings.chat_max_history_characters,
         requests_per_minute=settings.requests_per_minute,
         max_active_per_user=settings.max_active_requests_per_user,
+        deadletters=deadletters,
     )
 
 

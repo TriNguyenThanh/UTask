@@ -192,18 +192,14 @@ def test_g15_6_leader_creates_task_and_permission_boundaries(
     board_page.save_screenshot("g15_6_leader_created_task.png")
 
 
-@pytest.mark.case_id("G15-6-BUG")
-@pytest.mark.xfail(
-    strict=True,
-    reason="GAP G15-6 AC2/AC6: Form Tao Issue va CreateTaskSerializer chua chan han chot o qua khu",
-)
+@pytest.mark.case_id("G15-6-AC2", "G15-6-AC6")
 def test_g15_6_past_due_date_rejected_in_ui(
     page: Page,
     vite_base_url: str,
     screenshot_dir: Path,
     fixtures: dict,
 ) -> None:
-    """Expect UI/BE to reject a task whose due date is in the past."""
+    """Verify UI rejects creating a task when due_date is missing or in the past."""
     login_page = LoginPage(page, vite_base_url, screenshot_dir)
     board_page = ProjectBoardPage(page, vite_base_url, screenshot_dir)
 
@@ -213,14 +209,34 @@ def test_g15_6_past_due_date_rejected_in_ui(
 
     board_page.open(fixtures["create_project_id"])
     board_page.create_issue_in_sprint(
-        title=f"Task han chot qua khu ({fixtures['tag']})",
-        description="Kiem chung rng buoc ngay het han G15-6.",
+        title=f"Task thieu han chot ({fixtures['tag']})",
+        description="Kiem chung bat buoc ngay het han G15-6.",
         points="2",
         assignee_name=fixtures["member1_name"],
-        sprint_reason="Kiem thu gap han chot qua khu",
-        due_date=fixtures["past_due_date"],
+        sprint_reason="Kiem thu AC2 thieu han chot",
+        due_date="",
+        expect_closed=False,
     )
-    expect(page.get_by_role("dialog").get_by_role("alert")).to_be_visible(timeout=5_000)
+    dialog = page.get_by_role("dialog")
+    expect(dialog).to_be_visible()
+    expect(dialog.get_by_role("alert")).to_contain_text("Thời hạn công việc là bắt buộc.")
+
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden(timeout=10_000)
+
+    board_page.create_issue_in_sprint(
+        title=f"Task han chot qua khu ({fixtures['tag']})",
+        description="Kiem chung rang buoc ngay het han G15-6.",
+        points="2",
+        assignee_name=fixtures["member1_name"],
+        sprint_reason="Kiem thu AC6 han chot qua khu",
+        due_date=fixtures["past_due_date"],
+        expect_closed=False,
+    )
+    expect(dialog).to_be_visible()
+    expect(dialog.get_by_role("alert")).to_contain_text(
+        "Thời hạn công việc không được nhỏ hơn hôm nay."
+    )
 
 
 @pytest.mark.case_id("G15-10")

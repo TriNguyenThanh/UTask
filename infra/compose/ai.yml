@@ -16,6 +16,10 @@ x-ai: &ai
     - ./infra/env/ai-service.env
   volumes:
     - ./mock-data:/app/mock-data:ro
+    - type: bind
+      source: ./infra/env
+      target: /run/kafka-certificates
+      read_only: true
   extra_hosts:
     - host.docker.internal:host-gateway
 

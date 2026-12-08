@@ -4,6 +4,7 @@ import { http } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
 import { LEADER_ID, MEMBER_ID } from "@/mocks/data/database";
+import { businessTodayIso } from "@/features/projects/lib/issueForm";
 import { createMemoryRepository } from "@/mocks/data/storage";
 import { createAuthHandlers } from "@/mocks/handlers/auth";
 import { server } from "@/mocks/server";
@@ -133,6 +134,7 @@ describe("Real Board writes", () => {
 describe("Create issue", () => {
   it("creates with an idempotency key, and reuses the key for a retry with the same content", async () => {
     const user = userEvent.setup();
+    const today = businessTodayIso();
     const keys: (string | null)[] = [];
     const { calls } = setup("/projects/project-1/board", { tasks: freshTasks() });
     server.use(
@@ -150,14 +152,39 @@ describe("Create issue", () => {
     // Chỉ kiểm khóa của lệnh tạo: không thêm vào Sprint đang chạy.
     await user.click(within(dialog).getByLabelText("Thêm vào Sprint đang chạy (Sprint 1)"));
     await user.type(within(dialog).getByLabelText("Tiêu đề"), "Việc mới");
+    await user.type(within(dialog).getByLabelText("Hạn chót"), today);
     await user.click(within(dialog).getByRole("button", { name: "Tạo Issue" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("Không thể cập nhật issue");
 
     await user.click(within(dialog).getByRole("button", { name: "Tạo Issue" }));
     await waitFor(() => expect(writes(calls)).toHaveLength(1));
-    expect(writes(calls)[0]).toMatchObject({ path: "/projects/project-1/tasks/", body: { title: "Việc mới", type: "TASK", priority: "MEDIUM" } });
+    expect(writes(calls)[0]).toMatchObject({
+      path: "/projects/project-1/tasks/",
+      body: { title: "Việc mới", type: "TASK", priority: "MEDIUM", due_date: today },
+    });
     expect(writes(calls)[0].idempotencyKey).toBe(keys[0]);
     expect(keys[0]).toBeTruthy();
+  });
+
+  it("blocks creating an issue without a due date or with a past due date", async () => {
+    const user = userEvent.setup();
+    const { calls } = setup("/projects/project-1/board", { tasks: freshTasks() });
+    await user.click(await screen.findByRole("button", { name: "Tạo Issue" }, { timeout: 5000 }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByLabelText("Thêm vào Sprint đang chạy (Sprint 1)"));
+    await user.type(within(dialog).getByLabelText("Tiêu đề"), "Việc kiểm tra hạn chót");
+    await user.click(within(dialog).getByRole("button", { name: "Tạo Issue" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Thời hạn công việc là bắt buộc.");
+    expect(writes(calls)).toHaveLength(0);
+
+    await user.type(within(dialog).getByLabelText("Hạn chót"), "2020-01-01");
+    await user.click(within(dialog).getByRole("button", { name: "Tạo Issue" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Thời hạn công việc không được nhỏ hơn hôm nay.",
+    );
+    expect(writes(calls)).toHaveLength(0);
   });
 
   it("does not offer the button to a member", async () => {
@@ -172,6 +199,7 @@ describe("Create issue", () => {
     await user.click(await screen.findByRole("button", { name: "Tạo Issue" }, { timeout: 5000 }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText("Tiêu đề"), "Việc phát sinh");
+    await user.type(within(dialog).getByLabelText("Hạn chót"), businessTodayIso());
     await user.type(within(dialog).getByLabelText("Lý do thêm vào Sprint"), "Khách hàng yêu cầu gấp");
     await user.click(within(dialog).getByRole("button", { name: "Tạo Issue" }));
 
@@ -191,6 +219,7 @@ describe("Create issue", () => {
     await user.click(await screen.findByRole("button", { name: "Tạo Issue" }, { timeout: 5000 }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText("Tiêu đề"), "Việc phát sinh");
+    await user.type(within(dialog).getByLabelText("Hạn chót"), businessTodayIso());
     await user.click(within(dialog).getByRole("button", { name: "Tạo Issue" }));
 
     expect(await within(dialog).findByText("Nhập lý do thêm issue vào Sprint đang chạy.")).toBeInTheDocument();
@@ -206,6 +235,7 @@ describe("Create issue", () => {
     await user.click(await screen.findByRole("button", { name: "Tạo Issue" }, { timeout: 5000 }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText("Tiêu đề"), "Việc phát sinh");
+    await user.type(within(dialog).getByLabelText("Hạn chót"), businessTodayIso());
     await user.type(within(dialog).getByLabelText("Lý do thêm vào Sprint"), "Gấp");
     await user.click(within(dialog).getByRole("button", { name: "Tạo Issue" }));
 

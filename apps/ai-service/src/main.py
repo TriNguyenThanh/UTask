@@ -12,7 +12,11 @@ from api.exception_handlers import register_exception_handlers
 from api.middleware import request_id_middleware
 from config import Settings, get_settings
 from infrastructure.bootstrap import build_sessions
-from infrastructure.chat_bootstrap import build_chat_application, maintain_chat
+from infrastructure.chat_bootstrap import (
+    build_chat_application,
+    build_deadletter_publisher,
+    maintain_chat,
+)
 from infrastructure.observability import configure_service_logging
 from infrastructure.security import JwtAuthenticator
 
@@ -33,9 +37,13 @@ def create_app(
     configure_service_logging(settings.log_level)
     client = httpx.AsyncClient()
     engine = None
+    deadletter_publisher = None
     if chat_application is None:
         sessions, engine = build_sessions(settings)
         chat_application = build_chat_application(settings, sessions, client)
+        deadletter_publisher = build_deadletter_publisher(
+            settings, sessions, getattr(chat_application, "deadletters", None)
+        )
 
     @asynccontextmanager
     async def lifespan(app):
@@ -46,6 +54,9 @@ def create_app(
             resources.push_async_callback(chat_application.close)
             chat_cleanup = asyncio.create_task(maintain_chat(chat_application))
             resources.push_async_callback(stop_background_task, chat_cleanup)
+            if deadletter_publisher is not None:
+                publish_task = asyncio.create_task(deadletter_publisher.run_forever())
+                resources.push_async_callback(stop_background_task, publish_task)
             yield
 
     app = FastAPI(title=settings.app_name, version="1.0.0", lifespan=lifespan)

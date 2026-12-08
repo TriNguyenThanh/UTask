@@ -32,6 +32,7 @@ from apps.projects.metrics import metric_totals
 from apps.projects.models import Project, ProjectMember, State
 from apps.sprints.models import Sprint, SprintTask
 from apps.tasks.models import Task, TaskRelation
+from apps.tasks.queries.my_work import business_today
 
 pytestmark = [pytest.mark.integration, pytest.mark.django_db]
 
@@ -205,7 +206,10 @@ def test_seed_users_login_scope_and_next_task_sequence(seeded_clients):
     ):
         response = clients[username].post(
             f"{url}tasks/",
-            {"title": "Công việc tạo sau khi nạp dữ liệu mẫu"},
+            {
+                "title": "Công việc tạo sau khi nạp dữ liệu mẫu",
+                "due_date": business_today().isoformat(),
+            },
             format="json",
             HTTP_IDEMPOTENCY_KEY=str(uuid4()),
         )

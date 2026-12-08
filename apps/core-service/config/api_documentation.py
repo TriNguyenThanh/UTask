@@ -150,11 +150,15 @@ def document_connection_receipt(result, generator, request, public):
     path = result["paths"].get(
         "/api/v1/internal/integration/projects/{project_id}/github/operations/{operation_id}"
     )
-    if path is None:
-        return result
-    schemas = result["components"]["schemas"]
+    if path is not None:
+        _document_connection_receipt_operation(path, result["components"]["schemas"])
+    return result
+
+
+def _document_connection_receipt_operation(path, schemas):
+    """Annotate the receipt operation and shared schemas in place."""
     if "WorkGitHubOperationReceipt" not in schemas:
-        return result
+        return
     receipt = schemas["WorkGitHubOperationReceipt"]
     receipt["additionalProperties"] = False
     fields = receipt["properties"]
@@ -225,4 +229,3 @@ def document_connection_receipt(result, generator, request, public):
             },
         },
     }
-    return result

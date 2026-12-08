@@ -12,7 +12,7 @@ Tài liệu này hướng dẫn các service phát sự kiện, Notification x�
 | Web Notification với API thật | Đã triển khai | Bật bằng `notifications` trong `VITE_REAL_SERVICES`; polling khi tab hiển thị. |
 | Identity/Work thật → Kafka → Notification → SMTP TLS kiểm thử | Đã triển khai và kiểm chứng local | [Smoke domain](../../scripts/smoke_notification_domains.py) đạt; reset/kích hoạt dùng link từ thư thực tế, giữ chính sách tạm đăng ký/import. |
 | Gmail và staging | Một phần | Bản kiểm chứng ghi nhận Gmail toàn tuyến ngày 28/11/2026; Inbox/Spam và VPS staging chưa xác minh. Các khả năng email mới cần kiểm chứng riêng. |
-| Yêu cầu mail chung và cảnh báo lỗi cuối | Đã triển khai trong source | Consumer `--source requests`; Core phát email đăng nhập/cảnh báo DLQ, Integration phát cảnh báo job lỗi cuối. AI producer được hoãn. Runtime xem verification. |
+| Yêu cầu mail chung và cảnh báo lỗi cuối | Đã triển khai trong source | Consumer `--source requests`; Core phát email đăng nhập/cảnh báo DLQ, Integration phát cảnh báo job lỗi cuối, AI phát cảnh báo khi `PROVIDER_UNAVAILABLE`. Runtime xem verification. |
 
 Quy trình xử lý hiện tại: producer ghi outbox cùng transaction nghiệp vụ; publisher chuyển event lên topic; consumer validate và lưu inbox/quarantine rồi commit Kafka offset. Beat mỗi 5 giây gọi dispatcher không kèm tham số; dispatcher đọc các inbox/delivery ID từ PostgreSQL và xử lý trực tiếp trong task. Redis/Celery là cơ chế job nội bộ, không phải nơi giữ payload event hay token.
 
@@ -256,15 +256,21 @@ Consumer chống trùng cả event ID và `(producer,failure_id)`.
 - Integration ghi `NotificationOutboxEvent` cùng transaction chuyển GitHubJob
   sang FAILED. Publisher có lease, backoff và chỉ hoàn thành sau Kafka ACK;
   không dùng Outbox repository gắn thứ tự project cho cảnh báo vận hành.
-- Notification lưu incident khi cách ly, Inbox hết retry hoặc delivery lỗi cuối/
-  không rõ kết quả. Bỏ qua kết quả nghiệp vụ như người nhận mất quyền, đổi email,
-  tắt tùy chọn hoặc thư hết hạn.
-- AI có tên producer trong hợp đồng để tích hợp về sau; chưa có producer,
-  job/retry/dead letter được bổ sung tại AI. Không suy schema là đã triển khai AI.
+- Notification lưu incident khi cách ly hoặc Inbox hết retry; các lỗi gửi
+  email (`EmailDelivery` lỗi cuối, hết retry hoặc `delivery_unknown`) không tạo
+  dead-letter incident và không gửi email cảnh báo cho vận hành. Bỏ qua kết quả
+  nghiệp vụ như người nhận mất quyền, đổi email, tắt tùy chọn hoặc thư hết hạn.
+- AI ghi `ai_notification_outbox` (`apps/ai-service`) qua cổng ứng dụng khi lượt
+  chat thất bại do lỗi kết nối/không sẵn sàng AI provider (`PROVIDER_UNAVAILABLE`,
+  không bao gồm `disallowed_tool_call`) và `NOTIFICATION_REQUESTS_ENABLED=true`,
+  sau đó publisher nền trong API process phát `notification.deadletter.reported`
+  lên Kafka (không lưu prompt/context/secret và không thêm Celery/worker).
+  Runtime thật với Kafka/LLM/Notification chưa xác minh.
 
 Notification gộp theo service + mã lỗi + khoảng nhận 5 phút (UTC). Event đến muộn
 vào khoảng nhận mới, không sửa email đã tổng hợp. Digest ghi bền vững, khóa duy
 nhất chống nhiều worker gửi trùng, giữ bản chụp nội dung khi thử lại. Thư gồm số
 lỗi, thời gian và tối đa 20 mã tham chiếu; người nhận do cấu hình vận hành quyết
-định, không do event. Không có lỗi mới thì không gửi. Lỗi gửi chính digest không
-sinh cảnh báo email tiếp theo. SMTP unknown tiếp tục cần đối soát thủ công.
+định, không do event. Không có lỗi mới thì không gửi. Lỗi gửi email (bao gồm
+cả digest) không sinh cảnh báo email tiếp theo; `delivery_unknown` tiếp tục cần
+đối soát thủ công.

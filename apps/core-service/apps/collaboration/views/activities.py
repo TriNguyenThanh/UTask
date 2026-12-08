@@ -46,7 +46,7 @@ class ActivityListView(GenericAPIView):
         },
     )
     def get(self, request, task_id):
-        visible_task(request.user, task_id)
+        visible_task(request.user, task_id, hydrate=False)
         rows = task_activities(task_id)
         rows, meta = paginate(
             rows,
