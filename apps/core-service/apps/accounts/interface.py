@@ -58,19 +58,26 @@ def get_user_profiles(user_ids: Iterable[UUID | str]) -> dict[UUID, dict[str, An
     ids = _unique_uuids(user_ids)
     if not ids:
         return {}
-    users = User.objects.filter(pk__in=ids, deleted_at__isnull=True).select_related("profile")
-    result: dict[UUID, dict[str, Any]] = {}
-    for user in users:
-        profile = getattr(user, "profile", None)
-        result[user.pk] = {
-            "display_name": profile.display_name if profile is not None else "",
-            "avatar_url": profile.avatar_url if profile is not None else None,
-            "student_id": user.student_id,
-            "email": user.email,
-            "username": user.username,
-            "github_username": profile.github_username if profile is not None else None,
+    rows = User.objects.filter(pk__in=ids, deleted_at__isnull=True).values_list(
+        "pk",
+        "student_id",
+        "email",
+        "username",
+        "profile__display_name",
+        "profile__avatar_url",
+        "profile__github_username",
+    )
+    return {
+        pk: {
+            "display_name": display_name or "",
+            "avatar_url": avatar_url,
+            "student_id": student_id,
+            "email": email,
+            "username": username,
+            "github_username": github_username,
         }
-    return result
+        for pk, student_id, email, username, display_name, avatar_url, github_username in rows
+    }
 
 
 def get_users_batch(user_ids: Iterable[UUID | str]) -> list[dict[str, Any]]:

@@ -1,5 +1,9 @@
+import json
+
 from dj_rest_auth.jwt_auth import unset_jwt_cookies
 from dj_rest_auth.views import UserDetailsView
+from django.db import connection
+from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import (
     OpenApiParameter,
@@ -12,7 +16,7 @@ from rest_framework.generics import GenericAPIView, RetrieveAPIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.accounts.models import GlobalRoleCode
+from apps.accounts.models import GlobalRoleCode, User, UserGlobalRole
 from apps.accounts.serializers.commands import (
     BatchUsersSerializer,
     EmailChangeConfirmSerializer,
@@ -65,7 +69,89 @@ class CurrentUserView(UserDetailsView):
     }
 
     def get_object(self):
-        return public_users().get(pk=self.request.user.pk)
+        return (
+            User.objects.filter(deleted_at__isnull=True)
+            .select_related("profile")
+            .prefetch_related(
+                Prefetch(
+                    "global_role_assignments",
+                    queryset=UserGlobalRole.objects.select_related("role"),
+                ),
+                "socialaccount_set",
+            )
+            .get(pk=self.request.user.pk)
+        )
+
+    def retrieve(self, request, *args, **kwargs):
+        user = request.user
+        if connection.vendor != "postgresql" or getattr(user, "deleted_at", None) is not None:
+            return super().retrieve(request, *args, **kwargs)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT
+                    p.first_name, p.last_name, p.display_name, p.avatar_url,
+                    p.phone_number, p.bio, p.github_username, p.academic_year,
+                    p.faculty, p.timezone, p.preferences,
+                    COALESCE(
+                        (SELECT array_agg(gr.code ORDER BY gr.code)
+                         FROM user_global_roles ugr
+                         JOIN global_roles gr ON gr.id = ugr.role_id
+                         WHERE ugr.user_id = p.user_id),
+                        ARRAY[]::text[]
+                    ) AS roles,
+                    COALESCE(
+                        (SELECT array_agg(DISTINCT sa.provider ORDER BY sa.provider)
+                         FROM socialaccount_socialaccount sa
+                         WHERE sa.user_id = p.user_id),
+                        ARRAY[]::text[]
+                    ) AS linked_providers
+                FROM user_profiles p
+                WHERE p.user_id = %s
+                """,
+                [str(user.pk)],
+            )
+            row = cursor.fetchone()
+        if row is None:
+            return super().retrieve(request, *args, **kwargs)
+        (
+            first_name,
+            last_name,
+            display_name,
+            avatar_url,
+            phone_number,
+            bio,
+            github_username,
+            academic_year,
+            faculty,
+            timezone_name,
+            prefs,
+            roles,
+            linked_providers,
+        ) = row
+        return Response(
+            {
+                "id": str(user.pk),
+                "email": user.email,
+                "username": user.username,
+                "student_id": user.student_id,
+                "display_name": display_name,
+                "avatar_url": avatar_url,
+                "roles": list(roles or ()),
+                "first_name": first_name,
+                "last_name": last_name,
+                "phone_number": phone_number,
+                "bio": bio,
+                "github_username": github_username,
+                "academic_year": academic_year,
+                "faculty": faculty,
+                "timezone": timezone_name,
+                "preferences": json.loads(prefs) if isinstance(prefs, str) else prefs,
+                "has_usable_password": user.has_usable_password(),
+                "linked_providers": list(linked_providers or ()),
+                "created_at": serializers.DateTimeField().to_representation(user.created_at),
+            }
+        )
 
     def patch(self, request, *args, **kwargs):
         serializer = ProfilePatchSerializer(data=request.data, partial=True)
