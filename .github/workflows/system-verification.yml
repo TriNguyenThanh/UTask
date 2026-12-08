@@ -47,35 +47,63 @@ jobs:
       - name: Install locked Ruff dev tools
         working-directory: apps/core-service
         run: uv sync --only-group dev --locked --no-build
-      - name: Check Python 3.11 AST compatibility in tests/
+      - name: Check Python 3.11 AST compatibility in tests/ and apps/web/e2e/
         run: |
           python - <<'PY'
           import ast, pathlib
-          files = sorted(pathlib.Path("tests").rglob("*.py"))
+          files = sorted(
+              [*pathlib.Path("tests").rglob("*.py"), *pathlib.Path("apps/web/e2e").rglob("*.py")]
+          )
           for p in files:
               ast.parse(p.read_text(encoding="utf-8"), filename=str(p), feature_version=(3, 11))
           print(f"Python 3.11 AST OK ({len(files)} files)")
           PY
-      - name: Lint & format check on tests/
+      - name: Lint & format check on tests/ and apps/web/e2e/
         run: |
-          apps/core-service/.venv/bin/ruff check --config apps/core-service/pyproject.toml --ignore E501 tests
-          apps/core-service/.venv/bin/ruff check --config apps/core-service/pyproject.toml --select ARG,SIM,BLE,DTZ tests
-          apps/core-service/.venv/bin/ruff format --config apps/core-service/pyproject.toml --check tests
+          apps/core-service/.venv/bin/ruff check --config apps/core-service/pyproject.toml --ignore E501 tests apps/web/e2e
+          apps/core-service/.venv/bin/ruff check --config apps/core-service/pyproject.toml --select ARG,SIM,BLE,DTZ tests apps/web/e2e
+          apps/core-service/.venv/bin/ruff format --config apps/core-service/pyproject.toml --check tests apps/web/e2e
       - name: Check Markdown links and gitignored report references
         run: |
           python - <<'PY'
-          import pathlib, re
+          import pathlib, re, urllib.parse
           broken_all, report_links = [], []
-          for md in sorted(pathlib.Path("tests").rglob("*.md")):
+          md_files = sorted(
+              [*pathlib.Path("tests").rglob("*.md"), *pathlib.Path("apps/web/e2e").rglob("*.md")]
+          )
+          for md in md_files:
               txt = md.read_text(encoding="utf-8")
               for link in re.findall(r"\]\(([^)#\s]+)", txt):
                   if "reports/" in link:
                       report_links.append((str(md), link))
-                  elif not link.startswith("http") and not (md.parent / link).resolve().exists():
+                  elif not link.startswith("http") and not (md.parent / urllib.parse.unquote(link)).resolve().exists():
                       broken_all.append((str(md), link))
           if broken_all or report_links:
               raise SystemExit(f"Markdown link errors: broken={broken_all}, report_links={report_links}")
           print("Markdown links clean (0 broken, 0 gitignored report links)")
+          PY
+      - name: Verify User Story traceability markers (US-01..US-05)
+        run: |
+          python - <<'PY'
+          import json, pathlib, re
+          required = [f"US0{i}" for i in range(1, 6)]
+          core_text = "\n".join(
+              p.read_text(encoding="utf-8") for p in sorted(pathlib.Path("apps/core-service/tests").rglob("test_*.py"))
+          )
+          e2e_text = pathlib.Path("tests/e2e/test_user_stories_e2e.py").read_text(encoding="utf-8")
+          pm = json.loads(pathlib.Path("tests/api/utask.postman_collection.json").read_text(encoding="utf-8"))
+          pm_folders = [item.get("name", "") for item in pm.get("item", [])]
+          errors = []
+          for idx, key in enumerate(required, 1):
+              if not re.search(rf"TC_{key}_\d+", core_text):
+                  errors.append(f"core-service missing TC_{key}_* marker")
+              if not re.search(rf"TC_{key}_\d+", e2e_text):
+                  errors.append(f"tests/e2e missing TC_{key}_* marker")
+              if not any(f"US-0{idx}" in name for name in pm_folders):
+                  errors.append(f"Postman collection missing US-0{idx} folder")
+          if errors:
+              raise SystemExit("Traceability gate failed: " + "; ".join(errors))
+          print("Traceability gate OK (US-01..US-05 present across Core, Postman, and E2E)")
           PY
 
   core-coverage:
@@ -130,7 +158,7 @@ jobs:
         working-directory: apps/core-service
         run: |
           set -euo pipefail
-          INCLUDE_MODULES="apps/integrations/services/links.py,apps/integrations/serializers/links.py,apps/integrations/views/links.py,apps/tasks/services/workflow.py,apps/tasks/permissions.py,apps/tasks/serializers/tasks.py,apps/tasks/views/actions.py,apps/tasks/services/creation.py,apps/tasks/views/tasks.py,apps/groups/services/members.py,apps/groups/views/members.py,apps/courses/serializers/enrollments.py"
+          INCLUDE_MODULES="apps/integrations/services/links.py,apps/integrations/serializers/links.py,apps/integrations/views/links.py,apps/projects/services/ai_plans.py,apps/projects/serializers/ai_plans.py,apps/projects/views/ai_plans.py,apps/tasks/services/workflow.py,apps/tasks/permissions.py,apps/tasks/serializers/tasks.py,apps/tasks/views/actions.py,apps/tasks/services/creation.py,apps/tasks/views/tasks.py,apps/groups/services/members.py,apps/groups/views/members.py,apps/courses/serializers/enrollments.py"
           .venv/bin/coverage run --branch -m pytest -q
           .venv/bin/coverage report --fail-under=90 --include="$INCLUDE_MODULES"
           .venv/bin/coverage html -d ../../tests/reports/htmlcov --include="$INCLUDE_MODULES"
@@ -372,7 +400,7 @@ jobs:
           p.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           PY
           fi
-      - name: Upload E2E report & screenshot artifacts
+      - name: Upload BTL E2E report & screenshot artifacts
         if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
         uses: actions/upload-artifact@v4
         with:
@@ -381,6 +409,34 @@ jobs:
             tests/reports/e2e/e2e-summary.html
             tests/reports/e2e/e2e-junit.xml
             tests/reports/e2e/screenshots/*.png
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Run Playwright Web regression UI suite (apps/web/e2e)
+        if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
+        run: |
+          set -euo pipefail
+          mkdir -p apps/web/e2e/reports
+          E2E_HEADED=0 \
+          python -m pytest apps/web/e2e -c apps/web/e2e/pytest.ini --junitxml=apps/web/e2e/reports/web-e2e-junit.xml
+      - name: Render Web regression E2E HTML report
+        if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
+        run: |
+          set -euo pipefail
+          if [[ -f apps/web/e2e/reports/web-e2e-junit.xml ]]; then
+            python tests/e2e/render_e2e_report.py \
+              --junit apps/web/e2e/reports/web-e2e-junit.xml \
+              --html apps/web/e2e/reports/web-e2e-summary.html \
+              --screenshots apps/web/e2e/reports/screenshots
+          fi
+      - name: Upload Web regression E2E report & screenshot artifacts
+        if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-e2e-regression-report
+          path: |
+            apps/web/e2e/reports/web-e2e-summary.html
+            apps/web/e2e/reports/web-e2e-junit.xml
+            apps/web/e2e/reports/screenshots/*.png
           retention-days: 14
           if-no-files-found: ignore
       - name: Collect container diagnostics on failure
