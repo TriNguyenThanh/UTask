@@ -13,10 +13,16 @@ class ProjectBoardPage(BasePage):
     """Encapsulates Scrum board interactions for US-03 and US-04."""
 
     def open(self, project_id: str) -> None:
+        """Open the board and wait for the toolbar, which renders with or without an active sprint."""
         self.goto(f"/projects/{project_id}/board")
-        expect(self.page.get_by_role("searchbox", name="Tìm kiếm issue")).to_be_visible(
-            timeout=15_000
-        )
+        expect(self.page.get_by_label("Tìm kiếm issue")).to_be_visible(timeout=15_000)
+
+    def column(self, state_name: str) -> Locator:
+        """Board column named after a backend State (names are project data, not constants)."""
+        return self.page.get_by_role("region", name=state_name, exact=True)
+
+    def expect_empty_state(self, title: str) -> None:
+        expect(self.page.get_by_role("heading", name=title)).to_be_visible(timeout=15_000)
 
     def expect_create_issue_visible(self, visible: bool) -> None:
         btn = self.page.get_by_role("button", name="Tạo Issue")
@@ -63,7 +69,7 @@ class ProjectBoardPage(BasePage):
         expect(dialog).to_be_hidden(timeout=15_000)
 
     def expect_card_in_column(self, column_name: str, issue_key: str) -> None:
-        column = self.page.get_by_role("region", name=column_name)
+        column = self.column(column_name)
         expect(column).to_be_visible(timeout=15_000)
         expect(column.locator(f'article[data-issue-key="{issue_key}"]')).to_be_visible(
             timeout=15_000

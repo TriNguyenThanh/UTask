@@ -162,7 +162,7 @@ function consumeChar(state: CsvState, source: string, i: number, delimiter: stri
 
 /** RFC 4180-style records: quoted fields, doubled quotes, CRLF or LF, optional BOM. */
 export function parseCsv(text: string, delimiter: string): string[][] {
-  const source = text.replace(/^﻿/, "");
+  const source = text.replace(/^\uFEFF/, "");
   const state: CsvState = { records: [], record: [], field: "", inQuotes: false };
   let i = 0;
   while (i < source.length) {
@@ -182,17 +182,14 @@ export function isSpreadsheetFile(fileName: string): boolean {
  * memory. Returns the reason to refuse, or null.
  */
 export function preflightImportFile(fileName: string, size: number): string | null {
-  if (isSpreadsheetFile(fileName)) {
-    return "Ứng dụng chưa đọc được file Excel (.xlsx) vì chưa có thư viện đọc Excel. Hãy xuất sang CSV (UTF-8) rồi chọn lại.";
-  }
-  if (!/\.csv$/i.test(fileName) && !/\.txt$/i.test(fileName)) {
-    return "Chỉ nhận file CSV (.csv). File Excel cần được xuất sang CSV trước.";
+  if (!isSpreadsheetFile(fileName) && !/\.csv$/i.test(fileName) && !/\.txt$/i.test(fileName)) {
+    return "Chỉ nhận file CSV (.csv) hoặc Excel (.xlsx). Hãy lưu file dưới dạng CSV hoặc .xlsx rồi chọn lại.";
   }
   if (size === 0) {
     return "File trống: không có dòng nào để kiểm tra.";
   }
   if (size > MAX_IMPORT_BYTES) {
-    return `File lớn hơn ${Math.round(MAX_IMPORT_BYTES / 1024)} KB, vượt giới hạn mà giao diện đặt để không bị treo (chưa phải giới hạn của backend). Hãy chia nhỏ file.`;
+    return `File lớn hơn ${Math.round(MAX_IMPORT_BYTES / 1024)} KB, vượt giới hạn nhập một lần. Hãy chia nhỏ file rồi nhập từng phần.`;
   }
   return null;
 }
@@ -265,9 +262,8 @@ function duplicateIssue(
 }
 
 /**
- * Reads CSV text into a preview. Spreadsheet files are refused with a clear
- * reason: the app has no Excel reader, and guessing at binary content would
- * be worse than asking for a CSV export.
+ * Reads CSV text into a preview. XLSX files must be handled separately via
+ * `readXlsxRows` (xlsxReader.ts) + `validateRowsFromRecords`; this function is CSV-only.
  */
 export function readImportFile(fileName: string, size: number, text: string): ImportReadResult {
   const early = preflightImportFile(fileName, size);
@@ -278,9 +274,22 @@ export function readImportFile(fileName: string, size: number, text: string): Im
     return { ok: false, problem: "File trống: không có dòng nào để kiểm tra." };
   }
 
-  const firstLine = text.replace(/^﻿/, "").split(/\r?\n/, 1)[0] ?? "";
+  const firstLine = text.replace(/^\uFEFF/, "").split(/\r?\n/, 1)[0] ?? "";
   const delimiter = detectDelimiter(firstLine);
   const records = parseCsv(text, delimiter);
+  return validateRowsFromRecords(fileName, records, delimiter);
+}
+
+/**
+ * Core validation on a parsed 2D grid (header row + data rows). Called after
+ * either `parseCsv` (for CSV) or `readXlsxRows` (xlsxReader.ts) (for XLSX), so the same logic
+ * applies to both paths.
+ */
+export function validateRowsFromRecords(
+  fileName: string,
+  records: string[][],
+  delimiter: "," | ";" | "\t" = ",",
+): ImportReadResult {
   const columnIndex = locateColumns(records[0] ?? []);
   if (columnIndex.email === undefined && columnIndex.student_id === undefined) {
     return {
@@ -294,7 +303,7 @@ export function readImportFile(fileName: string, size: number, text: string): Im
   if (dataRecords.length > MAX_IMPORT_ROWS) {
     return {
       ok: false,
-      problem: `File có ${dataRecords.length} dòng, vượt giới hạn ${MAX_IMPORT_ROWS} dòng mà giao diện đặt (chưa phải giới hạn của backend). Hãy chia nhỏ file.`,
+      problem: `File có ${dataRecords.length} dòng, vượt giới hạn ${MAX_IMPORT_ROWS} dòng cho một lần nhập. Hãy chia nhỏ file rồi nhập từng phần.`,
     };
   }
 
@@ -304,7 +313,7 @@ export function readImportFile(fileName: string, size: number, text: string): Im
   const rows: ImportRow[] = [];
   const firstSeen = new Map<string, number>();
   dataRecords.forEach((record, index) => {
-    if (record.every((value) => value.trim() === "")) return; // blank line: skipped, row number kept
+    if (record.every((value) => value.trim() === "")) return;
     const rowNumber = index + 2;
     const studentId = cell(record, "student_id");
     const email = cell(record, "email");
@@ -325,7 +334,8 @@ export function readImportFile(fileName: string, size: number, text: string): Im
     return { ok: false, problem: "File chỉ có dòng tiêu đề, chưa có sinh viên nào." };
   }
 
-  const hasLevel = (row: ImportRow, level: ImportIssueLevel) => row.issues.some((issue) => issue.level === level);
+  const hasLevel = (row: ImportRow, level: ImportIssueLevel) =>
+    row.issues.some((issue) => issue.level === level);
   return {
     ok: true,
     preview: {

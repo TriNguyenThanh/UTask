@@ -1,4 +1,5 @@
 import { isRealService } from "@/lib/config/services";
+import { RealProjectCode } from "@/features/projects/components/RealProjectCode";
 import { WorkModuleNotIntegrated } from "@/features/projects/components/WorkModuleNotIntegrated";
 import {
   GitBranch,
@@ -900,6 +901,8 @@ export default function ProjectCodeRoute() {
   );
 }
 export function Component() {
-  if (isRealService("work")) return <WorkModuleNotIntegrated module="code" />;
+  if (isRealService("work")) {
+    return isRealService("integrations") ? <RealProjectCode /> : <WorkModuleNotIntegrated module="code" />;
+  }
   return <ProjectCodeRoute />;
 }

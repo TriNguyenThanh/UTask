@@ -3,12 +3,8 @@ import { statusForGroup } from "@/features/projects/issueMeta";
 import type { CourseEnrollment, CourseSprint, MyTask, MyWorkOverview, SprintHealth } from "@/features/my-work/types";
 import type { ApiClient } from "@/lib/api/client";
 import type { WorkProjectCard } from "@/lib/api/work/adapters";
-import type { SprintDto, SprintProgressDto, TaskDto } from "@/lib/api/work/dto";
-import { getSprintProgress, listSprints, listTasks } from "@/lib/api/work/endpoints";
-import { loadProjectCards } from "@/lib/api/work/loaders";
-
-/** Số request song song mỗi đợt, như `loaders.ts`. */
-const BATCH = 5;
+import type { ActiveSprintBriefDto, MyOverviewProjectDto, MyTaskDto } from "@/lib/api/work/dto";
+import { getMyOverview, listMyTasks } from "@/lib/api/work/endpoints";
 
 /** Dự án đầu tiên chưa lưu trữ của mỗi lớp được gắn vào môn tương ứng (để Sidebar mở thẳng dự án). */
 export function attachProjects(
@@ -26,20 +22,19 @@ function dueAtOf(dueDate: string | null): string | null {
   return dueDate ? `${dueDate}T23:59:00` : null;
 }
 
-/** `null` cho SUBTASK: My Work chỉ liệt kê task gốc, như Board. */
-export function toMyTask(dto: TaskDto, card: WorkProjectCard): MyTask | null {
-  if (dto.type === "SUBTASK") return null;
+/** Ánh xạ task từ `/me/tasks/`. `null` cho SUBTASK (parent_id có giá trị). */
+export function toMyTaskFromDto(dto: MyTaskDto): MyTask | null {
+  if (dto.parent_id !== null) return null;
   return {
     id: dto.id,
     issueKey: dto.code,
     title: dto.title,
-    courseId: card.classId ?? "",
-    courseCode: card.courseCode,
-    projectName: card.name,
-    projectId: card.projectId,
-    // Web chỉ có ba mức; URGENT gộp vào "high".
+    courseId: dto.project.classroom_class_id ?? "",
+    courseCode: dto.project.identifier,
+    projectName: dto.project.name,
+    projectId: dto.project.id,
     priority: dto.priority === "LOW" ? "low" : dto.priority === "MEDIUM" ? "medium" : "high",
-    status: statusForGroup(dto.state?.group ?? "UNSTARTED"),
+    status: statusForGroup(dto.state.group),
     dueAt: dueAtOf(dto.due_date),
   };
 }
@@ -61,118 +56,102 @@ export function sprintHealth(percent: number, startDate: string | null, endDate:
 }
 
 export function toCourseSprint(
-  sprint: SprintDto,
-  progress: SprintProgressDto,
-  card: WorkProjectCard,
+  project: MyOverviewProjectDto,
+  sprint: ActiveSprintBriefDto,
   enrollment: CourseEnrollment | undefined,
   now: Date,
 ): CourseSprint {
-  const totals = progress.totals;
   const membership = enrollment?.membership;
   const assigned = membership?.status === "assigned" ? membership : null;
   return {
-    courseId: card.classId ?? "",
-    courseCode: card.courseCode,
-    courseName: card.className,
+    courseId: project.classroom_class_id ?? "",
+    courseCode: project.identifier,
+    courseName: enrollment?.courseName ?? "",
     semester: enrollment?.semester ?? "",
-    projectName: card.name,
-    projectId: card.projectId,
-    teamId: assigned?.teamId ?? card.groupId,
-    teamName: assigned?.teamName ?? card.groupName,
-    role: assigned ? assigned.role : card.myRole === "LEADER" ? "leader" : "member",
+    projectName: project.name,
+    projectId: project.id,
+    teamId: assigned?.teamId ?? project.classroom_group_id,
+    teamName: assigned?.teamName ?? "",
+    role: assigned?.role ?? (project.my_role === "LEADER" ? "leader" : "member"),
     sprintName: sprint.name,
-    completedPoints: totals.completed_estimate_points,
-    totalPoints: totals.known_estimate_points,
+    completedPoints: project.progress.completed_estimate_points,
+    totalPoints: project.progress.known_estimate_points,
     deadline: sprint.end_date ? `${sprint.end_date}T23:59:00` : "",
-    health: sprintHealth(totals.completion_percent ?? 0, sprint.start_date, sprint.end_date, now),
+    health: sprintHealth(project.progress.completion_percent ?? 0, sprint.start_date, sprint.end_date, now),
     // Work không cấp tên giảng viên.
     instructorName: "",
   };
 }
 
-export interface ProjectSlice {
-  card: WorkProjectCard;
-  tasks: TaskDto[];
-  sprint: SprintDto | null;
-  progress: SprintProgressDto | null;
-}
-
-export function buildMyWorkOverview(input: {
-  enrollments: readonly CourseEnrollment[];
-  /** Mọi dự án của tôi (kể cả đã lưu trữ): dùng để gắn dự án vào môn học. */
-  cards: readonly WorkProjectCard[];
-  slices: readonly ProjectSlice[];
-  partial: boolean;
-  now: Date;
-}): MyWorkOverview {
-  const enrollments = attachProjects(input.enrollments, input.cards);
-  const byCourse = new Map(enrollments.map((enrollment) => [enrollment.courseId, enrollment]));
-  const tasks = input.slices.flatMap((slice) =>
-    slice.tasks.map((dto) => toMyTask(dto, slice.card)).filter((task): task is MyTask => task !== null));
-  const sprints = input.slices.flatMap((slice) =>
-    slice.sprint && slice.progress
-      ? [toCourseSprint(slice.sprint, slice.progress, slice.card, byCourse.get(slice.card.classId ?? ""), input.now)]
-      : []);
-
-  const open = tasks.filter((task) => task.status !== "done" && task.dueAt !== null);
-  const today = input.now.toDateString();
-  const percents = input.slices.flatMap((slice) => (slice.progress ? [slice.progress.totals.completion_percent ?? 0] : []));
-  return {
-    semester: listSemesters(enrollments)[0] ?? "",
-    refreshedAt: input.now.toISOString(),
-    enrollments,
-    tasks,
-    sprints,
-    summary: {
-      dueToday: open.filter((task) => new Date(task.dueAt ?? "").toDateString() === today).length,
-      overdue: open.filter((task) => new Date(task.dueAt ?? "") < input.now).length,
-      // Work không có dữ liệu pull request.
-      openPullRequests: 0,
-      sprintProgressPercent: percents.length === 0 ? 0 : Math.round(percents.reduce((a, b) => a + b, 0) / percents.length),
-    },
-    partial: input.partial,
-  };
-}
-
-async function inBatches<T, R>(items: readonly T[], run: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = [];
-  for (let start = 0; start < items.length; start += BATCH) {
-    results.push(...(await Promise.all(items.slice(start, start + BATCH).map(run))));
-  }
-  return results;
-}
-
-async function loadSlice(client: ApiClient, userId: string, card: WorkProjectCard): Promise<ProjectSlice> {
-  const [tasks, sprints] = await Promise.all([
-    listTasks(client, card.projectId, { assigneeId: userId }),
-    listSprints(client, card.projectId),
-  ]);
-  const sprint = sprints.find((candidate) => candidate.status === "ACTIVE") ?? null;
-  // Tiến độ sprint chỉ là phần phụ: lỗi thì vẫn giữ task của dự án.
-  const progress = sprint ? await getSprintProgress(client, sprint.id).catch(() => null) : null;
-  return { card, tasks, sprint, progress };
-}
-
 /**
- * Work không có API "việc của tôi" xuyên dự án, nên gom bằng cách hỏi từng dự án còn hoạt động mà tôi là
- * thành viên. Một dự án lỗi bị bỏ qua và đánh dấu `partial`, không làm hỏng cả trang.
+ * Tải tổng quan cá nhân từ `/me/overview/` và `/me/tasks/`.
+ * `enrollments` vẫn truyền từ Classroom để gắn `courseId` vào dự án và tính semester.
  */
 export async function loadMyWorkOverview(
   client: ApiClient,
-  userId: string,
+  _userId: string,
   enrollments: readonly CourseEnrollment[],
   now: Date = new Date(),
 ): Promise<MyWorkOverview> {
-  const { cards, partial } = await loadProjectCards(client, userId);
-  const mine = cards.filter((card) => !card.archived && card.myRole !== null);
-  const results = await inBatches(mine, (card) =>
-    loadSlice(client, userId, card).then((slice): ProjectSlice | null => slice, (): ProjectSlice | null => null));
-  const slices = results.filter((slice): slice is ProjectSlice => slice !== null);
-  return buildMyWorkOverview({
-    enrollments,
-    cards,
-    slices,
-    partial: partial || slices.length < mine.length,
-    now,
+  const [overview, rawTasks] = await Promise.all([getMyOverview(client), listMyTasks(client)]);
+
+  const tasks = rawTasks
+    .map(toMyTaskFromDto)
+    .filter((t): t is MyTask => t !== null);
+
+  const byCourse = new Map(enrollments.map((e) => [e.courseId, e] as const));
+  const byGroupId = new Map<string, CourseEnrollment>();
+  for (const e of enrollments) {
+    if (e.membership.status === "assigned") byGroupId.set(e.membership.teamId, e);
+  }
+
+  const sprints = overview.projects.flatMap((proj) => {
+    if (!proj.active_sprint) return [];
+    const enrollmentForProj = byCourse.get(proj.classroom_class_id ?? "") ?? byGroupId.get(proj.classroom_group_id);
+    return [toCourseSprint(proj, proj.active_sprint, enrollmentForProj, now)];
   });
+
+  // Các dự án ứng với lớp học (classroom_class_id có trong enrollments)
+  const projectCards: WorkProjectCard[] = overview.projects
+    .filter((proj) => proj.classroom_class_id !== null)
+    .map((proj) => ({
+      projectId: proj.id,
+      identifier: proj.identifier,
+      name: proj.name,
+      archived: false,
+      classId: proj.classroom_class_id ?? null,
+      classCode: "",
+      className: byCourse.get(proj.classroom_class_id ?? "")?.courseName ?? "",
+      courseCode: proj.identifier,
+      groupId: proj.classroom_group_id,
+      groupName: "",
+      myRole: proj.my_role,
+      repository: null,
+      createdAt: "",
+    }));
+
+  const enhancedEnrollments = attachProjects(enrollments, projectCards);
+
+  const percents = overview.projects.flatMap((proj) =>
+    proj.active_sprint && proj.progress.completion_percent !== null
+      ? [proj.progress.completion_percent]
+      : [],
+  );
+
+  return {
+    semester: listSemesters(enhancedEnrollments)[0] ?? "",
+    refreshedAt: now.toISOString(),
+    enrollments: enhancedEnrollments,
+    tasks,
+    sprints,
+    summary: {
+      dueToday: overview.task_counts.due_today,
+      overdue: overview.task_counts.overdue,
+      // openPullRequests không có trong API (BE-10): ẩn ô chỉ số này ở UI.
+      openPullRequests: null,
+      sprintProgressPercent:
+        percents.length === 0 ? 0 : Math.round(percents.reduce((a, b) => a + b, 0) / percents.length),
+    },
+    partial: false,
+  };
 }

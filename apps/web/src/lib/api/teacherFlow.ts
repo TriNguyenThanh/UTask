@@ -134,7 +134,11 @@ export interface TeacherSignal {
     | "stale-activity"
     | "below-min-size"
     | "github-unmapped"
-    | "github-sync-problem";
+    | "github-sync-problem"
+    // Real Work API signal codes (CodeEnum từ work-service.yaml):
+    | "overdue-tasks"
+    | "blocked-tasks"
+    | "behind-sprint-schedule";
   label: string;
   category: TeacherSignalCategory;
   /** When the evidence happened (e.g. last issue update); null when the source gives no time. */
@@ -155,6 +159,16 @@ export interface TeacherOversightRow {
   sprint: { name: string; endsAt: string } | null;
   lastActivity: TeacherActivity | null;
   signals: TeacherSignal[];
+}
+
+/**
+ * Dữ liệu giám sát đã chuẩn hóa; dùng chung cho demo (MSW) và chế độ thật (Work API).
+ * `staleAfterDays`: ngưỡng ngày không hoạt động đã dùng để tính tín hiệu.
+ */
+export interface OversightView {
+  teams: TeacherOversightRow[];
+  staleAfterDays: number;
+  asOf: string;
 }
 
 export type TeacherIssueStatus = "todo" | "in-progress" | "review" | "done";

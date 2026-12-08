@@ -98,8 +98,6 @@ function applyFullIssuePatch(
   current: IssueFormValues,
   set: <K extends keyof PatchTaskInput>(key: K, value: PatchTaskInput[K]) => void,
 ): void {
-  if (current.title.trim() !== initial.title.trim()) set("title", current.title.trim());
-  if (current.acceptanceCriteria !== initial.acceptanceCriteria) set("acceptanceCriteria", current.acceptanceCriteria);
   if (current.priority !== initial.priority) set("priority", current.priority);
   if (current.storyPoints.trim() !== initial.storyPoints.trim()) set("storyPoints", storyPointsOf(current));
   if (current.dueDate !== initial.dueDate) set("dueDate", nullableString(current.dueDate));
@@ -109,7 +107,8 @@ function applyFullIssuePatch(
 
 /**
  * Chỉ khóa đã đổi so với `initial`; `null` khi không đổi gì. `allowed` giới hạn khóa gửi đi:
- * `"text"` (thành viên thường) chỉ được sửa mô tả, khớp `require_member_fields(.., {"description_html"})` của backend.
+ * `"text"` (thành viên thường) chỉ được sửa tiêu đề, mô tả và tiêu chí nghiệm thu, khớp
+ * `require_member_fields(.., {"title", "description_html", "acceptance_criteria"})` của backend.
  */
 export function toPatchInput(
   initial: IssueFormValues,
@@ -123,7 +122,9 @@ export function toPatchInput(
     patch[key] = value;
     changed = true;
   };
+  if (current.title.trim() !== initial.title.trim()) set("title", current.title.trim());
   if (current.description !== initial.description) set("descriptionHtml", current.description);
+  if (current.acceptanceCriteria !== initial.acceptanceCriteria) set("acceptanceCriteria", current.acceptanceCriteria);
   if (allowed === "all") applyFullIssuePatch(initial, current, set);
   return changed ? patch : null;
 }

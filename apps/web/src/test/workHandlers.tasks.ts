@@ -1,6 +1,15 @@
 import { http, type HttpHandler } from "msw";
 
-import type { EpicDto, LabelDto, RelationDto, RelationTypeDto, SprintDto, StateDto, TaskDto } from "@/lib/api/work/dto";
+import type {
+  BoardCardDto,
+  EpicDto,
+  LabelDto,
+  RelationDto,
+  RelationTypeDto,
+  SprintDto,
+  StateDto,
+  TaskDto,
+} from "@/lib/api/work/dto";
 import { envelope, envelopeError } from "@/test/classroomHandlers";
 import { failure, listResponse, record, type BaseWorkFixture, type WorkError } from "@/test/workHandlers.shared";
 
@@ -134,6 +143,10 @@ export interface TaskFixture extends BaseWorkFixture {
   sprints?: SprintDto[];
   /** `sprintId → taskId[]`: thành viên chu kỳ đang mở (task không có `sprint_id`). */
   sprintTasks?: Record<string, string[]>;
+  /** `id` task có Pull Request, để thẻ Board báo `has_pull_request`. */
+  pullRequestTaskIds?: string[];
+  /** Cỡ trang tối đa của một cột Board (mặc định 50), để thử cột còn thẻ chưa tải. */
+  kanbanPageSize?: number;
   /** Tên hiển thị theo `user_id`, để `expand=assignees` trả đúng như backend. */
   userNames?: Record<string, string>;
   statesError?: WorkError;
@@ -248,6 +261,89 @@ export function taskHandlers(fixture: TaskFixture): HttpHandler[] {
     }),
 
     ...taskWriteHandlers(fixture),
+    ...kanbanHandlers(fixture),
+  ];
+}
+
+function boardCards(fixture: TaskFixture, stateId: string, sprintId: string | null): BoardCardDto[] {
+  const members = sprintId ? new Set(fixture.sprintTasks?.[sprintId] ?? []) : null;
+  return (fixture.tasks ?? [])
+    .filter(
+      (task) =>
+        task.state_id === stateId &&
+        task.type !== "SUBTASK" &&
+        task.archived_at === null &&
+        task.deleted_at === null &&
+        (members === null || members.has(task.id)),
+    )
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map((task) => ({
+      id: task.id,
+      code: task.code,
+      title: task.title,
+      type: task.type,
+      priority: task.priority,
+      story_points: task.story_points,
+      due_date: task.due_date,
+      is_blocked: task.is_blocked,
+      blocked_reason: task.blocked_reason,
+      epic_id: task.epic_id,
+      parent_id: task.parent_id,
+      sort_order: task.sort_order,
+      version: task.version,
+      assignees: task.assignee_ids.map((userId) => ({
+        user_id: userId,
+        display_name: fixture.userNames?.[userId] ?? "",
+        avatar_url: null,
+      })),
+      labels: (fixture.labels ?? [])
+        .filter((label) => task.label_ids.includes(label.id))
+        .map(({ id, name, color }) => ({ id, name, color })),
+      subtasks_count: task.subtasks_count,
+      comments_count: task.comments_count,
+      attachments_count: task.attachments_count,
+      has_pull_request: fixture.pullRequestTaskIds?.includes(task.id) ?? false,
+    }));
+}
+
+/** `GET /projects/{id}/kanban/` và trang kế tiếp của cột; con trỏ là vị trí bắt đầu. */
+export function kanbanHandlers(fixture: TaskFixture): HttpHandler[] {
+  const column = (state: StateDto, cards: BoardCardDto[], offset: number, size: number) => ({
+    state_id: state.id,
+    state_name: state.name,
+    state_group: state.group,
+    sequence: state.sequence,
+    column_total_tasks: cards.length,
+    has_more: offset + size < cards.length,
+    next_cursor: offset + size < cards.length ? String(offset + size) : null,
+    tasks: cards.slice(offset, offset + size),
+  });
+  return [
+    http.get("/api/work/projects/:projectId/kanban/", ({ request }) => {
+      const url = new URL(request.url);
+      fixture.calls?.push({ method: "GET", path: `/kanban/${url.search}`, idempotencyKey: null, body: null });
+      if (fixture.tasksError) return failure(fixture.tasksError);
+      const sprintId = url.searchParams.get("sprint_id");
+      const size = Math.min(fixture.kanbanPageSize ?? Infinity, Number(url.searchParams.get("limit_per_column") ?? 50));
+      const columns = [...(fixture.states ?? [])]
+        .sort((a, b) => a.sequence - b.sequence)
+        .map((state) => column(state, boardCards(fixture, state.id, sprintId), 0, size));
+      return envelope({
+        project_id: "project-1",
+        board_revision: 1,
+        columns,
+        total_columns: columns.length,
+        total_tasks: columns.reduce((sum, item) => sum + item.column_total_tasks, 0),
+      });
+    }),
+    http.get("/api/work/projects/:projectId/kanban/states/:stateId/tasks/", ({ request, params }) => {
+      const url = new URL(request.url);
+      fixture.calls?.push({ method: "GET", path: `/kanban/states/${String(params.stateId)}/tasks/`, idempotencyKey: null, body: null });
+      const state = fixture.states?.find((candidate) => candidate.id === params.stateId);
+      if (!state) return envelopeError(404, "RESOURCE_NOT_FOUND", "Không tìm thấy trạng thái.");
+      const cards = boardCards(fixture, state.id, url.searchParams.get("sprint_id"));
+      return envelope(column(state, cards, Number(url.searchParams.get("cursor") ?? 0), fixture.kanbanPageSize ?? 50));
+    }),
   ];
 }
 

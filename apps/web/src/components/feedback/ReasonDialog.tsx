@@ -31,6 +31,7 @@ export function ReasonDialog({
   title,
   description,
   confirmLabel,
+  destructive = false,
   onConfirm,
   onCancel,
 }: Readonly<{
@@ -38,6 +39,8 @@ export function ReasonDialog({
   title: string;
   description: string;
   confirmLabel: string;
+  /** Xác nhận không thể hoàn tác (ví dụ giải thể nhóm): nút xác nhận dùng màu cảnh báo. */
+  destructive?: boolean;
   onConfirm: (reason: string) => void;
   onCancel: () => void;
 }>) {
@@ -81,7 +84,9 @@ export function ReasonDialog({
             <Button type="button" variant="outline" onClick={onCancel}>
               Hủy
             </Button>
-            <Button type="submit">{confirmLabel}</Button>
+            <Button type="submit" variant={destructive ? "destructive" : "default"}>
+              {confirmLabel}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

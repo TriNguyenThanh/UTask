@@ -213,6 +213,7 @@ jobs:
           int_id_key="$(openssl rand -hex 24)"
           notif_id_key="$(openssl rand -hex 24)"
           ai_work_key="$(openssl rand -hex 24)"
+          mail_key="$(openssl rand -base64 32)"
 
           cp .env.example .env
           {
@@ -228,6 +229,8 @@ jobs:
             printf 'AI_WORK_SERVICE_KEY=%s\n' "$ai_work_key"
             printf 'IDENTITY_SERVICE_KEYS={"ai":"%s","integration":"%s","notification":"%s"}\n' "$ai_id_key" "$int_id_key" "$notif_id_key"
             printf 'WORK_SERVICE_KEYS={"ai":["%s"]}\n' "$ai_work_key"
+            printf 'IDENTITY_MAIL_KEY=%s\n' "$mail_key"
+            printf 'IDENTITY_MAIL_KEY_ID=ci-ephemeral\n'
           } >> .env
       - name: Start minimal verification Compose stack & probe Nginx gateway
         id: compose_up
@@ -252,11 +255,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p tests/reports/api
-          python - <<'PY' | docker exec -i utask-core-service-1 /app/.venv/bin/python manage.py shell > tests/reports/api/seed.out
-          import base64, pathlib
-          payload = base64.b64encode(pathlib.Path("tests/api/seed_api_fixtures.py").read_bytes()).decode("ascii")
-          print(f"import base64; exec(base64.b64decode('{payload}').decode('utf-8'))")
-          PY
+          api_seed_payload="$(base64 -w0 tests/api/seed_api_fixtures.py)"
+          docker exec utask-core-service-1 /app/.venv/bin/python manage.py shell \
+            -c "import base64; exec(base64.b64decode('${api_seed_payload}').decode('utf-8'))" \
+            > tests/reports/api/seed.out
           python - <<'PY'
           import pathlib
           raw = pathlib.Path("tests/reports/api/seed.out").read_text(encoding="utf-8")
@@ -314,11 +316,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p tests/reports/e2e
-          python - <<'PY' | docker exec -i utask-core-service-1 /app/.venv/bin/python manage.py shell > tests/reports/e2e/seed.out
-          import base64, pathlib
-          payload = base64.b64encode(pathlib.Path("tests/e2e/seed_e2e_fixtures.py").read_bytes()).decode("ascii")
-          print(f"import base64; exec(base64.b64decode('{payload}').decode('utf-8'))")
-          PY
+          e2e_seed_payload="$(base64 -w0 tests/e2e/seed_e2e_fixtures.py)"
+          docker exec utask-core-service-1 /app/.venv/bin/python manage.py shell \
+            -c "import base64; exec(base64.b64decode('${e2e_seed_payload}').decode('utf-8'))" \
+            > tests/reports/e2e/seed.out
           python - <<'PY'
           import pathlib
           raw = pathlib.Path("tests/reports/e2e/seed.out").read_text(encoding="utf-8")
@@ -330,6 +331,25 @@ jobs:
           E2E_FIXTURES_FILE="$PWD/tests/reports/e2e/e2e-fixtures.json" \
           E2E_HEADED=0 \
           python -m pytest tests/e2e -c tests/e2e/pytest.ini --junitxml=tests/reports/e2e/e2e-junit.xml
+      - name: Annotate failed E2E tests
+        if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
+        run: |
+          python - <<'PY'
+          import pathlib
+          import xml.etree.ElementTree as ET
+          junit = pathlib.Path("tests/reports/e2e/e2e-junit.xml")
+          if not junit.is_file():
+              print("::error title=E2E::Không có e2e-junit.xml; pytest dừng trước khi ghi báo cáo.")
+              raise SystemExit(0)
+          for case in ET.parse(junit).getroot().iter("testcase"):
+              problem = case.find("failure")
+              if problem is None:
+                  problem = case.find("error")
+              if problem is None:
+                  continue
+              text = (problem.get("message", "") + " " + (problem.text or "")).replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+              print(f"::error title=E2E {case.get('classname')}::{case.get('name')} :: {text[:1500]}")
+          PY
       - name: Render & redact E2E HTML report
         if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
         run: |
@@ -417,11 +437,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p tests/reports/performance
-          python - <<'PY' | docker exec -i utask-core-service-1 /app/.venv/bin/python manage.py shell > tests/reports/performance/seed.out
-          import base64, pathlib
-          payload = base64.b64encode(pathlib.Path("tests/api/seed_api_fixtures.py").read_bytes()).decode("ascii")
-          print(f"import base64; exec(base64.b64decode('{payload}').decode('utf-8'))")
-          PY
+          perf_seed_payload="$(base64 -w0 tests/api/seed_api_fixtures.py)"
+          docker exec utask-core-service-1 /app/.venv/bin/python manage.py shell \
+            -c "import base64; exec(base64.b64decode('${perf_seed_payload}').decode('utf-8'))" \
+            > tests/reports/performance/seed.out
           python - <<'PY'
           import json, os, pathlib, platform, urllib.request
           raw = pathlib.Path("tests/reports/performance/seed.out").read_text(encoding="utf-8")

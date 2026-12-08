@@ -50,6 +50,13 @@ export interface ProjectMemberDto {
   updated_at: string;
 }
 
+/** `PATCH .../members/{uid}/github/`: tên GitHub do thành viên khai báo và trạng thái xác minh OAuth. */
+export interface GitHubMappingDto {
+  user_id: string;
+  github_username: string | null;
+  is_github_verified: boolean;
+}
+
 export type StateGroupDto = "BACKLOG" | "UNSTARTED" | "STARTED" | "REVIEW" | "COMPLETED" | "CANCELLED";
 export type TaskTypeDto = "TASK" | "BUG" | "STORY" | "SUBTASK";
 export type TaskPriorityDto = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
@@ -57,6 +64,18 @@ export type SprintStatusDto = "DRAFT" | "ACTIVE" | "COMPLETED";
 export type EpicStatusDto = "PLANNED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
 
 export type RelationTypeDto = "BLOCKS" | "BLOCKED_BY" | "DUPLICATE" | "RELATES_TO";
+
+export type GitHubLinkTypeDto = "BRANCH" | "COMMIT" | "PULL_REQUEST";
+
+/** Liên kết task với nhánh, commit hoặc Pull Request (`TaskGitHubLinkSummary`). */
+export interface TaskGitHubLinkDto {
+  id: string;
+  link_type: GitHubLinkTypeDto;
+  github_ref_id: string;
+  github_title: string | null;
+  github_status: string | null;
+  github_url: string | null;
+}
 
 /** Liên kết task theo góc nhìn của task đang xem (`expand=relations`). */
 export interface RelationDto {
@@ -252,6 +271,8 @@ export interface TaskDto {
   subtasks?: TaskDto[];
   /** Chỉ có ở trang chi tiết (`expand=relations`). */
   relations?: RelationDto[];
+  /** Chỉ có ở trang chi tiết (`expand=github_links`). */
+  github_links?: TaskGitHubLinkDto[];
 }
 
 /** Bình luận trên task hoặc dự án (`CommentSerializer`). `deleted_at` luôn `null` trong danh sách. */
@@ -312,4 +333,230 @@ export interface AttachmentPresignDto {
 export interface AttachmentDownloadDto {
   download_url: string;
   expires_in: number;
+}
+
+/** Trạng thái task trong `/me/tasks/`. */
+export interface MyTaskStateDto {
+  id: string;
+  name: string;
+  color: string;
+  group: StateGroupDto;
+}
+
+/** Sprint tóm tắt trong `/me/tasks/`. */
+export interface MyTaskSprintDto {
+  id: string;
+  name: string;
+  end_date: string | null;
+}
+
+/** Dự án trong `/me/tasks/`. */
+export interface MyTaskProjectDto {
+  id: string;
+  identifier: string;
+  name: string;
+  classroom_class_id: string | null;
+  classroom_group_id: string;
+}
+
+/** Task cá nhân từ `GET /me/tasks/`. Chỉ task gốc (subtask có `parent_id !== null`). */
+export interface MyTaskDto {
+  id: string;
+  code: string;
+  title: string;
+  type: TaskTypeDto;
+  priority: TaskPriorityDto;
+  story_points: number | null;
+  due_date: string | null;
+  is_blocked: boolean;
+  blocked_reason: string | null;
+  parent_id: string | null;
+  epic_id: string | null;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+  project: MyTaskProjectDto;
+  state: MyTaskStateDto;
+  sprint: MyTaskSprintDto | null;
+  labels: { id: string; name: string; color: string }[];
+}
+
+/** Tiến độ dự án trong `/me/overview/`. */
+export interface MyOverviewProjectProgressDto {
+  work_item_count: number;
+  completed_work_item_count: number;
+  completion_percent: number | null;
+  overdue_task_count: number;
+  blocked_task_count: number;
+  known_estimate_points: number;
+  completed_estimate_points: number;
+}
+
+/** Sprint đang chạy tóm tắt trong `MyOverviewProject`. */
+export interface ActiveSprintBriefDto {
+  id: string;
+  name: string;
+  start_date: string | null;
+  end_date: string | null;
+}
+
+/** Dự án trong `/me/overview/`. */
+export interface MyOverviewProjectDto {
+  id: string;
+  identifier: string;
+  name: string;
+  classroom_class_id: string | null;
+  classroom_group_id: string;
+  my_role: ProjectMemberRole;
+  last_activity_at: string | null;
+  active_sprint: ActiveSprintBriefDto | null;
+  progress: MyOverviewProjectProgressDto;
+}
+
+/** Bộ đếm task mở trong `/me/overview/`. */
+export interface MyOverviewTaskCountsDto {
+  total_open: number;
+  overdue: number;
+  due_today: number;
+  due_this_week: number;
+  no_due: number;
+  blocked: number;
+}
+
+/** Phản hồi `GET /me/overview/`. */
+export interface MyOverviewDto {
+  business_date: string;
+  formula_version: string;
+  task_counts: MyOverviewTaskCountsDto;
+  projects: MyOverviewProjectDto[];
+  upcoming_tasks: MyTaskDto[];
+}
+
+/** Thẻ trên Board (`GET /projects/{id}/kanban/`): gọn hơn `TaskDto`, có `has_pull_request`. */
+export interface BoardCardDto {
+  id: string;
+  code: string;
+  title: string;
+  type: TaskTypeDto;
+  priority: TaskPriorityDto;
+  story_points: number | null;
+  due_date: string | null;
+  is_blocked: boolean;
+  blocked_reason: string | null;
+  epic_id: string | null;
+  parent_id: string | null;
+  sort_order: number;
+  version: number;
+  assignees: TaskAssigneeDto[];
+  labels: Pick<LabelDto, "id" | "name" | "color">[];
+  subtasks_count: number;
+  comments_count: number;
+  attachments_count: number;
+  has_pull_request: boolean;
+}
+
+export interface BoardColumnDto {
+  state_id: string;
+  state_name: string;
+  state_group: string;
+  sequence: number;
+  column_total_tasks: number;
+  has_more: boolean;
+  next_cursor: string | null;
+  tasks: BoardCardDto[];
+}
+
+export interface BoardDto {
+  project_id: string;
+  board_revision: number;
+  columns: BoardColumnDto[];
+  total_columns: number;
+  total_tasks: number;
+}
+
+export type RepositoryStatusDto = "PENDING" | "CONNECTED" | "DISCONNECTED";
+
+/** Repository GitHub đang gắn với dự án (`Repository`). Mọi trường là `null` khi chưa từng kết nối. */
+export interface RepositoryDto {
+  project_id: string;
+  github_repo_id: string | null;
+  github_repo_owner: string | null;
+  github_repo_name: string | null;
+  github_default_branch: string | null;
+  operation_id: string | null;
+  status: RepositoryStatusDto | null;
+  connection_generation: number | null;
+  source_version: number | null;
+  synced_at: string | null;
+  command_generation: number;
+}
+
+export type GitHubActivityStatusDto = "DISCONNECTED" | "PENDING" | "CONNECTED" | "PARTIAL" | "STALE" | "REAUTH_REQUIRED";
+
+export interface GitHubBranchDto {
+  name: string;
+  sha: string;
+  url: string;
+  linked_task_ids: string[];
+}
+
+export interface GitHubCommitDto {
+  id: string;
+  title: string;
+  url: string;
+  occurred_at: string;
+  linked_task_ids: string[];
+}
+
+export interface GitHubPullRequestDto {
+  id: string;
+  title: string;
+  status: "OPEN" | "MERGED" | "CLOSED";
+  url: string;
+  occurred_at: string;
+  linked_task_ids: string[];
+}
+
+export interface GitHubIssueDto {
+  id: string;
+  title: string;
+  status: "OPEN" | "CLOSED";
+  url: string;
+  occurred_at: string;
+}
+
+/** Hoạt động GitHub của dự án (`ProjectGitHubActivity`). Chưa kết nối thì các danh sách rỗng. */
+export interface ProjectGitHubActivityDto {
+  project_id: string;
+  status: GitHubActivityStatusDto;
+  repo_id: string | null;
+  repo_owner: string | null;
+  repo_name: string | null;
+  default_branch: string | null;
+  connection_generation: number;
+  open_pull_requests_count: number;
+  branches: GitHubBranchDto[];
+  commits: GitHubCommitDto[];
+  pull_requests: GitHubPullRequestDto[];
+  issues: GitHubIssueDto[];
+  synced_at: string | null;
+  cached: boolean;
+}
+
+export type GitHubLinkConfirmationDto = "PENDING" | "CONFIRMED";
+
+/** Liên kết task với GitHub ở dạng đầy đủ (`GitHubLink`); khác `TaskGitHubLinkDto`, có trạng thái xác nhận. */
+export interface GitHubLinkDto {
+  id: string;
+  task_id: string;
+  link_type: GitHubLinkTypeDto;
+  github_ref_id: string;
+  github_title: string | null;
+  github_status: string | null;
+  github_url: string | null;
+  /** `PENDING`: ứng viên do webhook phát hiện, chưa tính vào tiến độ cho tới khi thành viên xác nhận. */
+  confirmation_status: GitHubLinkConfirmationDto;
+  confirmed_at: string | null;
+  is_verified: boolean;
 }

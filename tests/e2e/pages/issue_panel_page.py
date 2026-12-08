@@ -21,7 +21,7 @@ class IssuePanelPage(BasePage):
 
     def expect_blocked_reason(self, issue_key: str, reason: str) -> None:
         dialog = self.expect_open(issue_key)
-        expect(dialog.get_by_text(reason)).to_be_visible()
+        expect(dialog.get_by_text(reason, exact=True)).to_be_visible()
 
     def expect_github_link_text(self, issue_key: str, expected_text: str) -> None:
         dialog = self.expect_open(issue_key)

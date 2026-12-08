@@ -60,13 +60,29 @@ function GitLinkBadge({ link }: Readonly<{ link: IssueDetail["gitLinks"][number]
   const labels = { branch: "Nhánh", pr: "Pull Request", commit: "Commit" };
   const Icon = icons[link.kind];
   const kindLabel = labels[link.kind];
-  return (
-    <span
-      className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-outline-subtle bg-card px-2 py-1 font-mono text-xs text-primary"
-      title={`${kindLabel}: ${link.label}`}
-    >
+  const className =
+    "inline-flex max-w-full items-center gap-1.5 rounded-md border border-outline-subtle bg-card px-2 py-1 font-mono text-xs text-primary";
+  const content = (
+    <>
       <Icon className="size-3.5 shrink-0" aria-hidden />
       <span className="truncate">{link.label}</span>
+    </>
+  );
+  const title = `${kindLabel}: ${link.label}`;
+  // Chỉ mở liên kết http(s); giá trị khác hiện dạng chữ.
+  return link.url && /^https?:\/\//i.test(link.url) ? (
+    <a
+      href={link.url}
+      target="_blank"
+      rel="noreferrer noopener"
+      className={`${className} hover:underline`}
+      title={title}
+    >
+      {content}
+    </a>
+  ) : (
+    <span className={className} title={title}>
+      {content}
     </span>
   );
 }
@@ -406,7 +422,7 @@ function HistorySection({ detail }: Readonly<{ detail: IssueDetail }>) {
   );
 }
 
-function IssueMeta({ issue, detail, epic, sprint, onClose, backLabel }: Readonly<{ issue: IssueDetail["issue"]; detail: IssueDetail; epic: Epic | null; sprint: Sprint | null; onClose: () => void; backLabel: string }>) {
+function IssueMeta({ issue, detail, epic, sprint, onClose, backLabel, gitLinksSlot }: Readonly<{ issue: IssueDetail["issue"]; detail: IssueDetail; epic: Epic | null; sprint: Sprint | null; onClose: () => void; backLabel: string; gitLinksSlot?: ReactNode }>) {
   return (
     <div className="space-y-5 border-outline-subtle lg:col-span-4 lg:border-l lg:pl-6">
       <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -484,7 +500,7 @@ function IssueMeta({ issue, detail, epic, sprint, onClose, backLabel }: Readonly
         <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
           GitHub Development
         </h3>
-        {detail.gitLinks.length === 0 ? (
+        {gitLinksSlot ? gitLinksSlot : detail.gitLinks.length === 0 ? (
           <p className="text-xs text-muted-foreground">Chưa có liên kết mã nguồn.</p>
         ) : (
           <div className="flex flex-wrap gap-1.5">
@@ -519,6 +535,7 @@ function IssueDetailBody({
   commentsSlot,
   historySlot,
   attachmentsSlot,
+  gitLinksSlot,
   onChangeStatus,
   onClose,
   backLabel,
@@ -540,6 +557,7 @@ function IssueDetailBody({
   commentsSlot?: ReactNode;
   historySlot?: ReactNode;
   attachmentsSlot?: ReactNode;
+  gitLinksSlot?: ReactNode;
   onChangeStatus?: (state: ProjectState) => void;
   onClose: () => void;
   backLabel: string;
@@ -564,7 +582,7 @@ function IssueDetailBody({
           {historySlot ?? <HistorySection detail={detail} />}
         </div>
 
-        <IssueMeta issue={issue} detail={detail} epic={epic} sprint={sprint} onClose={onClose} backLabel={backLabel} />
+        <IssueMeta issue={issue} detail={detail} epic={epic} sprint={sprint} onClose={onClose} backLabel={backLabel} gitLinksSlot={gitLinksSlot} />
       </div>
     </div>
   );
@@ -591,6 +609,7 @@ export function IssuePanel({
   commentsSlot,
   historySlot,
   attachmentsSlot,
+  gitLinksSlot,
   onToggleSubtaskRemote,
   onChangeStatus,
   onClose,
@@ -619,6 +638,7 @@ export function IssuePanel({
   commentsSlot?: ReactNode;
   historySlot?: ReactNode;
   attachmentsSlot?: ReactNode;
+  gitLinksSlot?: ReactNode;
   /** Work thật: tick nhiệm vụ con ghi lên server thay vì chỉ đổi cục bộ. `done` là trạng thái muốn đặt. */
   onToggleSubtaskRemote?: (subtaskId: string, done: boolean) => void;
   /** Set when the viewer may change this issue's status; omitted, the status field is read-only. */
@@ -753,6 +773,7 @@ export function IssuePanel({
             commentsSlot={commentsSlot}
             historySlot={historySlot}
             attachmentsSlot={attachmentsSlot}
+            gitLinksSlot={gitLinksSlot}
             onChangeStatus={onChangeStatus}
             onClose={onClose}
             backLabel={backLabel}

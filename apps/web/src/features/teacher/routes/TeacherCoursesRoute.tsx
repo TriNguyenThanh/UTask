@@ -4,11 +4,13 @@ import { EmptyState } from "@/components/feedback/EmptyState";
 import { ErrorState } from "@/components/feedback/ErrorState";
 import { PageSkeleton } from "@/components/feedback/PageSkeleton";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { CourseCatalogDialog } from "@/features/teacher/components/CourseCatalogDialog";
 import { CreateClassButton } from "@/features/teacher/components/CreateClassButton";
 import { Input } from "@/components/ui/input";
 import { FilterSelect } from "@/features/teacher/components/FilterSelect";
 import { CourseCard, courseLabel } from "@/features/teacher/components/shared";
 import { useTeacherCourses } from "@/lib/query/teacherFlowHooks";
+import { isRealService } from "@/lib/config/services";
 
 export function Component() {
   const courses = useTeacherCourses();
@@ -52,6 +54,7 @@ export function Component() {
         title="Lớp phụ trách"
         description="Các lớp bạn được phân công hoặc đã tạo."
       >
+        {isRealService("classroom") ? <CourseCatalogDialog /> : null}
         <CreateClassButton />
       </PageHeader>
 

@@ -27,6 +27,7 @@ import {
 } from "@/lib/api/work/endpoints";
 import { newIdempotencyKey } from "@/lib/api/idempotency";
 import { workKeys } from "@/lib/query/workHooks";
+import { myWorkKeys } from "@/features/my-work/queries";
 
 function useUserId(): string {
   const { user } = useAuth();
@@ -91,11 +92,13 @@ async function moveToSprint(
  * Lạc quan: sửa cache trước, hoàn tác khi lỗi. Thành công thì ghi `version` và `sort_order` thật của
  * server, không tải lại cả workspace (tải workspace tốn nhiều lời gọi).
  */
-export function useRealIssueWrites(projectId: string): IssueWrites {
+export function useRealIssueWrites(projectId: string, source: "board" | "backlog" = "backlog"): IssueWrites {
   const client = useApiClient();
   const queryClient = useQueryClient();
   const userId = useUserId();
-  const workspaceKey = workKeys.workspace(userId, projectId);
+  const workspaceKey = source === "board" ? workKeys.board(userId, projectId) : workKeys.workspace(userId, projectId);
+  // Màn còn lại giữ cache riêng; phải đánh dấu cũ để không hiện vị trí và `version` trước khi ghi.
+  const siblingKey = source === "board" ? workKeys.workspace(userId, projectId) : workKeys.board(userId, projectId);
 
   const onError = (error: unknown, snapshot: Snapshot | undefined) => {
     if (snapshot) queryClient.setQueryData(workspaceKey, snapshot.workspace);
@@ -142,7 +145,12 @@ export function useRealIssueWrites(projectId: string): IssueWrites {
       }
       // Tổng điểm của sprint, tiến độ và burndown đều đổi khi phạm vi đổi.
       if (intent.sprintId !== undefined) void queryClient.invalidateQueries({ queryKey: workKeys.all });
-      else void queryClient.invalidateQueries({ queryKey: workKeys.task(userId, issue.id), exact: true });
+      else {
+        void queryClient.invalidateQueries({ queryKey: workKeys.task(userId, issue.id), exact: true });
+        void queryClient.invalidateQueries({ queryKey: siblingKey, exact: true });
+      }
+      // My Work overview đổi theo khi task đổi sprint hoặc state.
+      void queryClient.invalidateQueries({ queryKey: myWorkKeys.all });
     },
     onError: (error, _command, snapshot) => onError(error, snapshot),
   });
@@ -165,6 +173,8 @@ export function useRealIssueWrites(projectId: string): IssueWrites {
         current ? applyServerVersion(current, issue.key, task.version) : current,
       );
       void queryClient.invalidateQueries({ queryKey: workKeys.task(userId, issue.id), exact: true });
+      void queryClient.invalidateQueries({ queryKey: siblingKey, exact: true });
+      void queryClient.invalidateQueries({ queryKey: myWorkKeys.all });
     },
     onError: (error, _command, snapshot) => onError(error, snapshot),
   });
@@ -172,15 +182,18 @@ export function useRealIssueWrites(projectId: string): IssueWrites {
   return { move: move.mutate, setBlocked: block.mutate };
 }
 
-/** Sau lệnh ghi không lạc quan: tải lại mọi dữ liệu Work (kể cả khi 409, vì dữ liệu đang hiện đã cũ). */
+/** Sau lệnh ghi không lạc quan: tải lại Work và My Work (kể cả khi 409, vì dữ liệu đang hiện đã cũ). */
 export function useRefetchingMutation<V, R>(run: (variables: V) => Promise<R>) {
   const queryClient = useQueryClient();
-  const refetch = () => queryClient.invalidateQueries({ queryKey: workKeys.all });
+  const refetch = () => {
+    void queryClient.invalidateQueries({ queryKey: workKeys.all });
+    void queryClient.invalidateQueries({ queryKey: myWorkKeys.all });
+  };
   return useMutation({
     mutationFn: run,
     onSuccess: refetch,
     onError: (error) => {
-      if (error instanceof Object && "status" in error && (error as { status: number }).status === 409) void refetch();
+      if (error instanceof Object && "status" in error && error.status === 409) refetch();
     },
   });
 }

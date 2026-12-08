@@ -1,11 +1,14 @@
 import type { ApiClient } from "@/lib/api/client";
 import { collectAllPages } from "@/lib/api/pagination";
 import type {
+  BoardColumnDto,
+  BoardDto,
   EpicDto,
   EpicStatusDto,
   LabelDto,
   RelationTypeDto,
   StateDto,
+  StateGroupDto,
   TaskDto,
   TaskPriorityDto,
   TaskScopeDto,
@@ -43,7 +46,7 @@ export function listTasks(client: ApiClient, projectId: string, options: ListTas
 }
 
 /** Chi tiết task; backend chỉ cho `relations/subtasks/attachments/github_links` ở trang chi tiết. */
-export async function getTask(client: ApiClient, taskId: string, expand = "state,epic,labels,assignees,subtasks,relations") {
+export async function getTask(client: ApiClient, taskId: string, expand = "state,epic,labels,assignees,subtasks,relations,github_links") {
   const { data } = await client.requestEnvelope<TaskDto>(
     `${ROOT}/tasks/${encodeURIComponent(taskId)}/?expand=${encodeURIComponent(expand)}`,
   );
@@ -330,5 +333,76 @@ export async function deleteLabel(client: ApiClient, projectId: string, labelId:
     `${labels(projectId)}${encodeURIComponent(labelId)}/`,
     { method: "DELETE" },
   );
+  return data;
+}
+
+export interface KanbanOptions {
+  sprintId: string;
+  limitPerColumn?: number;
+}
+
+/** Board một lời gọi: mỗi cột kèm trang đầu của thẻ. Không lấy subtask (Board chỉ hiện task gốc). */
+export async function getKanban(client: ApiClient, projectId: string, options: KanbanOptions) {
+  const search = new URLSearchParams({ sprint_id: options.sprintId, include_subtasks: "false" });
+  if (options.limitPerColumn) search.set("limit_per_column", String(options.limitPerColumn));
+  const { data } = await client.requestEnvelope<BoardDto>(`${ROOT}${project(projectId)}/kanban/?${search.toString()}`);
+  return data;
+}
+
+/** Trang kế tiếp của một cột khi `has_more`. */
+export async function getKanbanColumnPage(
+  client: ApiClient,
+  projectId: string,
+  stateId: string,
+  options: { sprintId: string; cursor: string },
+) {
+  const search = new URLSearchParams({ sprint_id: options.sprintId, include_subtasks: "false", cursor: options.cursor });
+  const { data } = await client.requestEnvelope<BoardColumnDto>(
+    `${ROOT}${project(projectId)}/kanban/states/${encodeURIComponent(stateId)}/tasks/?${search.toString()}`,
+  );
+  return data;
+}
+
+export interface StateInput {
+  name: string;
+  /** `#RRGGBB`. */
+  color: string;
+  group: StateGroupDto;
+  /** Thứ tự cột trên Board, tăng dần. */
+  sequence: number;
+}
+
+const states = (projectId: string) => `${ROOT}${project(projectId)}/states/`;
+
+export async function createState(client: ApiClient, projectId: string, input: StateInput) {
+  const { data } = await client.requestEnvelope<StateDto>(states(projectId), { method: "POST", body: input });
+  return data;
+}
+
+export async function patchState(
+  client: ApiClient,
+  projectId: string,
+  stateId: string,
+  input: Partial<StateInput> & { isDefault?: boolean },
+) {
+  const { isDefault, ...rest } = input;
+  const body: Record<string, unknown> = { ...rest };
+  if (isDefault !== undefined) body.is_default = isDefault;
+  const { data } = await client.requestEnvelope<StateDto>(`${states(projectId)}${encodeURIComponent(stateId)}/`, {
+    method: "PATCH",
+    body,
+  });
+  return data;
+}
+
+/** Xóa cột và chuyển task của nó sang `targetStateId`. */
+export async function deleteState(client: ApiClient, projectId: string, stateId: string, targetStateId: string) {
+  const { data } = await client.requestEnvelope<{
+    deleted_state_id: string;
+    migrated_tasks_count: number;
+    target_state_id: string | null;
+  }>(`${states(projectId)}${encodeURIComponent(stateId)}/?target_state_id=${encodeURIComponent(targetStateId)}`, {
+    method: "DELETE",
+  });
   return data;
 }

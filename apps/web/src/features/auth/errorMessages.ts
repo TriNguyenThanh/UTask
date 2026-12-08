@@ -66,3 +66,88 @@ export function oldPasswordMessages(messages: readonly string[] | undefined): st
     /old password was entered incorrectly/i.test(message) ? "Mật khẩu hiện tại không đúng." : message,
   );
 }
+
+/** Đường dẫn bị tắt phía backend (cờ tính năng) trả 404: coi là tính năng chưa mở, không phải lỗi người dùng. */
+function isFeatureOff(error: ApiError): boolean {
+  return error.status === 404;
+}
+
+/** Lỗi khi bắt đầu hoặc hoàn tất đăng nhập Google. */
+export function googleLoginErrorMessage(error: ApiError): string {
+  if (isFeatureOff(error)) {
+    return "Đăng nhập bằng Google hiện chưa được bật.";
+  }
+  if (error.status === 429 || error.code === "RATE_LIMIT_EXCEEDED") {
+    return "Bạn thao tác quá nhiều lần. Hãy thử lại sau ít phút.";
+  }
+  switch (error.code) {
+    case "OAUTH_PROVIDER_UNAVAILABLE":
+      return "Không thể kết nối Google lúc này. Hãy thử lại sau.";
+    case "OAUTH_AUTHENTICATION_FAILED":
+      return "Không xác minh được tài khoản Google. Hãy thử đăng nhập lại.";
+    case "ACCOUNT_PENDING_ACTIVATION":
+    case "ACCOUNT_SUSPENDED":
+      return loginErrorMessage(error);
+    default:
+      return error.status === 503
+        ? "Dịch vụ đăng nhập tạm thời không khả dụng."
+        : "Không thể đăng nhập bằng Google. Hãy thử lại.";
+  }
+}
+
+/** Lỗi khi hủy liên kết Google; backend từ chối khi Google là cách đăng nhập duy nhất. */
+export function unlinkGoogleErrorMessage(error: ApiError): string {
+  if (isFeatureOff(error)) {
+    return "Tính năng liên kết Google hiện chưa được bật.";
+  }
+  return "Không thể hủy liên kết Google. Hãy đặt mật khẩu cho tài khoản trước, rồi thử lại.";
+}
+
+/** Lỗi gửi yêu cầu đổi email hoặc nhập mã xác minh đổi email. */
+export function emailChangeErrorMessage(error: ApiError): string {
+  if (error.status === 429 || error.code === "RATE_LIMIT_EXCEEDED") {
+    return "Bạn thao tác quá nhiều lần. Hãy thử lại sau ít phút.";
+  }
+  switch (error.code) {
+    case "INCORRECT_CURRENT_PASSWORD":
+      return "Mật khẩu hiện tại không đúng.";
+    case "INVALID_EMAIL_CHANGE_TOKEN":
+      return "Mã xác minh không hợp lệ hoặc đã được dùng.";
+    case "EMAIL_CHANGE_TOKEN_EXPIRED":
+      return "Mã xác minh đã hết hạn. Hãy gửi yêu cầu đổi email mới.";
+    case "EMAIL_ALREADY_EXISTS":
+      return "Địa chỉ email này đã được dùng bởi tài khoản khác.";
+    default:
+      return error.status === 503
+        ? "Tính năng tạm thời không khả dụng. Hãy thử lại sau."
+        : error.message;
+  }
+}
+
+/** Lỗi khi vô hiệu hóa tài khoản. */
+export function deleteAccountErrorMessage(error: ApiError): string {
+  if (error.code === "INCORRECT_CURRENT_PASSWORD") {
+    return "Mật khẩu hiện tại không đúng.";
+  }
+  if (error.status === 429 || error.code === "RATE_LIMIT_EXCEEDED") {
+    return "Bạn thao tác quá nhiều lần. Hãy thử lại sau ít phút.";
+  }
+  return error.message || "Không thể vô hiệu hóa tài khoản. Hãy thử lại.";
+}
+
+/** Lỗi khi tải hoặc xóa ảnh đại diện. */
+export function avatarErrorMessage(error: ApiError): string {
+  if (isFeatureOff(error)) {
+    return "Tính năng ảnh đại diện hiện chưa được bật.";
+  }
+  switch (error.code) {
+    case "INVALID_IMAGE_TYPE":
+      return "Chỉ hỗ trợ ảnh JPEG, PNG hoặc WebP.";
+    case "FILE_SIZE_EXCEEDS_LIMIT":
+      return "Ảnh không được vượt quá 5 MB.";
+    default:
+      return error.status === 0 || error.code === "STORAGE_REJECTED" || error.status === 503
+        ? error.message || "Không tải được ảnh lên. Hãy thử lại."
+        : "Không thể cập nhật ảnh đại diện. Hãy thử lại.";
+  }
+}

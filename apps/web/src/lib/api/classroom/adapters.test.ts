@@ -15,8 +15,8 @@ describe("membershipOf", () => {
     expect(membershipOf("user-1", null)).toEqual({ status: "none" });
   });
 
-  it("is assigned as member", () => {
-    expect(membershipOf("user-1", { group, members: [buildMember()] })).toEqual({
+  it("is assigned as member when my_role is MEMBER", () => {
+    expect(membershipOf("user-1", { group, members: [buildMember()], myRole: "MEMBER" })).toEqual({
       status: "assigned",
       teamId: "group-1",
       teamName: "Nhóm 1",
@@ -24,14 +24,9 @@ describe("membershipOf", () => {
     });
   });
 
-  it("is assigned as leader when the active member row is LEADER", () => {
-    const mine = { group, members: [buildMember({ role: "LEADER" }), buildMember({ user_id: "other", id: "m2" })] };
+  it("is assigned as leader when my_role is LEADER", () => {
+    const mine = { group, members: [buildMember({ role: "LEADER" })], myRole: "LEADER" as const };
     expect(membershipOf("user-1", mine)).toMatchObject({ status: "assigned", role: "leader" });
-  });
-
-  it("never marks a LEFT member row as leader", () => {
-    const mine = { group, members: [buildMember({ role: "LEADER", status: "LEFT" })] };
-    expect(membershipOf("user-1", mine)).toMatchObject({ role: "member" });
   });
 });
 
@@ -119,6 +114,7 @@ describe("toCourseDetail", () => {
     const mine = {
       group: buildGroup(),
       members: [buildMember({ role: "LEADER" }), buildMember({ id: "m2", user_id: "u2", role: "MEMBER" }), buildMember({ id: "m3", user_id: "u3", status: "LEFT" })],
+      myRole: "LEADER" as const,
     };
     const detail = toCourseDetail({ ...base, mine });
 

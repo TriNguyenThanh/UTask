@@ -20,6 +20,7 @@ import { useTeacherCourseContext } from "@/features/teacher/courseContext";
 import type { TeacherTeam } from "@/lib/api/teacherFlow";
 import { useTeacherStudents, useTeacherTeams } from "@/lib/query/teacherFlowHooks";
 import { cn } from "@/lib/utils";
+import { GroupArchiveButton } from "@/features/teacher/components/GroupArchiveButton";
 
 type TeamFilter = "all" | "open-slots" | "no-project";
 
@@ -28,6 +29,7 @@ function parseFilter(value: string | null): TeamFilter {
 }
 
 function TeamCard({ team, courseId }: Readonly<{ team: TeacherTeam; courseId: string }>) {
+  const course = useTeacherCourseContext();
   const openSlots = Math.max(team.maxMembers - team.memberCount, 0);
   return (
     <Card className="flex flex-col gap-4 py-5">
@@ -99,6 +101,7 @@ function TeamCard({ team, courseId }: Readonly<{ team: TeacherTeam; courseId: st
             </Link>
           </Button>
         </div>
+        <GroupArchiveButton team={team} classStatus={course.classroom?.status ?? "CLOSED"} />
       </CardContent>
     </Card>
   );
