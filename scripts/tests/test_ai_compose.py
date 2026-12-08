@@ -49,7 +49,7 @@ class AIComposeTests(unittest.TestCase):
             key: value
             for key, value in os.environ.items()
             if not key.startswith(
-                ("AI_", "IDENTITY_", "COMPOSE_", "UTASK_", "POSTGRES_")
+                ("AI_", "IDENTITY_", "COMPOSE_", "UTASK_", "POSTGRES_", "KAFKA_", "NOTIFICATION_")
             )
             and key != "MOCK_TEST"
         }
@@ -80,6 +80,14 @@ class AIComposeTests(unittest.TestCase):
                     "AI_CHAT_MAX_HISTORY_MESSAGES": "120",
                     "AI_CHAT_MAX_HISTORY_CHARACTERS": "300000",
                     "AI_CHAT_VALIDATION_MAX_CONTEXT_CALLS": "150",
+                    "NOTIFICATION_REQUESTS_ENABLED": "true",
+                    "NOTIFICATION_REQUESTS_TOPIC": "fixture.notification.requests",
+                    "KAFKA_BOOTSTRAP_SERVERS": "broker.example.invalid:9093",
+                    "KAFKA_SECURITY_PROTOCOL": "SASL_SSL",
+                    "KAFKA_SASL_MECHANISM": "SCRAM-SHA-256",
+                    "KAFKA_SASL_USERNAME": "fixture-ai-kafka-user",
+                    "KAFKA_SASL_PASSWORD": "fixture-ai-kafka-password",
+                    "KAFKA_SSL_CA_LOCATION": "/run/kafka-certificates/ca.pem",
                 },
             ):
                 with self.subTest(compose=filename, overrides=bool(overrides)):
@@ -111,6 +119,20 @@ class AIComposeTests(unittest.TestCase):
                     self.assertEqual(
                         runtime["AI_WORK_SERVICE_KEY"],
                         services["core-service"]["environment"]["AI_WORK_SERVICE_KEY"],
+                    )
+                    if not overrides:
+                        self.assertEqual(runtime["NOTIFICATION_REQUESTS_ENABLED"], "false")
+                        self.assertEqual(
+                            runtime["NOTIFICATION_REQUESTS_TOPIC"],
+                            "utask.notification.requests",
+                        )
+                    self.assertTrue(
+                        any(
+                            mount.get("target") == "/run/kafka-certificates"
+                            and mount.get("read_only") is True
+                            for mount in services["ai-service"].get("volumes", [])
+                            if isinstance(mount, dict)
+                        )
                     )
                     for key in (
                         "AI_BROKER_URL",
@@ -183,6 +205,17 @@ class AIComposeTests(unittest.TestCase):
         ):
             self.assertIn(f"{key}=${{{key}:-", mapping)
         self.assertIn("MOCK_TEST=${MOCK_TEST:-false}", mapping)
+        for key in (
+            "KAFKA_BOOTSTRAP_SERVERS",
+            "KAFKA_SECURITY_PROTOCOL",
+            "KAFKA_SASL_MECHANISM",
+            "KAFKA_SASL_USERNAME",
+            "KAFKA_SASL_PASSWORD",
+            "KAFKA_SSL_CA_LOCATION",
+            "NOTIFICATION_REQUESTS_ENABLED",
+            "NOTIFICATION_REQUESTS_TOPIC",
+        ):
+            self.assertIn(f"{key}=${{{key}:-", mapping)
         self.assertNotIn("AI_REQUESTS_ENABLED", mapping)
         self.assertNotIn("AI_BROKER_URL", mapping)
 

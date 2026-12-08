@@ -6,7 +6,8 @@ có kiểm thử riêng; staging và Inbox/Spam chưa xác minh.**
 Service Django/DRF sở hữu inbox Kafka, thông báo in-app, tùy chọn email và trạng
 thái giao thư trong PostgreSQL riêng. Redis/Celery chuyển job nội bộ; Kafka
 chỉ truyền sự kiện giữa service. Sự kiện nghiệp vụ GitHub/AI và Web Push chưa thuộc phạm vi này; cảnh báo job
-Integration được nhận bằng hợp đồng báo lỗi cuối chung. AI producer được triển khai sau.
+cảnh báo job Integration và lỗi kết nối/không sẵn sàng AI provider
+(`PROVIDER_UNAVAILABLE`) được nhận bằng hợp đồng báo lỗi cuối chung.
 
 Notification dùng database riêng `notification_db` và credential `POSTGRES_*`
 chung như Identity/Work/Classroom theo yêu cầu cấu hình hiện tại. Không còn
@@ -107,9 +108,10 @@ trong verification; không suy ra email mới đã nghiệm thu Gmail. Xem
 
 Mười mẫu riêng HTML/text dùng chung bố cục UTask; email Identity/Work cũ giữ
 cách phát sự kiện. Topic bổ sung `utask.notification.requests` phục vụ yêu cầu
-email tài khoản theo mẫu và báo lỗi cuối từ Core/Integration; Notification gộp
+email tài khoản theo mẫu và báo lỗi cuối từ Core/Integration/AI; Notification gộp
 cảnh báo mỗi 5 phút cho danh sách vận hành. Chi tiết template, trường dữ liệu,
 AAD của OTP/token và giới hạn producer ở [tích hợp](implementation.md#template-và-yêu-cầu-email-dùng-chung).
 Cờ rollout và thao tác theo dõi ở [runbook](operations.md#bật-yêu-cầu-email-chung-và-cảnh-báo-vận-hành).
-AI job/retry/phát dead letter được triển khai sau; Notification chỉ chuẩn bị
-hợp đồng mở rộng. OTP chưa có nghiệp vụ cấp/xác minh mới trong Core.
+AI phát `notification.deadletter.reported` khi `PROVIDER_UNAVAILABLE` (mặc định
+tắt qua `NOTIFICATION_REQUESTS_ENABLED`; runtime thật chưa xác minh). OTP chưa có
+nghiệp vụ cấp/xác minh mới trong Core.

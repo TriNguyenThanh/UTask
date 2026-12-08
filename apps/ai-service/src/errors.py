@@ -13,6 +13,8 @@ class ServiceError(Exception):
     retryable: bool = False
     details: dict[str, object] = field(default_factory=dict)
     request_id: str | None = None
+    report_deadletter: bool = field(default=False, repr=False, compare=False)
+    deadletter_attempts: int = field(default=0, repr=False, compare=False)
 
     def __str__(self) -> str:
         return self.message

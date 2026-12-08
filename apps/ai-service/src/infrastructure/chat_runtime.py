@@ -85,6 +85,7 @@ class _SanitizedChatModel(BaseLlm):
 
     async def generate_content_async(self, llm_request, stream=False):
         transient_error = False
+        report_deadletter = False
         try:
             ensure_chat_log_filters()
             async with aclosing(
@@ -93,6 +94,7 @@ class _SanitizedChatModel(BaseLlm):
                 async for response in responses:
                     if response.error_code:
                         transient_error = str(response.error_code) in _TRANSIENT_PROVIDER_CODES
+                        report_deadletter = True
                         log_event(
                             logger,
                             logging.WARNING,
@@ -120,6 +122,7 @@ class _SanitizedChatModel(BaseLlm):
                 _PROVIDER_UNAVAILABLE_MESSAGE,
                 502,
                 retryable=transient_error,
+                report_deadletter=report_deadletter,
             )
             self._remember(safe)
             raise safe from None
@@ -141,6 +144,7 @@ class _SanitizedChatModel(BaseLlm):
                 _PROVIDER_UNAVAILABLE_MESSAGE,
                 502,
                 retryable=is_transient,
+                report_deadletter=True,
             )
             self._remember(safe)
             raise safe from None
@@ -341,6 +345,7 @@ class AdkChatRuntime:
                                         "PROVIDER_UNAVAILABLE",
                                         _PROVIDER_UNAVAILABLE_MESSAGE,
                                         502,
+                                        report_deadletter=True,
                                     )
                                 )
                             if event.is_final_response() and event.content:
@@ -546,6 +551,8 @@ class AdkChatRuntime:
             )
             raise err from None
         except ServiceError as error:
+            if error.code == "PROVIDER_UNAVAILABLE" and error.report_deadletter:
+                error.deadletter_attempts = model_calls
             log_event(
                 logger,
                 logging.ERROR if error.status_code >= 500 else logging.WARNING,
@@ -573,7 +580,13 @@ class AdkChatRuntime:
                 duration_ms=round((monotonic() - started) * 1000, 2),
             )
             # Không trả raw exception/context/credential, không đoán khả năng thử lại.
-            raise ServiceError("PROVIDER_UNAVAILABLE", _PROVIDER_UNAVAILABLE_MESSAGE, 502) from None
+            raise ServiceError(
+                "PROVIDER_UNAVAILABLE",
+                _PROVIDER_UNAVAILABLE_MESSAGE,
+                502,
+                report_deadletter=True,
+                deadletter_attempts=model_calls,
+            ) from None
         finally:
             # Xóa transcript cả khi lỗi, timeout, hủy hoặc Runner.close thất bại.
             try:

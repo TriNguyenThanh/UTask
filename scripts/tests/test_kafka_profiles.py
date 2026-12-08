@@ -142,6 +142,7 @@ class NativeKafkaComposeTests(unittest.TestCase):
             "core-service",
             "core-worker",
             "core-consumer",
+            "ai-service",
         }
         env = {
             key: value

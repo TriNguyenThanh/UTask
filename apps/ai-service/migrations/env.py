@@ -4,6 +4,7 @@ from sqlalchemy import create_engine
 from config import get_settings
 from infrastructure.chat_plans import ChatPlanRow  # noqa: F401
 from infrastructure.db.tables import Base
+from infrastructure.notification_outbox import NotificationOutboxRow  # noqa: F401
 
 
 def run_migrations():
