@@ -1,3 +1,6 @@
+from uuid import UUID
+
+from django.db import connection
 from django.db.models import CharField, Count, IntegerField, OuterRef, Subquery, UUIDField, Value
 from django.db.models.functions import Coalesce
 
@@ -66,16 +69,131 @@ def annotate_classes(queryset, *, actor_id=None):
     return queryset.select_related("course").annotate(**annotations)
 
 
-def list_classes(request):
-    qs, filters = apply_filterset(
-        ClassSectionFilter, request.query_params, visible_classes(request)
+def hydrate_classes(sections, *, actor_id=None):
+    rows = list(sections)
+    if not rows:
+        return rows
+    section_ids = [row.pk for row in rows]
+    if connection.vendor == "postgresql":
+        actor_param = str(actor_id) if actor_id is not None else None
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT
+                    s.id,
+                    (SELECT COUNT(*) FROM enrollments e
+                     WHERE e.class_section_id = s.id AND e.status = 'ACTIVE') AS enrolled_count,
+                    (SELECT COUNT(*) FROM study_groups g
+                     WHERE g.class_section_id = s.id AND g.status = 'ACTIVE') AS active_group_count,
+                    COALESCE(
+                        (SELECT ct.user_id FROM class_teachers ct
+                         WHERE ct.class_section_id = s.id
+                           AND ct.status = 'ACTIVE'
+                           AND ct.role = 'PRIMARY'
+                         ORDER BY ct.assigned_at, ct.id LIMIT 1),
+                        (SELECT ct.user_id FROM class_teachers ct
+                         WHERE ct.class_section_id = s.id AND ct.status = 'ACTIVE'
+                         ORDER BY ct.assigned_at, ct.id LIMIT 1)
+                    ) AS primary_teacher_id,
+                    mg.group_id,
+                    mg.group_name
+                FROM unnest(%s::uuid[]) AS s(id)
+                LEFT JOIN LATERAL (
+                    SELECT gm.group_id, g.name AS group_name
+                    FROM group_members gm
+                    JOIN enrollments e ON e.id = gm.enrollment_id
+                    JOIN study_groups g ON g.id = gm.group_id
+                    WHERE gm.class_section_id = s.id
+                      AND %s::uuid IS NOT NULL
+                      AND e.user_id = %s::uuid
+                      AND e.status = 'ACTIVE'
+                      AND gm.status = 'ACTIVE'
+                      AND g.status = 'ACTIVE'
+                    LIMIT 1
+                ) mg ON TRUE
+                """,
+                [[str(sid) for sid in section_ids], actor_param, actor_param],
+            )
+            hydrated = {
+                (row_id if isinstance(row_id, UUID) else UUID(str(row_id))): (
+                    enrolled_count or 0,
+                    active_group_count or 0,
+                    primary_teacher_id,
+                    group_id,
+                    group_name,
+                )
+                for (
+                    row_id,
+                    enrolled_count,
+                    active_group_count,
+                    primary_teacher_id,
+                    group_id,
+                    group_name,
+                ) in cursor.fetchall()
+            }
+        for row in rows:
+            (
+                row._enrolled_count,
+                row._active_group_count,
+                row._primary_teacher_id,
+                row._my_group_id,
+                row._my_group_name,
+            ) = hydrated.get(row.pk, (0, 0, None, None, None))
+        return rows
+    enrolled_counts = dict(
+        Enrollment.objects.filter(class_section_id__in=section_ids, status="ACTIVE")
+        .values("class_section_id")
+        .annotate(total=Count("pk"))
+        .values_list("class_section_id", "total")
     )
-    qs = annotate_classes(qs, actor_id=request.user.id)
+    active_group_counts = dict(
+        StudyGroup.objects.filter(class_section_id__in=section_ids, status="ACTIVE")
+        .values("class_section_id")
+        .annotate(total=Count("pk"))
+        .values_list("class_section_id", "total")
+    )
+    primary_teachers = {}
+    fallback_teachers = {}
+    for class_section_id, role, user_id in (
+        ClassTeacher.objects.filter(class_section_id__in=section_ids, status="ACTIVE")
+        .order_by("assigned_at", "id")
+        .values_list("class_section_id", "role", "user_id")
+    ):
+        fallback_teachers.setdefault(class_section_id, user_id)
+        if role == "PRIMARY":
+            primary_teachers.setdefault(class_section_id, user_id)
+    my_groups = {}
+    if actor_id is not None:
+        for class_section_id, group_id, group_name in GroupMember.objects.filter(
+            class_section_id__in=section_ids,
+            enrollment__user_id=actor_id,
+            enrollment__status="ACTIVE",
+            status="ACTIVE",
+            group__status="ACTIVE",
+        ).values_list("class_section_id", "group_id", "group__name"):
+            my_groups.setdefault(class_section_id, (group_id, group_name))
+    for row in rows:
+        row._enrolled_count = enrolled_counts.get(row.pk, 0)
+        row._active_group_count = active_group_counts.get(row.pk, 0)
+        row._primary_teacher_id = primary_teachers.get(row.pk) or fallback_teachers.get(row.pk)
+        group_id, group_name = my_groups.get(row.pk, (None, None))
+        row._my_group_id = group_id
+        row._my_group_name = group_name
+    return rows
+
+
+def list_classes(request):
+    base_qs = visible_classes(request)
+    if request.query_params:
+        qs, filters = apply_filterset(ClassSectionFilter, request.query_params, base_qs)
+    else:
+        qs, filters = base_qs, {}
     rows, meta = paginate(
-        qs,
+        qs.select_related("course"),
         request.query_params,
         scope={"actor": str(request.user.id), "resource": "classes", **filters},
     )
+    hydrate_classes(rows, actor_id=request.user.id)
     return ClassSerializer(rows, many=True).data, meta
 
 
