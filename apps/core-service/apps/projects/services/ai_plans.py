@@ -801,15 +801,52 @@ def _apply_add_comment(project, actor, action, created_tasks):
     }
 
 
-def apply_chat_plan(actor, project_id, payload, scope, *, bearer=None, trace_id=None):
-    """Verify an AI chat plan with AI Service and apply all actions in one transaction."""
-    project = visible_project(actor, project_id, for_write=True)
+def _require_writable_plan_project(project) -> None:
     if project.archived_at is not None or not is_project_classroom_writable(project):
         raise CoreAPIError(
             "INVALID_OPERATION",
             _ARCHIVED_PROJECT_READONLY_MESSAGE,
             status_code=400,
         )
+
+
+def _apply_plan_action(project, actor, verified, action, created_tasks, created_sprints):
+    action_type = action["type"]
+    if action_type == "create_task":
+        return _apply_create_task(project, actor, verified, action, created_tasks, created_sprints)
+    if action_type == "update_task":
+        return _apply_update_task(project, actor, verified, action, created_sprints)
+    if action_type == "create_sprint":
+        return _apply_create_sprint(project, actor, action, created_sprints)
+    if action_type == "update_sprint":
+        return _apply_update_sprint(project, actor, verified, action)
+    if action_type == "start_sprint":
+        return _apply_start_sprint(project, actor, action, created_sprints)
+    if action_type == "complete_sprint":
+        return _apply_complete_sprint(project, actor, action, created_sprints)
+    if action_type == "add_comment":
+        return _apply_add_comment(project, actor, action, created_tasks)
+    return None
+
+
+def _apply_ordered_actions(project, actor, verified):
+    ordered = _ordered_actions(verified.actions)
+    created_tasks = {}
+    created_sprints = {}
+    results = []
+    for action in ordered:
+        item_result = _apply_plan_action(
+            project, actor, verified, action, created_tasks, created_sprints
+        )
+        if item_result is not None:
+            results.append(item_result)
+    return results
+
+
+def apply_chat_plan(actor, project_id, payload, scope, *, bearer=None, trace_id=None):
+    """Verify an AI chat plan with AI Service and apply all actions in one transaction."""
+    project = visible_project(actor, project_id, for_write=True)
+    _require_writable_plan_project(project)
     plan_id = payload["plan_id"]
     version = payload["version"]
     digest = payload["digest"]
@@ -847,12 +884,7 @@ def apply_chat_plan(actor, project_id, payload, scope, *, bearer=None, trace_id=
     with transaction.atomic():
         project = lock_project(project.pk)
         visible_project(actor, project.pk, for_write=True)
-        if project.archived_at is not None or not is_project_classroom_writable(project):
-            raise CoreAPIError(
-                "INVALID_OPERATION",
-                _ARCHIVED_PROJECT_READONLY_MESSAGE,
-                status_code=400,
-            )
+        _require_writable_plan_project(project)
         member = active_member(project, actor)
         if member is None:
             raise CoreAPIError(
@@ -873,33 +905,7 @@ def apply_chat_plan(actor, project_id, payload, scope, *, bearer=None, trace_id=
         bind_ai_receipt(receipt, str(verified.plan_id), item_key)
 
         _lock_and_verify_targets(project, actor, member, verified)
-        ordered = _ordered_actions(verified.actions)
-
-        created_tasks = {}
-        created_sprints = {}
-        results = []
-        for action in ordered:
-            action_type = action["type"]
-            if action_type == "create_task":
-                results.append(
-                    _apply_create_task(
-                        project, actor, verified, action, created_tasks, created_sprints
-                    )
-                )
-            elif action_type == "update_task":
-                results.append(
-                    _apply_update_task(project, actor, verified, action, created_sprints)
-                )
-            elif action_type == "create_sprint":
-                results.append(_apply_create_sprint(project, actor, action, created_sprints))
-            elif action_type == "update_sprint":
-                results.append(_apply_update_sprint(project, actor, verified, action))
-            elif action_type == "start_sprint":
-                results.append(_apply_start_sprint(project, actor, action, created_sprints))
-            elif action_type == "complete_sprint":
-                results.append(_apply_complete_sprint(project, actor, action, created_sprints))
-            elif action_type == "add_comment":
-                results.append(_apply_add_comment(project, actor, action, created_tasks))
+        results = _apply_ordered_actions(project, actor, verified)
 
         project.refresh_from_db(fields=["board_revision"])
         data = {

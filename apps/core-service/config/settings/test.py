@@ -62,10 +62,10 @@ CACHES = {
 
 REST_FRAMEWORK = {  # noqa: F405
     **REST_FRAMEWORK,  # noqa: F405
-    "DEFAULT_THROTTLE_RATES": {
-        key: "10000/min"
-        for key in REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]  # noqa: F405
-    },
+    "DEFAULT_THROTTLE_RATES": dict.fromkeys(
+        REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"],  # noqa: F405
+        "10000/min",
+    ),
 }
 
 CELERY_TASK_ALWAYS_EAGER = True

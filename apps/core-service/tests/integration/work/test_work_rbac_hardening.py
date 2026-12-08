@@ -178,7 +178,8 @@ def work_env(make_user) -> WorkHardeningEnv:
     project = Project.objects.get(pk=proj_resp.json()["data"]["id"])
     todo = State.objects.filter(project=project, group="BACKLOG").first()
     doing = State.objects.filter(project=project, group="STARTED").first()
-    assert todo is not None and doing is not None
+    assert todo is not None
+    assert doing is not None
 
     assigned_resp = clients[leader.pk].post(
         f"{PROJECTS_API}{project.pk}/tasks/",
@@ -196,7 +197,8 @@ def work_env(make_user) -> WorkHardeningEnv:
         format="json",
         **_idem(),
     )
-    assert assigned_resp.status_code == 201 and unassigned_resp.status_code == 201
+    assert assigned_resp.status_code == 201
+    assert unassigned_resp.status_code == 201
     assigned_task = Task.objects.get(pk=assigned_resp.json()["data"]["id"])
     unassigned_task = Task.objects.get(pk=unassigned_resp.json()["data"]["id"])
 

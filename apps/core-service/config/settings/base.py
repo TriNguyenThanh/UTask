@@ -286,6 +286,10 @@ REST_AUTH = {
 # ---------------------------------------------------------------------------
 # Django REST Framework & OpenAPI 3.1.0 (drf-spectacular)
 # ---------------------------------------------------------------------------
+_RATE_20_PER_MIN = "20/min"
+_RATE_30_PER_MIN = "30/min"
+_RATE_60_PER_MIN = "60/min"
+
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "config.api_documentation.CoreAutoSchema",
     "DEFAULT_AUTHENTICATION_CLASSES": ["common.authentication.CoreJWTAuthentication"],
@@ -302,18 +306,18 @@ REST_FRAMEWORK = {
     ],
     "NUM_PROXIES": 0,
     "DEFAULT_THROTTLE_RATES": {
-        "anon": "60/min",
+        "anon": "240/min",
         "user": "300/min",
         "dj_rest_auth": "120/min",
-        "registration": "20/min",
-        "recovery": "20/min",
-        "oauth": "30/min",
-        "user_search": "30/min",
-        "user_lookup": "60/min",
+        "registration": _RATE_20_PER_MIN,
+        "recovery": _RATE_20_PER_MIN,
+        "oauth": _RATE_30_PER_MIN,
+        "user_search": _RATE_30_PER_MIN,
+        "user_lookup": _RATE_60_PER_MIN,
         "classroom_join_code": "15/min",
-        "avatar_upload": "20/min",
-        "attachment_upload": "60/min",
-        "openapi_docs": "30/min",
+        "avatar_upload": _RATE_20_PER_MIN,
+        "attachment_upload": _RATE_60_PER_MIN,
+        "openapi_docs": _RATE_30_PER_MIN,
     },
 }
 
