@@ -2,9 +2,17 @@
 
 from __future__ import annotations
 
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from playwright.sync_api import Page
+
+VIETNAM_TZ = timezone(timedelta(hours=7))
+
+
+def today_vn() -> date:
+    """Calendar date in the zone Work metrics use (Asia/Ho_Chi_Minh, no DST)."""
+    return datetime.now(VIETNAM_TZ).date()
 
 
 class BasePage:

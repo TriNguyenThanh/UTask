@@ -5,7 +5,7 @@
 ## 1. Môi trường và cách đọc kết quả
 
 - Đợt chạy này quan sát thấy PostgreSQL, Redis, Kafka, Core, Core worker và Nginx hoạt động; lấy CSRF được HTTP 200, kiểm tra sức khỏe Classroom/Work trả `ok`. Không thấy container Integration, Notification và AI chạy; ba tuyến được khảo sát trả HTTP 503. Kết quả chỉ áp dụng cho cấu hình cục bộ đã chạy, không suy ra trạng thái staging hoặc production.
-- [`conftest.py`](../../../../tests/e2e/conftest.py) khởi động Vite riêng ở 5175 cho T4 để UI gọi gateway thật cho cả Integration, Notification và AI; cổng 5174 vẫn dùng cấu hình kiểm thử cơ sở. Không dùng dữ liệu mô phỏng để xác nhận provider (nhà cung cấp) hoạt động.
+- [`conftest.py`](../../../../apps/web/e2e/conftest.py) khởi động Vite riêng ở 5175 cho T4 để UI gọi gateway thật cho cả Integration, Notification và AI; cổng 5174 vẫn dùng cấu hình kiểm thử cơ sở. Không dùng dữ liệu mô phỏng để xác nhận provider (nhà cung cấp) hoạt động.
 - `READY_REAL`: hành vi cụ thể đã chạy thật. `DEGRADED_UI_TESTABLE`: kiểm được hành vi UI khi phụ thuộc bị lỗi. `GATED_PROVIDER`: thiếu điều kiện chạy luồng thành công. `NOT VERIFIED`: chưa có bằng chứng; không phải PASS.
 
 ## 2. Ma trận sẵn sàng và độ phủ
@@ -19,7 +19,7 @@
 | Email khôi phục | **Một phần** · `READY_REAL` cho giao diện yêu cầu | Chặn địa chỉ sai; yêu cầu từ tài khoản có/không tồn tại có cùng thông báo trung tính; liên kết reset thiếu dữ liệu dẫn về màn yêu cầu mới. Phản hồi nhận yêu cầu không chứng minh giao thư. | 3 |
 | **Tổng** | **15 định nghĩa kiểm thử, 18 lượt** | Hai biến thể vai trò AI và ba biến thể tệp không hợp lệ. | **18** |
 
-Nguồn các kỳ vọng: [`test_integrations_ui_e2e.py`](../../../../tests/e2e/test_integrations_ui_e2e.py). Vai trò: khách (khôi phục mật khẩu), sinh viên thành viên, trưởng nhóm và giảng viên; không có ca T4 riêng cho quản trị viên.
+Nguồn các kỳ vọng: [`test_integrations_ui_e2e.py`](../../../../apps/web/e2e/test_integrations_ui_e2e.py). Vai trò: khách (khôi phục mật khẩu), sinh viên thành viên, trưởng nhóm và giảng viên; không có ca T4 riêng cho quản trị viên.
 
 ## 3. DEF-T4-01 — Lộ nội dung lỗi gateway
 

@@ -11,17 +11,14 @@ import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta, timezone
+from datetime import timedelta
 from typing import Any
 
 from backend_api_support import ApiResult, ApiSession
 
-VIETNAM_TZ = timezone(timedelta(hours=7))
+from tests.e2e.pages.base_page import VIETNAM_TZ, today_vn
 
-
-def today_vn() -> date:
-    """Calendar date in the zone the Work metrics use (Asia/Ho_Chi_Minh, no DST)."""
-    return datetime.now(VIETNAM_TZ).date()
+__all__ = ["VIETNAM_TZ", "WorkProject", "WorkWorld", "eventually", "ok", "today_vn"]
 
 
 def ok(result: ApiResult, status: int = 200) -> Any:

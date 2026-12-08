@@ -6,7 +6,7 @@ import re
 
 from playwright.sync_api import Locator, expect
 
-from .base_page import BasePage
+from tests.e2e.pages.base_page import BasePage
 
 # The Notification service answers after React Query has retried (about 7 s), so errors need a longer wait.
 UNAVAILABLE_TIMEOUT = 30_000
