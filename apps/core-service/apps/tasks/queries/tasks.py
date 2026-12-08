@@ -101,6 +101,9 @@ def task_queryset(*, fields=None, expand=frozenset()):
     return _annotate_task_counts(queryset, fields)
 
 
+TASK_NOT_FOUND_MESSAGE = "Không tìm thấy công việc yêu cầu."
+
+
 def visible_task(actor, task_id, *, for_write=False, deleted=False, hydrate=True):
     member_scope = ProjectMember.objects.filter(
         project_id=OuterRef("project_id"),
@@ -120,11 +123,11 @@ def visible_task(actor, task_id, *, for_write=False, deleted=False, hydrate=True
         .first()
     )
     if task is None:
-        raise NotFound("Không tìm thấy công việc yêu cầu.")
+        raise NotFound(TASK_NOT_FOUND_MESSAGE)
     if not task._is_member:
         groups = {str(group_id) for group_id in get_teacher_group_ids(actor)}
         if task.project.classroom_group_id not in groups:
-            raise NotFound("Không tìm thấy công việc yêu cầu.")
+            raise NotFound(TASK_NOT_FOUND_MESSAGE)
         if for_write:
             raise CoreAPIError(
                 "TEACHER_MUTATION_RESTRICTED",
@@ -132,7 +135,7 @@ def visible_task(actor, task_id, *, for_write=False, deleted=False, hydrate=True
                 403,
             )
     if task.deleted_at and not deleted:
-        raise NotFound("Không tìm thấy công việc yêu cầu.")
+        raise NotFound(TASK_NOT_FOUND_MESSAGE)
     return task
 
 

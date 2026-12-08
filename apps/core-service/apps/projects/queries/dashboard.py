@@ -29,6 +29,25 @@ def _project_members_map(project):
     }
 
 
+def _record_assignee_item(rows, user_id, member, story_points, allocation):
+    row = rows.setdefault(
+        user_id,
+        {
+            "user_id": str(user_id),
+            "status": member.status if member else None,
+            "weekly_capacity": member.weekly_capacity if member else None,
+            "assigned_work_item_count": 0,
+            "unestimated_work_item_count": 0,
+            "allocated_estimate_points": Decimal(0),
+        },
+    )
+    row["assigned_work_item_count"] += 1
+    if story_points is None:
+        row["unestimated_work_item_count"] += 1
+    else:
+        row["allocated_estimate_points"] += allocation[user_id]
+
+
 def _accumulate_assignee_rows(items, members):
     rows = {}
     unassigned_points = 0
@@ -37,23 +56,7 @@ def _accumulate_assignee_rows(items, members):
             unassigned_points += story_points
         allocation = allocate_points(story_points, users) if story_points is not None else {}
         for user_id in users:
-            member = members.get(user_id)
-            row = rows.setdefault(
-                user_id,
-                {
-                    "user_id": str(user_id),
-                    "status": member.status if member else None,
-                    "weekly_capacity": member.weekly_capacity if member else None,
-                    "assigned_work_item_count": 0,
-                    "unestimated_work_item_count": 0,
-                    "allocated_estimate_points": Decimal(0),
-                },
-            )
-            row["assigned_work_item_count"] += 1
-            if story_points is None:
-                row["unestimated_work_item_count"] += 1
-            else:
-                row["allocated_estimate_points"] += allocation[user_id]
+            _record_assignee_item(rows, user_id, members.get(user_id), story_points, allocation)
     return [rows[key] for key in sorted(rows, key=str)], unassigned_points
 
 

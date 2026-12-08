@@ -295,14 +295,7 @@ def _apply_cursor(qs, token, fingerprint, ordering):
         ) from exc
 
 
-def read_my_tasks(actor, params):
-    today = business_today()
-    include_completed = params.get("include_completed", False)
-    ordering = params.get("ordering", "due_date")
-    normalized_ordering = "updated_at" if ordering == "-updated_at" else ordering
-    page_size = params.get("page_size", 20)
-
-    qs = assigned_tasks_queryset(actor, include_completed=include_completed)
+def _filter_my_tasks(qs, params, today):
     if "project_id" in params:
         qs = qs.filter(project_id=params["project_id"])
     if "priority" in params:
@@ -313,7 +306,44 @@ def read_my_tasks(actor, params):
         qs = _apply_due_bucket(qs, params["due_bucket"], today)
     if "search" in params:
         qs = _apply_search(qs, params["search"])
+    return qs
 
+
+def _order_my_tasks(qs, normalized_ordering):
+    ordered = qs.select_related("project", "state").only(*TASK_CARD_COLUMNS)
+    if normalized_ordering == "due_date":
+        return ordered.annotate(_due_is_null=due_null_flag_expression()), (
+            "_due_is_null",
+            "due_date",
+            "id",
+        )
+    if normalized_ordering == "-due_date":
+        return ordered.annotate(_due_is_null=due_null_flag_expression()), (
+            "_due_is_null",
+            "-due_date",
+            "id",
+        )
+    if normalized_ordering == "priority":
+        ordered = ordered.annotate(
+            _priority_rank=priority_rank_expression(),
+            _due_is_null=due_null_flag_expression(),
+        )
+        return ordered, ("_priority_rank", "_due_is_null", "due_date", "id")
+    return ordered, ("-updated_at", "-id")
+
+
+def read_my_tasks(actor, params):
+    today = business_today()
+    include_completed = params.get("include_completed", False)
+    ordering = params.get("ordering", "due_date")
+    normalized_ordering = "updated_at" if ordering == "-updated_at" else ordering
+    page_size = params.get("page_size", 20)
+
+    qs = _filter_my_tasks(
+        assigned_tasks_queryset(actor, include_completed=include_completed),
+        params,
+        today,
+    )
     scope = {
         "actor": str(actor.id),
         "ordering": normalized_ordering,
@@ -325,22 +355,7 @@ def read_my_tasks(actor, params):
         "search": params.get("search"),
     }
     fingerprint = payload_hash(scope)
-
-    ordered = qs.select_related("project", "state").only(*TASK_CARD_COLUMNS)
-    if normalized_ordering == "due_date":
-        ordered = ordered.annotate(_due_is_null=due_null_flag_expression())
-        order_fields = ("_due_is_null", "due_date", "id")
-    elif normalized_ordering == "-due_date":
-        ordered = ordered.annotate(_due_is_null=due_null_flag_expression())
-        order_fields = ("_due_is_null", "-due_date", "id")
-    elif normalized_ordering == "priority":
-        ordered = ordered.annotate(
-            _priority_rank=priority_rank_expression(),
-            _due_is_null=due_null_flag_expression(),
-        )
-        order_fields = ("_priority_rank", "_due_is_null", "due_date", "id")
-    else:
-        order_fields = ("-updated_at", "-id")
+    ordered, order_fields = _order_my_tasks(qs, normalized_ordering)
 
     cursor = params.get("cursor")
     if cursor:
