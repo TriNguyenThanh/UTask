@@ -24,7 +24,6 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   CreateEpicButton,
   EpicEditButton,
@@ -453,31 +452,6 @@ function emptyBacklogDescription(hasActiveFilters: boolean, readOnly: boolean): 
   return "Dự án này chưa có issue nào. Trưởng nhóm sẽ thêm issue khi bắt đầu lập kế hoạch Sprint.";
 }
 
-function BacklogSkeleton() {
-  return (
-    <div
-      className="flex flex-col gap-5 p-4 md:p-6"
-      role="status"
-      aria-label="Đang tải backlog dự án"
-    >
-      <div className="space-y-2">
-        <Skeleton className="h-6 w-1/2" />
-        <Skeleton className="h-4 w-3/4" />
-      </div>
-      <div className="flex gap-4">
-        <Skeleton className="hidden w-56 shrink-0 md:block" />
-        <div className="flex-1 space-y-4">
-          <Skeleton className="h-8 w-72" />
-          <Skeleton className="h-10 w-full" />
-          {[0, 1, 2].map((row) => (
-            <Skeleton key={row} className="h-16 w-full" />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 type WorkspaceContextValue = ReturnType<typeof useProjectWorkspaceContext>;
 
 function BacklogEpicSidebar({
@@ -504,7 +478,7 @@ function BacklogEpicSidebar({
   userId: string | undefined;
 }>) {
   return (
-    <aside className="w-full shrink-0 border-b bg-background p-4 md:w-56 md:border-b-0 md:border-r">
+    <aside aria-label="Danh sách Epic" className="w-full shrink-0 border-b bg-background p-4 md:w-56 md:border-b-0 md:border-r">
       <div className="mb-3 flex items-center justify-between border-b pb-1">
         <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
           Epics
@@ -866,7 +840,7 @@ function BacklogView({
             <IssueFilterBar
               issues={workspace.issues}
               filters={filters}
-              flags={BACKLOG_FLAGS.filter((flag) => !(readOnly && flag === "mine"))}
+              flags={BACKLOG_FLAGS.filter((flag) => !(readOnly && flag === "mine") && !(real && flag === "pr"))}
               onChange={setFilters}
               onToggleFlag={toggleFlag}
               onClear={clearFilters}

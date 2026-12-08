@@ -138,6 +138,12 @@ button:disabled,
   color: var(--foreground);
 }
 
+/* Trợ lý đưa người dùng tới một khu vực: làm nổi ngắn để họ thấy mình đang ở đâu (bỏ sau khoảng 1,2 giây). */
+[data-ai-highlight="on"] {
+  box-shadow: 0 0 0 3px var(--ring);
+  transition: box-shadow 200ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

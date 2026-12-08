@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import { DEMO_STATES, statusForGroup } from "@/features/projects/issueMeta";
 import type { ProjectState, StateGroup } from "@/features/projects/types";
 import { server } from "@/mocks/server";
-import { LEADER_ID } from "@/mocks/data/database";
 import { leaderTestSession, renderAppRoutes } from "@/test/render";
 
 const BOARD = "/projects/project-nexus/board";
@@ -30,22 +29,6 @@ describe("statusForGroup", () => {
 });
 
 // ── Board columns from workspace.states ──────────────────────────────────────
-
-/** Overrides the project workspace endpoint to return custom states only. */
-function patchStates(states: ProjectState[]) {
-  server.use(
-    http.get("/api/work/api/v1/projects/project-nexus", async () => {
-      // Build a minimal workspace response with the custom states.
-      // The full workspace from studentFlow already provides issues/sprints/epics;
-      // here we just need the board to load. Re-use the mock via a direct call.
-      const res = await fetch(`http://localhost/api/work/api/v1/projects/project-nexus`, {
-        headers: { Authorization: `Bearer mock-access:${LEADER_ID}:test` },
-      });
-      const data = await res.json();
-      return HttpResponse.json({ ...data, states });
-    }),
-  );
-}
 
 describe("Board columns from workspace.states", () => {
   it("renders one column per non-CANCELLED state using default DEMO_STATES", async () => {

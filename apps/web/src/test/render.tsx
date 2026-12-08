@@ -8,7 +8,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/features/auth/AuthProvider";
 import type { AuthSession } from "@/features/auth/types";
 import { buildMockAuthUser } from "@/mocks/data/authUsers";
-import { LEADER_ID, MEMBER_ID, STUDENT_ID, TEACHER2_ID, TEACHER_ID } from "@/mocks/data/database";
+import { ADMIN_ID, LEADER_ID, MEMBER_ID, STUDENT_ID, TEACHER2_ID, TEACHER_ID } from "@/mocks/data/database";
 import { appRoutes } from "@/app/router/router";
 import { ApiClientProvider } from "@/lib/api/ApiClientProvider";
 import { createTestQueryClient } from "@/lib/query/client";
@@ -38,6 +38,12 @@ function teacherSession(userId: string, email: string, name: string): AuthSessio
 export const teacherTestSession = teacherSession(TEACHER_ID, "teacher@utask.test", "TS. Trần Minh Đức");
 /** teacher2@utask.test — teaches CS402 only. */
 export const teacher2TestSession = teacherSession(TEACHER2_ID, "teacher2@utask.test", "ThS. Lê Thị Mai");
+
+/** admin@utask.test — SYSTEM_ADMIN only. */
+export const adminTestSession: AuthSession = {
+  accessToken: `mock-access:${ADMIN_ID}:test`,
+  user: buildMockAuthUser({ id: ADMIN_ID, email: "admin@utask.test", display_name: "Quản trị viên", roles: ["SYSTEM_ADMIN"] }),
+};
 
 export function renderApp(
   element: ReactElement,

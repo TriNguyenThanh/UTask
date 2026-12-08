@@ -13,6 +13,31 @@ Bộ kịch bản **k6** đo tốc độ phản hồi (`p95`), thông lượng (
 
 ## Cách chạy bằng 1 lệnh
 
+**Windows (PowerShell — bộ cơ bản US-01..US-05):**
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File tests/performance/run_performance_tests.ps1
+```
+
+**Linux / macOS (Bash — bộ cơ bản US-01..US-05):**
+
+```bash
+bash tests/performance/run_performance_tests.sh
+```
+
+## Bộ Performance Test User Story 2 (`G15-6` đến `G15-10`)
+
+Bộ kịch bản k6 mở rộng cho [user_story_2.md](../user_story_2.md) sử dụng dữ liệu seed từ [seed_user_story_2_fixtures.py](../api/seed_user_story_2_fixtures.py), bao gồm:
+
+- [user_story_2/load_test.js](user_story_2/load_test.js): **Load Test** (`20 VUs`, `40 giây`) đo tải ổn định đa vai trò (`G15-7` `/api/auth/me`, `G15-8`/`G15-9` danh sách lớp & tham gia lớp idempotent, `G15-10` My Work / Kanban / Dashboard / Activities, và `G15-6` tạo + chuyển trạng thái task tuần tự). Ngưỡng: `p95 < 500 ms`, `Error < 1%`.
+- [user_story_2/spike_test.js](user_story_2/spike_test.js): **Spike Test** (`5 -> 60 -> 5 VUs`, `40 giây`) bắn `http.batch` đồng thời các endpoint đọc chính giữa các vai trò. Ngưỡng: `p95 < 1500 ms`, `Error < 5%`.
+- [user_story_2/stress_test.js](user_story_2/stress_test.js): **Stress Test** (`15 -> 35 -> 70 -> 0 VUs`, `50 giây`) kiểm tra ngưỡng bão hòa theo bậc thang. Ngưỡng: `p95 < 2000 ms`, `Error < 5%`.
+- [user_story_2/run_user_story_2_performance_tests.sh](user_story_2/run_user_story_2_performance_tests.sh): Script Bash chạy trọn bộ (mặc định 3 lần Load + 1 lần Spike; hỗ trợ `--quick` cho 1 lần Load + Spike và `--stress` để chạy thêm Stress Test), xuất báo cáo tại `tests/reports/performance/user_story_2/k6-summary.html`.
+
+```bash
+# Chạy đầy đủ (3 lần Load + Spike)
+bash tests/performance/user_story_2/run_user_story_2_performance_tests.sh
+
+# Chạy nhanh kiểm chứng hoặc chạy kèm Stress Test
+bash tests/performance/user_story_2/run_user_story_2_performance_tests.sh --quick --stress
 ```

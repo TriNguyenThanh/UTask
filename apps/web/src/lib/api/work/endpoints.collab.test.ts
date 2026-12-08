@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { createApiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
-import { uploadTaskAttachment } from "@/lib/api/work/attachmentUpload";
+import { uploadAttachment } from "@/lib/api/work/attachmentUpload";
 import {
   confirmAttachment,
   createComment,
@@ -11,7 +11,7 @@ import {
   getAttachmentDownloadUrl,
   listProjectComments,
   listTaskActivities,
-  listTaskAttachments,
+  listAttachments,
   listTaskComments,
   patchComment,
   presignAttachment,
@@ -102,7 +102,7 @@ describe("attachments", () => {
 
   it("presigns with the file's name, size and type", async () => {
     const { calls } = setup({});
-    const presign = await presignAttachment(client, "task-1", { fileName: "anh.png", fileSize: 10, contentType: "image/png" });
+    const presign = await presignAttachment(client, { taskId: "task-1" }, { fileName: "anh.png", fileSize: 10, contentType: "image/png" });
     expect(presign.presigned_url.startsWith(`${STORAGE_ORIGIN}/upload/`)).toBe(true);
     expect(calls[0]).toMatchObject({
       path: "/tasks/task-1/attachments/presigned-url/",
@@ -132,16 +132,16 @@ describe("attachments", () => {
 
   it("confirms with an Idempotency-Key and refuses without one", async () => {
     const { calls } = setup({});
-    const presign = await presignAttachment(client, "task-1", { fileName: "a.png", fileSize: 10, contentType: "image/png" });
-    const confirmed = await confirmAttachment(client, "task-1", { attachmentId: presign.attachment_id, idempotencyKey: "key-1" });
+    const presign = await presignAttachment(client, { taskId: "task-1" }, { fileName: "a.png", fileSize: 10, contentType: "image/png" });
+    const confirmed = await confirmAttachment(client, { taskId: "task-1" }, { attachmentId: presign.attachment_id, idempotencyKey: "key-1" });
     expect(confirmed.status).toBe("CONFIRMED");
     expect(calls.at(-1)).toMatchObject({ path: "/tasks/task-1/attachments/", idempotencyKey: "key-1", body: { attachment_id: presign.attachment_id } });
-    expect((await listTaskAttachments(client, "task-1")).map((row) => row.id)).toEqual([presign.attachment_id]);
+    expect((await listAttachments(client, { taskId: "task-1" })).map((row) => row.id)).toEqual([presign.attachment_id]);
   });
 
   it("runs presign → storage → confirm in order and stops at the first failure", async () => {
     const { calls } = setup({});
-    const confirmed = await uploadTaskAttachment(client, "task-1", png);
+    const confirmed = await uploadAttachment(client, { taskId: "task-1" }, png);
     expect(confirmed.file_name).toBe("anh.png");
     expect(calls.map((call) => call.method + " " + call.path.replace(/new-\d+$/, "new"))).toEqual([
       "POST /tasks/task-1/attachments/presigned-url/",
@@ -151,21 +151,41 @@ describe("attachments", () => {
     expect(calls[2].idempotencyKey).toEqual(expect.any(String));
 
     const rejected = setup({ storageStatus: 403 });
-    expect((await failureOf(uploadTaskAttachment(client, "task-1", png))).status).toBe(403);
+    expect((await failureOf(uploadAttachment(client, { taskId: "task-1" }, png))).status).toBe(403);
     expect(rejected.calls.some((call) => call.path === "/tasks/task-1/attachments/")).toBe(false);
   });
 
   it("maps an expired presign to 422 and an unavailable store to 503", async () => {
     setup({ presignExpired: true });
-    expect((await failureOf(uploadTaskAttachment(client, "task-1", png))).status).toBe(422);
+    expect((await failureOf(uploadAttachment(client, { taskId: "task-1" }, png))).status).toBe(422);
     setup({ storageUnavailable: true });
-    expect((await failureOf(uploadTaskAttachment(client, "task-1", png))).status).toBe(503);
+    expect((await failureOf(uploadAttachment(client, { taskId: "task-1" }, png))).status).toBe(503);
   });
 
   it("asks for a fresh download link and removes an attachment", async () => {
     setup({ attachments: [buildAttachment({ id: "att-1" })] });
-    expect(await getAttachmentDownloadUrl(client, "task-1", "att-1")).toBe(`${STORAGE_ORIGIN}/download/att-1`);
-    expect((await deleteAttachment(client, "task-1", "att-1")).deleted_at).not.toBeNull();
-    expect(await listTaskAttachments(client, "task-1")).toEqual([]);
+    expect(await getAttachmentDownloadUrl(client, { taskId: "task-1" }, "att-1")).toBe(`${STORAGE_ORIGIN}/download/att-1`);
+    expect((await deleteAttachment(client, { taskId: "task-1" }, "att-1")).deleted_at).not.toBeNull();
+    expect(await listAttachments(client, { taskId: "task-1" })).toEqual([]);
+  });
+
+  it("uses the project routes for project documents and keeps them apart from task files", async () => {
+    const { calls } = setup({
+      attachments: [buildAttachment({ id: "task-file", task_id: "task-1" })],
+    });
+    const confirmed = await uploadAttachment(client, { projectId: "project-1" }, png);
+    expect(confirmed).toMatchObject({ file_name: "anh.png", task_id: null, project_id: "project-1" });
+    expect(calls.map((call) => call.method + " " + call.path.replace(/new-\d+$/, "new"))).toEqual([
+      "POST /projects/project-1/attachments/presigned-url/",
+      "PUT /storage/upload/attachment-new",
+      "POST /projects/project-1/attachments/",
+    ]);
+    expect((await listAttachments(client, { projectId: "project-1" })).map((row) => row.id)).toEqual([confirmed.id]);
+    expect((await listAttachments(client, { taskId: "task-1" })).map((row) => row.id)).toEqual(["task-file"]);
+    expect(await getAttachmentDownloadUrl(client, { projectId: "project-1" }, confirmed.id)).toBe(
+      `${STORAGE_ORIGIN}/download/${confirmed.id}`,
+    );
+    expect((await deleteAttachment(client, { projectId: "project-1" }, confirmed.id)).deleted_at).not.toBeNull();
+    expect(await listAttachments(client, { projectId: "project-1" })).toEqual([]);
   });
 });

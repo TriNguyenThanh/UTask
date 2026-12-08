@@ -32,13 +32,13 @@ import {
 
 const client = createApiClient({ baseUrl: "http://localhost", getAccessToken: () => "token", onUnauthorized: () => undefined });
 
-function use(fixture: Partial<WorkFixture>) {
+function serveFixture(fixture: Partial<WorkFixture>) {
   server.use(...workHandlers({ projects: [], ...fixture }));
 }
 
 describe("metadata lists", () => {
   it("merges every page of states, epics, labels and sprints", async () => {
-    use({
+    serveFixture({
       pageSize: 2,
       states: buildDefaultStates(),
       epics: [buildEpic({ id: "e1" }), buildEpic({ id: "e2" }), buildEpic({ id: "e3" })],
@@ -54,7 +54,7 @@ describe("metadata lists", () => {
 
 describe("listTasks", () => {
   it("expands state, epic, labels and assignees and pages through every task", async () => {
-    use({
+    serveFixture({
       pageSize: 1,
       states: buildDefaultStates(),
       epics: [buildEpic({ id: "e1" })],
@@ -76,7 +76,7 @@ describe("listTasks", () => {
   });
 
   it("asks only for the tasks of one sprint, or for tasks outside every sprint", async () => {
-    use({
+    serveFixture({
       tasks: [buildTask({ id: "a" }), buildTask({ id: "b" }), buildTask({ id: "c" })],
       sprintTasks: { "sprint-1": ["a", "b"] },
     });
@@ -85,14 +85,14 @@ describe("listTasks", () => {
   });
 
   it("surfaces a server error as ApiError", async () => {
-    use({ tasksError: { status: 403, code: "FORBIDDEN", message: "Không có quyền." } });
+    serveFixture({ tasksError: { status: 403, code: "FORBIDDEN", message: "Không có quyền." } });
     await expect(listTasks(client, "project-1")).rejects.toBeInstanceOf(ApiError);
   });
 });
 
 describe("listTaskIdsInSprint", () => {
   it("requests only ids and returns the members of that sprint", async () => {
-    use({
+    serveFixture({
       pageSize: 1,
       tasks: [buildTask({ id: "a" }), buildTask({ id: "b" }), buildTask({ id: "c" })],
       sprintTasks: { "sprint-1": ["a", "c"] },
@@ -103,7 +103,7 @@ describe("listTaskIdsInSprint", () => {
 
 describe("getTask", () => {
   it("expands subtasks by default", async () => {
-    use({
+    serveFixture({
       states: buildDefaultStates(),
       tasks: [buildTask({ id: "a" }), buildTask({ id: "sub", parent_id: "a", type: "SUBTASK" })],
     });
@@ -112,7 +112,7 @@ describe("getTask", () => {
   });
 
   it("reports an archived task as read-only before it looks at the version, like the backend", async () => {
-    use({ tasks: [buildTask({ id: "old", version: 5, archived_at: "2026-09-02T00:00:00Z" })] });
+    serveFixture({ tasks: [buildTask({ id: "old", version: 5, archived_at: "2026-09-02T00:00:00Z" })] });
     await expect(patchTask(client, "old", { expectedVersion: 1, descriptionHtml: "x" })).rejects.toMatchObject({
       status: 400,
       code: "INVALID_OPERATION",
@@ -120,7 +120,7 @@ describe("getTask", () => {
   });
 
   it("rejects with 404 for an unknown task", async () => {
-    use({ tasks: [] });
+    serveFixture({ tasks: [] });
     await expect(getTask(client, "nope")).rejects.toMatchObject({ status: 404 });
   });
 });
@@ -131,7 +131,7 @@ describe("task writes", () => {
 
   function setup(tasks = [buildTask({ id: "a", version: 3 })]) {
     const calls: WorkCall[] = [];
-    use({ states, tasks, calls });
+    serveFixture({ states, tasks, calls });
     return { calls, tasks };
   }
 

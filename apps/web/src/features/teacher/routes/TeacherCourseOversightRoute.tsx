@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { PageSkeleton } from "@/components/feedback/PageSkeleton";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FilterSelect } from "@/features/teacher/components/FilterSelect";
 import {
@@ -11,14 +12,15 @@ import {
   SignalList,
   StatCard,
   TeacherQueryError,
-  WorkDataUnavailable,
   activityText,
   formatDate,
   formatDateTime,
 } from "@/features/teacher/components/shared";
 import { useTeacherCourseContext } from "@/features/teacher/courseContext";
+import { ApiError } from "@/lib/api/errors";
 import type { TeacherOversightRow } from "@/lib/api/teacherFlow";
 import { useTeacherOversight } from "@/lib/query/teacherFlowHooks";
+import { isRealService } from "@/lib/config/services";
 import { cn } from "@/lib/utils";
 
 type SignalFilter = "all" | "with-signals" | "no-signals";
@@ -99,7 +101,7 @@ function WorkCell({ row }: Readonly<{ row: TeacherOversightRow }>) {
   );
 }
 
-function DemoOversight() {
+function OversightContent() {
   const course = useTeacherCourseContext();
   const oversight = useTeacherOversight(course.courseId);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -118,6 +120,20 @@ function DemoOversight() {
     return <PageSkeleton label="Đang tải giám sát tiến độ" />;
   }
   if (oversight.isError) {
+    const isClassroomDown =
+      oversight.error instanceof ApiError &&
+      oversight.error.status === 503 &&
+      oversight.error.code === "CLASSROOM_UNAVAILABLE";
+    if (isClassroomDown) {
+      return (
+        <div className="rounded-lg border bg-muted/40 p-6 text-center text-sm text-muted-foreground">
+          <p>Chưa tải được dữ liệu lớp, vui lòng thử lại sau.</p>
+          <Button variant="outline" size="sm" className="mt-3" onClick={() => void oversight.refetch()}>
+            Thử lại
+          </Button>
+        </div>
+      );
+    }
     return <TeacherQueryError error={oversight.error} onRetry={() => void oversight.refetch()} />;
   }
 
@@ -287,9 +303,8 @@ function DemoOversight() {
         </ul>
         <p>
           Tiến độ tính theo điểm Sprint đang chạy; nếu không có thì theo tỷ lệ issue hoàn thành.
-          Tính tại {formatDateTime(asOf)}. Dữ liệu này là Demo MSW, chưa có cảnh báo từ AI. Mỗi
-          tín hiệu ghi loại vấn đề (thiếu dữ liệu, dữ liệu cũ, kết nối, chưa ánh xạ, cơ cấu nhóm) và
-          dẫn tới trang chứa dữ liệu gốc để bạn tự kiểm tra.
+          Tính tại {formatDateTime(asOf)}. Mỗi tín hiệu ghi loại vấn đề (thiếu dữ liệu, dữ liệu cũ,
+          kết nối, chưa ánh xạ, cơ cấu nhóm) và dẫn tới trang chứa dữ liệu gốc để bạn tự kiểm tra.
         </p>
         <Badge variant="outline" className="mt-1">
           Chỉ xem
@@ -301,5 +316,12 @@ function DemoOversight() {
 
 export function Component() {
   const course = useTeacherCourseContext();
-  return course.classroom ? <WorkDataUnavailable title="Giám sát tiến độ" /> : <DemoOversight />;
+  if (course.classroom && !isRealService("work")) {
+    return (
+      <div className="rounded-lg border bg-muted/40 p-6 text-center text-sm text-muted-foreground">
+        <p>Giám sát tiến độ chưa khả dụng vì Work service chưa được cấu hình.</p>
+      </div>
+    );
+  }
+  return <OversightContent />;
 }

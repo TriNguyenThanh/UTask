@@ -90,6 +90,7 @@ def render_html(
     load_runs: list[tuple[str, dict[str, float]]],
     spike_run: tuple[str, dict[str, float]] | None,
     machine_info: dict,
+    stress_run: tuple[str, dict[str, float]] | None = None,
 ) -> str:
     """Build standalone Vietnamese HTML report comparing Load/Spike runs against SLA."""
     load_avg = _average_runs([metrics for _, metrics in load_runs])
@@ -126,6 +127,17 @@ def render_html(
                 s,
                 badge_ok=s["p95_ms"] < 1500.0 and s["error_pct"] < 5.0,
                 ok_label="Đạt Spike (< 1500ms, < 5%)",
+                fail_label="Vượt ngưỡng",
+            )
+        )
+    if stress_run:
+        st_label, st = stress_run
+        rows.append(
+            _render_metric_row(
+                st_label,
+                st,
+                badge_ok=st["p95_ms"] < 2000.0 and st["error_pct"] < 5.0,
+                ok_label="Đạt Stress (< 2000ms, < 5%)",
                 fail_label="Vượt ngưỡng",
             )
         )
@@ -230,13 +242,23 @@ def main() -> None:
         else None
     )
 
+    stress_path = args.report_dir / "stress-run.json"
+    stress_run = (
+        ("Stress Test (15 -> 35 -> 70 -> 0 VU)", _extract_metrics(stress_path))
+        if stress_path.is_file()
+        else None
+    )
+
     machine_path = args.report_dir / "machine-info.json"
     machine_info = (
         json.loads(machine_path.read_text(encoding="utf-8")) if machine_path.is_file() else {}
     )
 
     out_html = args.report_dir / "k6-summary.html"
-    out_html.write_text(render_html(load_runs, spike_run, machine_info), encoding="utf-8")
+    out_html.write_text(
+        render_html(load_runs, spike_run, machine_info, stress_run=stress_run),
+        encoding="utf-8",
+    )
     print(f"Generated k6 performance HTML report: {out_html}")
 
 

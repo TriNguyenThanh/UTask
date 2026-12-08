@@ -21,6 +21,11 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { oldPasswordMessages } from "@/features/auth/errorMessages";
 import { REVOKE_FAILED_MESSAGE, useSignOut } from "@/features/auth/useSignOut";
 import { FieldError } from "@/features/notifications/components/FieldError";
+import {
+  DeleteAccountSection,
+  LinkedProvidersSection,
+  PasswordSetSection,
+} from "@/features/notifications/components/IdentityAccountSections";
 import { SettingsHeader } from "@/features/notifications/components/SettingsHeader";
 import { ApiError } from "@/lib/api/errors";
 import { useChangePassword, useRevokeSession, useSessions } from "@/lib/query/identityHooks";
@@ -178,6 +183,7 @@ export function IdentitySecurityPage() {
   const signOut = useSignOut();
   const [confirmingLogoutAll, setConfirmingLogoutAll] = useState(false);
   const sessions = sessionsQuery.data;
+  const hasPassword = useAuth().user?.has_usable_password !== false;
 
   function handleRevoke(sessionId: string) {
     revokeSession.mutate(sessionId, {
@@ -190,7 +196,7 @@ export function IdentitySecurityPage() {
       <SettingsHeader />
 
       <div className="grid gap-8 short:gap-4 lg:grid-cols-2 lg:items-start">
-        <PasswordSection />
+        {hasPassword ? <PasswordSection /> : <PasswordSetSection />}
 
         <section aria-labelledby="sessions-section-title" className="space-y-4">
           <header className="space-y-1">
@@ -267,6 +273,10 @@ export function IdentitySecurityPage() {
           </Button>
         </div>
       </section>
+
+      <LinkedProvidersSection />
+
+      <DeleteAccountSection />
 
       <LogoutAllDialog open={confirmingLogoutAll} onOpenChange={setConfirmingLogoutAll} />
     </div>

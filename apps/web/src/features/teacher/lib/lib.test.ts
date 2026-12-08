@@ -16,6 +16,7 @@ import {
   isSpreadsheetFile,
   parseCsv,
   readImportFile,
+  validateRowsFromRecords,
   type ImportPreview,
 } from "@/features/teacher/lib/csvImport";
 import { clearAllDrafts, draftKey, readDraft, writeDraft } from "@/features/teacher/lib/drafts";
@@ -86,11 +87,12 @@ describe("CSV reading", () => {
     expect(result.duplicateCount).toBe(2);
   });
 
-  it("refuses a spreadsheet with the reason, instead of guessing at binary content", () => {
-    const result = readImportFile("ds.xlsx", 5000, "PK\u0003\u0004binary");
-    expect(result).toEqual({ ok: false, problem: expect.stringContaining("chưa đọc được file Excel") });
+  it("recognises spreadsheet extensions and no longer refuses them in preflight", () => {
     expect(isSpreadsheetFile("A.XLSX")).toBe(true);
     expect(isSpreadsheetFile("a.csv")).toBe(false);
+    // .xlsx passes preflight (xlsxReader.ts handles it); only unknown types are refused
+    const pdf = readImportFile("ds.pdf", 100, "data");
+    expect(pdf).toEqual({ ok: false, problem: expect.stringContaining("Chỉ nhận file CSV") });
   });
 
   it.each([
@@ -113,8 +115,30 @@ describe("CSV reading", () => {
     );
     for (const result of [big, many]) {
       expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.problem).toContain("chưa phải giới hạn của backend");
+      if (!result.ok) expect(result.problem).toContain("Hãy chia nhỏ file");
     }
+  });
+
+  it("validateRowsFromRecords accepts same columns as readImportFile and returns correct shape", () => {
+    const records = [
+      ["MSSV", "Email", "Họ", "Tên"],
+      ["20210001", "a@x.vn", "Nguyễn", "An"],
+    ];
+    const result = validateRowsFromRecords("ds.xlsx", records);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.preview.rows[0]).toMatchObject({ studentId: "20210001", email: "a@x.vn" });
+    expect(result.preview.readyCount).toBe(1);
+  });
+});
+
+describe("XLSX grid validation", () => {
+  it("refuses a grid over MAX_IMPORT_ROWS via validateRowsFromRecords", () => {
+    const header = ["email"];
+    const dataRows = Array.from({ length: MAX_IMPORT_ROWS + 1 }, (_, i) => [`u${i}@x.vn`]);
+    const result = validateRowsFromRecords("big.xlsx", [header, ...dataRows]);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.problem).toContain("Hãy chia nhỏ file");
   });
 });
 

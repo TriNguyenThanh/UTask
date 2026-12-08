@@ -2,7 +2,7 @@ import { http, type HttpHandler } from "msw";
 
 import type { RelationTypeDto, TaskDto } from "@/lib/api/work/dto";
 import { envelope, envelopeError } from "@/test/classroomHandlers";
-import { buildEpic, buildLabel, type StoredRelation, type TaskFixture } from "@/test/workHandlers.tasks";
+import { buildEpic, buildLabel, buildState, type StoredRelation, type TaskFixture } from "@/test/workHandlers.tasks";
 import { failure, record } from "@/test/workHandlers.shared";
 
 const NOT_FOUND = () => envelopeError(404, "RESOURCE_NOT_FOUND", "Không tìm thấy công việc.");
@@ -107,7 +107,10 @@ export function metaHandlers(fixture: TaskFixture): HttpHandler[] {
       const known = new Set((fixture.labels ?? []).map((label) => label.id));
       if (ids.some((id) => !known.has(id))) return envelopeError(422, "VALIDATION_ERROR", "Nhãn công việc phải đang hoạt động trong cùng dự án.");
       const next = new Set(task.label_ids);
-      for (const id of ids) (body.action === "ADD" ? next.add(id) : next.delete(id));
+      for (const id of ids) {
+        if (body.action === "ADD") next.add(id);
+        else next.delete(id);
+      }
       Object.assign(task, { label_ids: [...next], version: task.version + 1 });
       return envelope(task);
     }),
@@ -203,6 +206,36 @@ export function metaHandlers(fixture: TaskFixture): HttpHandler[] {
         }
       }
       return envelope({ deleted_label_id: String(params.labelId) });
+    }),
+    http.post("/api/work/projects/:projectId/states/", async ({ request, params }) => {
+      const body = await record(request, fixture, `/projects/${String(params.projectId)}/states/`);
+      if (fixture.writeError) return failure(fixture.writeError);
+      const state = buildState({ ...body, id: `state-new-${(fixture.states?.length ?? 0) + 1}`, project_id: String(params.projectId), is_default: false } as never);
+      (fixture.states ??= []).push(state);
+      return envelope(state, { status: 201 });
+    }),
+    http.patch("/api/work/projects/:projectId/states/:stateId/", async ({ request, params }) => {
+      const body = await record(request, fixture, `/projects/${String(params.projectId)}/states/${String(params.stateId)}/`);
+      if (fixture.writeError) return failure(fixture.writeError);
+      const state = fixture.states?.find((row) => row.id === params.stateId);
+      if (!state) return envelopeError(404, "RESOURCE_NOT_FOUND", "Không tìm thấy trạng thái.");
+      if (body.is_default === true) for (const row of fixture.states ?? []) row.is_default = false;
+      Object.assign(state, body);
+      return envelope(state);
+    }),
+    http.delete("/api/work/projects/:projectId/states/:stateId/", async ({ request, params }) => {
+      const target = new URL(request.url).searchParams.get("target_state_id");
+      await record(request, fixture, `/projects/${String(params.projectId)}/states/${String(params.stateId)}/?target_state_id=${target ?? ""}`);
+      if (fixture.writeError) return failure(fixture.writeError);
+      let migrated = 0;
+      for (const task of fixture.tasks ?? []) {
+        if (task.state_id === params.stateId && target) {
+          task.state_id = target;
+          migrated += 1;
+        }
+      }
+      fixture.states = (fixture.states ?? []).filter((row) => row.id !== params.stateId);
+      return envelope({ deleted_state_id: String(params.stateId), migrated_tasks_count: migrated, target_state_id: target });
     }),
   ];
 }

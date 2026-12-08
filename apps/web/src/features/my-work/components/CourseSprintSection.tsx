@@ -37,7 +37,11 @@ export function CourseSprintSection({
       ) : (
         <ul className="divide-y border-y">
           {sprints.map((sprint) => (
-            <CourseSprintCard key={sprint.courseId} sprint={sprint} now={now} />
+            <CourseSprintCard
+              key={sprint.projectId ?? `${sprint.courseId}:${sprint.teamId}`}
+              sprint={sprint}
+              now={now}
+            />
           ))}
         </ul>
       )}

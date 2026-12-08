@@ -18,6 +18,9 @@ import {
   teacherTeamRequest,
   teacherTeamsRequest,
 } from "@/lib/api/teacherFlow";
+import type { OversightView, TeacherOversightRow, TeacherSignal, TeacherSignalCategory, TeacherTeamProgress } from "@/lib/api/teacherFlow";
+import { getTeacherOversight } from "@/lib/api/work/endpoints.teacher";
+import type { OversightProjectDto, OversightSignalDto } from "@/lib/api/work/endpoints.teacher";
 import { loadGroupProjects } from "@/lib/api/work/loaders";
 import type { ProjectDto } from "@/lib/api/work/dto";
 
@@ -116,12 +119,73 @@ export function useTeacherTeams(courseId: string) {
   });
 }
 
+const SIGNAL_CODE_MAP: Record<string, TeacherSignal["code"]> = {
+  OVERDUE_TASKS: "overdue-tasks",
+  BLOCKED_TASKS: "blocked-tasks",
+  NO_RECENT_ACTIVITY: "stale-activity",
+  BEHIND_SPRINT_SCHEDULE: "behind-sprint-schedule",
+};
+
+const SIGNAL_CATEGORY_MAP: Record<string, TeacherSignalCategory> = {
+  OVERDUE_TASKS: "stale-data",
+  BLOCKED_TASKS: "structure",
+  NO_RECENT_ACTIVITY: "stale-data",
+  BEHIND_SPRINT_SCHEDULE: "stale-data",
+};
+
+function adaptSignal(dto: OversightSignalDto): TeacherSignal {
+  return {
+    code: SIGNAL_CODE_MAP[dto.code] ?? "no-progress-data",
+    label: dto.message,
+    category: SIGNAL_CATEGORY_MAP[dto.code] ?? "stale-data",
+    at: null,
+    source: null,
+  };
+}
+
+function adaptOversightProject(project: OversightProjectDto): TeacherOversightRow {
+  const { progress } = project;
+  let teamProgress: TeacherTeamProgress | null = null;
+  if (project.active_sprint !== null && project.active_sprint.total_tasks > 0) {
+    teamProgress = {
+      percent: Math.round((project.active_sprint.completed_tasks / project.active_sprint.total_tasks) * 100),
+      basis: "sprint-points",
+    };
+  } else if (progress.completion_rate !== null) {
+    teamProgress = { percent: Math.round(progress.completion_rate), basis: "issues" };
+  }
+  return {
+    teamId: project.classroom_group_id,
+    name: project.name,
+    project: { projectId: project.project_id, key: project.identifier, name: project.name },
+    memberCount: 0,
+    progress: teamProgress,
+    issues: progress.total_tasks > 0 ? { done: progress.completed_tasks, total: progress.total_tasks } : null,
+    sprint: project.active_sprint?.end_date
+      ? { name: project.active_sprint.name, endsAt: project.active_sprint.end_date }
+      : null,
+    lastActivity: project.last_activity_at ? { at: project.last_activity_at, kind: "issue-updated" } : null,
+    signals: project.signals.map(adaptSignal),
+  };
+}
+
+
 export function useTeacherOversight(courseId: string) {
   const client = useApiClient();
   const userId = useTeacherUserId();
-  return useQuery({
+  return useQuery<OversightView>({
     queryKey: teacherKeys.oversight(userId ?? "anonymous", courseId),
-    queryFn: () => teacherOversightRequest(client, courseId),
+    queryFn: async () => {
+      if (isRealService("work")) {
+        const dto = await getTeacherOversight(client, courseId);
+        return {
+          teams: dto.projects.map(adaptOversightProject),
+          staleAfterDays: dto.summary.inactive_days,
+          asOf: dto.summary.business_date,
+        };
+      }
+      return teacherOversightRequest(client, courseId);
+    },
     enabled: userId !== null,
   });
 }

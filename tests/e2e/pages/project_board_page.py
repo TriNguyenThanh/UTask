@@ -13,8 +13,16 @@ class ProjectBoardPage(BasePage):
     """Encapsulates Scrum board interactions for US-03 and US-04."""
 
     def open(self, project_id: str) -> None:
+        """Open the board and wait for the toolbar, which renders with or without an active sprint."""
         self.goto(f"/projects/{project_id}/board")
-        expect(self.page.get_by_role("region", name="Cần làm")).to_be_visible(timeout=15_000)
+        expect(self.page.get_by_label("Tìm kiếm issue")).to_be_visible(timeout=15_000)
+
+    def column(self, state_name: str) -> Locator:
+        """Board column named after a backend State (names are project data, not constants)."""
+        return self.page.get_by_role("region", name=state_name, exact=True)
+
+    def expect_empty_state(self, title: str) -> None:
+        expect(self.page.get_by_role("heading", name=title)).to_be_visible(timeout=15_000)
 
     def expect_create_issue_visible(self, visible: bool) -> None:
         btn = self.page.get_by_role("button", name="Tạo Issue")
@@ -22,6 +30,20 @@ class ProjectBoardPage(BasePage):
             expect(btn).to_be_visible()
         else:
             expect(btn).to_be_hidden()
+
+    def open_create_issue_dialog(self) -> Locator:
+        self.page.get_by_role("button", name="Tạo Issue").click()
+        dialog = self.page.get_by_role("dialog")
+        expect(dialog).to_be_visible()
+        return dialog
+
+    def expect_create_submit_disabled(self, disabled: bool) -> None:
+        dialog = self.page.get_by_role("dialog")
+        btn = dialog.get_by_role("button", name="Tạo Issue")
+        if disabled:
+            expect(btn).to_be_disabled()
+        else:
+            expect(btn).to_be_enabled()
 
     def create_issue_in_sprint(
         self,
@@ -31,19 +53,32 @@ class ProjectBoardPage(BasePage):
         points: str,
         assignee_name: str,
         sprint_reason: str,
+        due_date: str = "",
     ) -> None:
-        self.page.get_by_role("button", name="Tạo Issue").click()
-        dialog = self.page.get_by_role("dialog")
-        expect(dialog).to_be_visible()
+        dialog = self.open_create_issue_dialog()
         dialog.locator("#ci-title").fill(title)
         dialog.locator("#ci-description").fill(description)
         dialog.locator("#ci-points").fill(points)
+        if due_date:
+            dialog.locator("#ci-due").fill(due_date)
         dialog.get_by_label(assignee_name).check()
         sprint_reason_box = dialog.locator("#ci-sprint-reason")
         if sprint_reason_box.is_visible():
             sprint_reason_box.fill(sprint_reason)
         dialog.get_by_role("button", name="Tạo Issue").click()
         expect(dialog).to_be_hidden(timeout=15_000)
+
+    def expect_card_in_column(self, column_name: str, issue_key: str) -> None:
+        column = self.column(column_name)
+        expect(column).to_be_visible(timeout=15_000)
+        expect(column.locator(f'article[data-issue-key="{issue_key}"]')).to_be_visible(
+            timeout=15_000
+        )
+
+    def expect_project_not_found(self) -> None:
+        expect(self.page.get_by_text("Không tìm thấy dự án", exact=True)).to_be_visible(
+            timeout=15_000
+        )
 
     def card(self, issue_key: str) -> Locator:
         return self.page.locator(f'article[data-issue-key="{issue_key}"]')

@@ -22,6 +22,8 @@ export function buildMockAuthUser({ id, email, display_name, roles }: MockAuthUs
     faculty: null,
     timezone: "Asia/Ho_Chi_Minh",
     preferences: {},
+    has_usable_password: true,
+    linked_providers: [],
     created_at: "2026-01-01T00:00:00Z",
   };
 }

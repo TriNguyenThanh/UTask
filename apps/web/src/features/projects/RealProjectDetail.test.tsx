@@ -14,6 +14,7 @@ import {
   type ClassroomFixture,
 } from "@/test/classroomHandlers";
 import {
+  buildComment,
   buildProject,
   buildProjectMember,
   workHandlers,
@@ -160,6 +161,42 @@ describe("RealProjectDetail — /projects/:projectId/info", () => {
     renderAppRoutes("/projects/x", leaderTestSession);
     // /projects/x/info should load and show project info heading
     expect(await screen.findByText("Thông tin dự án")).toBeInTheDocument();
+  });
+
+  it("shows project feedback from a teacher and lets a member reply", async () => {
+    const user = userEvent.setup();
+    const calls: NonNullable<WorkFixture["calls"]> = [];
+    setup(
+      {
+        projects: [buildProject({ id: "project-1" })],
+        members: { "project-1": [leaderMember(), regularMember()] },
+        comments: [buildComment({ id: "c1", task_id: null, content_stripped: "Cần bổ sung kế hoạch", user_id: "teacher-1", display_name: "TS. Trần Minh Đức", is_teacher_feedback: true })],
+        calls,
+      },
+      memberTestSession,
+    );
+    const section = (await screen.findByRole("heading", { name: "Phản hồi dự án" })).closest("section")!;
+    expect(await within(section).findByText("Cần bổ sung kế hoạch")).toBeInTheDocument();
+    expect(within(section).getByText("Phản hồi giảng viên")).toBeInTheDocument();
+
+    await user.type(within(section).getByLabelText("Viết bình luận"), "Nhóm đã nhận");
+    await user.click(within(section).getByRole("button", { name: "Gửi bình luận" }));
+    await waitFor(() =>
+      expect(calls.some((call) => call.method === "POST" && call.path === "/comments/")).toBe(true),
+    );
+  });
+
+  it("hides the comment box on an archived project", async () => {
+    setup(
+      {
+        projects: [buildProject({ id: "project-1", archived_at: "2026-09-01T00:00:00Z" })],
+        members: { "project-1": [leaderMember(), regularMember()] },
+      },
+      memberTestSession,
+    );
+    const section = (await screen.findByRole("heading", { name: "Phản hồi dự án" })).closest("section")!;
+    await within(section).findByText("Chưa có bình luận nào.");
+    expect(within(section).queryByLabelText("Viết bình luận")).not.toBeInTheDocument();
   });
 
   it("404 shows 'Không tìm thấy dự án'", async () => {

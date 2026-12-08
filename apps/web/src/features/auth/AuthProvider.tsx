@@ -21,12 +21,13 @@ import { ensureCsrfToken } from "@/lib/api/csrf";
 import { ApiError } from "@/lib/api/errors";
 import {
   getMe,
-  listSessions,
   login as loginRequest,
+  loginWithGoogle as loginWithGoogleRequest,
+  logout as logoutRequest,
   logoutAll as logoutAllRequest,
   refresh as refreshRequest,
-  revokeSession,
 } from "@/lib/api/identity/endpoints";
+import type { GoogleLoginDto } from "@/lib/api/identity/dto";
 import { jwtExpiry } from "@/lib/api/jwt";
 
 /** Làm mới access token sớm hơn hạn này để request đang bay không gặp token hết hạn. */
@@ -44,6 +45,8 @@ interface AuthContextValue {
   user: AuthUser | null;
   accessToken: string | null;
   login(payload: LoginPayload): Promise<AuthUser>;
+  /** Hoàn tất đăng nhập Google sau khi Google chuyển người dùng về với `code` và `state`. */
+  loginWithGoogle(payload: GoogleLoginDto): Promise<AuthUser>;
   /** `revoked: false` khi chưa thu hồi được phiên trên máy chủ; phiên cục bộ luôn bị xóa. */
   logout(): Promise<{ revoked: boolean }>;
   /** Đăng xuất mọi thiết bị; trả số phiên đã thu hồi. Phiên cục bộ luôn bị xóa. */
@@ -197,40 +200,66 @@ export function AuthProvider({
     return () => clearTimeout(timer);
   }, [accessToken, clearSession, refreshAccessToken]);
 
-  const login = useCallback(async (payload: LoginPayload) => {
-    const { accessToken, user } = await loginRequest(unauthenticatedClient, {
-      ...payload,
-      deviceName: deviceName(),
-    });
+  const startSession = useCallback((next: AuthSession) => {
     // A new sign-in starts from an empty cache so nothing fetched for a
     // previous account (or while anonymous) can be shown to this one.
     queryClient.clear();
     setSignedOut(false);
-    setSession({ accessToken, user });
+    setSession(next);
     setStatus("authenticated");
-    publishSession({ accessToken, user });
-    return user;
-  }, [queryClient, unauthenticatedClient]);
+    publishSession(next);
+    return next.user;
+  }, [queryClient]);
+
+  const login = useCallback(async (payload: LoginPayload) => {
+    return startSession(await loginRequest(unauthenticatedClient, {
+      ...payload,
+      deviceName: deviceName(),
+    }));
+  }, [startSession, unauthenticatedClient]);
+
+  const loginWithGoogle = useCallback(
+    async (payload: GoogleLoginDto) => startSession(await loginWithGoogleRequest(unauthenticatedClient, payload)),
+    [startSession, unauthenticatedClient],
+  );
 
   const logout = useCallback(async () => {
-    let revoked = true;
+    let revoked = false;
+    const isRevokedError = (error: unknown) =>
+      error instanceof ApiError && error.status === 401 && error.code === "TOKEN_REVOKED";
     try {
       if (sessionRef.current) {
-        const current = (await listSessions(sessionClient)).find((item) => item.is_current);
-        if (current) {
-          await revokeSession(sessionClient, current.id);
+        const csrfToken = await ensureCsrfToken(baseUrl);
+        try {
+          await logoutRequest(sessionClient, csrfToken);
+          revoked = true;
+        } catch (error) {
+          if (isRevokedError(error)) {
+            // Phiên đã bị thu hồi trên máy chủ từ trước.
+            revoked = true;
+          } else if (error instanceof ApiError && error.status === 401) {
+            // Access token hết hạn: làm mới đúng một lần rồi gọi lại.
+            const fresh = await refreshAccessToken();
+            if (fresh !== null) {
+              try {
+                await logoutRequest(sessionClient, csrfToken);
+                revoked = true;
+              } catch (retryError) {
+                revoked = isRevokedError(retryError);
+              }
+            }
+          }
         }
       }
-    } catch (error) {
-      // Phiên đã không còn trên máy chủ nghĩa là đã thu hồi.
-      revoked = error instanceof ApiError && error.code === "SESSION_NOT_FOUND";
+    } catch {
+      // Lỗi mạng hoặc lỗi máy chủ: chưa thu hồi được phiên trên máy chủ.
     } finally {
       // An explicit sign-out also forgets unsent drafts; an expired session does not.
       clearAllDrafts();
       clearSession("signed-out");
     }
     return { revoked };
-  }, [clearSession, sessionClient]);
+  }, [baseUrl, clearSession, refreshAccessToken, sessionClient]);
 
   const logoutAll = useCallback(async () => {
     try {
@@ -260,13 +289,14 @@ export function AuthProvider({
     user: session?.user ?? null,
     accessToken: session?.accessToken ?? null,
     login,
+    loginWithGoogle,
     logout,
     logoutAll,
     refreshAccessToken,
     setUser,
     handleUnauthorized,
     signedOut,
-  }), [handleUnauthorized, login, logout, logoutAll, refreshAccessToken, session, setUser, signedOut, status]);
+  }), [handleUnauthorized, login, loginWithGoogle, logout, logoutAll, refreshAccessToken, session, setUser, signedOut, status]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

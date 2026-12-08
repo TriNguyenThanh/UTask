@@ -14,7 +14,6 @@ import {
   isCourseUnavailable,
 } from "@/features/teacher/components/shared";
 import { teacherKeys, useTeacherCourse } from "@/lib/query/teacherFlowHooks";
-import { cn } from "@/lib/utils";
 
 type TabCount = "studentCount" | "teamCount";
 

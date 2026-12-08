@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type RefObject } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -62,6 +62,7 @@ export function CreateIssueDialog({
   epics,
   assignees,
   activeSprint = null,
+  triggerRef,
 }: Readonly<{
   projectId: string;
   open: boolean;
@@ -69,6 +70,8 @@ export function CreateIssueDialog({
   epics: readonly Epic[];
   assignees: readonly { userId: string; name: string }[];
   activeSprint?: { id: string; name: string } | null;
+  /** Nút đã mở hộp thoại; đóng xong con trỏ bàn phím quay lại đúng nút đó. */
+  triggerRef?: RefObject<HTMLButtonElement>;
 }>) {
   const createTask = useCreateTask(projectId);
   const addToSprint = useAddTaskToSprint();
@@ -140,7 +143,15 @@ export function CreateIssueDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent
+        className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+        onCloseAutoFocus={(event) => {
+          const trigger = triggerRef?.current;
+          if (!trigger) return;
+          event.preventDefault();
+          trigger.focus();
+        }}
+      >
         <form className="space-y-4" onSubmit={(event) => void submit(event)}>
           <DialogHeader>
             <DialogTitle>Tạo issue</DialogTitle>

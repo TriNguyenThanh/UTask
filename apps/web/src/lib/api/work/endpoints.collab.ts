@@ -62,8 +62,16 @@ export function listTaskActivities(client: ApiClient, taskId: string) {
   return collectAllPages((cursor) => fetchPage<ActivityDto>(client, `${task(taskId)}/activities/`, { cursor }));
 }
 
-export function listTaskAttachments(client: ApiClient, taskId: string) {
-  return collectAllPages((cursor) => fetchPage<AttachmentDto>(client, `${task(taskId)}/attachments/`, { cursor }));
+/** Tệp gắn đúng một đối tượng: task hoặc dự án (backend dùng chung bộ quy tắc cho cả hai). */
+export type AttachmentTarget = { taskId: string } | { projectId: string };
+
+const attachmentBase = (target: AttachmentTarget) =>
+  "taskId" in target
+    ? `${task(target.taskId)}/attachments`
+    : `/projects/${encodeURIComponent(target.projectId)}/attachments`;
+
+export function listAttachments(client: ApiClient, target: AttachmentTarget) {
+  return collectAllPages((cursor) => fetchPage<AttachmentDto>(client, `${attachmentBase(target)}/`, { cursor }));
 }
 
 export interface PresignInput {
@@ -72,9 +80,9 @@ export interface PresignInput {
   contentType: string;
 }
 
-export async function presignAttachment(client: ApiClient, taskId: string, input: PresignInput) {
+export async function presignAttachment(client: ApiClient, target: AttachmentTarget, input: PresignInput) {
   const { data } = await client.requestEnvelope<AttachmentPresignDto>(
-    `${ROOT}${task(taskId)}/attachments/presigned-url/`,
+    `${ROOT}${attachmentBase(target)}/presigned-url/`,
     {
       method: "POST",
       body: { file_name: input.fileName, file_size: input.fileSize, content_type: input.contentType },
@@ -103,10 +111,10 @@ export async function uploadToStorage(
 /** `Idempotency-Key` bắt buộc. Xác nhận muộn quá hạn presign → 422, phải xin presign mới. */
 export async function confirmAttachment(
   client: ApiClient,
-  taskId: string,
+  target: AttachmentTarget,
   input: { attachmentId: string; idempotencyKey: string },
 ) {
-  const { data } = await client.requestEnvelope<AttachmentDto>(`${ROOT}${task(taskId)}/attachments/`, {
+  const { data } = await client.requestEnvelope<AttachmentDto>(`${ROOT}${attachmentBase(target)}/`, {
     method: "POST",
     body: { attachment_id: input.attachmentId },
     idempotencyKey: input.idempotencyKey,
@@ -115,16 +123,16 @@ export async function confirmAttachment(
 }
 
 /** Liên kết tải có hạn 300 giây: gọi ngay trước khi mở, không cache. */
-export async function getAttachmentDownloadUrl(client: ApiClient, taskId: string, attachmentId: string) {
+export async function getAttachmentDownloadUrl(client: ApiClient, target: AttachmentTarget, attachmentId: string) {
   const { data } = await client.requestEnvelope<AttachmentDownloadDto>(
-    `${ROOT}${task(taskId)}/attachments/${encodeURIComponent(attachmentId)}/download/`,
+    `${ROOT}${attachmentBase(target)}/${encodeURIComponent(attachmentId)}/download/`,
   );
   return data.download_url;
 }
 
-export async function deleteAttachment(client: ApiClient, taskId: string, attachmentId: string) {
+export async function deleteAttachment(client: ApiClient, target: AttachmentTarget, attachmentId: string) {
   const { data } = await client.requestEnvelope<AttachmentDto>(
-    `${ROOT}${task(taskId)}/attachments/${encodeURIComponent(attachmentId)}/`,
+    `${ROOT}${attachmentBase(target)}/${encodeURIComponent(attachmentId)}/`,
     { method: "DELETE" },
   );
   return data;

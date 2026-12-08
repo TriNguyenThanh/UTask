@@ -6,7 +6,7 @@
 > **Trạng thái tài liệu:** `Đang triển khai` (DG1–DG8 đã được phê duyệt ngày 2026-11-24; **Đợt 1, Đợt 2, Đợt 3, Đợt 4 & Đợt 6:** `Đã triển khai (local)` — đạt toàn bộ unit/integration PostgreSQL+Redis/contract + kiểm chứng HTTP thật & Kafka Cloud và đã bàn giao biên bản Web; **Đợt 5 (phần Work Service):** `Đã triển khai (local)`, chờ Team AI & Team Integration hoàn tất provider theo hướng dẫn liên đội; deploy staging `Chưa xác minh`; **Đợt 7:** `Chưa triển khai`).  
 > **Phạm vi thực thi của Team Core Backend:** **CHỈ 3 SERVICE CỐT LÕI (`apps/identity-service`, `apps/classroom-service`, `apps/work-service`), GATEWAY, CẤU HÌNH ENV, HỢP ĐỒNG & TÀI LIỆU** (`infra/nginx/nginx.conf`, `.env.example`, `infra/env/{identity,classroom,work}-service.env`, `contracts/`, `docs/`). **KHÔNG chỉnh sửa mã nguồn thuộc các đội khác: `apps/web/**`, `apps/ai-service/**`, `apps/integration-service/**`, `apps/notification-service/**`.**  
 > **Tài liệu bàn giao cho các đội khác:**
-> - **Team Web (`apps/web`):** [Biên bản bàn giao & Hướng dẫn tích hợp cho Team Web](../web/backend-api-handoff-guide.md) (cập nhật sau mỗi đợt).
+> - **Team Web (`apps/web`):** [Biên bản bàn giao & Hướng dẫn tích hợp cho Team Web](../web/handoff/backend-api-handoff-guide.md) (cập nhật sau mỗi đợt).
 > - **Team AI (`ai-service`), Team Integration (`integration-service`) & Team Notification (`notification-service`):** [Hướng dẫn bàn giao & Phối hợp hợp đồng liên đội](ai-integration-team-handoff-guide.md) (đặc tả chi tiết phần provider cần làm ở Đợt 5–7 để khớp với Work/Identity/Classroom).  
 > **Trạng thái hiện trạng hệ thống:** `Một phần` (đối chiếu thực tế trên checkout nhánh `feat/classroom-student-course-visibility`, commit gốc `be31707`).
 
@@ -40,7 +40,7 @@ Mọi nhận định dưới đây đã được kiểm chứng trực tiếp tr
 | HTTP status của `GET /projects/<id>/dashboard/` | Từ chối query param lạ bằng HTTP **400** (`apps/work-service/apps/projects/views/dashboard.py:18-22`), không phải 422. | **Backend:** giữ mã 400 cho param ngoài allowlist khi mở bộ lọc ở Đợt 7. |
 | Quyền sở hữu GitHub OAuth ([ADR-004](adr/004-integration-github-account-ownership.md)) | **Integration Service** là chủ sở hữu chính thức của liên kết tài khoản GitHub (`GitHubAccount`); các route `/oauth/github*` của Identity là **legacy**, không dùng cho luồng mới. | **Backend:** phát event tài khoản GitHub từ Integration → Work (`DG1`). **Web:** chuyển `/settings/integrations` sang Integration Service (ghi vào file bàn giao). |
 | Phát hiện mới — Admin tự đình chỉ mình | `change_status` (`apps/identity-service/accounts/services/administration.py:11-56`) chưa chặn `SYSTEM_ADMIN` tự đình chỉ tài khoản của chính mình. | **Backend:** bổ sung guard ở Đợt 1. |
-| Hạng mục thuần Web & API Backend ĐÃ CÓ SẴN (Mục 3) | Các API đã sẵn ở Backend (Kanban states CRUD, Project GitHub repo/task links/member username, Project attachments, AI `risk_analysis`, Course edit/archive, `PATCH /groups/<id>/`, `POST /classes/<id>/teachers/assign/` gỡ/đổi `PRIMARY`, `GET /groups/<id>/projects/`, `GET /csrf`, `POST /logout`, Avatar presign/confirm, Google OAuth, Integration GitHub account/installations) và các lỗi thuần UI (`csrf.ts`, `AuthProvider.tsx`, `SettingsIntegrationsPage.tsx`, chip PR, guard `RequireProjectManagePermission`, cờ `integrations`, nút AI chưa check cờ `ai`, disclaimer demo cũ). | **KHÔNG triển khai trong kế hoạch Backend.** Chuyển toàn bộ sang Mục 1 của [tài liệu bàn giao Team Web](../web/backend-api-handoff-guide.md#1-việc-team-web-có-thể-triển-khai-ngay-trên-backend-hiện-có-đợt-0). |
+| Hạng mục thuần Web & API Backend ĐÃ CÓ SẴN (Mục 3) | Các API đã sẵn ở Backend (Kanban states CRUD, Project GitHub repo/task links/member username, Project attachments, AI `risk_analysis`, Course edit/archive, `PATCH /groups/<id>/`, `POST /classes/<id>/teachers/assign/` gỡ/đổi `PRIMARY`, `GET /groups/<id>/projects/`, `GET /csrf`, `POST /logout`, Avatar presign/confirm, Google OAuth, Integration GitHub account/installations) và các lỗi thuần UI (`csrf.ts`, `AuthProvider.tsx`, `SettingsIntegrationsPage.tsx`, chip PR, guard `RequireProjectManagePermission`, cờ `integrations`, nút AI chưa check cờ `ai`, disclaimer demo cũ). | **KHÔNG triển khai trong kế hoạch Backend.** Chuyển toàn bộ sang Mục 1 của [tài liệu bàn giao Team Web](../web/handoff/backend-api-handoff-guide.md#1-việc-team-web-có-thể-triển-khai-ngay-trên-backend-hiện-có-đợt-0). |
 
 ---
 
@@ -89,7 +89,7 @@ flowchart TD
 3. **Thông báo hướng người dùng (`[MANDATORY][CLIENT-MESSAGES]`):** Mọi `message` và `error.details[].issue` bằng tiếng Việt tự nhiên, không lộ tên service nội bộ, tên contract hay ngoại lệ thô; giữ ổn định HTTP status, `error.code` và tên trường JSON.
 4. **Cấu hình theo chuẩn pipeline:** Mọi biến môi trường mới đi đúng đường `.env.example` → `infra/env/<service>.env` → Compose `env_file` → settings; giữ tắt mặc định các cờ tích hợp ngoài khi thiếu credential; tạo lại container (`--force-recreate`) sau khi đổi env.
 5. **Migration an toàn:** Không sửa/xóa/đổi tên Django migration đã merge; mọi thay đổi schema tạo migration mới tương thích ngược.
-6. **Cổng bàn giao bắt buộc sau mỗi đợt (`[BẮT BUỘC][WEB-HANDOFF-GATE]`):** Vì trong quá trình triển khai luôn có thể phát sinh điều chỉnh chi tiết (tên trường, tham số, mã lỗi, điều kiện quyền, hành vi biên...), **mỗi khi hoàn thành một đợt (hoặc phase con) có bất kỳ thay đổi nào liên quan đến Web**, **BẮT BUỘC** phải ghi mới hoặc cập nhật [Biên bản bàn giao & Hướng dẫn tích hợp cho Team Web](../web/backend-api-handoff-guide.md) khớp với hành vi thực tế **trước khi chốt commit và trước khi chuyển sang đợt tiếp theo**. Đợt có tác động tới Web **chưa được coi là hoàn tất** nếu chưa có bản cập nhật biên bản bàn giao kèm OpenAPI YAML tương ứng.
+6. **Cổng bàn giao bắt buộc sau mỗi đợt (`[BẮT BUỘC][WEB-HANDOFF-GATE]`):** Vì trong quá trình triển khai luôn có thể phát sinh điều chỉnh chi tiết (tên trường, tham số, mã lỗi, điều kiện quyền, hành vi biên...), **mỗi khi hoàn thành một đợt (hoặc phase con) có bất kỳ thay đổi nào liên quan đến Web**, **BẮT BUỘC** phải ghi mới hoặc cập nhật [Biên bản bàn giao & Hướng dẫn tích hợp cho Team Web](../web/handoff/backend-api-handoff-guide.md) khớp với hành vi thực tế **trước khi chốt commit và trước khi chuyển sang đợt tiếp theo**. Đợt có tác động tới Web **chưa được coi là hoàn tất** nếu chưa có bản cập nhật biên bản bàn giao kèm OpenAPI YAML tương ứng.
 
 ---
 
@@ -108,7 +108,7 @@ flowchart TD
 | **1.5** | **Work (phụ thuộc DG7)** — `apps/work-service/apps/tasks/services/mutations.py:76` | Nếu chọn Phương án A: mở rộng tập trường cho thành viên được giao trên `PATCH /tasks/<id>/` thành `{"title", "description_html", "acceptance_criteria"}` (giữ nguyên khóa trường điều phối cho Leader); cập nhật `tests/integration/test_tasks.py` và OpenAPI Work. *(Nếu chọn Phương án B: giữ nguyên backend, chỉ ghi chú rõ trong biên bản bàn giao Web.)* | Pytest `tests/integration/test_tasks.py` kiểm tra đúng 2 nhóm trường được phép / bị `403 LEADER_PERMISSION_REQUIRED`. |
 | **1.6** | **Work & Classroom** — `apps/work-service/config/urls.py:27-30`, `apps/classroom-service/config/urls.py:21` | Truyền `authentication_classes=[], permission_classes=[]` vào `SpectacularSwaggerView.as_view(...)` (đồng bộ với `SpectacularAPIView`) để `/docs/` không trả `401`/`503` khi client gửi kèm Bearer token hết hạn. | Contract test gọi `GET /docs/` ẩn danh và kèm Bearer token giả/hết hạn đều trả `200`. |
 | **1.7** | **Nginx Gateway** — `infra/nginx/nginx.conf:140-156` | Thêm `if ($request_method = OPTIONS) { return 204; }` cho `location /api/integrations/` và `location /api/ai/`. Chuẩn bị sẵn block chặn `/api/ai/v1/internal` (`return 404`) cho Đợt 5. | Kiểm tra cú pháp `nginx -t` và test preflight `OPTIONS` qua gateway. |
-| **Bàn giao** | **Đầu ra cho Team Web** | Cập nhật trạng thái Đợt 1 + danh sách API sẵn có vào [docs/web/backend-api-handoff-guide.md](../web/backend-api-handoff-guide.md). | OpenAPI diff sạch, ghi rõ thay đổi không phá tương thích ngược. |
+| **Bàn giao** | **Đầu ra cho Team Web** | Cập nhật trạng thái Đợt 1 + danh sách API sẵn có vào [docs/web/backend-api-handoff-guide.md](../web/handoff/backend-api-handoff-guide.md). | OpenAPI diff sạch, ghi rõ thay đổi không phá tương thích ngược. |
 
 ---
 
@@ -161,7 +161,7 @@ flowchart TD
   - Quyền: `[IsAuthenticated, TeacherOrAdminPermission]` (`TEACHER` hoặc `SYSTEM_ADMIN`).
   - Query: `q` (bắt buộc, tối thiểu 2 ký tự; tìm trên `email`, `username`, `student_id`, `profile.display_name`), `role` (tùy chọn: `TEACHER` | `STUDENT` | `SYSTEM_ADMIN`), `limit` (mặc định 10, tối đa 20).
   - Bảo mật: chỉ trả user `account_status=ACTIVE` và `deleted_at IS NULL`; chỉ trả tập trường công khai (`id`, `display_name`, `email`, `student_id`, `avatar_url`, `roles`); áp dụng DRF throttle chặt (`30/min` mỗi user) chống quét danh bạ.
-- **Đầu ra bàn giao Đợt 2:** Cập nhật `contracts/api/classroom-service.yaml`, xuất schema Identity và ghi biên bản bàn giao Đợt 2 trong [docs/web/backend-api-handoff-guide.md](../web/backend-api-handoff-guide.md).
+- **Đầu ra bàn giao Đợt 2:** Cập nhật `contracts/api/classroom-service.yaml`, xuất schema Identity và ghi biên bản bàn giao Đợt 2 trong [docs/web/backend-api-handoff-guide.md](../web/handoff/backend-api-handoff-guide.md).
 
 ---
 
@@ -199,7 +199,7 @@ flowchart TD
    - Hỗ trợ lọc `?subject_type=`, `?verb=`, `?actor_user_id=`, `?created_from=`, `?created_to=`, cursor pagination, làm giàu `actor_display_name` & `actor_avatar_url` theo lô từ `UserProjection`.
 3. **Lọc phản hồi giảng viên trên Comment** (`apps/work-service/apps/collaboration/{views/comments.py:114-133, queries.py:49-52}`):
    - Bổ sung tham số tùy chọn `?is_teacher_feedback=true|false` cho cả `GET /projects/<id>/comments/` và `GET /tasks/<id>/comments/`.
-- **Đầu ra bàn giao Đợt 3:** Cập nhật `contracts/api/classroom-service.yaml`, `contracts/api/work-service.yaml` và biên bản bàn giao Đợt 3 trong [docs/web/backend-api-handoff-guide.md](../web/backend-api-handoff-guide.md).
+- **Đầu ra bàn giao Đợt 3:** Cập nhật `contracts/api/classroom-service.yaml`, `contracts/api/work-service.yaml` và biên bản bàn giao Đợt 3 trong [docs/web/backend-api-handoff-guide.md](../web/handoff/backend-api-handoff-guide.md).
 
 ---
 
@@ -214,7 +214,7 @@ flowchart TD
 | **4.3** | **Kỹ năng & Vai trò chuyên môn trong nhóm** | `GroupMember`: thêm `skills` (`JSONField` list ≤10 mục ngắn, default `list`) và `responsibility` (`CharField(200)`, default `""`). Giữ nguyên enum `role` (`LEADER\|MEMBER`). | Thêm `PATCH /groups/<id>/members/me/` (thành viên `ACTIVE` tự sửa `skills`/`responsibility`) và `PATCH /groups/<id>/members/<user_id>/` (Leader sửa `responsibility`). Trả kèm 2 trường này trong `GET /groups/<id>/members/` và `GET /classes/<id>/my-group/`. |
 | **4.4** | **Đề xuất & Duyệt đề tài nhóm (`GroupTopicProposal`, DG3)** | Tạo bảng `group_topic_proposals`: `id`, `class_section_id`, `group_id` (unique 1-1 trên `StudyGroup`, giữ lịch sử duyệt trong `Activity`), `title` (≤200), `summary` (≤5000), `objectives` (`TextField`), `status` (`DRAFT\|PENDING\|APPROVED\|REVISION_REQUESTED\|REJECTED`), `teacher_feedback`, `submitted_by_user_id`, `submitted_at`, `reviewed_by_user_id`, `reviewed_at`, `version`, `updated_at`. | - `GET /groups/<id>/topic/` (thành viên nhóm, giảng viên lớp, Admin)<br>- `PUT /groups/<id>/topic/` (Leader sửa bản nháp hoặc sau khi bị `REVISION_REQUESTED`/`REJECTED`, kiểm `version`)<br>- `POST /groups/<id>/topic/submit/` (Leader gửi duyệt → `PENDING`, lớp `OPEN`)<br>- `POST /groups/<id>/topic/review/` (Giảng viên phụ trách; `{decision: APPROVED\|REVISION_REQUESTED\|REJECTED, feedback, version}`, ghi `Activity`). |
 
-- **Đầu ra bàn giao Đợt 4:** Cập nhật `contracts/api/classroom-service.yaml`, tài liệu Classroom và biên bản bàn giao Đợt 4 trong [docs/web/backend-api-handoff-guide.md](../web/backend-api-handoff-guide.md).
+- **Đầu ra bàn giao Đợt 4:** Cập nhật `contracts/api/classroom-service.yaml`, tài liệu Classroom và biên bản bàn giao Đợt 4 trong [docs/web/backend-api-handoff-guide.md](../web/handoff/backend-api-handoff-guide.md).
 
 ---
 
@@ -256,7 +256,7 @@ contract apply đã triển khai để UI gọi. Nguồn chuẩn ở
      - Xử lý webhook `push` và `pull_request` (thay vì đánh dấu `IGNORED` ở `webhooks.py:62-63`), đối chiếu với các `ProjectConnection(status="CONNECTED")` khớp `github_repo_id`, trích xuất mã task theo pattern `[A-Z0-9]{2,10}-\d+`, chuẩn hóa metadata allowlist và phát event `integration.github.reference.detected` v1 lên `utask.integration.events` (`contracts/events/integration.github.reference.detected.v1.json`).
    - *Work (`apps/work-service/apps/messaging/integration_consumer.py`):*
      - Tiêu thụ `integration.github.reference.detected` v1 và gọi `ingest_reference()` tại `apps/work-service/apps/integrations/services/links.py:89-162` để tự động tạo `TaskGitHubLink(status="PENDING")` làm đầu vào cho endpoint `POST /tasks/<id>/github-links/<link_id>/confirm/` hiện có.
-- **Đầu ra bàn giao Đợt 5:** Cập nhật OpenAPI AI/Work/Integration, 2 Event JSON Schemas mới, hướng dẫn bật cờ env và biên bản bàn giao Đợt 5 trong [docs/web/backend-api-handoff-guide.md](../web/backend-api-handoff-guide.md).
+- **Đầu ra bàn giao Đợt 5:** Cập nhật OpenAPI AI/Work/Integration, 2 Event JSON Schemas mới, hướng dẫn bật cờ env và biên bản bàn giao Đợt 5 trong [docs/web/backend-api-handoff-guide.md](../web/handoff/backend-api-handoff-guide.md).
 
 ---
 
@@ -289,7 +289,7 @@ contract apply đã triển khai để UI gọi. Nguồn chuẩn ở
    - Khi bật `true`: tự đăng ký tạo `PENDING_ACTIVATION` + phát `identity.activation.requested`; import sinh viên tạo `PENDING_ACTIVATION` + `set_unusable_password()` + phát `identity.student.imported` (chấm dứt chính sách tạm đặt mật khẩu = email).
    - Chuẩn hóa mã lỗi đăng nhập email chưa xác minh trả nhất quán `ACCOUNT_PENDING_ACTIVATION` kèm thông báo tiếng Việt (thay vì `VALIDATION_ERROR` `"E-mail is not verified."`).
 6. **Phối hợp hạ tầng Cloudflare R2 (`B30`):** xác nhận/cập nhật CORS bucket R2 cho origin Web (cho phép `PUT`, `GET`, `HEAD` và header `Content-Type`) phục vụ đồng thời Avatar Identity và Attachment Work.
-- **Đầu ra bàn giao Đợt 6:** Cập nhật `contracts/api/identity-service.yaml` và biên bản bàn giao Đợt 6 trong [docs/web/backend-api-handoff-guide.md](../web/backend-api-handoff-guide.md).
+- **Đầu ra bàn giao Đợt 6:** Cập nhật `contracts/api/identity-service.yaml` và biên bản bàn giao Đợt 6 trong [docs/web/backend-api-handoff-guide.md](../web/handoff/backend-api-handoff-guide.md).
 
 ---
 
@@ -313,7 +313,7 @@ Toàn bộ bảng thuộc `classroom_db`, dùng `user_id` dạng UUID logic theo
 3. **Thông báo lớp (`Announcements`):** `ClassAnnouncement` + phát sự kiện qua Outbox/Kafka để `notification-service` gửi thông báo đến sinh viên `ACTIVE` (cần mở hợp đồng consumer Classroom phía Notification theo [hướng dẫn Notification](../notification-service/implementation.md)).
 4. **Tài liệu môn/lớp (`Materials`):** `ClassMaterial` dùng presign → PUT Cloudflare R2 → confirm + download URL (bổ sung adapter R2 và biến `CLASSROOM_R2_*` theo pipeline env).
 
-- **Đầu ra bàn giao Đợt 7:** Cập nhật OpenAPI Work/Classroom và biên bản bàn giao Đợt 7 trong [docs/web/backend-api-handoff-guide.md](../web/backend-api-handoff-guide.md).
+- **Đầu ra bàn giao Đợt 7:** Cập nhật OpenAPI Work/Classroom và biên bản bàn giao Đợt 7 trong [docs/web/backend-api-handoff-guide.md](../web/handoff/backend-api-handoff-guide.md).
 
 ---
 
@@ -340,11 +340,11 @@ Mọi đợt (hoặc phase con) **có bất kỳ điểm nào liên quan đến 
 
 1. **Đối chiếu thực tế vs kế hoạch ban đầu:** Rà soát toàn bộ các điểm đã điều chỉnh phát sinh trong lúc sửa Backend (tên trường, mã lỗi, hành vi biên, quyết định phụ mới phát sinh) để đảm bảo tài liệu bàn giao phản ánh **đúng mã nguồn thực tế**, không sao chép mù quáng thiết kế dự kiến ban đầu.
 2. **Đồng bộ hợp đồng máy đọc được:** Xuất/cập nhật file OpenAPI YAML tương ứng trong `contracts/api/` (và JSON Schema trong `contracts/events/` nếu có).
-3. **Ghi/cập nhật [Biên bản bàn giao & Hướng dẫn tích hợp cho Team Web](../web/backend-api-handoff-guide.md):**
+3. **Ghi/cập nhật [Biên bản bàn giao & Hướng dẫn tích hợp cho Team Web](../web/handoff/backend-api-handoff-guide.md):**
    - Cập nhật trạng thái đợt ở **Bảng theo dõi đầu tài liệu** từ `Chưa triển khai` sang `Đã triển khai (local)` hoặc `Đã triển khai (staging)` (chỉ ghi `staging` sau khi thực sự deploy & smoke HTTP qua gateway).
    - Cập nhật lại nội dung của đợt tương ứng ở **Mục 2** nếu có thay đổi so với dự kiến ban đầu.
    - Điền dòng tương ứng ở **Mục 4 (Nhật ký bàn giao)** và tạo mục chi tiết **Biên bản Đợt X** ghi rõ: ngày bàn giao, nhánh/commit, URL qua gateway `/api/...`, **các điểm điều chỉnh phát sinh so với kế hoạch**, payload request/response thực tế, bảng `HTTP status + error.code`, cờ env/phụ thuộc hạ tầng và danh sách việc team Web cần điều chỉnh.
-4. **Đóng gói cùng commit/PR của đợt:** Đưa phần cập nhật [docs/web/backend-api-handoff-guide.md](../web/backend-api-handoff-guide.md) và OpenAPI YAML vào cùng đợt commit trước khi thực hiện `[MANDATORY][COMMIT-GATE]`. *(Trường hợp một đợt con thuần nội bộ Backend, không có bất kỳ tác động nào tới API/hành vi nhìn thấy từ Web thì vẫn ghi rõ `Không tác động Web` trong báo cáo hoàn thành đợt.)*
+4. **Đóng gói cùng commit/PR của đợt:** Đưa phần cập nhật [docs/web/backend-api-handoff-guide.md](../web/handoff/backend-api-handoff-guide.md) và OpenAPI YAML vào cùng đợt commit trước khi thực hiện `[MANDATORY][COMMIT-GATE]`. *(Trường hợp một đợt con thuần nội bộ Backend, không có bất kỳ tác động nào tới API/hành vi nhìn thấy từ Web thì vẫn ghi rõ `Không tác động Web` trong báo cáo hoàn thành đợt.)*
 5. **Chuyển giao rõ ràng:** Gửi team Web đọc trực tiếp mục **Biên bản Đợt X** để đối chiếu & tích hợp mà Backend không đụng vào mã nguồn `apps/web/**`.
 
 ### 5.4. Chiến lược tách nhánh và Commit nguyên tử
@@ -362,10 +362,10 @@ Mọi đợt (hoặc phase con) **có bất kỳ điểm nào liên quan đến 
 
 ## 6. Tài liệu liên quan cần cập nhật song hành
 
-- [Biên bản bàn giao & Hướng dẫn tích hợp cho Team Web](../web/backend-api-handoff-guide.md) — kênh bàn giao chính thức sang team Web sau từng đợt.
+- [Biên bản bàn giao & Hướng dẫn tích hợp cho Team Web](../web/handoff/backend-api-handoff-guide.md) — kênh bàn giao chính thức sang team Web sau từng đợt.
 - [Chỉ mục tài liệu hệ thống](README.md) — bổ sung liên kết tới kế hoạch này sau khi phê duyệt.
 - [Nghiệp vụ & phân quyền hệ thống](business-and-permissions.md) & [Classroom README](../core-service/classroom/README.md).
 - [Identity README](../core-service/identity/README.md) & [Identity API specification](../core-service/identity/api-specification.md).
 - [Work README](../core-service/work/README.md), [Work GitHub integration](../core-service/work/github-integration.md), [Work AI context guide](../core-service/work/ai-integration.md).
 - [Integration API](../integration-service/api.md) & [AI API](../../contracts/api/ai-chat-v1.yaml).
-- [Tích hợp API thật vào Web](../web/api-integration.md) — team Web đối chiếu & đóng dần các mã `B1–B32` sau mỗi đợt bàn giao.
+- [Tích hợp API thật vào Web](../web/integrations/api-integration.md) — team Web đối chiếu & đóng dần các mã `B1–B32` sau mỗi đợt bàn giao.
