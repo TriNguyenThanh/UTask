@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from pages import (
+    AgentChatPage,
     CourseTeamPage,
     IssuePanelPage,
     LoginPage,
     ProjectBoardPage,
 )
-from playwright.sync_api import Browser
+from playwright.sync_api import Browser, Route
 
 
 def test_login_invalid_then_valid_leader(
@@ -169,7 +173,7 @@ def test_us01_issue_panel_displays_github_links_real_mode(
     e2e_fixtures: dict[str, str],
     screenshot_dir: Path,
 ) -> None:
-    """US-01 (AC-04): Kiểm chứng lỗi BUG-01 khi mở IssuePanel ở chế độ Work thật."""
+    """US-01 (AC-04): Xác minh IssuePanel hiển thị liên kết Pull Request GitHub ở chế độ Work thật (tái kiểm BUG-01)."""
     login = LoginPage(page, vite_base_url, screenshot_dir)
     login.open()
     login.login(e2e_fixtures["member1_email"], e2e_fixtures["password"])
@@ -183,3 +187,208 @@ def test_us01_issue_panel_displays_github_links_real_mode(
     panel.expect_open(e2e_fixtures["github_task_key"])
     panel.save_screenshot("us01_bug_github_panel.png")
     panel.expect_github_link_text(e2e_fixtures["github_task_key"], "pull/42")
+
+
+@pytest.mark.case_id("TC_US02_015")
+def test_us02_agent_chat_draft_revise_cancel_and_apply_plan(
+    page,
+    vite_base_url: str,
+    e2e_fixtures: dict[str, str],
+    screenshot_dir: Path,
+) -> None:
+    """US-02 (AC-02,04..07,10): UAssistant trả bản nháp kế hoạch, hủy/lưu sửa chọn lọc và áp dụng có biên nhận."""
+    project_id = e2e_fixtures["project_id"]
+    turn_id = str(uuid4())
+    plan_id = str(uuid4())
+    plan_id_v2 = str(uuid4())
+    digest_v1 = "a" * 64
+    digest_v2 = "b" * 64
+    now = datetime.now(UTC)
+    now_iso = now.isoformat()
+    exp_iso = (now + timedelta(minutes=30)).isoformat()
+
+    action_keep = {
+        "action_id": "create_auth_api",
+        "type": "create_task",
+        "fields": {
+            "title": "Xây dựng API xác thực người dùng",
+            "type": "TASK",
+            "priority": "HIGH",
+            "story_points": 5,
+        },
+    }
+    action_drop = {
+        "action_id": "create_temp_doc",
+        "type": "create_task",
+        "fields": {
+            "title": "Tài liệu nháp cần loại bỏ",
+            "type": "TASK",
+            "priority": "LOW",
+            "story_points": 1,
+        },
+    }
+
+    plan_v1 = {
+        "plan_id": plan_id,
+        "project_id": project_id,
+        "version": 1,
+        "digest": digest_v1,
+        "actions": [action_keep, action_drop],
+        "created_at": now_iso,
+        "expires_at": exp_iso,
+    }
+    plan_v2 = {
+        "plan_id": plan_id_v2,
+        "parent_plan_id": plan_id,
+        "project_id": project_id,
+        "version": 2,
+        "digest": digest_v2,
+        "actions": [action_keep],
+        "created_at": now_iso,
+        "expires_at": exp_iso,
+    }
+
+    captured: dict[str, object] = {
+        "turn_idem": None,
+        "revised_actions": None,
+        "apply_calls": [],
+    }
+
+    def handle_create_turn(route: Route) -> None:
+        if route.request.method != "POST":
+            route.continue_()
+            return
+        body = route.request.post_data_json or {}
+        captured["turn_idem"] = route.request.headers.get("idempotency-key")
+        session_id = body.get("session_id") or str(uuid4())
+        captured["session_id"] = session_id
+        route.fulfill(
+            status=202,
+            content_type="application/json",
+            body=json.dumps(
+                {
+                    "turn_id": turn_id,
+                    "session_id": session_id,
+                    "project_id": project_id,
+                    "status": "queued",
+                    "created_at": now_iso,
+                    "updated_at": now_iso,
+                    "expires_at": exp_iso,
+                    "result": None,
+                }
+            ),
+        )
+
+    def handle_turn_events(route: Route) -> None:
+        session_id = str(captured.get("session_id") or uuid4())
+        done_turn = {
+            "turn_id": turn_id,
+            "session_id": session_id,
+            "project_id": project_id,
+            "status": "succeeded",
+            "created_at": now_iso,
+            "updated_at": now_iso,
+            "expires_at": exp_iso,
+            "result": {
+                "kind": "plan",
+                "message": "Đã đề xuất 2 công việc nháp cho dự án.",
+                "plan": plan_v1,
+            },
+        }
+        sse_body = f"event: status\ndata: {json.dumps(done_turn, ensure_ascii=False)}\n\n"
+        route.fulfill(status=200, content_type="text/event-stream; charset=utf-8", body=sse_body)
+
+    def handle_revise_plan(route: Route) -> None:
+        body = route.request.post_data_json or {}
+        captured["revised_actions"] = body.get("actions", [])
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(plan_v2))
+
+    def handle_apply_plan(route: Route) -> None:
+        calls = captured["apply_calls"]
+        assert isinstance(calls, list)
+        calls.append(
+            {
+                "idem": route.request.headers.get("idempotency-key"),
+                "body": route.request.post_data_json,
+            }
+        )
+        envelope = {
+            "success": True,
+            "message": "Đã áp dụng kế hoạch AI vào dự án.",
+            "data": {
+                "plan_id": plan_id_v2,
+                "project_id": project_id,
+                "version": 2,
+                "digest": digest_v2,
+                "applied_at": now_iso,
+                "board_revision": 2,
+                "applied_count": 1,
+                "results": [
+                    {
+                        "action_id": "create_auth_api",
+                        "type": "create_task",
+                        "resource_type": "task",
+                        "resource_id": str(uuid4()),
+                        "version": 1,
+                        "task_code": "AI-101",
+                        "title": "Xây dựng API xác thực người dùng",
+                    }
+                ],
+            },
+            "meta": None,
+            "error": None,
+        }
+        route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps(envelope, ensure_ascii=False),
+        )
+
+    page.route("**/api/ai/v1/chat/turns", handle_create_turn)
+    page.route(f"**/api/ai/v1/chat/turns/{turn_id}/events", handle_turn_events)
+    page.route(f"**/api/ai/v1/chat/plans/{plan_id}/revisions", handle_revise_plan)
+    page.route(f"**/api/work/projects/{project_id}/chat-plans/apply/", handle_apply_plan)
+
+    login = LoginPage(page, vite_base_url, screenshot_dir)
+    login.open()
+    login.login(e2e_fixtures["leader_email"], e2e_fixtures["password"])
+    login.expect_logged_in()
+
+    board = ProjectBoardPage(page, vite_base_url, screenshot_dir)
+    board.open(project_id)
+
+    chat = AgentChatPage(page, vite_base_url, screenshot_dir)
+    chat.open()
+    chat.send_message("Đề xuất 2 công việc cho module xác thực.")
+    chat.expect_plan_version(1)
+
+    # AC-04 & AC-07: Draft proposal must not apply before explicit confirmation.
+    assert captured["turn_idem"], "Expected Idempotency-Key header on chat turn creation"
+    assert captured["apply_calls"] == []
+
+    # AC-05 & AC-07: Removing an action marks draft dirty, blocks Apply; Cancel restores action 2.
+    chat.remove_action(2)
+    chat.expect_dirty_blocks_apply()
+    chat.cancel_revision()
+    chat.remove_action(2)
+    chat.save_revision()
+    chat.expect_plan_version(2)
+
+    revised = captured["revised_actions"]
+    assert isinstance(revised, list) and len(revised) == 1
+    assert revised[0]["action_id"] == "create_auth_api"
+
+    # AC-06 & AC-10: Confirming sends Idempotency-Key + v2 digest and renders receipt.
+    chat.apply_plan()
+    chat.expect_applied_receipt(1, "AI-101")
+    chat.save_screenshot("us02_agent_chat_applied_plan.png")
+
+    apply_calls = captured["apply_calls"]
+    assert isinstance(apply_calls, list) and len(apply_calls) == 1
+    assert apply_calls[0]["idem"], "Expected Idempotency-Key header on chat-plans/apply"
+    assert apply_calls[0]["body"] == {
+        "plan_id": plan_id_v2,
+        "version": 2,
+        "digest": digest_v2,
+    }
+    chat.close()

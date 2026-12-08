@@ -1,5 +1,6 @@
 """Page Object Model (POM) classes for UTask BTL Web E2E tests."""
 
+from .agent_chat_page import AgentChatPage
 from .base_page import BasePage
 from .course_team_page import CourseTeamPage
 from .courses_page import CoursesPage
@@ -11,6 +12,7 @@ from .project_info_page import ProjectInfoPage
 from .teacher_courses_page import TeacherCoursesPage
 
 __all__ = [
+    "AgentChatPage",
     "BasePage",
     "CourseTeamPage",
     "CoursesPage",
