@@ -433,10 +433,12 @@ export function createAuthHandlers(
         return fail(400, "FILE_SIZE_EXCEEDS_LIMIT", "Ảnh không được vượt 5 MB.");
       }
       const fileKey = `avatars/${user.id}/1700000000_${"a".repeat(32)}.${extension}`;
+      const mime = body.content_type ?? "image/png";
       return ok({
         upload_url: `${MOCK_STORAGE_ORIGIN}/${fileKey}`,
         public_url: `${MOCK_STORAGE_ORIGIN}/${fileKey}`,
         file_key: fileKey,
+        headers: { "Content-Type": mime, "If-None-Match": "*" },
         expires_in: 600,
       });
     }),
