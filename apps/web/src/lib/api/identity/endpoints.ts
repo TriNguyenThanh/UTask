@@ -197,7 +197,7 @@ export async function uploadAvatarToStorage(
   let response: Response;
   const headers: Record<string, string> = {
     "Content-Type": file.type,
-    ...(presign.headers ?? {}),
+    ...presign.headers,
   };
   delete headers["Content-Length"];
   delete headers["content-length"];
