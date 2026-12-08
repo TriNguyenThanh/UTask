@@ -230,6 +230,7 @@ jobs:
             printf 'IDENTITY_SERVICE_KEYS={"ai":"%s","integration":"%s","notification":"%s"}\n' "$ai_id_key" "$int_id_key" "$notif_id_key"
             printf 'WORK_SERVICE_KEYS={"ai":["%s"]}\n' "$ai_work_key"
             printf 'IDENTITY_ALLOW_EMAIL_DEFAULT_PASSWORD=true\n'
+            printf 'CORE_THROTTLE_RATE_OVERRIDE=10000/min\n'
             printf 'IDENTITY_MAIL_KEY=%s\n' "$mail_key"
             printf 'IDENTITY_MAIL_KEY_ID=ci-ephemeral\n'
           } >> .env
@@ -420,6 +421,7 @@ jobs:
             printf 'POSTGRES_PASSWORD=%s\n' "$pg_pw"
             printf 'CORE_DJANGO_SECRET_KEY=%s\n' "$dj_secret"
             printf 'IDENTITY_ALLOW_EMAIL_DEFAULT_PASSWORD=true\n'
+            printf 'CORE_THROTTLE_RATE_OVERRIDE=10000/min\n'
             printf 'CLASSROOM_ACCESS_CODE_HMAC_KEY=%s\n' "$hmac_key"
           } >> .env
       - name: Start core Compose stack & probe Nginx gateway

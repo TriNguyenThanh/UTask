@@ -583,11 +583,15 @@ def test_topic_goes_draft_submit_revision_resubmit_approve_across_roles(
     page.get_by_label("Tên đề tài").fill("Hệ thống quản lý đồ án")
     page.get_by_label("Tóm tắt đề tài").fill("Quản lý nhóm, đề tài và tiến độ đồ án.")
     page.get_by_role("button", name="Lưu bản nháp").click()
-    expect(page.get_by_text("BẢN NHÁP")).to_be_visible()
-    assert _api(life, "s1").get(topic_path).data["status"] == "DRAFT"
+    expect(page.get_by_text("BẢN NHÁP", exact=True)).to_be_visible()
+    draft = _api(life, "s1").get(topic_path)
+    assert draft.status == 200 and draft.data is not None, draft.label
+    assert draft.data["status"] == "DRAFT"
     page.get_by_role("button", name="Nộp đề tài đã lưu").click()
     expect(page.get_by_text("Đã gửi đề tài cho Giảng viên xét duyệt.")).to_be_visible()
-    assert _api(life, "s1").get(topic_path).data["status"] == "PENDING"
+    pending = _api(life, "s1").get(topic_path)
+    assert pending.status == 200 and pending.data is not None, pending.label
+    assert pending.data["status"] == "PENDING"
 
     # Member sees the topic read-only; a pending topic cannot be edited by anyone.
     member = _member_page(browser, vite_base_url, screenshot_dir, life, "s3")
