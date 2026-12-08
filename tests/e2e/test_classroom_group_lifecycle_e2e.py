@@ -47,7 +47,10 @@ def _user(life: dict, key: str) -> dict:
 
 
 def _api(life: dict, key: str) -> ApiSession:
-    return ApiSession(_user(life, key)["email"], life["password"])
+    sessions = life.setdefault("_sessions", {})
+    if key not in sessions:
+        sessions[key] = ApiSession(_user(life, key)["email"], life["password"])
+    return sessions[key]
 
 
 def _login(page: Page, base: str, shots: Path, life: dict, key: str) -> None:

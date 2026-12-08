@@ -961,14 +961,14 @@
           "response": []
         },
         {
-          "name": "TC_US05_007 - Sinh viên khác lớp dùng mã đúng (403 ENROLLMENT_REQUIRED)",
+          "name": "TC_US05_007 - Sinh viên khác lớp dùng mã đúng (404 RESOURCE_NOT_FOUND)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Khác lớp học: status 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"Khác lớp học không lộ mã: status 404\", function () { pm.response.to.have.status(404); });",
                   "const json = pm.response.json();",
                   "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
                   "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
@@ -976,7 +976,7 @@
                   "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
                   "  pm.expect(json.error).to.be.an(\"object\");",
                   "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
-                  "  pm.expect(json.error.code).to.eql(\"ENROLLMENT_REQUIRED\");",
+                  "  pm.expect(json.error.code).to.eql(\"RESOURCE_NOT_FOUND\");",
                   "});"
                 ]
               }
