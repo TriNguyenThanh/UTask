@@ -143,18 +143,23 @@ def test_notification_service_permission_handles_non_ascii_header_safely(setting
     assert perm.has_permission(good_req, view=None) is True
 
 
+_SETTINGS_MODULE_ENV = "DJANGO_SETTINGS_MODULE"
+_PROD_SETTINGS = "config.settings.production"
+_REQUIRE_ACTIVATION_ENV = "IDENTITY_REQUIRE_EMAIL_ACTIVATION"
+
+
 def test_production_settings_requires_activation_unless_explicitly_opted_in():
     core_dir = str(Path(__file__).resolve().parents[3])
     allow_default_pw_env = "IDENTITY_ALLOW_EMAIL_DEFAULT_PASSWORD"
     base_env = {
         **os.environ,
-        "DJANGO_SETTINGS_MODULE": "config.settings.production",
+        _SETTINGS_MODULE_ENV: _PROD_SETTINGS,
         "DJANGO_SECRET_KEY": "unit-test-production-secret-key",
-        "IDENTITY_REQUIRE_EMAIL_ACTIVATION": "false",
+        _REQUIRE_ACTIVATION_ENV: "false",
         allow_default_pw_env: "false",
     }
     blocked = subprocess.run(
-        [sys.executable, "-c", "import config.settings.production"],
+        [sys.executable, "-c", f"import {_PROD_SETTINGS}"],
         cwd=core_dir,
         env=base_env,
         capture_output=True,
@@ -162,7 +167,7 @@ def test_production_settings_requires_activation_unless_explicitly_opted_in():
         check=False,
     )
     assert blocked.returncode != 0
-    assert "IDENTITY_REQUIRE_EMAIL_ACTIVATION" in blocked.stderr
+    assert _REQUIRE_ACTIVATION_ENV in blocked.stderr
 
     allowed = subprocess.run(
         [
@@ -178,3 +183,71 @@ def test_production_settings_requires_activation_unless_explicitly_opted_in():
     )
     assert allowed.returncode == 0, allowed.stderr
     assert allow_default_pw_env in allowed.stderr
+
+
+def test_core_throttle_rate_override_validates_and_applies_opt_in():
+    core_dir = str(Path(__file__).resolve().parents[3])
+    override_env = "CORE_THROTTLE_RATE_OVERRIDE"
+    base_env = {
+        **os.environ,
+        "DJANGO_SECRET_KEY": "unit-test-throttle-secret-key",
+        _REQUIRE_ACTIVATION_ENV: "true",
+    }
+
+    default_env = {**base_env, _SETTINGS_MODULE_ENV: "config.settings.base"}
+    default_env.pop(override_env, None)
+    default_run = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import config.settings.base as b; "
+                "r = b.REST_FRAMEWORK['DEFAULT_THROTTLE_RATES']; "
+                "assert (r['anon'], r['user']) == ('240/min', '300/min'); "
+                "assert r['dj_rest_auth'] == '120/min'"
+            ),
+        ],
+        cwd=core_dir,
+        env=default_env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert default_run.returncode == 0, default_run.stderr
+
+    override_rate = "10000/min"
+    override_run = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import config.settings.production as p; "
+                "rf = p.REST_FRAMEWORK; "
+                "assert len(rf['DEFAULT_THROTTLE_CLASSES']) == 3; "
+                f"assert all(v == '{override_rate}' for v in rf['DEFAULT_THROTTLE_RATES'].values())"
+            ),
+        ],
+        cwd=core_dir,
+        env={
+            **base_env,
+            _SETTINGS_MODULE_ENV: _PROD_SETTINGS,
+            override_env: override_rate,
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert override_run.returncode == 0, override_run.stderr
+    assert override_env in override_run.stderr
+
+    for bad_rate in ("0/min", "unlimited"):
+        invalid_run = subprocess.run(
+            [sys.executable, "-c", "import config.settings.base"],
+            cwd=core_dir,
+            env={**default_env, override_env: bad_rate},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert invalid_run.returncode != 0
+        assert override_env in invalid_run.stderr
