@@ -276,7 +276,10 @@ def test_class_teacher_primary_integrity_exit_active_guard_and_multirole_summary
     assert {str(sec1.pk), str(sec2.pk)} <= returned_ids
 
 
-_MINIMAL_PROFILE_KEYS = {"user_id", "display_name", "student_id", "avatar_url"}
+_DISPLAY_NAME_KEY = "display_name"
+_STUDENT_ID_KEY = "student_id"
+_USER_ID_KEY = "user_id"
+_MINIMAL_PROFILE_KEYS = {_USER_ID_KEY, _DISPLAY_NAME_KEY, _STUDENT_ID_KEY, "avatar_url"}
 _JOIN_CODE_URL = "/api/classroom/groups/join/"
 _CLASS_JOIN_URL = "/api/classroom/classes/join/"
 _ACTIVITIES_SUFFIX = "/activities/"
@@ -445,6 +448,14 @@ def test_class_activities_student_profile_invite_invalidation_and_cross_class_jo
     teacher, leader, member, requester, outsider, sec1, _sec2, group, _enr = (
         _setup_two_classes_with_group(make_user)
     )
+    leader.profile.display_name = "Trưởng Nhóm Test"
+    leader.profile.save(update_fields=(_DISPLAY_NAME_KEY,))
+    member.profile.display_name = "Thành Viên Test"
+    member.profile.save(update_fields=(_DISPLAY_NAME_KEY,))
+    expected_profiles = {
+        str(leader.pk): ("Trưởng Nhóm Test", leader.student_id),
+        str(member.pk): ("Thành Viên Test", member.student_id),
+    }
     t_client = _client_for(teacher)
     l_client = _client_for(leader)
     m_client = _client_for(member)
@@ -495,10 +506,16 @@ def test_class_activities_student_profile_invite_invalidation_and_cross_class_jo
     assert cross_join.status_code == 404
     assert cross_join.json()["error"]["code"] == "RESOURCE_NOT_FOUND"
 
+    def _assert_minimal_profile(profile_payload):
+        assert set(profile_payload) == _MINIMAL_PROFILE_KEYS
+        exp_name, exp_sid = expected_profiles[profile_payload[_USER_ID_KEY]]
+        assert profile_payload[_DISPLAY_NAME_KEY] == exp_name
+        assert profile_payload[_STUDENT_ID_KEY] == exp_sid
+
     my_grp = m_client.get(f"{CLASSES_API}{sec1.pk}/my-group/")
     assert my_grp.status_code == 200
     for row in my_grp.json()["data"]["members"]:
-        assert set(row["profile"]) == _MINIMAL_PROFILE_KEYS
+        _assert_minimal_profile(row["profile"])
 
     self_patch = m_client.patch(
         f"{GROUPS_API}{group.pk}/members/me/",
@@ -506,7 +523,7 @@ def test_class_activities_student_profile_invite_invalidation_and_cross_class_jo
         format="json",
     )
     assert self_patch.status_code == 200
-    assert set(self_patch.json()["data"]["profile"]) == _MINIMAL_PROFILE_KEYS
+    _assert_minimal_profile(self_patch.json()["data"]["profile"])
 
     resp_patch = l_client.patch(
         f"{GROUPS_API}{group.pk}/members/{member.pk}/",
@@ -514,7 +531,7 @@ def test_class_activities_student_profile_invite_invalidation_and_cross_class_jo
         format="json",
     )
     assert resp_patch.status_code == 200
-    assert set(resp_patch.json()["data"]["profile"]) == _MINIMAL_PROFILE_KEYS
+    _assert_minimal_profile(resp_patch.json()["data"]["profile"])
 
     # Removing member invalidates invite code (M-4).
     rm_resp = t_client.post(
@@ -537,7 +554,8 @@ def test_class_activities_student_profile_invite_invalidation_and_cross_class_jo
     assert student_members.status_code == 200
     s_rows = student_members.json()["data"]
     assert all(row["status"] == "ACTIVE" for row in s_rows)
-    assert all(set(row["profile"]) == _MINIMAL_PROFILE_KEYS for row in s_rows)
+    for row in s_rows:
+        _assert_minimal_profile(row["profile"])
 
     teacher_members = t_client.get(f"{GROUPS_API}{group.pk}/members/?status=REMOVED")
     assert teacher_members.status_code == 200

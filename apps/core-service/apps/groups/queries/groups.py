@@ -102,7 +102,9 @@ def my_class_group(request, section):
     if members:
         profiles = fetch_user_profiles([row.enrollment.user_id for row in members])
         for row in members:
-            row.profile = build_minimal_profile(row.enrollment.user_id, profiles)
+            row.profile = build_minimal_profile(
+                row.enrollment.user_id, profiles.get(str(row.enrollment.user_id))
+            )
     group._member_count = len(members)
     group._leader_id = next(
         (row.enrollment.user_id for row in members if row.role == "LEADER"), None
@@ -150,7 +152,9 @@ def group_members(request, group_id):
             row.profile = (
                 profiles.get(str(row.enrollment.user_id), {})
                 if is_manager
-                else build_minimal_profile(row.enrollment.user_id, profiles)
+                else build_minimal_profile(
+                    row.enrollment.user_id, profiles.get(str(row.enrollment.user_id))
+                )
             )
     return MemberSerializer(rows, many=True).data, meta
 

@@ -415,7 +415,9 @@ def update_my_member_profile(request, group_id, payload):
                 new=new_values,
             )
     profiles = fetch_user_profiles([member.enrollment.user_id])
-    member.profile = build_minimal_profile(member.enrollment.user_id, profiles)
+    member.profile = build_minimal_profile(
+        member.enrollment.user_id, profiles.get(str(member.enrollment.user_id))
+    )
     return MemberSerializer(member).data
 
 
@@ -449,5 +451,7 @@ def update_member_responsibility(request, group_id, target_user_id, payload):
             },
         )
     profiles = fetch_user_profiles([member.enrollment.user_id])
-    member.profile = build_minimal_profile(member.enrollment.user_id, profiles)
+    member.profile = build_minimal_profile(
+        member.enrollment.user_id, profiles.get(str(member.enrollment.user_id))
+    )
     return MemberSerializer(member).data
