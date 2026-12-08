@@ -49,6 +49,73 @@ def metric_totals(queryset, business_date):
     return result
 
 
+def metric_totals_and_groups(queryset, business_date):
+    """Compute metric totals and state-group distribution in a single GROUP BY query."""
+    root = Q(parent_id__isnull=True)
+    estimated = Q(story_points__isnull=False)
+    overdue = Q(due_date__lt=business_date) & ~Q(state__group__in=TERMINAL_GROUPS)
+    group_rows = list(
+        queryset.values("state__group")
+        .annotate(
+            task_count=Count("pk"),
+            work_item_count=Count("pk", filter=root),
+            blocked_task_count=Count("pk", filter=Q(is_blocked=True)),
+            overdue_task_count=Count("pk", filter=overdue),
+            estimated_count=Count("pk", filter=root & estimated),
+            unestimated_count=Count("pk", filter=root & ~estimated),
+            known_estimate_points=Coalesce(Sum("story_points", filter=root & estimated), 0),
+        )
+        .order_by("state__group")
+    )
+    totals = {
+        "task_count": 0,
+        "work_item_count": 0,
+        "completed_task_count": 0,
+        "completed_work_item_count": 0,
+        "cancelled_task_count": 0,
+        "cancelled_work_item_count": 0,
+        "blocked_task_count": 0,
+        "overdue_task_count": 0,
+        "estimated_count": 0,
+        "unestimated_count": 0,
+        "known_estimate_points": 0,
+        "completed_estimate_points": 0,
+        "cancelled_estimate_points": 0,
+    }
+    state_distribution = []
+    for row in group_rows:
+        grp = row["state__group"]
+        totals["task_count"] += row["task_count"]
+        totals["work_item_count"] += row["work_item_count"]
+        totals["blocked_task_count"] += row["blocked_task_count"]
+        totals["overdue_task_count"] += row["overdue_task_count"]
+        totals["estimated_count"] += row["estimated_count"]
+        totals["unestimated_count"] += row["unestimated_count"]
+        totals["known_estimate_points"] += row["known_estimate_points"]
+        if grp == "COMPLETED":
+            totals["completed_task_count"] += row["task_count"]
+            totals["completed_work_item_count"] += row["work_item_count"]
+            totals["completed_estimate_points"] += row["known_estimate_points"]
+        elif grp == "CANCELLED":
+            totals["cancelled_task_count"] += row["task_count"]
+            totals["cancelled_work_item_count"] += row["work_item_count"]
+            totals["cancelled_estimate_points"] += row["known_estimate_points"]
+        state_distribution.append(
+            {
+                "group": grp,
+                "task_count": row["task_count"],
+                "work_item_count": row["work_item_count"],
+            }
+        )
+    denominator = totals["work_item_count"]
+    totals["completion_percent"] = (
+        (Decimal(totals["completed_work_item_count"]) * 100 / denominator).quantize(Decimal("0.01"))
+        if denominator
+        else None
+    )
+    return totals, state_distribution
+
+
 def allocate_points(points, user_ids):
     """Keep the exact total when a work item has multiple assignees."""
     users = sorted(set(user_ids), key=str)

@@ -1,7 +1,6 @@
 import logging
 from contextlib import contextmanager
 
-from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
 from rest_framework.exceptions import NotFound
 
@@ -9,7 +8,7 @@ from apps.accounts.interface import get_user_profiles
 from apps.groups.interface import get_teacher_group_ids
 from apps.projects.models import Project, ProjectMember
 from apps.projects.permissions import active_member
-from apps.projects.services.locking import lock_project
+from apps.projects.services.locking import lock_project_shared, project_read_snapshot
 from common.errors import CoreAPIError
 from common.pagination import paginate
 
@@ -121,10 +120,15 @@ def visible_project(actor, project_id, *, for_write=False):
 
 @contextmanager
 def readable_project(actor, project_id):
-    """Verify Teacher scope outside the transaction, then recheck under the Project barrier."""
+    """Verify membership under a read snapshot first; check Classroom teacher scope outside tx."""
+    with project_read_snapshot():
+        project = lock_project_shared(project_id)
+        if active_member(project, actor) is not None:
+            yield project
+            return
     proof, teacher = read_project_scope(actor, project_id)
-    with transaction.atomic():
-        project = lock_project(project_id)
+    with project_read_snapshot():
+        project = lock_project_shared(project_id)
         if active_member(project, actor) is None and not (
             teacher and project.classroom_group_id == proof.classroom_group_id
         ):

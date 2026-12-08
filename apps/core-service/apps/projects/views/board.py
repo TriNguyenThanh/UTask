@@ -31,10 +31,14 @@ class BoardView(GenericAPIView):
         responses={200: envelope_schema("BoardEnvelope", BoardSerializer), **ERRORS},
     )
     def get(self, request, project_id):
-        serializer = self.get_serializer(data=request.query_params.dict())
-        serializer.is_valid(raise_exception=True)
+        if request.query_params:
+            serializer = self.get_serializer(data=request.query_params.dict())
+            serializer.is_valid(raise_exception=True)
+            params = serializer.validated_data
+        else:
+            params = {"limit_per_column": 50, "page_size": 50}
         return success_response(
-            read_board(request.user, project_id, serializer.validated_data),
+            read_board(request.user, project_id, params),
             message="Đã lấy bảng công việc của dự án.",
         )
 
@@ -51,9 +55,13 @@ class BoardColumnView(GenericAPIView):
         },
     )
     def get(self, request, project_id, state_id):
-        serializer = self.get_serializer(data=request.query_params.dict())
-        serializer.is_valid(raise_exception=True)
+        if request.query_params:
+            serializer = self.get_serializer(data=request.query_params.dict())
+            serializer.is_valid(raise_exception=True)
+            params = serializer.validated_data
+        else:
+            params = {"limit_per_column": 50, "page_size": 50}
         return success_response(
-            read_board(request.user, project_id, serializer.validated_data, state_id=state_id),
+            read_board(request.user, project_id, params, state_id=state_id),
             message="Đã lấy danh sách công việc trong cột trạng thái.",
         )
