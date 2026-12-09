@@ -141,7 +141,10 @@ def test_transition_task_covers_invalid_state_and_completed_at_lifecycle():
     with (
         patch("apps.tasks.services.workflow.transaction.atomic", side_effect=lambda: nullcontext()),
         patch("apps.tasks.services.workflow.lock_task", return_value=(project, task_open)),
-        patch("apps.tasks.services.workflow.require_task_writer"),
+        patch(
+            "apps.tasks.services.workflow.require_task_writer",
+            return_value=SimpleNamespace(role="LEADER"),
+        ),
         patch("apps.tasks.services.workflow.check_version"),
         patch(
             "apps.tasks.services.workflow.State.objects.select_for_update", return_value=state_mgr

@@ -107,8 +107,8 @@ def loopback_endpoint(published_address):
         or not ipaddress.ip_address(address.hostname).is_loopback
     ):
         raise ValueError("Smoke HTTP endpoint must use a published loopback port")
-    # HTTP is confined to the local test host; SMTP still uses STARTTLS.
-    return "http://" + address.netloc  # NOSONAR: validated literal loopback only
+    # HTTP is confined to the local test host validated above; SMTP still uses STARTTLS.
+    return "http://" + address.netloc  # NOSONAR(S5332) validated literal loopback only
 
 
 def account_password():
