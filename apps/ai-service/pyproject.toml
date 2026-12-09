@@ -34,6 +34,9 @@ dev = [
 addopts = "-q"
 asyncio_mode = "auto"
 pythonpath = ["src", "."]
+markers = [
+    "case_id(*ids): related API and security test-case IDs",
+]
 
 [tool.ruff]
 line-length = 100

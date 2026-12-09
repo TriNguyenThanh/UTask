@@ -145,3 +145,34 @@ bash tests/performance/user_story_2/run_user_story_2_performance_tests.sh --stre
 
 - Bộ hồi quy giao diện Web sản phẩm (`T0–T5`, ngoài phạm vi BTL gốc) được đặt tách riêng tại [apps/web/e2e/README.md](../apps/web/e2e/README.md) và chạy ở bước/artifact riêng trong CI.
 - Thực thi tự động `test-tooling-lint` (gồm kiểm tra đủ `case_id` cho `US-01..US-05`), `core-coverage` (ép ngưỡng branch coverage `>= 90%` trên 15 module lõi gồm `ai_plans.py` và xuất artifact `core-coverage-report`), `ai-deterministic-suite`, cùng `gateway-api-and-e2e` (Postman/Newman + Playwright BTL + Playwright hồi quy Web trên Compose) và xuất các artifact báo cáo HTML đã loại bỏ token/mật khẩu.
+
+## Kiểm thử Bảo mật (`SEC-01` .. `SEC-05` — `TP-UTASK-SEC-01`)
+
+Đặc tả tại [user_story_security.md](user_story_security.md), kế hoạch tại [test_plan_security.md](test_plan_security.md) và workbook 70 ca kiểm thử tại [utask_security_test_cases.xlsx](utask_security_test_cases.xlsx).
+
+1. **Core Service (Unit + Integration bảo mật):**
+
+```bash
+cd apps/core-service
+uv run pytest \
+  tests/unit/collaboration/test_attachment_upload_security.py \
+  tests/unit/common/test_error_and_input_security.py \
+  tests/integration/identity/test_auth_and_session_security.py \
+  tests/integration/cross_domain/test_access_control_and_input_security.py \
+  tests/integration/work/test_attachment_upload_security_flows.py -q
+```
+
+2. **AI Service, Notification Service, Gateway & Web XSS:**
+
+```bash
+cd apps/ai-service && uv run pytest tests/test_security.py tests/test_security_boundaries.py -q
+cd apps/notification-service && uv run pytest tests/test_smtp_tls.py tests/test_boundaries.py -q
+uv run --project scripts --locked --no-build python -m unittest scripts/tests/test_gateway_security.py
+cd apps/web && corepack pnpm exec vitest run src/features/agent-chat/ChatMarkdown.test.tsx
+```
+
+3. **Playwright Security E2E (5 ca UI/E2E qua `localhost:8080` + Vite `5176`):** Báo cáo HTML xuất tại `tests/reports/security/e2e/security-e2e-summary.html`.
+
+```bash
+bash tests/e2e/security/run_security_e2e_tests.sh
+```
