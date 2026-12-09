@@ -57,12 +57,90 @@ Không đổi group tùy ý vì có thể đọc lại lịch sử còn trong re
 docker compose --profile notification-service up -d --build
 ```
 
-Migration chạy trước API/worker/Beat/consumer. `healthz` kiểm kết nối DB;
-healthcheck consumer/Beat chỉ kiểm process, không chứng minh đã gửi thư.
-Hai consumer chờ Kafka local hoàn tất chuẩn bị topic khi profile `kafka`
-được bật; dependency này không bắt buộc khi dùng broker bên ngoài.
-Staging dùng cùng profile với `docker-compose.staging.yml` và image release;
-CI/release discovery tự nhận service từ manifest, không cần matrix viết tay.
+Local giữ `notification-migrate` chạy một lần trước API, worker và consumer.
+Staging chạy migration tường minh qua quy trình deploy, không giữ container
+migration. Cả hai môi trường có ba container Notification chạy thường trực:
+`notification-service` (API), `notification-worker` (Celery kèm Beat) và
+`notification-consumer`. CI/release discovery nhận chúng từ manifest.
+`healthz` kiểm kết nối DB; healthcheck consumer chỉ kiểm process, không chứng
+minh kết nối Kafka, xử lý sự kiện hoặc gửi thư. Consumer chờ Kafka local hoàn
+tất chuẩn bị topic khi profile `kafka` được bật; dependency này không bắt buộc
+khi dùng broker bên ngoài.
+
+**Đã triển khai; runtime local cô lập đã kiểm chứng.** Phạm vi và giới hạn ở
+[snapshot 09/12/2026](verification.md#consumer-chung-cho-ba-nguồn-09122026); chưa nghiệm thu runtime Compose dưới `256M`,
+Gmail hoặc staging cho bố trí gộp.
+`notification-consumer` chạy `python manage.py consume_notifications` không
+có `--source`: một vòng lặp đọc luân phiên các nguồn được bật, mỗi nguồn giữ
+một Kafka client, topic và consumer group riêng. Các cờ
+`NOTIFICATION_IDENTITY_ENABLED`, `NOTIFICATION_WORK_ENABLED`,
+`NOTIFICATION_REQUESTS_ENABLED` vẫn độc lập, mặc định false. Không nguồn nào
+bật thì process chờ và không tạo Kafka client. Offset được commit đồng bộ sau
+khi lưu inbox hoặc metadata cách ly bền vững; không chờ SMTP.
+
+Lỗi một nguồn làm process thoát lỗi; `restart: unless-stopped` khởi động lại
+cả consumer, do đó cả ba nguồn cùng gián đoạn. SIGINT/SIGTERM đóng tất cả Kafka
+client đã tạo. Vòng lặp xử lý tuần tự nên nguồn xử lý chậm có thể làm các nguồn
+khác chậm theo; cần theo dõi lag từng group và bộ nhớ thực tế. Giới hạn consumer
+giữ `256M`, chưa có phép đo để khẳng định mức tiết kiệm RAM hoặc đủ cho tải thật.
+Tùy chọn `--source identity|work|requests` vẫn dùng được khi thao tác riêng;
+chỉ khởi chạy có chủ đích sau khi dừng consumer gộp để tránh thành viên group
+ngoài dự kiến.
+
+### Chuyển từ ba consumer cũ sang consumer chung
+
+Đây là hướng dẫn rollout, không phải bằng chứng đã triển khai. Giữ nguyên
+Compose project, volume, topic và cả ba group ID đang dùng; không reset offset,
+không dùng `down -v` hoặc xóa orphan của cả project. Chuẩn bị image mới hỗ trợ
+lệnh không `--source` trước khi đổi Compose.
+
+Trên staging, dùng `.env` của staging và image ghim theo digest qua
+`staging-images.json` theo [quy trình CI/CD](../system/infrastructure/ci-cd.md).
+File ghi đè phải có `notification-consumer` dùng cùng digest với API/worker;
+không dùng file image cũ chỉ có ba tên consumer đã bỏ. Giữ
+`UTASK_IMAGE_PREFIX`/`UTASK_IMAGE_TAG` để nội suy manifest gốc. Migration phải
+hoàn tất theo quy trình deploy trước khi khởi động runtime mới. Mọi lệnh Compose
+staging bên dưới phải giữ cả hai `-f`; không dùng lệnh Compose local trên VPS.
+
+1. Kiểm tra cấu hình và tải image trước khi dừng các consumer đang chạy:
+
+   ```bash
+   docker compose -f docker-compose.staging.yml -f staging-images.json --profile notification-service config --quiet
+   docker compose -f docker-compose.staging.yml -f staging-images.json --profile notification-service pull notification-service notification-worker notification-consumer
+   ```
+
+2. Dừng rồi xóa đúng ba container cũ trước khi tạo consumer mới. Manifest mới
+   không còn định nghĩa chúng, nên chọn bằng nhãn project/service của Docker.
+   Đặt `notification_project` bằng đúng project đang triển khai (mặc định root
+   Compose là `utask`); xác minh project trước thao tác. Không dùng `rm -v`:
+
+   ```bash
+   notification_project=utask
+   for service in notification-identity-consumer notification-work-consumer notification-requests-consumer; do
+     container_ids=$(docker ps -aq --filter "label=com.docker.compose.project=$notification_project" --filter "label=com.docker.compose.service=$service") || exit 1
+     for container_id in $container_ids; do
+       docker stop "$container_id" && docker rm "$container_id" || exit 1
+     done
+   done
+   ```
+
+3. Sau migration, tạo lại ba runtime bằng image đã ghim và kiểm trạng thái:
+
+   ```bash
+   docker compose -f docker-compose.staging.yml -f staging-images.json --profile notification-service up -d --no-deps notification-service notification-worker notification-consumer
+   docker compose -f docker-compose.staging.yml -f staging-images.json --profile notification-service ps
+   ```
+
+   Xác nhận ba container cũ không còn; theo dõi lag từng group, lỗi commit,
+   inbox và delivery. Dữ liệu đang nhận lại sau lần dừng đi qua chống trùng inbox.
+   Với local, thực hiện cùng bước dừng/xóa theo nhãn đúng project, rồi dùng lệnh
+   local `docker compose --profile notification-service up -d --build` để giữ
+   thứ tự migration một lần. Không chạy hai bộ Compose local/staging trên cùng
+   project chỉ để thử rollout.
+
+Nếu cần quay về bản cũ, dừng/xóa `notification-consumer` trước, dùng manifest và
+image cũ đã ghim để khởi động lại ba consumer riêng, giữ các group ID và volume.
+Đây là thay đổi bố trí process; không cần đổi schema hoặc hợp đồng sự kiện.
 
 Mặc định ba cờ đều tắt. Bật lần lượt và recreate các container chịu ảnh hưởng
 sau đổi cấu hình; restart không nạp lại môi trường Compose:
@@ -166,8 +244,8 @@ Inbox, giao diện trình duyệt hoặc VPS/staging.
 ## Bật yêu cầu email chung và cảnh báo vận hành
 
 Đặt `NOTIFICATION_REQUESTS_ENABLED=true` để Core phát email đăng nhập/cảnh báo
-DLQ, Integration ghi/phát cảnh báo job FAILED, và Notification đọc consumer
-`notification-requests-consumer`. Cờ dùng chung mặc định false. Topic lấy từ
+DLQ, Integration ghi/phát cảnh báo job FAILED, và Notification bật nguồn
+`requests` trong `notification-consumer`. Cờ dùng chung mặc định false. Topic lấy từ
 `NOTIFICATION_REQUESTS_TOPIC` (mặc định `utask.notification.requests`), mapping
 Notification thành `KAFKA_REQUESTS_TOPIC`; group là
 `NOTIFICATION_REQUESTS_KAFKA_GROUP` (mặc định `notification-requests-v1`).

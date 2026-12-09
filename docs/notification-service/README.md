@@ -60,8 +60,13 @@ Không xác minh được dịch vụ phụ thuộc thì API trả lỗi, không
   producer. Notification đóng gói bản sao schema trong image; test đối chiếu
   với contract chuẩn để tránh lệch.
 - [Mã nguồn](../../apps/notification-service): API, consumer, worker và Beat
-  dùng chung image. Consumer group Identity/Work riêng, offset commit đồng bộ
-  sau lưu inbox hoặc cách ly bền vững; không chờ SMTP mới commit Kafka.
+  dùng chung image. Compose có ba runtime: API, worker kèm Beat và một
+  `notification-consumer` nhận Identity/Work/requests. Mỗi nguồn giữ Kafka client,
+  topic, group và cờ bật riêng; offset commit đồng bộ sau lưu inbox hoặc cách ly
+  bền vững, không chờ SMTP. Runtime local cô lập đã đạt theo
+  [snapshot 09/12/2026](verification.md#consumer-chung-cho-ba-nguồn-09122026); staging/Gmail của bố trí gộp chưa xác minh.
+  [runbook](operations.md#chuyển-từ-ba-consumer-cũ-sang-consumer-chung) hướng dẫn
+  chuyển đổi và theo dõi lỗi chung của process.
 
 UI hiện có dùng API thật khi thêm `notifications` vào `VITE_REAL_SERVICES`;
 phải build lại Web sau đổi biến Vite. Poll mỗi 30 giây khi tab hiển thị, cache

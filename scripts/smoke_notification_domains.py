@@ -42,8 +42,7 @@ SERVICES = (
     "notification-service",
     "notification-worker",
     "notification-beat",
-    "notification-identity-consumer",
-    "notification-work-consumer",
+    "notification-consumer",
     "nginx",
 )
 

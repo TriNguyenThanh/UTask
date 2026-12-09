@@ -74,43 +74,21 @@ services:
       retries: 4
       start_period: 20s
 
-  notification-identity-consumer:
+  notification-consumer:
     <<: *notification_runtime
     deploy:
       resources:
         limits:
           memory: 256M
-    depends_on: &notification_consumer_dependencies
+    depends_on:
       <<: *notification_dependencies
       kafka:
         condition: service_healthy
         required: false
-    command: ["python", "manage.py", "consume_notifications", "--source", "identity"]
+    command: ["python", "manage.py", "consume_notifications"]
     x-deploy: *notification_worker
-    healthcheck: &notification_consumer_health
+    healthcheck:
       test: ["CMD", "python", "-c", "from pathlib import Path; assert any(b'consume_notifications' in p.read_bytes().split(bytes([0])) for p in Path('/proc').glob('[0-9]*/cmdline'))"]
       interval: 15s
       timeout: 10s
       retries: 6
-
-  notification-work-consumer:
-    <<: *notification_runtime
-    deploy:
-      resources:
-        limits:
-          memory: 256M
-    depends_on: *notification_consumer_dependencies
-    command: ["python", "manage.py", "consume_notifications", "--source", "work"]
-    x-deploy: *notification_worker
-    healthcheck: *notification_consumer_health
-
-  notification-requests-consumer:
-    <<: *notification_runtime
-    deploy:
-      resources:
-        limits:
-          memory: 256M
-    depends_on: *notification_consumer_dependencies
-    command: ["python", "manage.py", "consume_notifications", "--source", "requests"]
-    x-deploy: *notification_worker
-    healthcheck: *notification_consumer_health
