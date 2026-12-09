@@ -39,7 +39,15 @@ def _make_project(*, archived=None, deleted=None):
     return SimpleNamespace(pk=uuid4(), archived_at=archived, deleted_at=deleted)
 
 
-@pytest.mark.case_id("TC_US03_001", "TC_US03_002", "TC_US03_003", "TC_US03_004", "TC_US04_003")
+@pytest.mark.case_id(
+    "TC_US03_001",
+    "TC_US03_002",
+    "TC_US03_003",
+    "TC_US03_004",
+    "TC_US04_003",
+    "TC_G15_06_011",
+    "TC_G15_10_005",
+)
 def test_require_task_writer_covers_all_permission_and_readonly_branches():
     actor = SimpleNamespace(id=uuid4())
     project = _make_project()

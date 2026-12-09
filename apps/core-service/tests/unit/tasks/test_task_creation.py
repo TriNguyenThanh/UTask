@@ -17,12 +17,21 @@ from apps.tasks.serializers.tasks import (
     SubtaskSerializer,
 )
 from apps.tasks.services.creation import create_task, validate_links
+from common.content import clean_content
 from common.errors import CoreAPIError
 
 pytestmark = pytest.mark.unit
 
 
-@pytest.mark.case_id("TC_US04_007", "TC_US04_008", "TC_US04_009", "TC_US04_010")
+@pytest.mark.case_id(
+    "TC_US04_007",
+    "TC_US04_008",
+    "TC_US04_009",
+    "TC_US04_010",
+    "TC_G15_06_005",
+    "TC_G15_06_008",
+    "TC_G15_06_009",
+)
 def test_create_task_serializer_bva_and_ep():
     valid_due_date = (business_today() + timedelta(days=1)).isoformat()
 
@@ -89,7 +98,7 @@ def test_create_task_serializer_bva_and_ep():
     assert SubtaskSerializer(data={"title": "Subtask"}).is_valid()
 
 
-@pytest.mark.case_id("G15-6-AC2", "G15-6-AC6")
+@pytest.mark.case_id("G15-6-AC2", "G15-6-AC6", "TC_G15_06_002", "TC_G15_06_006")
 def test_create_task_serializer_requires_non_past_due_date(monkeypatch):
     monkeypatch.setattr("apps.tasks.serializers.tasks.business_today", lambda: date(2026, 12, 9))
 
@@ -112,7 +121,7 @@ def test_create_task_serializer_requires_non_past_due_date(monkeypatch):
     assert future_due.is_valid(), future_due.errors
 
 
-@pytest.mark.case_id("TC_US04_005", "TC_US04_006")
+@pytest.mark.case_id("TC_US04_005", "TC_US04_006", "TC_G15_06_004", "TC_G15_06_010")
 def test_validate_links_covers_all_state_epic_assignee_and_label_branches():
     project = SimpleNamespace(pk=uuid4())
     default_state = SimpleNamespace(pk=uuid4())
@@ -172,7 +181,7 @@ def test_validate_links_covers_all_state_epic_assignee_and_label_branches():
     assert label_exc.value.code == "VALIDATION_ERROR"
 
 
-@pytest.mark.case_id("TC_US04_001", "TC_US04_003", "TC_US04_012")
+@pytest.mark.case_id("TC_US04_001", "TC_US04_003", "TC_US04_012", "TC_G15_06_001", "TC_G15_06_003")
 def test_create_task_service_handles_leader_guard_creation_and_replay():
     actor = SimpleNamespace(id=uuid4())
     project = SimpleNamespace(pk=uuid4())
@@ -226,3 +235,15 @@ def test_create_task_service_handles_leader_guard_creation_and_replay():
     mock_save.assert_called_once_with(
         scope, payload, {"code": "UTK-1"}, status=201, message="Đã tạo công việc."
     )
+
+
+@pytest.mark.case_id("TC_G15_06_005", "TC_G15_06_012")
+def test_create_task_rejects_bad_due_date_format_and_sanitizes_xss_description():
+    bad_fmt = CreateTaskSerializer(data={"title": "Task", "due_date": "2026-13-45"})
+    assert not bad_fmt.is_valid()
+    assert "due_date" in bad_fmt.errors
+
+    html, text, _mentions = clean_content("<p>Mô tả hợp lệ</p><script>alert(1)</script>")
+    assert "<script" not in html.lower()
+    assert "alert(1)" not in html
+    assert text == "Mô tả hợp lệ"
