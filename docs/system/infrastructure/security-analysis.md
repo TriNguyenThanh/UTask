@@ -96,3 +96,19 @@ với lý do tổ chức không được truy cập dữ liệu nhánh ngoài `m
 Quality Gate của nhánh sửa và kết quả sau merge: **Chưa xác minh**. Phân tích
 TypeScript architecture cũng không chạy vì thiếu UDG; không suy ra kiến trúc
 toàn hệ thống đã được xác minh từ lượt quét này.
+
+## Đối chiếu lại ngày 09/12/2026
+
+Đọc API công khai của dự án `TriNguyenThanh_UTask-project-manager-for-education`
+(`api/qualitygates/project_status`, `api/issues/search`): Quality Gate ở trạng
+thái `ERROR`, chỉ do điều kiện `new_security_rating` bằng `2` (B); bốn điều kiện
+còn lại đều `OK`. Trên mã mới chỉ còn **một** issue thuộc nhóm bảo mật:
+
+| Issue key | Quy tắc, vị trí | Kết luận và xử lý |
+| --- | --- | --- |
+| `AaJQf8p1FnB3ifd74dEh` | `python:S5332`, [smoke_notification_domains.py](../../../scripts/smoke_notification_domains.py):112 | Cùng bản chất với `AaJPvzWb0TcRibo9qrtq` đã được chuyển `FALSE_POSITIVE`: `loopback_endpoint` chỉ dựng URL sau khi đã từ chối username/password/path/query/fragment, cổng ngoài `1..65535` và mọi địa chỉ không phải loopback. Ngoại lệ được khai báo lại bằng cú pháp `# NOSONAR(S5332)`. |
+| `AaJQf8p1FnB3ifd74dEi` | `python:S7632`, cùng dòng | Chú thích cũ `# NOSONAR: ...` sai cú pháp nên không có hiệu lực và chính nó bị báo lỗi; thay bằng dạng có mã quy tắc trong ngoặc. |
+
+**Chưa xác minh:** việc Quality Gate chuyển sang `OK` chỉ có thể khẳng định sau
+lượt phân tích mới trên nhánh đích. Ngoại lệ `NOSONAR` chỉ tắt cảnh báo; đường
+truyền smoke test cục bộ vẫn là HTTP, như đã nêu ở các mục trên.

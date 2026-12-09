@@ -129,13 +129,18 @@ def test_transition_task_covers_invalid_state_and_completed_at_lifecycle():
     now = datetime(2026, 12, 9, 10, 0, tzinfo=UTC)
 
     # Target state from another project -> 422 VALIDATION_ERROR
-    task_open = SimpleNamespace(pk=uuid4(), version=1, state=started_state, completed_at=None)
+    task_open = SimpleNamespace(
+        pk=uuid4(), version=1, state=started_state, state_id=started_state.pk, completed_at=None
+    )
     state_mgr = MagicMock()
     state_mgr.filter.return_value.first.return_value = None
     with (
         patch("apps.tasks.services.workflow.transaction.atomic", side_effect=lambda: nullcontext()),
         patch("apps.tasks.services.workflow.lock_task", return_value=(project, task_open)),
-        patch("apps.tasks.services.workflow.require_task_writer"),
+        patch(
+            "apps.tasks.services.workflow.require_task_writer",
+            return_value=SimpleNamespace(role="LEADER"),
+        ),
         patch("apps.tasks.services.workflow.check_version"),
         patch(
             "apps.tasks.services.workflow.State.objects.select_for_update", return_value=state_mgr
@@ -153,14 +158,22 @@ def test_transition_task_covers_invalid_state_and_completed_at_lifecycle():
         (task_open, completed_state, now),
         (
             SimpleNamespace(
-                pk=uuid4(), version=2, state=completed_state, completed_at=existing_done
+                pk=uuid4(),
+                version=2,
+                state=completed_state,
+                state_id=completed_state.pk,
+                completed_at=existing_done,
             ),
             completed_state,
             existing_done,
         ),
         (
             SimpleNamespace(
-                pk=uuid4(), version=2, state=completed_state, completed_at=existing_done
+                pk=uuid4(),
+                version=2,
+                state=completed_state,
+                state_id=completed_state.pk,
+                completed_at=existing_done,
             ),
             started_state,
             None,
@@ -172,7 +185,10 @@ def test_transition_task_covers_invalid_state_and_completed_at_lifecycle():
                 "apps.tasks.services.workflow.transaction.atomic", side_effect=lambda: nullcontext()
             ),
             patch("apps.tasks.services.workflow.lock_task", return_value=(project, task_obj)),
-            patch("apps.tasks.services.workflow.require_task_writer"),
+            patch(
+                "apps.tasks.services.workflow.require_task_writer",
+                return_value=SimpleNamespace(role="LEADER"),
+            ),
             patch("apps.tasks.services.workflow.check_version"),
             patch(
                 "apps.tasks.services.workflow.State.objects.select_for_update",

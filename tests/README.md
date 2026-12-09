@@ -8,6 +8,18 @@ Thư mục này quản lý kế hoạch kiểm thử, ma trận truy vết (`RTM
 - [utask_test_cases.xlsx](utask_test_cases.xlsx): Bảng `Summary`, `RTM` (`44/44` AC), **70 Test Cases** (`US-01`..`US-05`) và `Defect_Log` (`BUG-01..BUG-04`).
 - [user_story.md](user_story.md): Đặc tả gốc 5 User Story và 44 Acceptance Criteria.
 
+## Bộ kiểm thử mở rộng cho `user_story_3.md`
+
+Bộ tài liệu và kịch bản độc lập cho 5 User Story trong [user_story_3.md](user_story_3.md) (41 tiêu chí chấp nhận, **79 Test Case** mã `TC_US3_0X_NNN` và `TC_US3_PERF_NNN`), tách riêng khỏi cổng CI của `US-01..US-05`:
+
+- [user_story_3_test_cases.xlsx](user_story_3_test_cases.xlsx): `Summary`, `RTM`, 5 sheet ca kiểm thử theo User Story, `TC_US3_Performance`, `Coverage_Targets` và `Defect_Log`.
+- Unit core-service: `apps/core-service/tests/unit/user_story_3/` — `cd apps/core-service && uv run pytest tests/unit/user_story_3 -q` (49 passed).
+- Unit ai-service: `apps/ai-service/tests/user_story_3/` — `cd apps/ai-service && uv run pytest tests/user_story_3 -q` (9 passed).
+- Integration (cần PostgreSQL test): `apps/core-service/tests/integration/user_story_3/` — `cd apps/core-service && uv run pytest tests/integration/user_story_3 -q` (81 passed).
+- API (Newman qua gateway): `bash tests/api/run_user_story_3_api_tests.sh` — xem [api/README.md](api/README.md) (95 request, 217 assertion, 0 lỗi).
+- UI automation (Playwright, cổng Vite `5176`): `bash tests/e2e/user_story_3/run_user_story_3_e2e_tests.sh` — xem [e2e/user_story_3/README.md](e2e/user_story_3/README.md) (13 passed, 1 skipped, 1 xfailed).
+- Hiệu năng (k6, cần `CORE_THROTTLE_RATE_OVERRIDE` đủ lớn): `bash tests/performance/user_story_3/run_user_story_3_performance_tests.sh --quick --stress` — xem [performance/README.md](performance/README.md) (Load p95 71.69 ms, Spike p95 1.27 s, Stress p95 355.95 ms, 0% lỗi).
+
 ---
 
 ## Yêu cầu môi trường trên máy sạch

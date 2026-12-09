@@ -134,7 +134,7 @@ def test_password_auth_and_email_verification_cover_account_status_branches():
 @pytest.mark.case_id("TC_G15_07_005", "TC_G15_07_009")
 def test_global_role_permissions_enforce_admin_and_teacher_matrices():
     def _user(has_role: bool):
-        user = SimpleNamespace(global_role_assignments=MagicMock())
+        user = SimpleNamespace(is_authenticated=True, global_role_assignments=MagicMock())
         user.global_role_assignments.filter.return_value.exists.return_value = has_role
         return user
 
