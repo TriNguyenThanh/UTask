@@ -35,13 +35,17 @@ def _consumer_config(source):
     return config
 
 
+def _reject_json_constant(value):
+    raise ValueError(f"Invalid JSON constant: {value}")
+
+
 def _persist_message(source, message):
     if message.error():
         raise RuntimeError("Kafka consumer error")
     try:
         envelope = json.loads(
             message.value(),
-            parse_constant=lambda value: (_ for _ in ()).throw(ValueError("Invalid JSON constant")),
+            parse_constant=_reject_json_constant,
         )
     except (ValueError, TypeError, UnicodeError):
         # Quarantine malformed payload metadata, never raw credentials.
@@ -53,6 +57,35 @@ def _persist_message(source, message):
         )
     else:
         persist(source, envelope)
+
+
+def _build_consumers(clients, sources, consumer_cls):
+    consumers = []
+    for source in sources:
+        consumer = consumer_cls(_consumer_config(source))
+        clients.callback(consumer.close)
+        consumer.subscribe([getattr(settings, "KAFKA_" + source.upper() + "_TOPIC")])
+        consumers.append((source, consumer))
+    return consumers
+
+
+def _poll_once(consumers, stop):
+    received = False
+    for source, consumer in consumers:
+        if stop.is_set():
+            break
+        # Nonblocking polls keep an idle source from delaying a busy one.
+        message = consumer.poll(0)
+        if message is None:
+            continue
+        received = True
+        close_old_connections()
+        try:
+            _persist_message(source, message)
+            consumer.commit(message=message, asynchronous=False)
+        finally:
+            close_old_connections()
+    return received
 
 
 class Command(BaseCommand):
@@ -82,30 +115,9 @@ class Command(BaseCommand):
             for signum in previous_handlers:
                 signal.signal(signum, request_stop)
             with ExitStack() as clients:
-                consumers = []
-                for source in sources:
-                    consumer = Consumer(_consumer_config(source))
-                    clients.callback(consumer.close)
-                    consumer.subscribe([getattr(settings, "KAFKA_" + source.upper() + "_TOPIC")])
-                    consumers.append((source, consumer))
-
+                consumers = _build_consumers(clients, sources, Consumer)
                 while not stop.is_set():
-                    received = False
-                    for source, consumer in consumers:
-                        if stop.is_set():
-                            break
-                        # Nonblocking polls keep an idle source from delaying a busy one.
-                        message = consumer.poll(0)
-                        if message is None:
-                            continue
-                        received = True
-                        close_old_connections()
-                        try:
-                            _persist_message(source, message)
-                            consumer.commit(message=message, asynchronous=False)
-                        finally:
-                            close_old_connections()
-                    if not received:
+                    if not _poll_once(consumers, stop):
                         stop.wait(0.1 if consumers else 5)
         finally:
             for signum, handler in previous_handlers.items():

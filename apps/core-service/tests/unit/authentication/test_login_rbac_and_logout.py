@@ -142,21 +142,24 @@ def test_global_role_permissions_enforce_admin_and_teacher_matrices():
         return user
 
     # Unauthenticated user -> 401 AUTHENTICATION_REQUIRED
+    unauth_user = _user(False, is_authenticated=False)
     with pytest.raises(CoreAPIError) as unauth_exc:
-        require_global_roles(_user(False, is_authenticated=False), {"SYSTEM_ADMIN"})
+        require_global_roles(unauth_user, {"SYSTEM_ADMIN"})
     assert unauth_exc.value.status_code == 401
     assert unauth_exc.value.code == "AUTHENTICATION_REQUIRED"
 
     # Admin-only rejects non-admin with FORBIDDEN_ADMIN_ONLY
+    non_admin = _user(False)
     with pytest.raises(CoreAPIError) as admin_exc:
-        require_global_roles(_user(False), {"SYSTEM_ADMIN"})
+        require_global_roles(non_admin, {"SYSTEM_ADMIN"})
     assert admin_exc.value.status_code == 403
     assert admin_exc.value.code == "FORBIDDEN_ADMIN_ONLY"
     assert SystemAdminPermission().has_permission(SimpleNamespace(user=_user(True)), None) is True
 
     # Teacher-or-admin rejects STUDENT with FORBIDDEN_TEACHER_OR_ADMIN
+    student = _user(False)
     with pytest.raises(CoreAPIError) as teacher_exc:
-        require_global_roles(_user(False), {"SYSTEM_ADMIN", "TEACHER"})
+        require_global_roles(student, {"SYSTEM_ADMIN", "TEACHER"})
     assert teacher_exc.value.status_code == 403
     assert teacher_exc.value.code == "FORBIDDEN_TEACHER_OR_ADMIN"
     assert (

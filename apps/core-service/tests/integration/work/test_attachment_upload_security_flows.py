@@ -7,7 +7,6 @@ from uuid import uuid4
 
 import pytest
 from django.utils import timezone
-from rest_framework.test import APIClient
 
 from apps.collaboration.models import Attachment
 from apps.courses.models import ClassSection, Course, Enrollment
@@ -16,20 +15,6 @@ from apps.projects.models import Project
 from tests.fixtures.storage import InMemoryStorage
 
 pytestmark = [pytest.mark.integration, pytest.mark.django_db]
-
-
-def _login_client(user) -> APIClient:
-    auth_client = APIClient()
-    reply = auth_client.post(
-        "/api/auth/login",
-        {"email": user.email, "password": "StrongPass123!"},
-        format="json",
-        secure=True,
-    )
-    assert reply.status_code == 200, reply.content
-    client = APIClient()
-    client.credentials(HTTP_AUTHORIZATION=f"Bearer {reply.json()['data']['access']}")
-    return client
 
 
 @pytest.fixture
@@ -43,7 +28,7 @@ def memory_storage(settings):
 
 
 @pytest.fixture
-def attachment_scope(make_user):
+def attachment_scope(make_user, login_client_for):
     leader = make_user(roles=("STUDENT",), first_name="Leader", last_name="Upload")
     member = make_user(roles=("STUDENT",), first_name="Member", last_name="Upload")
     outsider = make_user(roles=("STUDENT",), first_name="Outsider", last_name="Upload")
@@ -73,9 +58,9 @@ def attachment_scope(make_user):
             class_section=section, group=group, enrollment=enr, role=role, status="ACTIVE"
         )
 
-    leader_client = _login_client(leader)
-    member_client = _login_client(member)
-    outsider_client = _login_client(outsider)
+    leader_client = login_client_for(leader)
+    member_client = login_client_for(member)
+    outsider_client = login_client_for(outsider)
 
     proj = leader_client.post(
         "/api/work/projects/",

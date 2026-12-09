@@ -21,22 +21,8 @@ from tests.fixtures.ai_plans import FakeChatPlans
 pytestmark = [pytest.mark.integration, pytest.mark.django_db]
 
 
-def _login_client(user) -> APIClient:
-    auth_client = APIClient()
-    reply = auth_client.post(
-        "/api/auth/login",
-        {"email": user.email, "password": "StrongPass123!"},
-        format="json",
-        secure=True,
-    )
-    assert reply.status_code == 200, reply.content
-    client = APIClient()
-    client.credentials(HTTP_AUTHORIZATION=f"Bearer {reply.json()['data']['access']}")
-    return client
-
-
 @pytest.fixture
-def sec_topology(make_user):
+def sec_topology(make_user, login_client_for):
     teacher_1 = make_user(roles=(GlobalRoleCode.TEACHER,), first_name="GiangVien", last_name="Mot")
     teacher_2 = make_user(roles=(GlobalRoleCode.TEACHER,), first_name="GiangVien", last_name="Hai")
     admin = make_user(roles=(GlobalRoleCode.SYSTEM_ADMIN,), first_name="QuanTri", last_name="Vien")
@@ -47,14 +33,14 @@ def sec_topology(make_user):
     outsider = make_user(roles=(GlobalRoleCode.STUDENT,), first_name="Nguoi", last_name="Ngoai")
 
     clients = {
-        "teacher_1": _login_client(teacher_1),
-        "teacher_2": _login_client(teacher_2),
-        "admin": _login_client(admin),
-        "leader_a": _login_client(leader_a),
-        "member_a1": _login_client(member_a1),
-        "member_a2": _login_client(member_a2),
-        "leader_b": _login_client(leader_b),
-        "outsider": _login_client(outsider),
+        "teacher_1": login_client_for(teacher_1),
+        "teacher_2": login_client_for(teacher_2),
+        "admin": login_client_for(admin),
+        "leader_a": login_client_for(leader_a),
+        "member_a1": login_client_for(member_a1),
+        "member_a2": login_client_for(member_a2),
+        "leader_b": login_client_for(leader_b),
+        "outsider": login_client_for(outsider),
     }
 
     today = timezone.localdate()

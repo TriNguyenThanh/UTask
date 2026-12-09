@@ -293,7 +293,7 @@ def test_password_change_device_revoke_logout_all_and_admin_revoke_invalidate_to
 
 
 @pytest.mark.case_id("TC_SEC05_004", "TC_SEC05_005")
-def test_scoped_rate_throttle_returns_429_rate_limit_exceeded(make_user, settings):
+def test_scoped_rate_throttle_returns_429_rate_limit_exceeded(make_user, settings, monkeypatch):
     teacher = make_user(
         roles=(GlobalRoleCode.TEACHER,),
         password=PASSWORD,
@@ -320,8 +320,7 @@ def test_scoped_rate_throttle_returns_429_rate_limit_exceeded(make_user, setting
 
     with override_settings(REST_FRAMEWORK=tight_rf):
         api_settings.reload()
-        old_class_rates = ScopedRateThrottle.THROTTLE_RATES
-        ScopedRateThrottle.THROTTLE_RATES = tight_rates
+        monkeypatch.setattr(ScopedRateThrottle, "THROTTLE_RATES", tight_rates)
         try:
             # TC_SEC05_004: user_search allows 2 requests, 3rd returns 429 RATE_LIMIT_EXCEEDED
             assert client.get("/api/auth/users/search?q=Sv", secure=True).status_code == 200
@@ -351,7 +350,6 @@ def test_scoped_rate_throttle_returns_429_rate_limit_exceeded(make_user, setting
             assert throttled_recovery.status_code == 429
             assert throttled_recovery.json()["error"]["code"] == "RATE_LIMIT_EXCEEDED"
         finally:
-            ScopedRateThrottle.THROTTLE_RATES = old_class_rates
             api_settings.reload()
 
 
@@ -366,16 +364,17 @@ def test_postgres_audit_logs_immutable_trigger_blocks_update_and_delete():
         details={"case": "TC_SEC05_012"},
     )
     entry_id = str(entry.pk)
+
+    def _execute_in_savepoint(sql: str, params: list[str]) -> None:
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute(sql, params)
+
     with pytest.raises(DatabaseError, match="Audit logs are immutable"):
-        with transaction.atomic():
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "UPDATE audit_logs SET action = %s WHERE id = %s",
-                    ["TAMPERED", entry_id],
-                )
+        _execute_in_savepoint(
+            "UPDATE audit_logs SET action = %s WHERE id = %s",
+            ["TAMPERED", entry_id],
+        )
     with pytest.raises(DatabaseError, match="Audit logs are immutable"):
-        with transaction.atomic():
-            with connection.cursor() as cursor:
-                cursor.execute("DELETE FROM audit_logs WHERE id = %s", [entry_id])
+        _execute_in_savepoint("DELETE FROM audit_logs WHERE id = %s", [entry_id])
 
     assert AuditLog.objects.filter(pk=entry.pk, action="SECURITY_CHECK").exists()

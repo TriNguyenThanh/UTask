@@ -101,16 +101,14 @@ def test_processing_failure_closes_all_clients_without_advancing_failed_message(
     consumer.poll.return_value = message
     if operation in {"poll", "commit"}:
         getattr(consumer, operation).side_effect = RuntimeError("fixture failure")
+    persist_effect = RuntimeError("fixture failure") if operation == "persist" else None
+    quarantine_effect = RuntimeError("fixture failure") if operation == "quarantine" else None
     with (
-        patch.object(consume_notifications, "persist") as persist,
-        patch.object(consume_notifications, "quarantine") as quarantine,
+        patch.object(consume_notifications, "persist", side_effect=persist_effect),
+        patch.object(consume_notifications, "quarantine", side_effect=quarantine_effect),
+        pytest.raises(RuntimeError, match="fixture failure"),
     ):
-        if operation in {"persist", "quarantine"}:
-            {"persist": persist, "quarantine": quarantine}[operation].side_effect = RuntimeError(
-                "fixture failure"
-            )
-        with pytest.raises(RuntimeError, match="fixture failure"):
-            call_command("consume_notifications")
+        call_command("consume_notifications")
     assert consumer.commit.call_count == int(operation == "commit")
     for client in runtime.consumers.values():
         client.close.assert_called_once()
