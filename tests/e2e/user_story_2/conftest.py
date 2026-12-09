@@ -146,6 +146,14 @@ def page(browser_instance):
         context.close()
 
 
+@pytest.fixture(autouse=True)
+def case_metadata(request: pytest.FixtureRequest, record_property) -> None:
+    """Publish the `case_id` marker into JUnit XML for the report."""
+    marker = request.node.get_closest_marker("case_id")
+    if marker and marker.args:
+        record_property("case_id", ", ".join(str(arg) for arg in marker.args))
+
+
 @pytest.hookimpl(tryfirst=True, hookwrapper=True)
 def pytest_runtest_makereport(item, call):  # noqa: ARG001
     """Capture a Chromium screenshot automatically when a test call fails."""

@@ -17,7 +17,7 @@ from pages import (
 from playwright.sync_api import Page, expect
 
 
-@pytest.mark.case_id("G15-7")
+@pytest.mark.case_id("G15-7", "TC_G15_07_014")
 def test_g15_7_authentication_roles_and_logout(
     page: Page,
     vite_base_url: str,
@@ -50,7 +50,7 @@ def test_g15_7_authentication_roles_and_logout(
     login_page.save_screenshot("g15_7_student_forbidden_teacher_space.png")
 
 
-@pytest.mark.case_id("G15-8")
+@pytest.mark.case_id("G15-8", "TC_G15_08_015")
 def test_g15_8_teacher_creates_class_and_issues_join_code(
     page: Page,
     vite_base_url: str,
@@ -98,7 +98,7 @@ def test_g15_8_teacher_creates_class_and_issues_join_code(
     teacher_page.expect_course_unavailable(new_class_id)
 
 
-@pytest.mark.case_id("G15-9")
+@pytest.mark.case_id("G15-9", "TC_G15_09_014")
 def test_g15_9_student_joins_class_by_code_and_isolation(
     page: Page,
     vite_base_url: str,
@@ -141,7 +141,7 @@ def test_g15_9_student_joins_class_by_code_and_isolation(
     courses_page.expect_class_team_unavailable(fixtures["join_section_id"])
 
 
-@pytest.mark.case_id("G15-6")
+@pytest.mark.case_id("G15-6", "TC_G15_06_014")
 def test_g15_6_leader_creates_task_and_permission_boundaries(
     page: Page,
     vite_base_url: str,
@@ -192,7 +192,7 @@ def test_g15_6_leader_creates_task_and_permission_boundaries(
     board_page.save_screenshot("g15_6_leader_created_task.png")
 
 
-@pytest.mark.case_id("G15-6-AC2", "G15-6-AC6")
+@pytest.mark.case_id("G15-6-AC2", "G15-6-AC6", "TC_G15_06_015")
 def test_g15_6_past_due_date_rejected_in_ui(
     page: Page,
     vite_base_url: str,
@@ -239,7 +239,7 @@ def test_g15_6_past_due_date_rejected_in_ui(
     )
 
 
-@pytest.mark.case_id("G15-10")
+@pytest.mark.case_id("G15-10", "TC_G15_10_014")
 def test_g15_10_status_workflow_history_and_project_progress(
     page: Page,
     vite_base_url: str,

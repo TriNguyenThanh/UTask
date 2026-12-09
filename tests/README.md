@@ -87,3 +87,58 @@ powershell -ExecutionPolicy Bypass -File tests/performance/run_performance_tests
 
 - Workflow [.github/workflows/system-verification.yml](../.github/workflows/system-verification.yml) (`System verification`) chạy độc lập với `ci.yml` trên Pull Request vào `dev`/`main` hoặc thủ công qua `workflow_dispatch` (`run_e2e`, `run_performance_smoke`).
 - Thực thi tự động `test-tooling-lint`, `core-coverage` (ép ngưỡng branch coverage `>= 90%` trên 15 module lõi và xuất artifact `core-coverage-report`), `ai-deterministic-suite`, cùng `gateway-api-and-e2e` (Postman/Newman + Playwright headless trên Compose 5 container) và xuất các artifact báo cáo HTML đã loại bỏ token/mật khẩu. *(Trạng thái trên GitHub Actions hiện **Chưa xác minh** cho tới khi push nhánh và chạy thử workflow.)*
+
+---
+
+## Bộ kiểm thử mở rộng — User Story 2 (`G15-6` .. `G15-10`)
+
+Bộ tài liệu và kịch bản kiểm thử bổ sung cho 5 User Story (`34` Acceptance Criteria, `72` Test Cases) được quản lý tách biệt khỏi cấu hình CI mặc định của `US-01..US-05`:
+
+- [test_plan_user_story_2.md](test_plan_user_story_2.md): Kế hoạch kiểm thử IEEE 829 (`TP-UTASK-02`).
+- [utask_user_story_2_test_cases.xlsx](utask_user_story_2_test_cases.xlsx): Bảng `Summary`, `RTM` (`34/34` AC), **72 Test Cases** (`TC_G15_06_001`..`TC_G15_10_014`) và `Defect_Log` (`BUG-US2-01`, `BUG-US2-02` đều `Closed`).
+- [user_story_2.md](user_story_2.md): Đặc tả gốc 5 User Story `G15-6..G15-10` và 34 Acceptance Criteria.
+
+### Lệnh chạy nhanh cho cả 5 loại kiểm thử (Linux / Bash)
+
+1. **Unit Test US2 (Core Service — không cần Docker):**
+
+```bash
+cd apps/core-service
+uv run pytest -m unit \
+  tests/unit/authentication/test_login_rbac_and_logout.py \
+  tests/unit/courses/test_class_creation_and_join_code.py \
+  tests/unit/courses/test_class_join_by_code.py \
+  tests/unit/tasks/test_task_creation.py \
+  tests/unit/tasks/test_task_permissions_and_blocking.py \
+  tests/unit/tasks/test_task_status_transition_and_progress.py -v
+```
+
+2. **Integration Test + Đo Branch Coverage `> 90%` cho 23 module lõi US2 (cần Postgres `55432`):**
+
+```bash
+cd apps/core-service
+CORE_TEST_DB_PORT=55432 uv run coverage run --branch -m pytest -q
+US2_MODULES="apps/accounts/permissions.py,apps/authentication/serializers/auth.py,apps/authentication/services/password_authentication.py,apps/authentication/services/session_service.py,apps/authentication/views/auth.py,apps/authentication/views/devices.py,apps/courses/permissions.py,apps/courses/serializers/classes.py,apps/courses/serializers/enrollments.py,apps/courses/services/classes.py,apps/courses/services/enrollments.py,apps/courses/views/classes.py,apps/courses/views/enrollments.py,apps/projects/metrics.py,apps/projects/views/dashboard.py,apps/tasks/permissions.py,apps/tasks/serializers/my_work.py,apps/tasks/serializers/tasks.py,apps/tasks/services/creation.py,apps/tasks/services/workflow.py,apps/tasks/views/actions.py,apps/tasks/views/my_work.py,apps/tasks/views/tasks.py"
+uv run coverage report --include="$US2_MODULES"
+uv run coverage html -d ../../tests/reports/htmlcov_user_story_2 --include="$US2_MODULES"
+```
+
+Báo cáo độ phủ HTML US2 xuất tại local: `tests/reports/htmlcov_user_story_2/index.html`.
+
+3. **API Test (Postman + Newman qua Nginx `localhost:8080`):** Báo cáo HTML tại `tests/reports/api/newman-us2-summary.html` ([chi tiết](api/README.md))
+
+```bash
+bash tests/api/run_user_story_2_api_tests.sh
+```
+
+4. **Automation UI / E2E (Playwright Chromium + POM):** Báo cáo HTML tại `tests/reports/e2e/user_story_2/us2-e2e-summary.html` ([chi tiết](e2e/README.md))
+
+```bash
+bash tests/e2e/user_story_2/run_user_story_2_e2e_tests.sh
+```
+
+5. **Performance Test (k6 Load, Spike & Stress — CHỈ chạy `http://localhost:8080`):** Báo cáo HTML tại `tests/reports/performance/user_story_2/k6-summary.html` ([chi tiết](performance/README.md))
+
+```bash
+bash tests/performance/user_story_2/run_user_story_2_performance_tests.sh --stress
+```
