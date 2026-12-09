@@ -67,12 +67,15 @@ def _make_project(
     )
 
 
-def _make_task(*, project=None, archived_at=None, deleted_at=None):
+def _make_task(*, project=None, archived_at=None, deleted_at=None, assigned=False):
+    assignments = MagicMock()
+    assignments.filter.return_value.exists.return_value = assigned
     return SimpleNamespace(
         pk=uuid4(),
         project=project,
         version=1,
         state=SimpleNamespace(group="IN_PROGRESS"),
+        assignments=assignments,
         completed_at=None,
         archived_at=archived_at,
         deleted_at=deleted_at,
@@ -121,24 +124,38 @@ def test_link_input_serializer_rejects_invalid_formats(payload):
 def test_require_link_writer_enforces_membership_and_writable_state():
     actor = SimpleNamespace(id=uuid4())
     project = _make_project()
-    task = _make_task(project=project)
+    unassigned_task = _make_task(project=project, assigned=False)
+    assigned_task = _make_task(project=project, assigned=True)
 
     with (
-        patch("apps.integrations.services.links.active_member", return_value=None),
+        patch("apps.tasks.permissions.active_member", return_value=None),
         pytest.raises(NotFound),
     ):
-        link_service.require_link_writer(project, actor, task)
+        link_service.require_link_writer(project, actor, assigned_task)
 
+    member = SimpleNamespace(role="MEMBER")
+    with (
+        patch("apps.tasks.permissions.active_member", return_value=member),
+        pytest.raises(CoreAPIError) as denied_exc,
+    ):
+        link_service.require_link_writer(project, actor, unassigned_task)
+    assert denied_exc.value.status_code == 403
+    assert denied_exc.value.code == "PERMISSION_DENIED"
+
+    leader = SimpleNamespace(role="LEADER")
     archived_project = _make_project(archived_at=datetime.now(UTC))
     with (
-        patch("apps.integrations.services.links.active_member", return_value=object()),
+        patch("apps.tasks.permissions.active_member", return_value=leader),
         pytest.raises(CoreAPIError) as exc_info,
     ):
-        link_service.require_link_writer(archived_project, actor, task)
+        link_service.require_link_writer(archived_project, actor, assigned_task)
     assert exc_info.value.code == "INVALID_OPERATION"
 
-    with patch("apps.integrations.services.links.active_member", return_value=object()):
-        link_service.require_link_writer(project, actor, task)
+    with patch("apps.tasks.permissions.active_member", return_value=member):
+        link_service.require_link_writer(project, actor, assigned_task)
+
+    with patch("apps.tasks.permissions.active_member", return_value=leader):
+        link_service.require_link_writer(project, actor, unassigned_task)
 
 
 @pytest.mark.case_id("TC_US01_005", "TC_US01_006", "TC_US01_007")

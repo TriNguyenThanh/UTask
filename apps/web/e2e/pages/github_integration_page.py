@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from playwright.sync_api import Locator, expect
 
-from .base_page import BasePage
+from tests.e2e.pages.base_page import BasePage
 
 UNAVAILABLE_MESSAGE = "Chưa kết nối được tới GitHub lúc này. Vui lòng thử lại sau."
 UNAVAILABLE_TIMEOUT = 30_000

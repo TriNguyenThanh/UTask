@@ -4,7 +4,8 @@ Bộ kiểm thử sử dụng **Playwright (Chromium thật)** theo mô hình **
 
 ## Cấu trúc Page Object Model (`tests/e2e/pages/`)
 
-- [base_page.py](pages/base_page.py): Điều hướng và chụp ảnh minh chứng màn hình.
+- [agent_chat_page.py](pages/agent_chat_page.py): Khung trò chuyện nổi `UAssistant` và thẻ đề xuất kế hoạch `ChatPlanCard` (`US-02`).
+- [base_page.py](pages/base_page.py): Điều hướng, chụp ảnh minh chứng màn hình và hàm ngày theo múi giờ Việt Nam (`today_vn`).
 - [login_page.py](pages/login_page.py): Màn hình `/login` (đăng nhập sai & đăng nhập hợp lệ, kiểm tra validation rỗng, điều hướng vai trò và đăng xuất).
 - [teacher_courses_page.py](pages/teacher_courses_page.py): Màn hình `/teacher/courses` & `/teacher/courses/:classId/settings` (tạo lớp, validate dữ liệu, cấp mã tham gia, cô lập giảng viên).
 - [courses_page.py](pages/courses_page.py): Màn hình `/courses` (nhập mã tham gia lớp học `G15-9`, idempotent re-join, kiểm tra chặn truy cập lớp ngoài phạm vi).
@@ -39,12 +40,12 @@ powershell -ExecutionPolicy Bypass -File tests/e2e/run_e2e_tests.ps1
 powershell -ExecutionPolicy Bypass -File tests/e2e/run_e2e_tests.ps1 -Headed
 ```
 
-## Ghi chú kết quả & `BUG-01`
+## Ghi chú kết quả, `BUG-01`, `US-02` & tách bộ hồi quy Web
 
 - File báo cáo HTML kèm ảnh chụp tự động xuất tại `tests/reports/e2e/e2e-summary.html` và thư mục ảnh `tests/reports/e2e/screenshots/`.
-- Ca kiểm thử `test_us01_issue_panel_displays_github_links_real_mode` được đánh dấu `@pytest.mark.xfail(strict=True)` để ghi nhận lỗi thật **BUG-01** ở [workspaceAdapters.ts](../../apps/web/src/lib/api/work/workspaceAdapters.ts): hàm `toIssueDetail` đang gán cứng `gitLinks: []` dù database đã có liên kết Pull Request `#42` được xác nhận.
-
-Luồng dialog backlog AI cũ đã gỡ. Bộ E2E hiện không nghiệm thu chatbox hoặc Work apply kế hoạch chat.
+- **Tái kiểm `BUG-01` (`US-01`):** [workspaceAdapters.ts](../../apps/web/src/lib/api/work/workspaceAdapters.ts) đã ánh xạ `dto.github_links` sang `gitLinks` (từ PR #97), nên ca `test_us01_issue_panel_displays_github_links_real_mode` (`TC_US01_015`) đã gỡ `@pytest.mark.xfail` và xác minh hiển thị liên kết `pull/42` trực tiếp.
+- **Khôi phục `US-02` (`UAssistant`):** Luồng dialog backlog AI cũ đã gỡ (PR #92); ca `test_us02_agent_chat_draft_revise_cancel_and_apply_plan` (`TC_US02_015`) kiểm chứng giao diện trò chuyện `UAssistant`, bản nháp không tự áp dụng, hủy/lưu sửa chọn lọc và áp dụng kế hoạch có `Idempotency-Key` + biên nhận.
+- **Tách bộ hồi quy giao diện Web:** `10` tệp E2E hồi quy sản phẩm (`T0–T5`) đã được chuyển sang [apps/web/e2e/](../../apps/web/e2e/README.md) để giữ `tests/e2e/` thuần túy cho kiểm thử nghiệm thu BTL (tái sử dụng chung `tests/e2e/pages/`).
 
 ## Bộ E2E User Story 2 (`G15-6` đến `G15-10`, Linux / Bash)
 

@@ -20,10 +20,6 @@ class GoogleLoginSerializer(StrictInputMixin, SocialLoginSerializer):
     state = serializers.CharField(write_only=True, max_length=128)
     redirect_uri = serializers.CharField(write_only=True, max_length=500)
 
-    def get_social_login(self, adapter, app, token, response):
-        login = super().get_social_login(adapter, app, token, response)
-        return OAuthAccountService.resolve_google_account(login, self._get_request())
-
     def validate(self, attrs):
         request = self.context["request"]
         record = consume_context(request, "google")

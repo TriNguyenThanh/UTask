@@ -13,6 +13,7 @@ from apps.courses.access_codes import code_hash, generate_code
 from apps.courses.models import ClassSection
 from apps.courses.permissions import (
     actor_roles,
+    is_teacher,
     require_manage,
     require_open,
     require_read,
@@ -145,15 +146,15 @@ def create_group(request, payload):
 
 
 def update_group(request, group_id, payload):
-    actor_roles(request)
+    roles = actor_roles(request)
     with transaction.atomic():
         section, group = lock_group(group_id)
-        require_group_read(group, request.user, roles=actor_roles(request), admin_allowed=True)
+        require_group_read(group, request.user, roles=roles, admin_allowed=True)
         require_leader(
             group,
             request.user,
             teacher_allowed=True,
-            roles=actor_roles(request),
+            roles=roles,
             admin_allowed=True,
         )
         receipt = begin_receipt(
@@ -161,11 +162,12 @@ def update_group(request, group_id, payload):
         )
         if receipt.status == "COMPLETED":
             return replay_response(receipt)
-        require_open(section)
+        is_manager = is_teacher(request.user, section, roles=roles) or "SYSTEM_ADMIN" in roles
+        archiving = payload.get("status") == "ARCHIVED"
+        require_open(section, forming=archiving and not is_manager)
         check_group_version(group, payload["version"])
         if group.status == "ARCHIVED":
             raise CoreAPIError("GROUP_ARCHIVED", "Nhóm đã được lưu trữ.", 409)
-        archiving = payload.get("status") == "ARCHIVED"
         if archiving:
             reason = str(payload.get("reason") or "").strip()
             if not reason:

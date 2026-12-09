@@ -1187,7 +1187,11 @@ def test_integrations_github_username_repo_connect_disconnect_receipt_consumer_a
 
     project = work_workspace.create_project(identifier="GH01", name="GitHub Sync Project")
     project_id = project["id"]
-    task = work_workspace.create_task(project_id, title="Wire GitHub Webhooks")
+    task = work_workspace.create_task(
+        project_id,
+        title="Wire GitHub Webhooks",
+        assignee_ids=[str(work_workspace.member.pk)],
+    )
     task_id = task["id"]
     task_code = task["code"]
 

@@ -89,6 +89,18 @@ def feedback_scope(group_id, actor, project_id=None, *, roles=()):
                 raise CoreAPIError(
                     "RESOURCE_NOT_FOUND", "Chưa tìm thấy dự án thuộc nhóm học tập này.", 404
                 )
+            if group.status != "ACTIVE":
+                raise CoreAPIError(
+                    "INVALID_OPERATION",
+                    "Không thể gửi nhận xét vì nhóm học tập đã bị lưu trữ.",
+                    409,
+                )
+            if section.status == "ARCHIVED":
+                raise CoreAPIError(
+                    "INVALID_OPERATION",
+                    "Không thể gửi nhận xét vì lớp học đã bị lưu trữ.",
+                    409,
+                )
         else:
             require_group_read(group, actor, roles=roles)
         teacher_ids = set(
@@ -115,3 +127,12 @@ def feedback_scope(group_id, actor, project_id=None, *, roles=()):
         if project_id:
             data["project_id"] = str(project_id)
         return data
+
+
+def admin_group_binding_active(class_id, group_id) -> bool:
+    return StudyGroup.objects.filter(
+        pk=group_id,
+        class_section_id=class_id,
+        status="ACTIVE",
+        class_section__status="OPEN",
+    ).exists()

@@ -262,9 +262,14 @@ và [kế hoạch chatbot](../ai-service/plans/chatbot-agent.md).
     ```json
     [
       {
-        "AllowedOrigins": ["https://utask.u-code.dev", "http://localhost:8080"],
+        "AllowedOrigins": [
+          "https://utask.u-code.dev",
+          "http://localhost:5173",
+          "http://127.0.0.1:5173",
+          "http://localhost:8080"
+        ],
         "AllowedMethods": ["PUT", "GET", "HEAD"],
-        "AllowedHeaders": ["Content-Type"],
+        "AllowedHeaders": ["Content-Type", "If-None-Match"],
         "ExposeHeaders": ["ETag"],
         "MaxAgeSeconds": 3600
       }

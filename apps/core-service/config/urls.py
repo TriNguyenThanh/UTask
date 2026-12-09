@@ -2,11 +2,16 @@
 
 from django.urls import include, path
 from django.views.decorators.csrf import ensure_csrf_cookie
-from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+from drf_spectacular.views import SpectacularSwaggerView
 
 from apps.activities.urls import classroom_urlpatterns as classroom_activity_urlpatterns
 from common.views import healthz
 from config.api_documentation import WORK_API_SERVERS
+from config.openapi_views import PublicSpectacularAPIView
+
+_SWAGGER_SCHEMA_URL = "../openapi/"
+_CLASSROOM_PREFIX = "api/classroom/"
+_APPEND_COMPONENTS_KEY = "APPEND_COMPONENTS"
 
 urlpatterns = [
     # Container & Nginx gateway health probes
@@ -17,13 +22,16 @@ urlpatterns = [
     # Unified Core OpenAPI & Swagger UI
     path(
         "openapi/",
-        SpectacularAPIView.as_view(authentication_classes=[], permission_classes=[]),
+        PublicSpectacularAPIView.as_view(
+            urlconf="config.urls_domains.public_all",
+            custom_settings={_APPEND_COMPONENTS_KEY: {}},
+        ),
         name="core-schema",
     ),
     path(
         "docs/",
         SpectacularSwaggerView.as_view(
-            url="../openapi/", authentication_classes=[], permission_classes=[]
+            url=_SWAGGER_SCHEMA_URL, authentication_classes=[], permission_classes=[]
         ),
         name="core-swagger-ui",
     ),
@@ -31,11 +39,13 @@ urlpatterns = [
     # NOTE: /api/auth/docs/ MUST set csrftoken cookie (used by Web CSRF warmup).
     path(
         "api/auth/openapi/",
-        SpectacularAPIView.as_view(
-            urlconf="config.urls_domains.identity",
-            custom_settings={"TITLE": "UTask Identity API", "VERSION": "1.8"},
-            authentication_classes=[],
-            permission_classes=[],
+        PublicSpectacularAPIView.as_view(
+            urlconf="config.urls_domains.identity_public",
+            custom_settings={
+                "TITLE": "UTask Identity API",
+                "VERSION": "1.8",
+                _APPEND_COMPONENTS_KEY: {},
+            },
         ),
         name="identity-schema",
     ),
@@ -43,55 +53,56 @@ urlpatterns = [
         "api/auth/docs/",
         ensure_csrf_cookie(
             SpectacularSwaggerView.as_view(
-                url="../openapi/", authentication_classes=[], permission_classes=[]
+                url=_SWAGGER_SCHEMA_URL, authentication_classes=[], permission_classes=[]
             )
         ),
         name="identity-swagger-ui",
     ),
     path(
-        "api/classroom/openapi/",
-        SpectacularAPIView.as_view(
+        f"{_CLASSROOM_PREFIX}openapi/",
+        PublicSpectacularAPIView.as_view(
             urlconf="config.urls_domains.classroom",
-            custom_settings={"TITLE": "UTask Classroom API", "VERSION": "1.4"},
-            authentication_classes=[],
-            permission_classes=[],
+            custom_settings={
+                "TITLE": "UTask Classroom API",
+                "VERSION": "1.4",
+                _APPEND_COMPONENTS_KEY: {},
+            },
         ),
         name="classroom-schema",
     ),
     path(
-        "api/classroom/docs/",
+        f"{_CLASSROOM_PREFIX}docs/",
         SpectacularSwaggerView.as_view(
-            url="../openapi/", authentication_classes=[], permission_classes=[]
+            url=_SWAGGER_SCHEMA_URL, authentication_classes=[], permission_classes=[]
         ),
         name="classroom-swagger-ui",
     ),
     path(
         "api/work/openapi/",
-        SpectacularAPIView.as_view(
-            urlconf="config.urls_domains.work",
+        PublicSpectacularAPIView.as_view(
+            urlconf="config.urls_domains.work_public",
             custom_settings={
                 "TITLE": "UTask Work API",
                 "VERSION": "1.5",
                 "SERVERS": WORK_API_SERVERS,
+                _APPEND_COMPONENTS_KEY: {},
             },
-            authentication_classes=[],
-            permission_classes=[],
         ),
         name="work-schema",
     ),
     path(
         "api/work/docs/",
         SpectacularSwaggerView.as_view(
-            url="../openapi/", authentication_classes=[], permission_classes=[]
+            url=_SWAGGER_SCHEMA_URL, authentication_classes=[], permission_classes=[]
         ),
         name="work-swagger-ui",
     ),
     # Public domain APIs (mounted directly at gateway prefixes — zero Nginx rewrite needed)
     path("api/auth/", include("apps.authentication.urls")),
     path("api/auth/", include("apps.accounts.urls")),
-    path("api/classroom/", include("apps.courses.urls")),
-    path("api/classroom/", include("apps.groups.urls")),
-    path("api/classroom/", include(classroom_activity_urlpatterns)),
+    path(_CLASSROOM_PREFIX, include("apps.courses.urls")),
+    path(_CLASSROOM_PREFIX, include("apps.groups.urls")),
+    path(_CLASSROOM_PREFIX, include(classroom_activity_urlpatterns)),
     path("api/work/", include("apps.projects.urls")),
     path("api/work/", include("apps.sprints.urls")),
     path("api/work/", include("apps.tasks.urls")),

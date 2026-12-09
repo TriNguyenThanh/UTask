@@ -10,21 +10,22 @@ from apps.collaboration.models import Attachment
 from apps.collaboration.serializers import AttachmentSerializer
 from apps.messaging.services.outbox import emit_work_event
 from apps.messaging.services.receipts import claim_receipt, replay_response, save_receipt
-from apps.projects.permissions import active_member
+from apps.projects.models import Project
+from apps.projects.permissions import active_member, is_project_classroom_writable
 from apps.projects.services.locking import lock_project
 from apps.tasks.models import Task
+from apps.tasks.permissions import require_task_writer
 from common.errors import CoreAPIError
 from common.responses import success_response
 from infrastructure.storage import storage_client
 
 ATTACHMENT_NOT_FOUND_MESSAGE = "Không tìm thấy tệp đính kèm yêu cầu."
+ATTACHMENT_TARGET_NOT_FOUND_MESSAGE = "Không tìm thấy mục tiêu đính kèm tệp yêu cầu."
+ATTACHMENT_READONLY_MESSAGE = "Mục tiêu đính kèm tệp đang ở chế độ chỉ đọc."
 
 
-def lock_subject(project_id, actor, task_id=None):
+def lock_subject(project_id, actor, task_id=None, *, require_task_assignment=True):
     project = lock_project(project_id)
-    member = active_member(project, actor)
-    if member is None:
-        raise NotFound("Không tìm thấy mục tiêu đính kèm tệp yêu cầu.")
     task = (
         Task.objects.select_for_update()
         .filter(pk=task_id, project=project, deleted_at__isnull=True)
@@ -32,9 +33,46 @@ def lock_subject(project_id, actor, task_id=None):
         if task_id
         else None
     )
-    if project.archived_at or (task_id and task is None) or (task and task.archived_at):
-        raise CoreAPIError("INVALID_OPERATION", "Mục tiêu đính kèm tệp đang ở chế độ chỉ đọc.")
+    if task_id is not None and require_task_assignment:
+        if task is None:
+            if active_member(project, actor) is None:
+                raise NotFound(ATTACHMENT_TARGET_NOT_FOUND_MESSAGE)
+            raise CoreAPIError("INVALID_OPERATION", ATTACHMENT_READONLY_MESSAGE)
+        member = require_task_writer(project, actor, task)
+        return project, task, member
+    member = active_member(project, actor)
+    if member is None:
+        raise NotFound(ATTACHMENT_TARGET_NOT_FOUND_MESSAGE)
+    if (
+        project.archived_at
+        or not is_project_classroom_writable(project)
+        or (task_id and task is None)
+        or (task and task.archived_at)
+    ):
+        raise CoreAPIError("INVALID_OPERATION", ATTACHMENT_READONLY_MESSAGE)
     return project, task, member
+
+
+def _precheck_confirm_subject(project_id, actor, task_id):
+    project = Project.objects.filter(pk=project_id, deleted_at__isnull=True).first()
+    if project is None:
+        raise NotFound(ATTACHMENT_TARGET_NOT_FOUND_MESSAGE)
+    task = (
+        Task.objects.filter(pk=task_id, project=project, deleted_at__isnull=True).first()
+        if task_id
+        else None
+    )
+    if task_id is not None:
+        if task is None:
+            if active_member(project, actor) is None:
+                raise NotFound(ATTACHMENT_TARGET_NOT_FOUND_MESSAGE)
+            raise CoreAPIError("INVALID_OPERATION", ATTACHMENT_READONLY_MESSAGE)
+        require_task_writer(project, actor, task)
+        return
+    if active_member(project, actor) is None:
+        raise NotFound(ATTACHMENT_TARGET_NOT_FOUND_MESSAGE)
+    if project.archived_at or not is_project_classroom_writable(project):
+        raise CoreAPIError("INVALID_OPERATION", ATTACHMENT_READONLY_MESSAGE)
 
 
 def get_attachment(subject, attachment_id):
@@ -80,12 +118,13 @@ def confirm_attachment(actor, subject, attachment_id, scope, payload):
         raise CoreAPIError(
             "PERMISSION_DENIED", "Chỉ người tải lên tệp tin mới có quyền xác nhận hoàn tất.", 403
         )
+    project_id = subject.project_id if row.task_id else subject.pk
     facts = None
     if row.status == "PENDING":
+        _precheck_confirm_subject(project_id, actor, row.task_id)
         if row.expires_at <= timezone.now():
             raise CoreAPIError("INVALID_OPERATION", "Phiên tải lên tệp tin đã hết hạn.")
         facts = storage_client().inspect(row)
-    project_id = subject.project_id if row.task_id else subject.pk
     with transaction.atomic():
         project, task, _ = lock_subject(project_id, actor, row.task_id)
         row = Attachment.objects.select_for_update().get(pk=row.pk)
@@ -142,7 +181,9 @@ def remove_attachment(actor, subject, attachment_id):
     snapshot = get_attachment(subject, attachment_id)
     project_id = subject.project_id if snapshot.task_id else subject.pk
     with transaction.atomic():
-        project, task, member = lock_subject(project_id, actor, snapshot.task_id)
+        project, task, member = lock_subject(
+            project_id, actor, snapshot.task_id, require_task_assignment=False
+        )
         row = Attachment.objects.select_for_update().get(pk=snapshot.pk)
         if row.deleted_at:
             raise NotFound(ATTACHMENT_NOT_FOUND_MESSAGE)

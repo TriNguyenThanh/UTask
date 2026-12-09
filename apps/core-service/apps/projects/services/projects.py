@@ -4,7 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.activities.services import record_work_activity as record_activity
-from apps.groups.interface import link_project
+from apps.groups.interface import get_group_snapshot, link_project
 from apps.messaging.models import IdempotencyStatus
 from apps.messaging.services.outbox import emit_work_event as emit_event
 from apps.messaging.services.receipts import (
@@ -19,7 +19,7 @@ from apps.projects.queries.projects import hydrate_member_profiles
 from apps.projects.serializers.members import MemberSerializer
 from apps.projects.serializers.projects import ProjectSerializer
 from apps.projects.services.locking import lock_project
-from apps.projects.services.membership import coerce_group_snapshot
+from apps.projects.services.membership import coerce_group_snapshot, synchronize_membership
 from common.errors import CoreAPIError
 from common.locks import LockNamespace, advisory_xact_lock
 from common.responses import success_response
@@ -82,7 +82,13 @@ def create_project(actor, payload, snapshot, scope):
         project = Project.objects.create(
             **payload, class_id=snapshot.class_id, group_source_version=snapshot.source_version
         )
-        link_project(project.pk, UUID(project.class_id), UUID(project.classroom_group_id))
+        link_project(
+            project.pk,
+            UUID(project.class_id),
+            UUID(project.classroom_group_id),
+            actor_id=actor.id,
+            expected_source_version=snapshot.source_version,
+        )
         now = timezone.now()
         ProjectMember.objects.bulk_create(
             [
@@ -155,9 +161,57 @@ def update_project(actor, project_id, payload):
         return success_response(data, message="Đã cập nhật thông tin dự án.")
 
 
+def _verify_unarchive_snapshot(actor, project_id):
+    classroom_group_id = (
+        Project.objects.filter(pk=project_id, deleted_at__isnull=True)
+        .values_list("classroom_group_id", flat=True)
+        .first()
+    )
+    if not classroom_group_id:
+        return None
+    snapshot = get_group_snapshot(classroom_group_id, actor)
+    if snapshot.group_status != "ACTIVE":
+        raise CoreAPIError(
+            "INVALID_OPERATION",
+            "Không thể mở lại dự án vì nhóm học tập đã bị lưu trữ.",
+            409,
+        )
+    if not any(
+        m.user_id == actor.id and m.status == "ACTIVE" and m.role == "LEADER"
+        for m in snapshot.members
+    ):
+        raise CoreAPIError(
+            "LEADER_PERMISSION_REQUIRED",
+            "Chỉ trưởng nhóm hiện tại mới có quyền mở lại dự án.",
+            403,
+        )
+    return snapshot
+
+
+def _sync_unarchive_project(project, snapshot, expected_version):
+    if snapshot is None:
+        return project, expected_version
+    if project.classroom_group_id != snapshot.group_id:
+        raise CoreAPIError(
+            "CLASSROOM_UNAVAILABLE",
+            "Dữ liệu nhóm học tập không khớp với dự án hiện tại.",
+            503,
+        )
+    check_version(project, expected_version)
+    if snapshot.source_version > project.group_source_version and synchronize_membership(
+        project.pk, snapshot
+    ):
+        project.refresh_from_db()
+        expected_version = project.version
+    return project, expected_version
+
+
 def archive_project(actor, project_id, expected_version, *, archive=True):
     with transaction.atomic():
+        # Lock Classroom ClassSection -> StudyGroup before Project to match publish_membership.
+        snapshot = None if archive else _verify_unarchive_snapshot(actor, project_id)
         project = lock_project(project_id)
+        project, expected_version = _sync_unarchive_project(project, snapshot, expected_version)
         require_leader(project, actor, writable=False)
         check_version(project, expected_version)
         if bool(project.archived_at) != archive:

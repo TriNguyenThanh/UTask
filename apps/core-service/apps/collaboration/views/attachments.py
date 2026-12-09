@@ -1,5 +1,6 @@
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.generics import GenericAPIView
+from rest_framework.throttling import ScopedRateThrottle
 
 from apps.collaboration.queries import subject_attachments
 from apps.collaboration.serializers import (
@@ -38,6 +39,7 @@ def resolve_subject(request, task_id=None, project_id=None, *, write=False):
 
 class PresignView(GenericAPIView):
     serializer_class = PresignInputSerializer
+    throttle_scope = "attachment_upload"
 
     @extend_schema(
         request=PresignInputSerializer,
@@ -52,6 +54,15 @@ class PresignView(GenericAPIView):
 
 class AttachmentListConfirmView(GenericAPIView):
     serializer_class = ConfirmAttachmentSerializer
+    throttle_scope = "attachment_upload"
+
+    def get_throttles(self):
+        throttles = super().get_throttles()
+        if self.request.method != "POST":
+            return [
+                throttle for throttle in throttles if not isinstance(throttle, ScopedRateThrottle)
+            ]
+        return throttles
 
     @extend_schema(
         parameters=[OpenApiParameter("cursor", str), OpenApiParameter("page_size", int)],

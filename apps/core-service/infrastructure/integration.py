@@ -482,6 +482,32 @@ def connection_fact_from_data(data):
         raise source_error("Invalid connection response") from exc
 
 
+def _validate_base_url(base):
+    url = urlparse(base)
+    if (
+        url.scheme not in {"http", "https"}
+        or not url.hostname
+        or url.path not in {"", "/"}
+        or url.username
+        or url.password
+        or url.query
+        or url.fragment
+        or any(c.isspace() for c in base)
+    ):
+        raise ValueError()
+    _ = url.port
+    return base.rstrip("/")
+
+
+def _read_bounded_json(reply, max_bytes):
+    raw = bytearray()
+    for chunk in reply.iter_content(4096):
+        raw.extend(chunk)
+        if len(raw) > max_bytes:
+            raise ValueError()
+    return json.loads(raw)
+
+
 class RemoteIntegration:
     """Single HTTP boundary to Integration Service; business decisions remain in Core."""
 
@@ -489,17 +515,9 @@ class RemoteIntegration:
         base = settings.WORK_INTEGRATION_BASE_URL
         key = settings.WORK_INTEGRATION_SERVICE_KEY
         try:
-            url = urlparse(base)
+            validated_base = _validate_base_url(base)
             if (
-                url.scheme not in {"http", "https"}
-                or not url.hostname
-                or url.path not in {"", "/"}
-                or url.username
-                or url.password
-                or url.query
-                or url.fragment
-                or any(c.isspace() for c in base)
-                or not isinstance(key, str)
+                not isinstance(key, str)
                 or not key.isascii()
                 or not key.isprintable()
                 or key.strip() != key
@@ -507,7 +525,6 @@ class RemoteIntegration:
                 or connection.in_atomic_block
             ):
                 raise ValueError()
-            _ = url.port
             headers = {"X-Service-Key": key, "Accept": "application/json"}
             if bearer is not None:
                 parts = bearer.split()
@@ -523,7 +540,7 @@ class RemoteIntegration:
                 headers["Authorization"] = "Bearer " + bearer
             with requests.request(
                 method,
-                base.rstrip("/") + path,
+                validated_base + path,
                 headers=headers,
                 json=body,
                 timeout=(30, 30),
@@ -546,12 +563,7 @@ class RemoteIntegration:
                             "INTEGRATION_" + str(status), messages[status], status_code=status
                         )
                     raise ValueError()
-                raw = bytearray()
-                for chunk in reply.iter_content(4096):
-                    raw.extend(chunk)
-                    if len(raw) > max_bytes:
-                        raise ValueError()
-                envelope = json.loads(raw)
+                envelope = _read_bounded_json(reply, max_bytes)
                 if (
                     not isinstance(envelope, dict)
                     or envelope.get("success") is not True
@@ -739,15 +751,18 @@ class GitHubIdentityProofClient:
             "expires_at": record["expires_at"],
         }
         try:
-            response = requests.post(
-                settings.IDENTITY_INTEGRATION_URL.rstrip("/")
-                + "/api/v1/internal/oauth/github/exchange",
+            validated_base = _validate_base_url(settings.IDENTITY_INTEGRATION_URL)
+            with requests.post(
+                validated_base + "/api/v1/internal/oauth/github/exchange",
                 json=payload,
                 headers={"X-Service-Key": settings.IDENTITY_INTEGRATION_KEY},
                 timeout=5,
-            )
-            response.raise_for_status()
-            envelope = response.json()
+                allow_redirects=False,
+                stream=True,
+            ) as response:
+                if response.status_code != 200:
+                    raise ValueError()
+                envelope = _read_bounded_json(response, max_bytes=1_048_576)
             proof = envelope["data"]
             expiry = parse_datetime(proof["expires_at"])
             verified_at = parse_datetime(proof["verified_at"])

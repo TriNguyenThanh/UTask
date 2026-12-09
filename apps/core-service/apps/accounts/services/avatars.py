@@ -18,6 +18,9 @@ from common.errors import CoreAPIError
 from infrastructure.storage import storage_client
 
 AVATAR_RECEIPT_TTL = 300
+_CONTENT_TYPE_KEY = "content_type"
+_AVATAR_URL_FIELD = "avatar_url"
+_SESSION_ID_KEY = "session_id"
 
 
 def receipt_key(key: str) -> str:
@@ -29,14 +32,14 @@ def public_url(key: str) -> str:
 
 
 def presign_avatar(request, data):
-    extension = IMAGE_EXTENSIONS[data["content_type"]]
+    extension = IMAGE_EXTENSIONS[data[_CONTENT_TYPE_KEY]]
     key = f"avatars/{request.user.pk}/{int(time())}_{uuid4().hex}.{extension}"
-    url = storage_client().presign_avatar(key, data["content_type"], data["file_size"])
+    url, headers = storage_client().presign_avatar(key, data[_CONTENT_TYPE_KEY], data["file_size"])
     record = {
         "user_id": str(request.user.pk),
-        "session_id": request.auth["session_id"],
+        _SESSION_ID_KEY: request.auth[_SESSION_ID_KEY],
         "file_key": key,
-        "content_type": data["content_type"],
+        _CONTENT_TYPE_KEY: data[_CONTENT_TYPE_KEY],
         "file_size": data["file_size"],
     }
     try:
@@ -51,6 +54,7 @@ def presign_avatar(request, data):
         "upload_url": url,
         "public_url": public_url(key),
         "file_key": key,
+        "headers": headers,
         "expires_in": AVATAR_RECEIPT_TTL,
     }
 
@@ -62,7 +66,7 @@ def confirm_avatar(request, key):
     with transaction.atomic():
         user = lock_accounts(request)[request.user.pk]
         if user.profile.avatar_url == url:
-            return {"avatar_url": url}
+            return {_AVATAR_URL_FIELD: url}
     try:
         raw = cache.get(receipt_key(key))
     except (RedisError, ConnectionError, TimeoutError) as exc:
@@ -75,34 +79,35 @@ def confirm_avatar(request, key):
     if (
         not record
         or record["user_id"] != str(request.user.pk)
-        or record["session_id"] != request.auth["session_id"]
+        or record[_SESSION_ID_KEY] != request.auth[_SESSION_ID_KEY]
         or record["file_key"] != key
     ):
         raise CoreAPIError(
             "INVALID_UPLOAD_REFERENCE",
             "Yêu cầu tải ảnh không hợp lệ hoặc đã hết hạn. Vui lòng tải lại ảnh.",
         )
-    metadata = storage_client().head_avatar(key)  # Real remote call, outside database transaction.
-    if (
-        metadata.get("ContentLength") != record["file_size"]
-        or metadata.get("ContentType") != record["content_type"]
-    ):
-        raise CoreAPIError(
-            "UPLOAD_METADATA_MISMATCH",
-            "Loại hoặc dung lượng ảnh đã tải lên không khớp với yêu cầu ban đầu.",
-        )
+    storage_client().inspect_avatar(
+        key, record["file_size"], record[_CONTENT_TYPE_KEY]
+    )  # Real remote inspection (headers + magic bytes), outside database transaction.
+    old_key = None
     with transaction.atomic():
         user = lock_accounts(request)[request.user.pk]
         if user.profile.avatar_url != url:
+            old_key = _extract_owned_avatar_key(user.pk, user.profile.avatar_url)
             user.profile.avatar_url = url
-            user.profile.save(update_fields=("avatar_url", "updated_at"))
+            user.profile.save(update_fields=(_AVATAR_URL_FIELD, "updated_at"))
             account_audit(request, user, "AVATAR_UPDATED")
             emit_identity_user(user, "identity.user.updated")
     try:
         cache.delete(receipt_key(key))
     except (RedisError, ConnectionError, TimeoutError):
         pass  # DB commit is authoritative; repeated confirm of the current avatar is a no-op.
-    return {"avatar_url": url}
+    if old_key is not None and old_key != key:
+        try:
+            storage_client().delete_avatar(old_key)
+        except CoreAPIError:
+            pass  # Best-effort old avatar cleanup outside DB transaction.
+    return {_AVATAR_URL_FIELD: url}
 
 
 def _extract_owned_avatar_key(user_id, avatar_url: str | None) -> str | None:
@@ -125,9 +130,9 @@ def delete_avatar(request):
         if current_url is not None:
             old_key = _extract_owned_avatar_key(user.pk, current_url)
             user.profile.avatar_url = None
-            user.profile.save(update_fields=("avatar_url", "updated_at"))
+            user.profile.save(update_fields=(_AVATAR_URL_FIELD, "updated_at"))
             account_audit(request, user, "AVATAR_DELETED")
             emit_identity_user(user, "identity.user.updated")
     if old_key is not None:
         storage_client().delete_avatar(old_key)  # Best-effort R2 cleanup outside DB transaction.
-    return {"avatar_url": None}
+    return {_AVATAR_URL_FIELD: None}

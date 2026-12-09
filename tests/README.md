@@ -12,13 +12,13 @@ Thư mục này quản lý kế hoạch kiểm thử, ma trận truy vết (`RTM
 
 ## Yêu cầu môi trường trên máy sạch
 
-| Thành phần | Mục đích | Điều kiện cần |
-| --- | --- | --- |
-| **Python 3.12 + `uv`** | Chạy Unit / Integration Test & đo Coverage trong `apps/core-service` và `apps/ai-service` | Cài sẵn trong repo qua `uv sync --locked` |
-| **Docker Desktop + Compose** | PostgreSQL 16 (cổng `55432` cho test DB) & stack UTask (`localhost:8080`) | Cần khi chạy Integration Test, API Newman, Playwright E2E, k6 |
-| **Node.js 22 + `pnpm` + `newman`** | Chạy Vite `apps/web` cho E2E (`127.0.0.1:5174`) và Postman CLI (`npm install -g newman`) | Cần cho API Test & UI E2E |
-| **Python + Playwright** | Chạy trình duyệt Chromium thật cho E2E (`tests/e2e/requirements.txt`) | `pip install -r tests/e2e/requirements.txt && python -m playwright install chromium` |
-| **Grafana k6 (`k6`)** | Chạy Load Test & Spike Test (`tests/performance/`) | Cài `k6` binary (`C:\Program Files\k6\k6.exe` hoặc trong `PATH`) |
+| Thành phần                         | Mục đích                                                                                  | Điều kiện cần                                                                        |
+| ---------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| **Python 3.12 + `uv`**             | Chạy Unit / Integration Test & đo Coverage trong `apps/core-service` và `apps/ai-service` | Cài sẵn trong repo qua `uv sync --locked`                                            |
+| **Docker Desktop + Compose**       | PostgreSQL 16 (cổng `55432` cho test DB) & stack UTask (`localhost:8080`)                 | Cần khi chạy Integration Test, API Newman, Playwright E2E, k6                        |
+| **Node.js 22 + `pnpm` + `newman`** | Chạy Vite `apps/web` cho E2E (`127.0.0.1:5174`) và Postman CLI (`npm install -g newman`)  | Cần cho API Test & UI E2E                                                            |
+| **Python + Playwright**            | Chạy trình duyệt Chromium thật cho E2E (`tests/e2e/requirements.txt`)                     | `pip install -r tests/e2e/requirements.txt && python -m playwright install chromium` |
+| **Grafana k6 (`k6`)**              | Chạy Load Test & Spike Test (`tests/performance/`)                                        | Cài `k6` binary (`C:\Program Files\k6\k6.exe` hoặc trong `PATH`)                     |
 
 ---
 
@@ -30,7 +30,7 @@ Thư mục này quản lý kế hoạch kiểm thử, ma trận truy vết (`RTM
 ### 1. Unit Test (Core Service — không cần Docker)
 
 ```powershell
-cd D:\Projects\UTask\apps\core-service
+cd apps/core-service
 uv run pytest -m unit -v
 ```
 
@@ -39,20 +39,20 @@ uv run pytest -m unit -v
 Đặt `CORE_TEST_DB_PORT=55432` theo cấu hình `infra/compose/infra.yml` (nếu tài khoản Postgres trong `.env` khác mặc định `postgres`, đặt thêm `CORE_TEST_DB_USER` / `CORE_TEST_DB_PASSWORD` tương ứng), chạy toàn bộ bộ test `core-service` kèm branch coverage và xuất HTML báo cáo cho 15 module lõi thuộc phạm vi 5 US:
 
 ```powershell
-cd D:\Projects\UTask\apps\core-service
+cd apps/core-service
 $env:CORE_TEST_DB_PORT = "55432"
 uv run coverage run --branch -m pytest -q
-uv run coverage report --include="apps/integrations/services/links.py,apps/integrations/serializers/links.py,apps/integrations/views/links.py,apps/tasks/services/ai_apply.py,apps/tasks/serializers/ai.py,apps/tasks/views/ai.py,apps/tasks/services/workflow.py,apps/tasks/permissions.py,apps/tasks/serializers/tasks.py,apps/tasks/views/actions.py,apps/tasks/services/creation.py,apps/tasks/views/tasks.py,apps/groups/services/members.py,apps/groups/views/members.py,apps/courses/serializers/enrollments.py"
-uv run coverage html -d ..\..\tests\reports\htmlcov --include="apps/integrations/services/links.py,apps/integrations/serializers/links.py,apps/integrations/views/links.py,apps/tasks/services/ai_apply.py,apps/tasks/serializers/ai.py,apps/tasks/views/ai.py,apps/tasks/services/workflow.py,apps/tasks/permissions.py,apps/tasks/serializers/tasks.py,apps/tasks/views/actions.py,apps/tasks/services/creation.py,apps/tasks/views/tasks.py,apps/groups/services/members.py,apps/groups/views/members.py,apps/courses/serializers/enrollments.py"
+uv run coverage report --include="apps/integrations/services/links.py,apps/integrations/serializers/links.py,apps/integrations/views/links.py,apps/projects/services/ai_plans.py,apps/projects/serializers/ai_plans.py,apps/projects/views/ai_plans.py,apps/tasks/services/workflow.py,apps/tasks/permissions.py,apps/tasks/serializers/tasks.py,apps/tasks/views/actions.py,apps/tasks/services/creation.py,apps/tasks/views/tasks.py,apps/groups/services/members.py,apps/groups/views/members.py,apps/courses/serializers/enrollments.py"
+uv run coverage html -d ..\..\tests\reports\htmlcov --include="apps/integrations/services/links.py,apps/integrations/serializers/links.py,apps/integrations/views/links.py,apps/projects/services/ai_plans.py,apps/projects/serializers/ai_plans.py,apps/projects/views/ai_plans.py,apps/tasks/services/workflow.py,apps/tasks/permissions.py,apps/tasks/serializers/tasks.py,apps/tasks/views/actions.py,apps/tasks/services/creation.py,apps/tasks/views/tasks.py,apps/groups/services/members.py,apps/groups/views/members.py,apps/courses/serializers/enrollments.py"
 ```
 
 Báo cáo độ phủ HTML xuất tại local: `tests/reports/htmlcov/index.html`.
 
-### 3. AI Service Deterministic Tests (chế độ ADK stub, không tốn API key)
+### 3. AI Chat Service Tests (`UAssistant` — không cần LLM API key)
 
 ```powershell
-cd D:\Projects\UTask\apps\ai-service
-uv run pytest tests/test_evaluation.py tests/test_workflow_intents.py tests/test_models.py tests/test_api_transport.py tests/test_architecture.py tests/test_security.py tests/test_instructions.py tests/test_contract.py -v
+cd apps/ai-service
+uv run pytest -v
 ```
 
 ### 4. API Test (Postman + Newman qua Nginx Gateway `localhost:8080`)
@@ -86,7 +86,7 @@ powershell -ExecutionPolicy Bypass -File tests/performance/run_performance_tests
 ## Tự động hóa trên GitHub Actions CI
 
 - Workflow [.github/workflows/system-verification.yml](../.github/workflows/system-verification.yml) (`System verification`) chạy độc lập với `ci.yml` trên Pull Request vào `dev`/`main` hoặc thủ công qua `workflow_dispatch` (`run_e2e`, `run_performance_smoke`).
-- Thực thi tự động `test-tooling-lint`, `core-coverage` (ép ngưỡng branch coverage `>= 90%` trên 15 module lõi và xuất artifact `core-coverage-report`), `ai-deterministic-suite`, cùng `gateway-api-and-e2e` (Postman/Newman + Playwright headless trên Compose 5 container) và xuất các artifact báo cáo HTML đã loại bỏ token/mật khẩu. *(Trạng thái trên GitHub Actions hiện **Chưa xác minh** cho tới khi push nhánh và chạy thử workflow.)*
+- Thực thi tự động `test-tooling-lint`, `core-coverage` (ép ngưỡng branch coverage `>= 90%` trên 15 module lõi và xuất artifact `core-coverage-report`), `ai-deterministic-suite`, cùng `gateway-api-and-e2e` (Postman/Newman + Playwright headless trên Compose 5 container) và xuất các artifact báo cáo HTML đã loại bỏ token/mật khẩu. _(Trạng thái trên GitHub Actions hiện **Chưa xác minh** cho tới khi push nhánh và chạy thử workflow.)_
 
 ---
 
@@ -142,3 +142,6 @@ bash tests/e2e/user_story_2/run_user_story_2_e2e_tests.sh
 ```bash
 bash tests/performance/user_story_2/run_user_story_2_performance_tests.sh --stress
 ```
+
+- Bộ hồi quy giao diện Web sản phẩm (`T0–T5`, ngoài phạm vi BTL gốc) được đặt tách riêng tại [apps/web/e2e/README.md](../apps/web/e2e/README.md) và chạy ở bước/artifact riêng trong CI.
+- Thực thi tự động `test-tooling-lint` (gồm kiểm tra đủ `case_id` cho `US-01..US-05`), `core-coverage` (ép ngưỡng branch coverage `>= 90%` trên 15 module lõi gồm `ai_plans.py` và xuất artifact `core-coverage-report`), `ai-deterministic-suite`, cùng `gateway-api-and-e2e` (Postman/Newman + Playwright BTL + Playwright hồi quy Web trên Compose) và xuất các artifact báo cáo HTML đã loại bỏ token/mật khẩu.

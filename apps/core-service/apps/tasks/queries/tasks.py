@@ -6,6 +6,7 @@ from rest_framework.exceptions import NotFound
 from apps.accounts.interface import get_user_profiles
 from apps.groups.interface import get_teacher_group_ids
 from apps.projects.models import ProjectMember
+from apps.projects.permissions import active_member
 from apps.projects.queries import visible_project
 from apps.tasks.models import Epic, Label, Task, TaskAssignment, TaskLabel, TaskRelation
 from common.errors import CoreAPIError
@@ -151,6 +152,13 @@ def project_tasks(actor, project_id, *, status="active", fields=None, expand=Non
         field_names = set(TaskSerializer.Meta.fields)
     rows = task_queryset(fields=field_names, expand=expansions).filter(project=project)
     if status == "deleted":
+        member = active_member(project, actor)
+        if member is None or member.role != "LEADER":
+            raise CoreAPIError(
+                "LEADER_PERMISSION_REQUIRED",
+                "Chỉ trưởng nhóm mới có quyền xem danh sách công việc đã xóa.",
+                403,
+            )
         return rows.filter(deleted_at__isnull=False)
     rows = rows.filter(deleted_at__isnull=True)
     if status != "all":

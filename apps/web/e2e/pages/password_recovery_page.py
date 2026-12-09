@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from playwright.sync_api import expect
 
-from .base_page import BasePage
+from tests.e2e.pages.base_page import BasePage
 
 NEUTRAL_MESSAGE = "Nếu email tồn tại, bạn sẽ nhận được hướng dẫn."
 
