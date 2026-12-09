@@ -68,3 +68,16 @@ bash tests/e2e/user_story_2/run_user_story_2_e2e_tests.sh --headed
 ```
 
 Báo cáo HTML và ảnh chụp màn hình được xuất tại `tests/reports/e2e/user_story_2/us2-e2e-summary.html` và `tests/reports/e2e/user_story_2/screenshots/`. Ca `test_g15_6_past_due_date_rejected_in_ui` kiểm chứng giao diện tạo công việc từ chối khi bỏ trống `due_date` (AC2) hoặc nhập hạn chót ở quá khứ (AC6).
+
+---
+
+## Bộ UI automation User Story 3 (`US3-01` đến `US3-05`, Linux / Bash)
+
+Bộ kịch bản giao diện cho [user_story_3.md](../user_story_3.md) đặt riêng tại [user_story_3/](user_story_3/README.md), dùng cổng Vite **5176** để không đụng bộ gốc (`5174`) và bộ User Story 2 (`5175`).
+
+- **Fixture biên HTTP:** [user_story_3/network_fixtures.py](user_story_3/network_fixtures.py) phục vụ dữ liệu qua `page.route` theo đúng hợp đồng API, không cần Docker, GitHub hay LLM.
+- **Page Object và kịch bản:** [user_story_3/page_objects.py](user_story_3/page_objects.py), [user_story_3/test_task_blocking_ui.py](user_story_3/test_task_blocking_ui.py), [user_story_3/test_ai_proposals_ui.py](user_story_3/test_ai_proposals_ui.py), [user_story_3/test_github_workspace_ui.py](user_story_3/test_github_workspace_ui.py).
+- **Hướng dẫn chạy, ánh xạ case ID và các khoảng trống giao diện đã phát hiện:** [user_story_3/README.md](user_story_3/README.md).
+- **Runner:** [user_story_3/run_user_story_3_e2e_tests.sh](user_story_3/run_user_story_3_e2e_tests.sh) — tự dựng venv/Chromium, chạy pytest và xuất HTML qua `render_e2e_report.py` (cùng khuôn với bộ User Story 2).
+
+Đây là kiểm thử giao diện trên dữ liệu giả lập ở biên HTTP, **không phải End-to-End toàn hệ thống**: kết quả đạt ở đây không thay thế kiểm thử API và Integration cho cùng tiêu chí chấp nhận.
