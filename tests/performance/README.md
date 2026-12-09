@@ -50,6 +50,7 @@ Bộ kịch bản k6 mở rộng cho [user_story_3.md](../user_story_3.md), dùn
 - [user_story_3/spike_test.js](user_story_3/spike_test.js): **Spike Test** (`5 -> 60 -> 5 VUs`, `40 giây`) bắn `http.batch` sáu endpoint đọc chính. Ngưỡng: `p95 < 1500 ms`, `Error < 5%`.
 - [user_story_3/stress_test.js](user_story_3/stress_test.js): **Stress Test** (`15 -> 35 -> 70 -> 0 VUs`, `50 giây`) tìm ngưỡng bão hòa theo bậc thang. Ngưỡng: `p95 < 2000 ms`, `Error < 5%`.
 - [user_story_3/run_user_story_3_performance_tests.sh](user_story_3/run_user_story_3_performance_tests.sh): Script Bash chạy trọn bộ, xuất báo cáo tại `tests/reports/performance/user_story_3/k6-summary.html`.
+- [user_story_3/shared.js](user_story_3/shared.js): module dùng chung cho cả ba kịch bản — đọc biến môi trường, chặn chạy ngoài `localhost`, danh sách sáu endpoint đọc, hai dạng gửi (tuần tự và `http.batch`) và hai đường ghi (tạo công việc con, đổi trạng thái chặn).
 
 ```bash
 # Chạy đầy đủ (3 lần Load + Spike)

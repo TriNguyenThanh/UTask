@@ -18,7 +18,7 @@ Bộ tài liệu và kịch bản độc lập cho 5 User Story trong [user_stor
 - Integration (cần PostgreSQL test): `apps/core-service/tests/integration/user_story_3/` — `cd apps/core-service && uv run pytest tests/integration/user_story_3 -q` (81 passed).
 - API (Newman qua gateway): `bash tests/api/run_user_story_3_api_tests.sh` — xem [api/README.md](api/README.md) (95 request, 217 assertion, 0 lỗi).
 - UI automation (Playwright, cổng Vite `5176`): `bash tests/e2e/user_story_3/run_user_story_3_e2e_tests.sh` — xem [e2e/user_story_3/README.md](e2e/user_story_3/README.md) (13 passed, 1 skipped, 1 xfailed).
-- Hiệu năng (k6, cần `CORE_THROTTLE_RATE_OVERRIDE` đủ lớn): `bash tests/performance/user_story_3/run_user_story_3_performance_tests.sh --quick --stress` — xem [performance/README.md](performance/README.md) (Load p95 89.55 ms, Spike p95 1.47 s, Stress p95 390 ms, 0% lỗi).
+- Hiệu năng (k6, cần `CORE_THROTTLE_RATE_OVERRIDE` đủ lớn): `bash tests/performance/user_story_3/run_user_story_3_performance_tests.sh --quick --stress` — xem [performance/README.md](performance/README.md) (Load p95 71.69 ms, Spike p95 1.27 s, Stress p95 355.95 ms, 0% lỗi).
 
 ---
 

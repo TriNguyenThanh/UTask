@@ -1,38 +1,8 @@
-import http from "k6/http";
-import { check, sleep } from "k6";
-import exec from "k6/execution";
+import { sleep } from "k6";
 
-function stripTrailingSlashes(url) {
-  let end = url.length;
-  while (end > 0 && url.charAt(end - 1) === "/") {
-    end -= 1;
-  }
-  return url.slice(0, end);
-}
+import { requireLocalEnvironment, runBatchedReads } from "./shared.js";
 
-const BASE_URL = stripTrailingSlashes(__ENV.BASE_URL || "http://localhost:8080");
-const LEADER_TOKEN = __ENV.LEADER_TOKEN || "";
-const MEMBER_TOKEN = __ENV.MEMBER_TOKEN || "";
-const MAIN_PROJECT_ID = __ENV.MAIN_PROJECT_ID || "";
-const LINKS_PROJECT_ID = __ENV.LINKS_PROJECT_ID || "";
-const PARENT_TASK_ID = __ENV.PARENT_TASK_ID || "";
-const BLOCKED_TASK_ID = __ENV.BLOCKED_TASK_ID || "";
-const LINKS_TASK_ID = __ENV.LINKS_TASK_ID || "";
-
-if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(BASE_URL)) {
-  exec.test.abort(`ABORTED: Chi cho phep chay Spike Test tren localhost, nhan duoc: ${BASE_URL}`);
-}
-if (
-  !LEADER_TOKEN ||
-  !MEMBER_TOKEN ||
-  !MAIN_PROJECT_ID ||
-  !LINKS_PROJECT_ID ||
-  !PARENT_TASK_ID ||
-  !BLOCKED_TASK_ID ||
-  !LINKS_TASK_ID
-) {
-  exec.test.abort("Thieu bien moi truong bat buoc cho Spike Test User Story 3.");
-}
+requireLocalEnvironment("Spike Test User Story 3");
 
 export const options = {
   stages: [
@@ -50,60 +20,7 @@ export const options = {
 };
 
 export default function runUs3SpikeScenario() {
-  const leaderHeaders = {
-    Authorization: `Bearer ${LEADER_TOKEN}`,
-    Accept: "application/json",
-  };
-  const memberHeaders = {
-    Authorization: `Bearer ${MEMBER_TOKEN}`,
-    Accept: "application/json",
-  };
-
-  const responses = http.batch([
-    [
-      "GET",
-      `${BASE_URL}/api/work/tasks/${PARENT_TASK_ID}/?expand=subtasks`,
-      null,
-      { headers: memberHeaders, tags: { name: "Spike task with subtasks" } },
-    ],
-    [
-      "GET",
-      `${BASE_URL}/api/work/projects/${MAIN_PROJECT_ID}/tasks/?page_size=100`,
-      null,
-      { headers: leaderHeaders, tags: { name: "Spike project backlog" } },
-    ],
-    [
-      "GET",
-      `${BASE_URL}/api/work/tasks/${BLOCKED_TASK_ID}/`,
-      null,
-      { headers: memberHeaders, tags: { name: "Spike blocked task" } },
-    ],
-    [
-      "GET",
-      `${BASE_URL}/api/work/tasks/${BLOCKED_TASK_ID}/activities/?page_size=100`,
-      null,
-      { headers: memberHeaders, tags: { name: "Spike block activities" } },
-    ],
-    [
-      "GET",
-      `${BASE_URL}/api/work/tasks/${LINKS_TASK_ID}/github-links/`,
-      null,
-      { headers: memberHeaders, tags: { name: "Spike task github links" } },
-    ],
-    [
-      "GET",
-      `${BASE_URL}/api/work/projects/${LINKS_PROJECT_ID}/github/repository/`,
-      null,
-      { headers: leaderHeaders, tags: { name: "Spike project repository" } },
-    ],
-  ]);
-
-  check(responses[0], { "Spike task with subtasks 200": (r) => r.status === 200 });
-  check(responses[1], { "Spike project backlog 200": (r) => r.status === 200 });
-  check(responses[2], { "Spike blocked task 200": (r) => r.status === 200 });
-  check(responses[3], { "Spike block activities 200": (r) => r.status === 200 });
-  check(responses[4], { "Spike task github links 200": (r) => r.status === 200 });
-  check(responses[5], { "Spike project repository 200": (r) => r.status === 200 });
-
+  // Chỉ đọc, gửi song song để tạo đỉnh tải tức thời mà không đổi dữ liệu.
+  runBatchedReads("Spike");
   sleep(0.2);
 }
