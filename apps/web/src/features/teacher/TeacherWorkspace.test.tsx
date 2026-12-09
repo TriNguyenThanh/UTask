@@ -143,7 +143,9 @@ describe("Team dashboard (T08)", () => {
     await waitFor(() => expect(pathname(view.router)).toBe("/teacher/courses/course-se330/teams/team-nexus"));
     await user.click(await screen.findByRole("link", { name: "Bảng công việc" }));
     await waitFor(() => expect(pathname(view.router)).toBe("/projects/project-nexus/board"));
-    expect(await screen.findByRole("navigation", { name: "Breadcrumb" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent("NEXUS"),
+    );
   });
 });
 

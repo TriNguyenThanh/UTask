@@ -133,10 +133,19 @@ def test_password_auth_and_email_verification_cover_account_status_branches():
 
 @pytest.mark.case_id("TC_G15_07_005", "TC_G15_07_009")
 def test_global_role_permissions_enforce_admin_and_teacher_matrices():
-    def _user(has_role: bool):
-        user = SimpleNamespace(global_role_assignments=MagicMock())
+    def _user(has_role: bool, *, is_authenticated: bool = True):
+        user = SimpleNamespace(
+            is_authenticated=is_authenticated,
+            global_role_assignments=MagicMock(),
+        )
         user.global_role_assignments.filter.return_value.exists.return_value = has_role
         return user
+
+    # Unauthenticated user -> 401 AUTHENTICATION_REQUIRED
+    with pytest.raises(CoreAPIError) as unauth_exc:
+        require_global_roles(_user(False, is_authenticated=False), {"SYSTEM_ADMIN"})
+    assert unauth_exc.value.status_code == 401
+    assert unauth_exc.value.code == "AUTHENTICATION_REQUIRED"
 
     # Admin-only rejects non-admin with FORBIDDEN_ADMIN_ONLY
     with pytest.raises(CoreAPIError) as admin_exc:

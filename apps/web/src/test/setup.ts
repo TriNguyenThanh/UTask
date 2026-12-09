@@ -1,9 +1,12 @@
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 
 import { handlersForScenario, server } from "@/mocks/server";
+
+// Các route dùng dynamic import() nên lần tải đầu trong Vitest có thể vượt ngưỡng mặc định 1000ms.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom thiếu ResizeObserver; Radix Checkbox nằm trong <form> đo kích thước nút bằng nó.
 globalThis.ResizeObserver ??= class {
