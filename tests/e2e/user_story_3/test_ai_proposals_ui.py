@@ -1,14 +1,13 @@
 """US3-01/02: hội thoại, bản nháp và xác nhận qua UI với HTTP fixture."""
 
 import pytest
-from playwright.sync_api import expect
-
 from network_fixtures import AI_TITLE, PROJECT_ID, TASK_ID, TASK_TITLE
 from page_objects import ProjectPage
+from playwright.sync_api import expect
+
 
 class LeaderOnlyControlVisible(AssertionError):
     """Chỉ lỗi guard đã biết được phép xfail, không nuốt lỗi mạng/selector."""
-
 
 
 def apply_calls(workspace):
@@ -16,7 +15,9 @@ def apply_calls(workspace):
 
 
 @pytest.mark.case_id("TC_US3_01_014")
-def test_TC_US3_01_014_member_requests_decomposition_without_creating_tasks(page, vite_base_url, workspace):
+def test_TC_US3_01_014_member_requests_decomposition_without_creating_tasks(
+    page, vite_base_url, workspace
+):
     """Member nhận phản hồi tham khảo; không giả định có quyền create_task bằng AI."""
     workspace.answer_only = True
     workspace.hold_events = True
@@ -46,7 +47,9 @@ def test_TC_US3_01_014_member_requests_decomposition_without_creating_tasks(page
 
 
 @pytest.mark.case_id("TC_US3_02_016")
-def test_TC_US3_02_016_leader_previews_draft_without_changing_backlog(page, vite_base_url, workspace):
+def test_TC_US3_02_016_leader_previews_draft_without_changing_backlog(
+    page, vite_base_url, workspace
+):
     """Đề xuất hiện trong chat nhưng chưa tồn tại trong danh sách công việc."""
     ui = ProjectPage(page, vite_base_url)
     ui.sign_in("leader")
@@ -64,7 +67,9 @@ def test_TC_US3_02_016_leader_previews_draft_without_changing_backlog(page, vite
 
 
 @pytest.mark.case_id("TC_US3_02_009")
-def test_TC_US3_02_009_leader_confirms_and_sees_receipt_then_backlog(page, vite_base_url, workspace):
+def test_TC_US3_02_009_leader_confirms_and_sees_receipt_then_backlog(
+    page, vite_base_url, workspace
+):
     """Bổ sung tầng UI: chính nút Áp dụng gửi payload và hiển thị biên nhận."""
     ui = ProjectPage(page, vite_base_url)
     ui.sign_in("leader")
@@ -79,19 +84,28 @@ def test_TC_US3_02_009_leader_confirms_and_sees_receipt_then_backlog(page, vite_
     writes = apply_calls(workspace)
     assert len(writes) == 1
     assert writes[0]["key"]
-    assert writes[0]["body"] == {"plan_id": workspace.plan["plan_id"], "version": 1, "digest": "a" * 64}
+    assert writes[0]["body"] == {
+        "plan_id": workspace.plan["plan_id"],
+        "version": 1,
+        "digest": "a" * 64,
+    }
     chat.get_by_role("button", name="Ẩn UAssistant").click()
     ui.open_route("backlog")
     expect(page.get_by_text(AI_TITLE, exact=True)).to_be_visible()
 
 
 @pytest.mark.case_id("TC_US3_02_011", "TC_US3_01_007")
-@pytest.mark.xfail(strict=True, raises=LeaderOnlyControlVisible, reason=(
-    "Khoảng trống UI: AgentChatWorkspace.tsx:427-435 luôn truyền session.apply; "
-    "ChatPlanCard.tsx:726-738 luôn render Áp dụng, không lọc Leader/Member. "
-    "Đây là UI guard chưa triển khai, không khẳng định Backend cho phép Member."
-))
-def test_TC_US3_02_011_TC_US3_01_007_member_has_no_leader_apply_action(page, vite_base_url, workspace):
+@pytest.mark.xfail(
+    strict=True,
+    raises=LeaderOnlyControlVisible,
+    reason=(
+        "Khoảng trống UI: AgentChatWorkspace.tsx:427-435 luôn truyền session.apply; "
+        "ChatPlanCard.tsx:726-738 luôn render Áp dụng, không lọc Leader/Member. "
+        "Đây là UI guard chưa triển khai, không khẳng định Backend cho phép Member."
+    ),
+)
+@pytest.mark.usefixtures("workspace")
+def test_TC_US3_02_011_TC_US3_01_007_member_has_no_leader_apply_action(page, vite_base_url):
     """Ép dữ liệu plan để kiểm tra UI phòng vệ, không giả mạo quyền Backend."""
     ui = ProjectPage(page, vite_base_url)
     ui.sign_in()

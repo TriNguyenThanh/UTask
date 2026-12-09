@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import re
 
-from playwright.sync_api import expect
-
 from network_fixtures import PROJECT_ID, TASK_KEY
+from playwright.sync_api import expect
 
 
 class ProjectPage:
@@ -21,11 +20,15 @@ class ProjectPage:
         self.page.get_by_label("Email trường học", exact=True).fill(f"{role}@utask.test")
         self.page.get_by_label("Mật khẩu", exact=True).fill("demo1234")
         self.page.get_by_role("button", name="Đăng nhập", exact=True).click()
-        expect(self.page.get_by_role("heading", name="Dự án kiểm thử US3", exact=True)).to_be_visible()
+        expect(
+            self.page.get_by_role("heading", name="Dự án kiểm thử US3", exact=True)
+        ).to_be_visible()
 
     def open_route(self, route):
         self.page.goto(f"{self.base_url}/projects/{PROJECT_ID}/{route}")
-        expect(self.page.get_by_role("heading", name="Dự án kiểm thử US3", exact=True)).to_be_visible()
+        expect(
+            self.page.get_by_role("heading", name="Dự án kiểm thử US3", exact=True)
+        ).to_be_visible()
 
     @property
     def card(self):

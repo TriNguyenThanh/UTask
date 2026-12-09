@@ -3,10 +3,9 @@
 import re
 
 import pytest
-from playwright.sync_api import expect
-
 from network_fixtures import TASK_ID
 from page_objects import ProjectPage
+from playwright.sync_api import expect
 
 XSS_REASON = "<script>alert(1)</script> Chờ phản hồi"
 
@@ -36,7 +35,10 @@ def test_TC_US3_03_014_block_red_warning_and_literal_reason(page, vite_base_url,
     expect(ui.card).to_have_class(re.compile(r"\bborder-rose-300\b"))
     expect(badge).to_have_class(re.compile(r"\btext-rose-700\b"))
     expect(badge).to_have_attribute("title", XSS_REASON)
-    assert block_calls(workspace)[0]["body"] == {"expected_version": 1, "blocked_reason": XSS_REASON}
+    assert block_calls(workspace)[0]["body"] == {
+        "expected_version": 1,
+        "blocked_reason": XSS_REASON,
+    }
     ui.open_issue()
     reason = ui.panel.get_by_text(XSS_REASON, exact=True)
     expect(reason).to_be_visible()
@@ -61,13 +63,18 @@ def test_TC_US3_03_015_unblock_removes_warning_after_reload(page, vite_base_url,
     ui.open_issue()
     expect(ui.panel.get_by_text(XSS_REASON, exact=True)).to_be_hidden()
     writes = block_calls(workspace)
-    assert [call["path"] for call in writes] == [f"/api/work/tasks/{TASK_ID}/block/", f"/api/work/tasks/{TASK_ID}/unblock/"]
+    assert [call["path"] for call in writes] == [
+        f"/api/work/tasks/{TASK_ID}/block/",
+        f"/api/work/tasks/{TASK_ID}/unblock/",
+    ]
     assert writes[1]["body"] == {"expected_version": 2}
 
 
 @pytest.mark.case_id("TC_US3_03_005")
 @pytest.mark.parametrize("reason", ["", "   ", "\t"], ids=["empty", "spaces", "tab"])
-def test_TC_US3_03_005_blank_reason_keeps_dialog_and_sends_no_write(page, vite_base_url, workspace, reason):
+def test_TC_US3_03_005_blank_reason_keeps_dialog_and_sends_no_write(
+    page, vite_base_url, workspace, reason
+):
     """Bổ sung tầng UI cho case validation: không gửi request khi chưa có lý do."""
     ui = ProjectPage(page, vite_base_url)
     ui.sign_in()

@@ -98,37 +98,69 @@ def main() -> None:
                 class_id=str(section.id),
                 group_source_version=1,
                 current_task_sequence=6 if key == "main" else 1,
-                github_repo_id="999" if key == "stale" else "123456" if key in {"links", "pending"} else None,
+                github_repo_id="999"
+                if key == "stale"
+                else "123456"
+                if key in {"links", "pending"}
+                else None,
                 github_repo_owner="us3-fixture" if key in {"links", "pending", "stale"} else None,
                 github_repo_name="api-contract" if key in {"links", "pending", "stale"} else None,
                 github_default_branch="main" if key in {"links", "pending", "stale"} else None,
-                github_connection_status="CONNECTED" if key in {"links", "pending", "stale"} else None,
-                github_connection_generation=2 if key == "stale" else 1 if key in {"links", "pending"} else 0,
+                github_connection_status="CONNECTED"
+                if key in {"links", "pending", "stale"}
+                else None,
+                github_connection_generation=2
+                if key == "stale"
+                else 1
+                if key in {"links", "pending"}
+                else 0,
                 github_connection_version=1 if key in {"links", "pending", "stale"} else None,
                 github_synced_at=now if key in {"links", "pending", "stale"} else None,
             )
-            GroupProjectLink.objects.create(class_section=section, group=group, project_id=project.id)
+            GroupProjectLink.objects.create(
+                class_section=section, group=group, project_id=project.id
+            )
             for member_key in ("leader", "member", "unassigned"):
                 role = "LEADER" if member_key == "leader" else "MEMBER"
                 enrollment = Enrollment.objects.create(
-                    class_section=section, user_id=users[member_key].id, status="ACTIVE", source="SELF"
+                    class_section=section,
+                    user_id=users[member_key].id,
+                    status="ACTIVE",
+                    source="SELF",
                 )
                 GroupMember.objects.create(
-                    class_section=section, group=group, enrollment=enrollment,
-                    role=role, status="ACTIVE", joined_at=now - timedelta(days=3),
+                    class_section=section,
+                    group=group,
+                    enrollment=enrollment,
+                    role=role,
+                    status="ACTIVE",
+                    joined_at=now - timedelta(days=3),
                 )
                 ProjectMember.objects.create(
-                    project=project, user_id=users[member_key].id,
-                    role=role, status="ACTIVE", joined_at=now - timedelta(days=3),
+                    project=project,
+                    user_id=users[member_key].id,
+                    role=role,
+                    status="ACTIVE",
+                    joined_at=now - timedelta(days=3),
                 )
             states[key] = {}
-            for number, (state_key, state_group) in enumerate((
-                ("todo", "UNSTARTED"), ("started", "STARTED"),
-                ("done", "COMPLETED"), ("cancelled", "CANCELLED"),
-            ), start=1):
+            for number, (state_key, state_group) in enumerate(
+                (
+                    ("todo", "UNSTARTED"),
+                    ("started", "STARTED"),
+                    ("done", "COMPLETED"),
+                    ("cancelled", "CANCELLED"),
+                ),
+                start=1,
+            ):
                 states[key][state_key] = State.objects.create(
-                    project=project, name=state_key, slug=state_key, group=state_group,
-                    color="#64748B", sequence=number * 1000, is_default=state_key == "todo",
+                    project=project,
+                    name=state_key,
+                    slug=state_key,
+                    group=state_group,
+                    color="#64748B",
+                    sequence=number * 1000,
+                    is_default=state_key == "todo",
                 )
             projects[key] = project
             values[f"{key}_project_id"] = str(project.id)
@@ -147,11 +179,14 @@ def main() -> None:
         )
         for key, project_key, sequence, state_key, parent_key in specs:
             task = Task.objects.create(
-                project=projects[project_key], sequence_id=sequence,
-                state=states[project_key][state_key], title=f"US3 {key} ({tag})",
+                project=projects[project_key],
+                sequence_id=sequence,
+                state=states[project_key][state_key],
+                title=f"US3 {key} ({tag})",
                 description_html="<p>Tiền điều kiện kiểm thử US3.</p>",
                 acceptance_criteria="Giữ đúng quyền và dữ liệu nghiệp vụ.",
-                due_date=due_date, created_by_user_id=users["leader"].id,
+                due_date=due_date,
+                created_by_user_id=users["leader"].id,
                 sort_order=sequence * 10000,
                 type="SUBTASK" if parent_key else "TASK",
                 parent=tasks[parent_key] if parent_key else None,
@@ -165,9 +200,13 @@ def main() -> None:
         values["blocked_state_id"] = str(states["main"]["started"].id)
         # NEW chưa tới lịch phục hồi: không để worker gọi provider cho snapshot seed.
         GitHubConnectionOperation.objects.create(
-            project=projects["pending"], operation_id=f"us3-pending-{tag}",
-            actor_user_id=users["leader"].id, action="CONNECT", state="NEW",
-            payload_hash="0" * 64, request_body={},
+            project=projects["pending"],
+            operation_id=f"us3-pending-{tag}",
+            actor_user_id=users["leader"].id,
+            action="CONNECT",
+            state="NEW",
+            payload_hash="0" * 64,
+            request_body={},
             next_attempt_at=now + timedelta(days=365),
         )
         for key, verified, confirmed, project_key, repo, generation in (
@@ -177,17 +216,24 @@ def main() -> None:
             ("historical", True, False, "stale", "123456", 1),
         ):
             link = TaskGitHubLink.objects.create(
-                task=tasks[project_key], github_repo_id=repo, connection_generation=generation,
-                source_version=1, link_type="BRANCH", github_ref_id=f"fixture/{key}-{tag}",
+                task=tasks[project_key],
+                github_repo_id=repo,
+                connection_generation=generation,
+                source_version=1,
+                link_type="BRANCH",
+                github_ref_id=f"fixture/{key}-{tag}",
                 github_url=f"https://github.com/us3-fixture/api-contract/tree/fixture/{key}-{tag}",
-                is_verified=verified, confirmation_status="CONFIRMED" if confirmed else "PENDING",
+                is_verified=verified,
+                confirmation_status="CONFIRMED" if confirmed else "PENDING",
                 confirmed_by_user_id=users["leader"].id if confirmed else None,
                 confirmed_at=now if confirmed else None,
-                created_by_user_id=users["leader"].id, synced_at=now,
+                created_by_user_id=users["leader"].id,
+                synced_at=now,
             )
             values[f"{key}_link_id"] = str(link.id)
     environment = {
-        "id": str(uuid4()), "name": f"UTask User Story 3 ({tag})",
+        "id": str(uuid4()),
+        "name": f"UTask User Story 3 ({tag})",
         "values": [
             {"key": key, "value": str(value), "type": "default", "enabled": True}
             for key, value in values.items()
