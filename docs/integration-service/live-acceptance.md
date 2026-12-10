@@ -48,10 +48,10 @@ không có query và **không có body**, kể cả `{}`. Dùng
 | 3. Account ban đầu | GET `GITHUB/account` | `data.user_id` khớp actor; ghi `status`, `authorization_status`, `source_version`. Chưa kết nối có thể `UNLINKED/NOT_AUTHORIZED`. |
 | 4. Authorization start | POST `GITHUB/authorizations/start` | 200; lưu riêng `data.authorization_url`, `data.expires_at` và cookie **`utask_github_consent`** từ Set-Cookie. |
 | 5. Consent GitHub | Mở nguyên `authorization_url`; cấp quyền bằng đúng GitHub account thử | Lấy `code` và `state` từ query callback. URL-decode từng giá trị đúng một lần; không dùng cả URL, không giữ `%xx` đã mã hóa, không decode hai lần. Không lưu URL callback vào bằng chứng. |
-| 6. Authorization complete | POST `GITHUB/authorizations/complete`; JSON đúng hai trường `{"code":"<code callback>","state":"<state callback>"}` | Cùng Bearer ở bước 4, cookie consent của bước 4; còn hạn 600 giây. 200, account `LINKED`, `authorization_status=ACTIVE`, actor đúng. Cookie consent được xóa khi thành công. |
+| 6. Authorization complete | POST `GITHUB/authorizations/complete`; JSON đúng hai trường `{"code":"<code callback>","state":"<state callback>"}` | Cùng phiên đăng nhập UTask (access JWT cùng `session_id`/`token_family`, có thể đã refresh trong cùng phiên; hoặc cùng chuỗi nếu dùng token không phải JWT) và cookie consent của bước 4; còn hạn 600 giây. 200, account `LINKED`, `authorization_status=ACTIVE`, actor đúng. Cookie consent được xóa khi thành công. |
 | 7. Installation start | POST `GITHUB/installations/start` | 200; lưu riêng `data.installation_url`, `data.expires_at`, cookie **`utask_github_installation`** mới. Không dùng cookie consent ở bước 4. |
 | 8. Cài App | Mở nguyên `installation_url`; chọn đúng account và repo thử | Lấy `state`, `installation_id`, `setup_action` từ query callback, URL-decode một lần. `installation_id` là chuỗi ID số dương, không phải App ID/repository ID. |
-| 9. Installation complete | POST `GITHUB/installations/complete`; JSON đúng `{"state":"<state callback>","installation_id":"<ID>","setup_action":"install"}` | Dùng `setup_action` thực nhận (`install`, `update` hoặc `request`), cùng Bearer/cookie/state của bước 7, trong 600 giây. `install/update` cần 200 và `data.status=ACTIVE`. `request` trả `PENDING_APPROVAL`, chưa đạt ca ACTIVE. |
+| 9. Installation complete | POST `GITHUB/installations/complete`; JSON đúng `{"state":"<state callback>","installation_id":"<ID>","setup_action":"install"}` | Dùng `setup_action` thực nhận (`install`, `update` hoặc `request`), cùng phiên đăng nhập UTask/cookie/state của bước 7, trong 600 giây. `install/update` cần 200 và `data.status=ACTIVE`. `request` trả `PENDING_APPROVAL`, chưa đạt ca ACTIVE. |
 | 10. Đọc live | GET `GITHUB/installations?page=1&per_page=100`, rồi GET `GITHUB/installations/<ID>/repositories?page=1&per_page=100` | 200, `{items,next_page}`; theo các trang tới hết, thấy đúng installation/repository ID thử. Metadata local không thay bằng chứng quyền live. |
 
 Xem [Identity hiện hành](../core-service/identity/README.md#3-bề-mặt-api) và
@@ -62,18 +62,21 @@ chia sẻ, checkpoint hay lịch sử lệnh.
 ### Khi complete lỗi
 
 `PARSE_ERROR` chưa chứng minh lỗi backend. Source dùng mã này cho JSON sai,
-cookie thiếu/sai, state không khớp, hết hạn, đã dùng hoặc Bearer không khớp.
+cookie thiếu/sai, state không khớp, hết hạn, đã dùng hoặc phiên đăng nhập không khớp.
 Lỗi `NOT_AUTHENTICATED` cần kiểm tra Bearer trước. Start mới hủy pending cũ;
 complete có thể đã tiêu thụ state trước khi gọi GitHub nên không retry code
 hoặc state cũ sau lỗi/timeout.
 
 1. Bắt đầu lại đúng luồng lỗi bằng một lần start mới. Giữ đúng cookie của
-   response mới và chỉ hoàn tất callback đó. Nếu access UTask hết hạn/đã
-   refresh hoặc login lại giữa start/complete, xác minh `/users/me` rồi start
-   mới bằng access mới. Cùng actor nhưng khác chuỗi Bearer vẫn không khớp.
-2. Kiểm tra tại Reqable bằng boolean: có đúng header Bearer, cùng Bearer,
-   đúng cookie theo host/path, state callback khớp state URL start, còn TTL,
-   body đúng tập trường/kiểu, không query thừa. Không in giá trị để so sánh.
+   response mới và chỉ hoàn tất callback đó. Việc làm mới access JWT cùng
+   phiên (`POST /api/auth/refresh`, giữ nguyên `session_id`/`token_family`)
+   vẫn hợp lệ, nhưng nếu đã đăng xuất/đăng nhập lại (tạo phiên mới) hoặc
+   đổi thiết bị giữa start/complete, hoặc dùng token không phải JWT khác
+   chuỗi, hãy xác minh `/users/me` rồi start mới.
+2. Kiểm tra tại Reqable bằng boolean: có đúng header Bearer, cùng phiên đăng nhập
+   (hoặc cùng Bearer nếu token không phải JWT), đúng cookie theo host/path,
+   state callback khớp state URL start, còn TTL, body đúng tập trường/kiểu,
+   không query thừa. Không in giá trị để so sánh.
 3. Operator đối chiếu đúng actor với pending: tồn tại, `consumed_at` rỗng,
    `expires_at` còn hạn, `session_hash` và `nonce_hash` khớp bằng phép so sánh
    trong bộ nhớ. Chỉ ghi kết quả đúng/sai, không log hash hoặc đầu vào bí mật.

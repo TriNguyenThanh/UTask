@@ -84,7 +84,7 @@ def start_installation(*, user_id, bearer):
         GitHubPendingInstallation.objects.create(
             state_hash=digest(state),
             user_id=user_id,
-            session_hash=session_binding(bearer),
+            session_hash=session_binding(bearer, user_id=user_id),
             nonce_hash=digest(nonce),
             generation=generation.generation,
             credential_version=access.version,
@@ -111,7 +111,9 @@ def consume_installation(*, user_id, bearer, state, nonce):
             or pending.expires_at <= timezone.now()
             or pending.generation != generation.generation
             or pending.installation_generation != installation_generation.generation
-            or not hmac.compare_digest(pending.session_hash, session_binding(bearer))
+            or not hmac.compare_digest(
+                pending.session_hash, session_binding(bearer, user_id=user_id)
+            )
             or not hmac.compare_digest(pending.nonce_hash, digest(nonce))
         ):
             raise ParseError("Consent installation không hợp lệ hoặc đã hết hạn.")

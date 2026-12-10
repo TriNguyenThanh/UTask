@@ -1,7 +1,8 @@
+import base64
 import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 import requests
@@ -12,7 +13,8 @@ from rest_framework.test import APIRequestFactory
 from apps.github_accounts.api import GitHubAccountView, account_data
 from common.api_errors import IdentityUnavailable, integration_exception_handler
 from common.authentication import IdentityBearerAuthentication
-from infrastructure.identity import IdentityUserClient, Principal
+from infrastructure.identity import IdentityUserClient, Principal, verified_session_key
+from tests.factories import identity_access_jwt
 
 pytestmark = pytest.mark.unit
 USER_ID = UUID("11111111-1111-4111-8111-111111111111")
@@ -185,3 +187,104 @@ def test_database_errors_are_private_503_and_unhandled_errors_still_surface():
     assert response.data["error"]["code"] == "STORAGE_UNAVAILABLE"
     assert "private-db" not in str(response.data)
     assert integration_exception_handler(RuntimeError("unexpected bug"), {}) is None
+
+
+def test_verified_session_key_survives_access_refresh_and_isolates_sessions():
+    session_id = UUID("22222222-2222-4222-8222-222222222222")
+    family = UUID("33333333-3333-4333-8333-333333333333")
+    initial_jwt = identity_access_jwt(
+        user_id=USER_ID, session_id=session_id, token_family=family, exp=1_800_000_000
+    )
+    refreshed_jwt = identity_access_jwt(
+        user_id=str(USER_ID).upper(),
+        session_id=str(session_id).upper(),
+        token_family=str(family).upper(),
+        jti="new-jti",
+        exp=1_800_009_000,
+        signature="different-rs256-signature",
+    )
+    expected = f"jwt-session:{USER_ID}:{session_id}:{family}"
+    assert verified_session_key(initial_jwt, user_id=USER_ID) == expected
+    assert verified_session_key(refreshed_jwt, user_id=USER_ID) == expected
+
+    other_session_jwt = identity_access_jwt(
+        user_id=USER_ID, session_id=uuid4(), token_family=family
+    )
+    other_family_jwt = identity_access_jwt(
+        user_id=USER_ID, session_id=session_id, token_family=uuid4()
+    )
+    assert verified_session_key(other_session_jwt, user_id=USER_ID) != expected
+    assert verified_session_key(other_family_jwt, user_id=USER_ID) != expected
+
+
+def test_verified_session_key_fails_closed_for_mismatched_or_invalid_tokens():
+    session_id = UUID("22222222-2222-4222-8222-222222222222")
+    family = UUID("33333333-3333-4333-8333-333333333333")
+    valid_jwt = identity_access_jwt(user_id=USER_ID, session_id=session_id, token_family=family)
+
+    other_user = UUID("44444444-4444-4444-8444-444444444444")
+    assert verified_session_key(valid_jwt, user_id=other_user) == f"bearer:{valid_jwt}"
+    assert verified_session_key(valid_jwt, user_id="not-a-uuid") == f"bearer:{valid_jwt}"
+    assert verified_session_key(valid_jwt, user_id=UUID(int=0)) == f"bearer:{valid_jwt}"
+
+    def _custom_jwt(header_obj, payload_obj, signature="sig"):
+        h = base64.urlsafe_b64encode(json.dumps(header_obj).encode()).rstrip(b"=").decode()
+        p = base64.urlsafe_b64encode(json.dumps(payload_obj).encode()).rstrip(b"=").decode()
+        return f"{h}.{p}.{signature}"
+
+    zero_uuid = str(UUID(int=0))
+    bad_tokens = [
+        "opaque-token",
+        f"jwt-session:{USER_ID}:{session_id}:{family}",
+        "a.b",
+        "a.b.c.d",
+        "not-b64!.e30.sig",
+        _custom_jwt(["not-dict"], {"token_type": "access"}),
+        _custom_jwt({"alg": "RS256"}, ["not-dict"]),
+        _custom_jwt(
+            {"alg": "none"},
+            {
+                "token_type": "access",
+                "sub": str(USER_ID),
+                "session_id": str(session_id),
+                "token_family": str(family),
+            },
+        ),
+        _custom_jwt(
+            {"alg": "RS256"},
+            {
+                "token_type": "access",
+                "sub": str(USER_ID),
+                "session_id": str(session_id),
+                "token_family": str(family),
+            },
+            signature="",
+        ),
+        identity_access_jwt(
+            user_id=USER_ID, session_id=session_id, token_family=family, token_type="refresh"
+        ),
+        _custom_jwt(
+            {"alg": "RS256"},
+            {
+                "token_type": "access",
+                "sub": zero_uuid,
+                "session_id": str(session_id),
+                "token_family": str(family),
+            },
+        ),
+        _custom_jwt(
+            {"alg": "RS256"},
+            {
+                "token_type": "access",
+                "sub": str(USER_ID),
+                "session_id": "bad",
+                "token_family": str(family),
+            },
+        ),
+        _custom_jwt(
+            {"alg": "RS256"},
+            {"token_type": "access", "sub": str(USER_ID), "session_id": str(session_id)},
+        ),
+    ]
+    for token in bad_tokens:
+        assert verified_session_key(token, user_id=USER_ID) == f"bearer:{token}"

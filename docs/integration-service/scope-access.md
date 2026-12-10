@@ -37,7 +37,7 @@ tiếp tục sở hữu Project/Task, authorize và mutation; chưa có API Inte
 | Hành động | Điều kiện | Trạng thái |
 | --- | --- | --- |
 | Đọc/thu hồi account của mình | Bearer được Identity xác minh | Đã triển khai trong source |
-| Consent GitHub App | Actor hiện tại, state, PKCE, Bearer và nonce khớp | Đã triển khai trong source |
+| Consent GitHub App | Actor hiện tại, state, PKCE, phiên đăng nhập UTask và nonce khớp | Đã triển khai trong source |
 | Refresh credential | Credential active, generation/version hiện hành; không retry refresh mơ hồ | Đã triển khai trong source |
 | Thu hồi credential | DELETE account hoặc authorization revoke webhook | Đã triển khai trong source; provider revoke được giao job |
 | Cài đặt App / liệt kê installation và repository | User token hiện hành; kiểm tra live, phân trang | Đã triển khai trong source |

@@ -18,7 +18,7 @@ from apps.github_accounts.services import link_verified_account, unlink_github_a
 from infrastructure.github_app import GitHubAppClient
 from infrastructure.github_oauth import GitHubOAuthUnavailable
 from infrastructure.identity import Principal
-from tests.factories import token_identity
+from tests.factories import identity_access_jwt, token_identity
 
 pytestmark = [pytest.mark.integration, pytest.mark.django_db]
 START = "/api/v1/github/authorizations/start"
@@ -370,3 +370,55 @@ def test_real_provider_adapter_encrypts_token_after_identity_verification(client
         for model in (GitHubAccount, GitHubPendingConsent, GitHubConsentGeneration)
     ]
     assert sentinel not in str(persisted) + response.content.decode() + caplog.text
+
+
+def test_consent_complete_succeeds_after_access_token_refresh_in_same_session(
+    client, actor, caplog
+):
+    user_id, _ = actor
+    session_id, family = uuid4(), uuid4()
+    initial_jwt = identity_access_jwt(user_id=user_id, session_id=session_id, token_family=family)
+    refreshed_jwt = identity_access_jwt(
+        user_id=user_id,
+        session_id=session_id,
+        token_family=family,
+        jti="refreshed-jti",
+        exp=1_800_009_000,
+        signature="refreshed-rs256-signature",
+    )
+    client.defaults["HTTP_AUTHORIZATION"] = f"Bearer {initial_jwt}"
+    _, state = begin(client)
+
+    client.defaults["HTTP_AUTHORIZATION"] = f"Bearer {refreshed_jwt}"
+    with patch.object(
+        GitHubAppClient, "exchange", return_value=token_identity("123", "Octo-Cat")
+    ) as provider:
+        response = finish(client, state)
+
+    assert response.status_code == 200
+    assert response.json()["data"]["status"] == "LINKED"
+    assert response.cookies[consent.NONCE_COOKIE]["max-age"] == 0
+    provider.assert_called_once()
+    account = GitHubAccount.objects.get(user_id=user_id)
+    assert account.github_user_id == "123"
+    leaked_text = (
+        str(list(GitHubPendingConsent.objects.values())) + response.content.decode() + caplog.text
+    )
+    for secret in (initial_jwt, refreshed_jwt, str(session_id), str(family)):
+        assert secret not in leaked_text
+
+
+def test_consent_complete_rejects_different_login_session_for_same_user(client, actor):
+    user_id, _ = actor
+    session_one = identity_access_jwt(user_id=user_id, session_id=uuid4(), token_family=uuid4())
+    session_two = identity_access_jwt(user_id=user_id, session_id=uuid4(), token_family=uuid4())
+    client.defaults["HTTP_AUTHORIZATION"] = f"Bearer {session_one}"
+    _, state = begin(client)
+
+    client.defaults["HTTP_AUTHORIZATION"] = f"Bearer {session_two}"
+    with patch.object(GitHubAppClient, "exchange") as provider:
+        response = finish(client, state)
+
+    assert response.status_code == 400
+    provider.assert_not_called()
+    assert not GitHubAccount.objects.filter(user_id=user_id).exists()
