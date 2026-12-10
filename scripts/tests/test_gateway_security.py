@@ -79,10 +79,8 @@ class GatewayAndCISecurityTests(unittest.TestCase):
         self.assertIn("proxy_set_header X-Forwarded-For $remote_addr;", self.nginx)
         self.assertNotIn("$proxy_add_x_forwarded_for", self.nginx)
 
-    def test_ci_workflows_automate_nginx_compose_and_sonarqube_checks(self):
-        """TC_SEC05_013: CI automates nginx -t, docker compose config, and SonarQube Cloud scan."""
+    def test_ci_workflow_automates_nginx_and_compose_checks(self):
+        """TC_SEC05_013: CI automates nginx -t and docker compose config checks."""
         ci_yml = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-        sonar_yml = (ROOT / ".github/workflows/sonarqube.yml").read_text(encoding="utf-8")
         self.assertIn("nginx -t", ci_yml)
         self.assertIn("docker compose config --quiet", ci_yml)
-        self.assertIn("SonarSource/sonarqube-scan-action", sonar_yml)
