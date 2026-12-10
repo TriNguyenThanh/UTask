@@ -92,11 +92,15 @@ export function AgentChatWorkspace({
   projectId,
   projectName,
   initialEntityLabels,
+  canApplyPlans = true,
+  canApplyLeaderActions = true,
   children,
 }: Readonly<{
   projectId: string;
   projectName: string;
   initialEntityLabels?: Partial<ChatEntityLabels>;
+  canApplyPlans?: boolean;
+  canApplyLeaderActions?: boolean;
   children: ReactNode;
 }>) {
   const { user } = useAuth();
@@ -108,6 +112,8 @@ export function AgentChatWorkspace({
       projectName={projectName}
       userId={user.id}
       initialEntityLabels={initialEntityLabels}
+      canApplyPlans={canApplyPlans}
+      canApplyLeaderActions={canApplyLeaderActions}
     >
       {children}
     </ChatWorkspace>
@@ -119,12 +125,16 @@ function ChatWorkspace({
   projectName,
   userId,
   initialEntityLabels,
+  canApplyPlans,
+  canApplyLeaderActions,
   children,
 }: Readonly<{
   projectId: string;
   projectName: string;
   userId: string;
   initialEntityLabels?: Partial<ChatEntityLabels>;
+  canApplyPlans: boolean;
+  canApplyLeaderActions: boolean;
   children: ReactNode;
 }>) {
   const client = useApiClient();
@@ -427,7 +437,8 @@ function ChatWorkspace({
                 onPrompt={prefill}
                 onRevise={session.revise}
                 onReload={session.reload}
-                onApply={session.apply}
+                onApply={canApplyPlans ? session.apply : undefined}
+                canApplyLeaderActions={canApplyPlans && canApplyLeaderActions}
                 busyPlanId={state.busyPlanId}
                 disabled={busy}
                 now={now}

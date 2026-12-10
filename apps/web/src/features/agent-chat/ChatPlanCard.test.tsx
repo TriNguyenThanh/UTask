@@ -472,4 +472,59 @@ describe("ChatPlanCard", () => {
     expect(screen.getByText("Sau: Sprint 4")).toBeInTheDocument();
     expect(screen.getByText("Trước: Thông tin liên quan")).toBeInTheDocument();
   });
+
+  it("hides apply action for non-leader members on leader-only plans", () => {
+    setup(plan(), { canApplyLeaderActions: false });
+    expect(
+      screen.queryByRole("button", { name: "Áp dụng" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Chỉ trưởng nhóm mới có quyền áp dụng các thao tác quản lý trong kế hoạch này.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps apply action for non-leader members on comment-only plans", async () => {
+    const value = plan([
+      {
+        action_id: "comment_1",
+        type: "add_comment",
+        target: { kind: "project", project_id: "project" },
+        content_html: "Cập nhật tiến độ",
+      },
+    ]);
+    const { props } = setup(value, { canApplyLeaderActions: false });
+    const applyButton = screen.getByRole("button", { name: "Áp dụng" });
+    expect(applyButton).toBeEnabled();
+    await userEvent.setup().click(applyButton);
+    expect(props.onApply).toHaveBeenCalledWith("message", value);
+  });
+
+  it("hides apply action for read-only viewers", () => {
+    setup(plan(), { onApply: undefined, canApplyLeaderActions: false });
+    expect(
+      screen.queryByRole("button", { name: "Áp dụng" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Chỉ trưởng nhóm mới có quyền áp dụng các thao tác quản lý trong kế hoạch này.",
+      ),
+    ).toBeInTheDocument();
+
+    const commentPlan = plan([
+      {
+        action_id: "comment_readonly",
+        type: "add_comment",
+        target: { kind: "project", project_id: "project" },
+        content_html: "Ghi chú",
+      },
+    ]);
+    setup(commentPlan, { onApply: undefined, canApplyLeaderActions: true });
+    expect(
+      screen.getByText(
+        "Bạn đang ở chế độ chỉ xem nên không thể áp dụng kế hoạch vào dự án.",
+      ),
+    ).toBeInTheDocument();
+  });
 });
