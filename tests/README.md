@@ -1,24 +1,25 @@
-# Bộ Kiểm thử BTL — Dự án UTask (5 User Story: US-01 .. US-05)
+# Bộ Kiểm thử BTL — Dự án UTask (Nhóm 15 · `11` User Story)
 
-Thư mục này quản lý kế hoạch kiểm thử, ma trận truy vết (`RTM`), ca kiểm thử, báo cáo và các bộ kịch bản tự động phục vụ **Bài tập lớn Kiểm thử phần mềm** trên dự án **UTask**.
+Thư mục này quản lý đặc tả yêu cầu, kế hoạch kiểm thử, ma trận truy vết (`RTM`), sổ ca kiểm thử và các bộ kịch bản tự động phục vụ **Bài tập lớn Kiểm thử phần mềm** cho dự án **UTask** (Lớp **CQ.64.CNTT** · Khóa **K64** · GVHD: **ThS. Nguyễn Vũ Thái**).
 
 ## Tài liệu quản lý chính
 
-- [test_plan.md](test_plan.md): Kế hoạch kiểm thử rút gọn theo IEEE 829 (`TP-UTASK-01`).
-- [utask_test_cases.xlsx](utask_test_cases.xlsx): Bảng `Summary`, `RTM` (`44/44` AC), **70 Test Cases** (`US-01`..`US-05`) và `Defect_Log` (`BUG-01..BUG-04`).
-- [user_story.md](user_story.md): Đặc tả gốc 5 User Story và 44 Acceptance Criteria.
+- [user_story.md](user_story.md): Đặc tả **11 User Story / 95 AC** cùng bảng phân công 3 thành viên Nhóm 15 (`US1-01..04` Đặng Ngọc Hiếu, `US2-01..04` Nguyễn Thành Trí, `US3-01..03` Lê Công Tài).
+- [test_plan.md](test_plan.md): Kế hoạch kiểm thử tổng hợp theo chuẩn IEEE 829 (`TP-UTASK`).
+- [utask_test_cases.xlsx](utask_test_cases.xlsx): Sổ Excel quản lý kiểm thử **16 sheet** (`Summary`, `RTM` `95/95` AC `Pass`, **11 sheet TC** `183/183` ca chức năng `Pass` đánh số liên tục, `TC_Performance` `8/8` kịch bản k6 `Pass`, `Coverage_36_Modules` `93,53%` và `Defect_Log` `7/7 Closed`).
 
-## Bộ kiểm thử mở rộng cho `user_story_3.md`
+---
 
-Bộ tài liệu và kịch bản độc lập cho 5 User Story trong [user_story_3.md](user_story_3.md) (41 tiêu chí chấp nhận, **79 Test Case** mã `TC_US3_0X_NNN` và `TC_US3_PERF_NNN`), tách riêng khỏi cổng CI của `US-01..US-05`:
+## Cấu trúc mã nguồn kiểm thử theo Domain
 
-- [user_story_3_test_cases.xlsx](user_story_3_test_cases.xlsx): `Summary`, `RTM`, 5 sheet ca kiểm thử theo User Story, `TC_US3_Performance`, `Coverage_Targets` và `Defect_Log`.
-- Unit core-service: `apps/core-service/tests/unit/user_story_3/` — `cd apps/core-service && uv run pytest tests/unit/user_story_3 -q` (49 passed).
-- Unit ai-service: `apps/ai-service/tests/user_story_3/` — `cd apps/ai-service && uv run pytest tests/user_story_3 -q` (9 passed).
-- Integration (cần PostgreSQL test): `apps/core-service/tests/integration/user_story_3/` — `cd apps/core-service && uv run pytest tests/integration/user_story_3 -q` (81 passed).
-- API (Newman qua gateway): `bash tests/api/run_user_story_3_api_tests.sh` — xem [api/README.md](api/README.md) (95 request, 217 assertion, 0 lỗi).
-- UI automation (Playwright, cổng Vite `5176`): `bash tests/e2e/user_story_3/run_user_story_3_e2e_tests.sh` — xem [e2e/user_story_3/README.md](e2e/user_story_3/README.md) (13 passed, 1 skipped, 1 xfailed).
-- Hiệu năng (k6, cần `CORE_THROTTLE_RATE_OVERRIDE` đủ lớn): `bash tests/performance/user_story_3/run_user_story_3_performance_tests.sh --quick --stress` — xem [performance/README.md](performance/README.md) (Load p95 71.69 ms, Spike p95 1.27 s, Stress p95 355.95 ms, 0% lỗi).
+Toàn bộ các bài kiểm thử đơn vị và tích hợp được sắp xếp thống nhất theo miền nghiệp vụ trong `apps/core-service/tests/` và `apps/ai-service/tests/`:
+
+- **Core Service Unit Tests** (`apps/core-service/tests/unit/`): `accounts/`, `authentication/`, `courses/`, `groups/`, `integrations/` (gồm [test_repository_connection_rules.py](../apps/core-service/tests/unit/integrations/test_repository_connection_rules.py), [test_repository_operations_recovery.py](../apps/core-service/tests/unit/integrations/test_repository_operations_recovery.py)), `projects/` (gồm [test_ai_backlog_plan_input.py](../apps/core-service/tests/unit/projects/test_ai_backlog_plan_input.py), [test_ai_plan_dependencies.py](../apps/core-service/tests/unit/projects/test_ai_plan_dependencies.py)), `tasks/` (gồm [test_ai_subtask_decomposition.py](../apps/core-service/tests/unit/tasks/test_ai_subtask_decomposition.py), [test_task_status_transition_and_progress.py](../apps/core-service/tests/unit/tasks/test_task_status_transition_and_progress.py))...
+- **Core Service Integration Tests** (`apps/core-service/tests/integration/`): `identity/`, `classroom/`, `work/` (gồm `conftest.py`, `test_work_user_stories.py`, `test_ai_backlog_application_flow.py`, `test_github_link_flow.py`, `test_repository_connection_flow.py`, `test_subtask_decomposition_flow.py`, `test_task_blocked_flow.py`, `test_task_creation_and_status_progress.py`) và `cross_domain/`.
+- **AI Service Deterministic Tests** (`apps/ai-service/tests/`): gồm [test_chat_plan_action_bounds.py](../apps/ai-service/tests/test_chat_plan_action_bounds.py) cùng toàn bộ suite `UAssistant`.
+- **Postman / Newman API (`tests/api/`):** [api/README.md](api/README.md) — `3` collection chạy qua Gateway `:8080` (`73` req, `102` req, `120` req với `86` req chạy mặc định Core-only).
+- **Playwright UI / E2E Full-Stack (`tests/e2e/`):** [e2e/README.md](e2e/README.md) & [e2e/user_story_3/README.md](e2e/user_story_3/README.md) — dùng chung Page Object tại `tests/e2e/pages/` (gồm [project_workspace_page.py](e2e/pages/project_workspace_page.py)); 3 bộ E2E chạy Vite thật qua `localhost:8080` (`5174`, `5175`, `5176`).
+- **Grafana k6 Performance (`tests/performance/`):** [performance/README.md](performance/README.md) — 3 bộ kịch bản Load, Spike & Stress Test.
 
 ---
 
@@ -26,134 +27,100 @@ Bộ tài liệu và kịch bản độc lập cho 5 User Story trong [user_stor
 
 | Thành phần                         | Mục đích                                                                                  | Điều kiện cần                                                                        |
 | ---------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| **Python 3.12 + `uv`**             | Chạy Unit / Integration Test & đo Coverage trong `apps/core-service` và `apps/ai-service` | Cài sẵn trong repo qua `uv sync --locked`                                            |
-| **Docker Desktop + Compose**       | PostgreSQL 16 (cổng `55432` cho test DB) & stack UTask (`localhost:8080`)                 | Cần khi chạy Integration Test, API Newman, Playwright E2E, k6                        |
-| **Node.js 22 + `pnpm` + `newman`** | Chạy Vite `apps/web` cho E2E (`127.0.0.1:5174`) và Postman CLI (`npm install -g newman`)  | Cần cho API Test & UI E2E                                                            |
-| **Python + Playwright**            | Chạy trình duyệt Chromium thật cho E2E (`tests/e2e/requirements.txt`)                     | `pip install -r tests/e2e/requirements.txt && python -m playwright install chromium` |
-| **Grafana k6 (`k6`)**              | Chạy Load Test & Spike Test (`tests/performance/`)                                        | Cài `k6` binary (`C:\Program Files\k6\k6.exe` hoặc trong `PATH`)                     |
+| **Python 3.11+ & `uv`**            | Chạy Unit / Integration Test, `openpyxl`, Playwright E2E và đo Coverage                   | `uv sync --locked` trong `apps/core-service` & `apps/ai-service`; `openpyxl`         |
+| **Docker Desktop + Compose**       | PostgreSQL 16 (cổng `55432` cho test DB) & stack UTask + `ai-service` (`localhost:8080`)  | Bật đủ container khi chạy Integration Test, Newman API, Playwright E2E, k6           |
+| **Node.js 22 + `pnpm` + `newman`** | Chạy Vite `apps/web` cho E2E (`5174..5176`) và Postman CLI (`npm install -g newman`)     | Cần cho API Test & UI E2E                                                            |
+| **Playwright Chromium**            | Chạy trình duyệt thật cho cả 3 bộ E2E (`tests/e2e/requirements.txt`)                      | `pip install -r tests/e2e/requirements.txt && python -m playwright install chromium` |
+| **Grafana k6 (`k6`)**              | Chạy Load, Spike & Stress Test (`tests/performance/`)                                     | Cài `k6` binary (`C:\Program Files\k6\k6.exe` hoặc trong `PATH`)                     |
 
 ---
 
-## Lệnh chạy nhanh cho cả 5 loại kiểm thử
+## Lệnh chạy nhanh cho các tầng kiểm thử
 
 > [!NOTE]
-> Thư mục `tests/reports/` được cấu hình loại trừ khỏi Git qua quy tắc `reports/` trong `.gitignore` (chỉ lưu minh chứng tại local và trong gói nộp bài). Các lệnh dưới đây sẽ tự động tạo mới lại toàn bộ file HTML và ảnh minh chứng trên máy bạn.
+> Thư mục `tests/reports/` được cấu hình loại trừ khỏi Git qua quy tắc `reports/` trong `.gitignore` (chỉ giữ tại local hoặc tải từ artifact GitHub Actions). Các lệnh dưới đây sẽ tự tạo lại báo cáo HTML, JSON và ảnh chụp trên máy bạn.
 
 ### 1. Unit Test (Core Service — không cần Docker)
 
 ```powershell
 cd apps/core-service
-uv run pytest -m unit -v
+uv run pytest -m unit -q
 ```
 
-### 2. Integration Test + Đo Code Coverage > 90% (cần Docker Postgres `55432`)
+### 2. Integration Test + Đo Branch Coverage (cần Docker Postgres `55432`)
 
-Đặt `CORE_TEST_DB_PORT=55432` theo cấu hình `infra/compose/infra.yml` (nếu tài khoản Postgres trong `.env` khác mặc định `postgres`, đặt thêm `CORE_TEST_DB_USER` / `CORE_TEST_DB_PASSWORD` tương ứng), chạy toàn bộ bộ test `core-service` kèm branch coverage và xuất HTML báo cáo cho 15 module lõi thuộc phạm vi 5 US:
+Đặt `CORE_TEST_DB_PORT=55432` (cùng `CORE_TEST_DB_USER` / `CORE_TEST_DB_PASSWORD` nếu `.env` khác mặc định), chạy toàn bộ bộ test `core-service` (`499 passed`) kèm branch coverage trên **36 module lõi** (**`93,53% > 90%`**):
 
 ```powershell
 cd apps/core-service
 $env:CORE_TEST_DB_PORT = "55432"
 uv run coverage run --branch -m pytest -q
-uv run coverage report --include="apps/integrations/services/links.py,apps/integrations/serializers/links.py,apps/integrations/views/links.py,apps/projects/services/ai_plans.py,apps/projects/serializers/ai_plans.py,apps/projects/views/ai_plans.py,apps/tasks/services/workflow.py,apps/tasks/permissions.py,apps/tasks/serializers/tasks.py,apps/tasks/views/actions.py,apps/tasks/services/creation.py,apps/tasks/views/tasks.py,apps/groups/services/members.py,apps/groups/views/members.py,apps/courses/serializers/enrollments.py"
-uv run coverage html -d ..\..\tests\reports\htmlcov --include="apps/integrations/services/links.py,apps/integrations/serializers/links.py,apps/integrations/views/links.py,apps/projects/services/ai_plans.py,apps/projects/serializers/ai_plans.py,apps/projects/views/ai_plans.py,apps/tasks/services/workflow.py,apps/tasks/permissions.py,apps/tasks/serializers/tasks.py,apps/tasks/views/actions.py,apps/tasks/services/creation.py,apps/tasks/views/tasks.py,apps/groups/services/members.py,apps/groups/views/members.py,apps/courses/serializers/enrollments.py"
+$Unified36 = "apps/accounts/permissions.py,apps/authentication/serializers/auth.py,apps/authentication/services/password_authentication.py,apps/authentication/services/session_service.py,apps/authentication/views/auth.py,apps/authentication/views/devices.py,apps/courses/permissions.py,apps/courses/serializers/classes.py,apps/courses/serializers/enrollments.py,apps/courses/services/classes.py,apps/courses/services/enrollments.py,apps/courses/views/classes.py,apps/courses/views/enrollments.py,apps/groups/services/members.py,apps/groups/views/members.py,apps/integrations/serializers/links.py,apps/integrations/serializers/repositories.py,apps/integrations/services/links.py,apps/integrations/services/operations.py,apps/integrations/services/repositories.py,apps/integrations/views/links.py,apps/integrations/views/repositories.py,apps/projects/metrics.py,apps/projects/serializers/ai_plans.py,apps/projects/services/ai_plans.py,apps/projects/views/ai_plans.py,apps/projects/views/dashboard.py,apps/tasks/permissions.py,apps/tasks/serializers/my_work.py,apps/tasks/serializers/tasks.py,apps/tasks/services/creation.py,apps/tasks/services/hierarchy.py,apps/tasks/services/workflow.py,apps/tasks/views/actions.py,apps/tasks/views/my_work.py,apps/tasks/views/tasks.py"
+uv run coverage report --fail-under=90 --include="$Unified36"
+uv run coverage html -d ..\..\tests\reports\htmlcov_unified --include="$Unified36"
 ```
 
-Báo cáo độ phủ HTML xuất tại local: `tests/reports/htmlcov/index.html`.
-
-### 3. AI Chat Service Tests (`UAssistant` — không cần LLM API key)
+### 3. AI Chat Service Tests (`UAssistant`)
 
 ```powershell
 cd apps/ai-service
-uv run pytest -v
+uv run pytest -q
 ```
+
+*(Chạy đạt `480 passed, 11 skipped, 0 failed` trên cả Windows và Linux CI sau khi đóng `BUG-04`.)*
 
 ### 4. API Test (Postman + Newman qua Nginx Gateway `localhost:8080`)
 
-Chi tiết: [api/README.md](api/README.md) | Báo cáo HTML (local): `tests/reports/api/newman-summary.html`
+Chi tiết: [api/README.md](api/README.md). Chạy lần lượt 3 bộ:
 
 ```powershell
+# Bộ 1: US1-01..US1-04 & US3-02 (73 requests, 313 assertions)
 powershell -ExecutionPolicy Bypass -File tests/api/run_api_tests.ps1
 ```
 
-### 5. Automation UI / E2E (Playwright Chromium + Page Object Model)
-
-Chi tiết: [e2e/README.md](e2e/README.md) | Báo cáo HTML (local): `tests/reports/e2e/e2e-summary.html`
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tests/e2e/run_e2e_tests.ps1
-# Hoặc mở trình duyệt thật để trình diễn khi bảo vệ:
-powershell -ExecutionPolicy Bypass -File tests/e2e/run_e2e_tests.ps1 -Headed
+```bash
+# Bộ 2: US2-01..US2-04 & US1-03 (102 requests, 458 assertions)
+bash tests/api/run_user_story_2_api_tests.sh
+# Bộ 3: US3-01..US3-03 Core-only (86/120 requests executed, 371 assertions, 0 lỗi 5xx)
+bash tests/api/run_user_story_3_api_tests.sh
 ```
 
-### 6. Performance Test (k6 Load + Spike — CHỈ chạy `http://localhost:8080`)
+*(Trên Windows Git Bash nếu `python3` trỏ tới Microsoft Store stub, truyền `US2_PYTHON=python` và `US3_PYTHON=python`.)*
 
-Chi tiết: [performance/README.md](performance/README.md) | Báo cáo HTML (local): `tests/reports/performance/k6-summary.html`
+### 5. Automation UI / E2E Full-Stack (Playwright Chromium + POM)
+
+Chi tiết: [e2e/README.md](e2e/README.md) và [e2e/user_story_3/README.md](e2e/user_story_3/README.md):
+
+```powershell
+# Bộ 1 (Vite 5174 -> Gateway 8080)
+powershell -ExecutionPolicy Bypass -File tests/e2e/run_e2e_tests.ps1
+```
+
+```bash
+# Bộ 2 (Vite 5175) & Bộ 3 full-stack (Vite 5176; cần profile ai-service đang chạy)
+bash tests/e2e/user_story_2/run_user_story_2_e2e_tests.sh
+bash tests/e2e/user_story_3/run_user_story_3_e2e_tests.sh
+```
+
+### 6. Performance Test (k6 — CHỈ chạy `http://localhost:8080`)
+
+Chi tiết: [performance/README.md](performance/README.md):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tests/performance/run_performance_tests.ps1
+```
+
+```bash
+bash tests/performance/user_story_2/run_user_story_2_performance_tests.sh --stress
+bash tests/performance/user_story_3/run_user_story_3_performance_tests.sh --stress
 ```
 
 ---
 
 ## Tự động hóa trên GitHub Actions CI
 
-- Workflow [.github/workflows/system-verification.yml](../.github/workflows/system-verification.yml) (`System verification`) chạy độc lập với `ci.yml` trên Pull Request vào `dev`/`main` hoặc thủ công qua `workflow_dispatch` (`run_e2e`, `run_performance_smoke`).
-- Thực thi tự động `test-tooling-lint`, `core-coverage` (ép ngưỡng branch coverage `>= 90%` trên 15 module lõi và xuất artifact `core-coverage-report`), `ai-deterministic-suite`, cùng `gateway-api-and-e2e` (Postman/Newman + Playwright headless trên Compose 5 container) và xuất các artifact báo cáo HTML đã loại bỏ token/mật khẩu. _(Trạng thái trên GitHub Actions hiện **Chưa xác minh** cho tới khi push nhánh và chạy thử workflow.)_
-
----
-
-## Bộ kiểm thử mở rộng — User Story 2 (`G15-6` .. `G15-10`)
-
-Bộ tài liệu và kịch bản kiểm thử bổ sung cho 5 User Story (`34` Acceptance Criteria, `72` Test Cases) được quản lý tách biệt khỏi cấu hình CI mặc định của `US-01..US-05`:
-
-- [test_plan_user_story_2.md](test_plan_user_story_2.md): Kế hoạch kiểm thử IEEE 829 (`TP-UTASK-02`).
-- [utask_user_story_2_test_cases.xlsx](utask_user_story_2_test_cases.xlsx): Bảng `Summary`, `RTM` (`34/34` AC), **72 Test Cases** (`TC_G15_06_001`..`TC_G15_10_014`) và `Defect_Log` (`BUG-US2-01`, `BUG-US2-02` đều `Closed`).
-- [user_story_2.md](user_story_2.md): Đặc tả gốc 5 User Story `G15-6..G15-10` và 34 Acceptance Criteria.
-
-### Lệnh chạy nhanh cho cả 5 loại kiểm thử (Linux / Bash)
-
-1. **Unit Test US2 (Core Service — không cần Docker):**
-
-```bash
-cd apps/core-service
-uv run pytest -m unit \
-  tests/unit/authentication/test_login_rbac_and_logout.py \
-  tests/unit/courses/test_class_creation_and_join_code.py \
-  tests/unit/courses/test_class_join_by_code.py \
-  tests/unit/tasks/test_task_creation.py \
-  tests/unit/tasks/test_task_permissions_and_blocking.py \
-  tests/unit/tasks/test_task_status_transition_and_progress.py -v
-```
-
-2. **Integration Test + Đo Branch Coverage `> 90%` cho 23 module lõi US2 (cần Postgres `55432`):**
-
-```bash
-cd apps/core-service
-CORE_TEST_DB_PORT=55432 uv run coverage run --branch -m pytest -q
-US2_MODULES="apps/accounts/permissions.py,apps/authentication/serializers/auth.py,apps/authentication/services/password_authentication.py,apps/authentication/services/session_service.py,apps/authentication/views/auth.py,apps/authentication/views/devices.py,apps/courses/permissions.py,apps/courses/serializers/classes.py,apps/courses/serializers/enrollments.py,apps/courses/services/classes.py,apps/courses/services/enrollments.py,apps/courses/views/classes.py,apps/courses/views/enrollments.py,apps/projects/metrics.py,apps/projects/views/dashboard.py,apps/tasks/permissions.py,apps/tasks/serializers/my_work.py,apps/tasks/serializers/tasks.py,apps/tasks/services/creation.py,apps/tasks/services/workflow.py,apps/tasks/views/actions.py,apps/tasks/views/my_work.py,apps/tasks/views/tasks.py"
-uv run coverage report --include="$US2_MODULES"
-uv run coverage html -d ../../tests/reports/htmlcov_user_story_2 --include="$US2_MODULES"
-```
-
-Báo cáo độ phủ HTML US2 xuất tại local: `tests/reports/htmlcov_user_story_2/index.html`.
-
-3. **API Test (Postman + Newman qua Nginx `localhost:8080`):** Báo cáo HTML tại `tests/reports/api/newman-us2-summary.html` ([chi tiết](api/README.md))
-
-```bash
-bash tests/api/run_user_story_2_api_tests.sh
-```
-
-4. **Automation UI / E2E (Playwright Chromium + POM):** Báo cáo HTML tại `tests/reports/e2e/user_story_2/us2-e2e-summary.html` ([chi tiết](e2e/README.md))
-
-```bash
-bash tests/e2e/user_story_2/run_user_story_2_e2e_tests.sh
-```
-
-5. **Performance Test (k6 Load, Spike & Stress — CHỈ chạy `http://localhost:8080`):** Báo cáo HTML tại `tests/reports/performance/user_story_2/k6-summary.html` ([chi tiết](performance/README.md))
-
-```bash
-bash tests/performance/user_story_2/run_user_story_2_performance_tests.sh --stress
-```
-
-- Bộ hồi quy giao diện Web sản phẩm (`T0–T5`, ngoài phạm vi BTL gốc) được đặt tách riêng tại [apps/web/e2e/README.md](../apps/web/e2e/README.md) và chạy ở bước/artifact riêng trong CI.
-- Thực thi tự động `test-tooling-lint` (gồm kiểm tra đủ `case_id` cho `US-01..US-05`), `core-coverage` (ép ngưỡng branch coverage `>= 90%` trên 15 module lõi gồm `ai_plans.py` và xuất artifact `core-coverage-report`), `ai-deterministic-suite`, cùng `gateway-api-and-e2e` (Postman/Newman + Playwright BTL + Playwright hồi quy Web trên Compose) và xuất các artifact báo cáo HTML đã loại bỏ token/mật khẩu.
+- Workflow [.github/workflows/system-verification.yml](../.github/workflows/system-verification.yml) (`System verification`) chạy trên Pull Request vào `dev`/`main` hoặc thủ công qua `workflow_dispatch` (`run_e2e`, `run_performance_smoke`), tách biệt với `ci.yml`.
+- **`test-tooling-lint`:** Kiểm tra cú pháp Python 3.11 AST, lint/format Ruff, liên kết Markdown (cấm link gãy và link tới `reports/`), và cổng truy vết đủ **11 mã US** (`US1_01..US1_04`, `US2_01..US2_04`, `US3_01..US3_03`) xuyên suốt Core/AI, 3 Postman collection và 3 bộ Playwright E2E (đồng thời chặn mọi mã cũ sót lại).
+- **`core-coverage`:** Thực thi cổng cứng **`>= 90%`** cho toàn bộ **`36` module lõi**, xuất artifact `core-coverage-report`.
+- **`ai-deterministic-suite`:** Chạy `uv run pytest` của `apps/ai-service` trên Ubuntu Linux + PostgreSQL 16.
+- **`gateway-api-and-e2e`:** Khởi chạy Compose (`postgres`, `redis`, `core-service`, `nginx`, `ai-service`), chạy tuần tự **3 bộ Newman** (`api-verification-report`, `api-us2-verification-report`, `api-us3-verification-report`), **3 bộ Playwright E2E BTL** (`e2e-verification-report`, `e2e-us2-verification-report`, `e2e-us3-verification-report`), cùng bộ hồi quy giao diện Web sản phẩm (`T0–T5`) tách riêng tại [apps/web/e2e/README.md](../apps/web/e2e/README.md) (`web-e2e-regression-report`).
