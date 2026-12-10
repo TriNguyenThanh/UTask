@@ -20,7 +20,7 @@
   - Bộ Test Case, Ma trận truy vết (RTM) & Defect Log: [tests/utask_security_test_cases.xlsx](utask_security_test_cases.xlsx)
   - Kiến trúc & Quy tắc phân quyền: [docs/system/README.md](../docs/system/README.md), [docs/system/business-and-permissions.md](../docs/system/business-and-permissions.md)
   - Đối chiếu phân tích bảo mật SonarQube: [docs/system/infrastructure/security-analysis.md](../docs/system/infrastructure/security-analysis.md)
-  - Kế hoạch chuẩn đối sánh: [tests/test_plan.md](test_plan.md), [tests/test_plan_user_story_2.md](test_plan_user_story_2.md)
+  - Kế hoạch chuẩn đối sánh: [tests/test_plan.md](test_plan.md)
 
 ---
 
