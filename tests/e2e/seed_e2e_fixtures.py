@@ -1,4 +1,4 @@
-"""Seed isolated fixtures in Core DB for Playwright UI/E2E tests (US-01 to US-05).
+"""Seed isolated fixtures in Core DB for Playwright UI/E2E tests (US1-01..US1-04, US3-02).
 
 Intended to be executed inside the running core-service container via:
     docker exec -i utask-core-service-1 /app/.venv/bin/python manage.py shell

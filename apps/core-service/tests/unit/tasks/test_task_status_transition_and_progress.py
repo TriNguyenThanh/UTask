@@ -1,9 +1,9 @@
-"""Unit tests for G15-10 status transitions, ranking, My Work queries, and progress metrics."""
+"""Unit tests for US2-04 status transitions, ranking, My Work queries, and progress metrics."""
 
 from __future__ import annotations
 
 from contextlib import nullcontext
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -11,7 +11,12 @@ from uuid import uuid4
 
 import pytest
 
-from apps.projects.metrics import metric_totals, metric_totals_and_groups
+from apps.projects.metrics import (
+    allocate_points,
+    evaluate_project_oversight_signals,
+    metric_totals,
+    metric_totals_and_groups,
+)
 from apps.tasks.serializers.my_work import MyTasksQuerySerializer
 from apps.tasks.serializers.tasks import TransitionSerializer
 from apps.tasks.services.workflow import rank_for_position, transition_task
@@ -20,7 +25,7 @@ from common.errors import CoreAPIError
 pytestmark = pytest.mark.unit
 
 
-@pytest.mark.case_id("TC_G15_10_001", "TC_G15_10_002", "TC_G15_10_008")
+@pytest.mark.case_id("TC_US2_04_001", "TC_US2_04_002", "TC_US2_04_008")
 def test_transition_and_my_tasks_serializers_validate_bounds_and_choices():
     state_id = str(uuid4())
     assert TransitionSerializer(
@@ -55,7 +60,7 @@ def test_transition_and_my_tasks_serializers_validate_bounds_and_choices():
         assert not MyTasksQuerySerializer(data=bad_q).is_valid(), f"Expected invalid for {bad_q}"
 
 
-@pytest.mark.case_id("TC_G15_10_002", "TC_G15_10_009")
+@pytest.mark.case_id("TC_US2_04_002", "TC_US2_04_009")
 def test_rank_for_position_covers_all_ordering_and_rebalance_branches():
     project = SimpleNamespace(pk=uuid4())
     actor = SimpleNamespace(id=uuid4())
@@ -119,7 +124,7 @@ def test_rank_for_position_covers_all_ordering_and_rebalance_branches():
     assert mock_persist.call_count == 2
 
 
-@pytest.mark.case_id("TC_G15_10_002", "TC_G15_10_005", "TC_G15_10_007", "TC_G15_10_010")
+@pytest.mark.case_id("TC_US2_04_002", "TC_US2_04_005", "TC_US2_04_007", "TC_US2_04_010")
 def test_transition_task_covers_invalid_state_and_completed_at_lifecycle():
     actor = SimpleNamespace(id=uuid4())
     project = SimpleNamespace(pk=uuid4(), board_revision=7)
@@ -223,7 +228,7 @@ def test_transition_task_covers_invalid_state_and_completed_at_lifecycle():
         )
 
 
-@pytest.mark.case_id("TC_G15_10_007", "TC_G15_10_011")
+@pytest.mark.case_id("TC_US2_04_007", "TC_US2_04_011")
 def test_project_progress_metrics_compute_completion_percent_and_points_accurately():
     today = date(2026, 12, 9)
 
@@ -295,3 +300,135 @@ def test_project_progress_metrics_compute_completion_percent_and_points_accurate
     }
     res_two_thirds = metric_totals(qs_two_thirds, today)
     assert res_two_thirds["completion_percent"] == Decimal("66.67")
+
+
+@pytest.mark.case_id("TC_US2_04_006")
+def test_allocate_points_handles_empty_and_multi_assignee_rounding():
+    assert allocate_points(10, []) == {}
+
+    u1, u2, u3 = "user-a", "user-b", "user-c"
+    alloc = allocate_points(10, [u3, u1, u2, u1])
+    assert alloc == {
+        "user-a": Decimal("3.34"),
+        "user-b": Decimal("3.33"),
+        "user-c": Decimal("3.33"),
+    }
+    assert sum(alloc.values()) == Decimal("10.00")
+
+
+def _eval_signals(**overrides):
+    now = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+    params = {
+        "overdue_count": 0,
+        "blocked_count": 0,
+        "last_activity_at": now - timedelta(days=1),
+        "created_at": now - timedelta(days=10),
+        "archived_at": None,
+        "active_sprint": None,
+        "sprint_total_tasks": 0,
+        "sprint_completed_tasks": 0,
+        "now": now,
+        "business_date": date(2026, 12, 10),
+        "inactive_days": 5,
+    }
+    params.update(overrides)
+    return evaluate_project_oversight_signals(**params)
+
+
+@pytest.mark.case_id("TC_US2_04_006")
+def test_evaluate_project_oversight_signals_covers_overdue_blocked_and_inactivity():
+    now = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+
+    med_signals, med_inactive = _eval_signals(
+        overdue_count=1,
+        blocked_count=1,
+        last_activity_at=None,
+        created_at=now - timedelta(days=6),
+    )
+    assert med_inactive is True
+    assert {(s["code"], s["severity"]) for s in med_signals} == {
+        ("OVERDUE_TASKS", "MEDIUM"),
+        ("BLOCKED_TASKS", "MEDIUM"),
+        ("NO_RECENT_ACTIVITY", "MEDIUM"),
+    }
+
+    high_signals, high_inactive = _eval_signals(
+        overdue_count=3,
+        blocked_count=2,
+        last_activity_at=now - timedelta(days=11),
+    )
+    assert high_inactive is True
+    assert {(s["code"], s["severity"]) for s in high_signals} == {
+        ("OVERDUE_TASKS", "HIGH"),
+        ("BLOCKED_TASKS", "HIGH"),
+        ("NO_RECENT_ACTIVITY", "HIGH"),
+    }
+
+    archived_signals, archived_inactive = _eval_signals(
+        archived_at=now,
+        last_activity_at=now - timedelta(days=30),
+        active_sprint=SimpleNamespace(start_date=date(2026, 12, 1), end_date=date(2026, 12, 5)),
+        sprint_total_tasks=4,
+        sprint_completed_tasks=0,
+    )
+    assert archived_signals == []
+    assert archived_inactive is False
+
+
+_SIGNAL_BEHIND_SPRINT = "BEHIND_SPRINT_SCHEDULE"
+
+
+@pytest.mark.case_id("TC_US2_04_006")
+def test_evaluate_project_oversight_signals_covers_sprint_schedule_branches():
+    # Past end_date with unfinished tasks -> HIGH
+    overdue_sprint = SimpleNamespace(start_date=date(2026, 12, 1), end_date=date(2026, 12, 8))
+    sig_past, _ = _eval_signals(
+        active_sprint=overdue_sprint,
+        sprint_total_tasks=4,
+        sprint_completed_tasks=3,
+    )
+    assert [(s["code"], s["severity"]) for s in sig_past] == [(_SIGNAL_BEHIND_SPRINT, "HIGH")]
+
+    # Past end_date with all tasks completed -> no signal
+    sig_done, _ = _eval_signals(
+        active_sprint=overdue_sprint,
+        sprint_total_tasks=4,
+        sprint_completed_tasks=4,
+    )
+    assert sig_done == []
+
+    # Before start_date -> no signal
+    future_sprint = SimpleNamespace(start_date=date(2026, 12, 15), end_date=date(2026, 12, 25))
+    sig_future, _ = _eval_signals(
+        active_sprint=future_sprint,
+        sprint_total_tasks=4,
+        sprint_completed_tasks=0,
+    )
+    assert sig_future == []
+
+    # Inverted date window (total_days <= 0) -> no signal
+    invalid_sprint = SimpleNamespace(start_date=date(2026, 12, 10), end_date=date(2026, 12, 8))
+    sig_invalid, _ = _eval_signals(
+        active_sprint=invalid_sprint,
+        sprint_total_tasks=4,
+        sprint_completed_tasks=4,
+    )
+    assert sig_invalid == []
+
+    # Mid-sprint: 6/10 days elapsed (0.6)
+    mid_sprint = SimpleNamespace(start_date=date(2026, 12, 5), end_date=date(2026, 12, 14))
+    # On track (completion 0.5 -> gap 0.1 < 0.25) -> no signal
+    sig_ok, _ = _eval_signals(
+        active_sprint=mid_sprint, sprint_total_tasks=10, sprint_completed_tasks=5
+    )
+    assert sig_ok == []
+    # Gap 0.30 (>= 0.25, < 0.4) -> MEDIUM
+    sig_med, _ = _eval_signals(
+        active_sprint=mid_sprint, sprint_total_tasks=10, sprint_completed_tasks=3
+    )
+    assert [(s["code"], s["severity"]) for s in sig_med] == [(_SIGNAL_BEHIND_SPRINT, "MEDIUM")]
+    # Gap 0.50 (>= 0.4) -> HIGH
+    sig_high, _ = _eval_signals(
+        active_sprint=mid_sprint, sprint_total_tasks=10, sprint_completed_tasks=1
+    )
+    assert [(s["code"], s["severity"]) for s in sig_high] == [(_SIGNAL_BEHIND_SPRINT, "HIGH")]

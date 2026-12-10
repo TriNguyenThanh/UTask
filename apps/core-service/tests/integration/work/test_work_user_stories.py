@@ -1,4 +1,4 @@
-"""Integration tests for US-01..US-04 Work workflows on real PostgreSQL."""
+"""Integration tests for US1-01..US1-03 and US3-02 Work workflows on real PostgreSQL."""
 
 from __future__ import annotations
 
@@ -175,7 +175,7 @@ def work_btl(db, make_user) -> WorkBtlBundle:
     project_id = proj_resp.json()["data"]["id"]
     project = Project.objects.get(pk=project_id)
 
-    # Seed an inactive (LEFT) ProjectMember to cover TC_US04_006
+    # Seed an inactive (LEFT) ProjectMember to cover TC_US1_03_006
     ProjectMember.objects.create(
         project=project,
         user_id=left_member.pk,
@@ -202,18 +202,18 @@ def work_btl(db, make_user) -> WorkBtlBundle:
 
 
 @pytest.mark.case_id(
-    "TC_US04_001",
-    "TC_US04_002",
-    "TC_US04_003",
-    "TC_US04_004",
-    "TC_US04_005",
-    "TC_US04_006",
-    "TC_US04_011",
-    "TC_US04_012",
-    "TC_US04_013",
+    "TC_US1_03_001",
+    "TC_US1_03_002",
+    "TC_US1_03_003",
+    "TC_US1_03_004",
+    "TC_US1_03_005",
+    "TC_US1_03_006",
+    "TC_US1_03_011",
+    "TC_US1_03_012",
+    "TC_US1_03_013",
 )
 def test_us04_task_creation_listing_assignment_idempotency_and_audit(work_btl: WorkBtlBundle):
-    # Missing Idempotency-Key -> 400 (TC_US04_011)
+    # Missing Idempotency-Key -> 400 (TC_US1_03_011)
     missing_key = work_btl.leader_client.post(
         f"/api/work/projects/{work_btl.project_id}/tasks/",
         {"title": "Thiếu key"},
@@ -221,7 +221,7 @@ def test_us04_task_creation_listing_assignment_idempotency_and_audit(work_btl: W
     )
     assert missing_key.status_code == 400
 
-    # Regular member cannot create project tasks -> 403 (TC_US04_003)
+    # Regular member cannot create project tasks -> 403 (TC_US1_03_003)
     member_try = work_btl.member1_client.post(
         f"/api/work/projects/{work_btl.project_id}/tasks/",
         {"title": "Member thử tạo"},
@@ -231,7 +231,7 @@ def test_us04_task_creation_listing_assignment_idempotency_and_audit(work_btl: W
     assert member_try.status_code == 403
     assert member_try.json()["error"]["code"] == "LEADER_PERMISSION_REQUIRED"
 
-    # Outsider -> 404 (TC_US04_004)
+    # Outsider -> 404 (TC_US1_03_004)
     outsider_try = work_btl.outsider_client.post(
         f"/api/work/projects/{work_btl.project_id}/tasks/",
         {"title": "Outsider thử tạo"},
@@ -240,7 +240,7 @@ def test_us04_task_creation_listing_assignment_idempotency_and_audit(work_btl: W
     )
     assert outsider_try.status_code == 404
 
-    # Missing/null/past due_date rejected -> 400 VALIDATION_ERROR (G15-6 AC2/AC6)
+    # Missing/null/past due_date rejected -> 400 VALIDATION_ERROR (US1-03 AC2/AC6)
     today_vn = business_today()
     for bad_payload, expected_issue_fragment in [
         ({"title": "Thiếu due_date"}, None),
@@ -264,7 +264,7 @@ def test_us04_task_creation_listing_assignment_idempotency_and_audit(work_btl: W
         if expected_issue_fragment:
             assert expected_issue_fragment in due_details[0]["issue"]
 
-    # Outsider or LEFT assignee rejected with 422 MEMBER_NOT_ACTIVE (TC_US04_005, TC_US04_006)
+    # Outsider or LEFT assignee rejected with 422 MEMBER_NOT_ACTIVE (TC_US1_03_005, TC_US1_03_006)
     for bad_user in (work_btl.outsider, work_btl.left_member):
         bad_assign = work_btl.leader_client.post(
             f"/api/work/projects/{work_btl.project_id}/tasks/",
@@ -312,7 +312,7 @@ def test_us04_task_creation_listing_assignment_idempotency_and_audit(work_btl: W
     assert replay_1.json()["data"]["id"] == task_1["id"]
     assert Task.objects.filter(project_id=work_btl.project_id).count() == 1
 
-    # Second task receives unique sequential code (TC_US04_002)
+    # Second task receives unique sequential code (TC_US1_03_002)
     task_2 = work_btl.create_task("Viết test tích hợp")
     assert task_2["sequence_id"] == 2
     assert task_2["code"] == f"{work_btl.project.identifier}-2"
@@ -339,7 +339,7 @@ def test_us04_task_creation_listing_assignment_idempotency_and_audit(work_btl: W
     assert bad_filter.status_code == 400
     assert bad_filter.json()["error"]["code"] == "VALIDATION_ERROR"
 
-    # Update assignment to member2 and check WorkActivity + OutboxEvent (TC_US04_013)
+    # Update assignment to member2 and check WorkActivity + OutboxEvent (TC_US1_03_013)
     patch_resp = work_btl.leader_client.patch(
         f"/api/work/tasks/{task_1['id']}/",
         {"expected_version": task_1["version"], "assignee_ids": [str(work_btl.member2.pk)]},
@@ -354,22 +354,22 @@ def test_us04_task_creation_listing_assignment_idempotency_and_audit(work_btl: W
 
 
 @pytest.mark.case_id(
-    "TC_US03_001",
-    "TC_US03_002",
-    "TC_US03_003",
-    "TC_US03_004",
-    "TC_US03_005",
-    "TC_US03_008",
-    "TC_US03_009",
-    "TC_US03_010",
-    "TC_US03_011",
+    "TC_US3_02_001",
+    "TC_US3_02_002",
+    "TC_US3_02_003",
+    "TC_US3_02_004",
+    "TC_US3_02_005",
+    "TC_US3_02_008",
+    "TC_US3_02_009",
+    "TC_US3_02_010",
+    "TC_US3_02_011",
 )
 def test_us03_task_blocking_unblocking_and_workflow_ordering_guards(work_btl: WorkBtlBundle):
     task_a = work_btl.create_task("Task A", assignee_ids=[str(work_btl.member1.pk)])
     task_b = work_btl.create_task("Task B")
     task_c = work_btl.create_task("Task C")
 
-    # Empty or whitespace-only blocked_reason rejected -> 400 (TC_US03_005)
+    # Empty or whitespace-only blocked_reason rejected -> 400 (TC_US3_02_005)
     for bad_reason in ("", "   \t\n  "):
         bad_block = work_btl.member1_client.patch(
             f"/api/work/tasks/{task_a['id']}/block/",
@@ -378,7 +378,7 @@ def test_us03_task_blocking_unblocking_and_workflow_ordering_guards(work_btl: Wo
         )
         assert bad_block.status_code == 400
 
-    # Unassigned member2 cannot block task_a -> 403 (TC_US03_003)
+    # Unassigned member2 cannot block task_a -> 403 (TC_US3_02_003)
     unassigned_try = work_btl.member2_client.patch(
         f"/api/work/tasks/{task_a['id']}/block/",
         {"expected_version": task_a["version"], "blocked_reason": "Không có quyền"},
@@ -387,7 +387,7 @@ def test_us03_task_blocking_unblocking_and_workflow_ordering_guards(work_btl: Wo
     assert unassigned_try.status_code == 403
     assert unassigned_try.json()["error"]["code"] == "PERMISSION_DENIED"
 
-    # Outsider -> 404 (TC_US03_004)
+    # Outsider -> 404 (TC_US3_02_004)
     outsider_try = work_btl.outsider_client.patch(
         f"/api/work/tasks/{task_a['id']}/block/",
         {"expected_version": task_a["version"], "blocked_reason": "Ngoài dự án"},
@@ -395,7 +395,7 @@ def test_us03_task_blocking_unblocking_and_workflow_ordering_guards(work_btl: Wo
     )
     assert outsider_try.status_code == 404
 
-    # Stale version -> 409 VERSION_CONFLICT (TC_US03_009)
+    # Stale version -> 409 VERSION_CONFLICT (TC_US3_02_009)
     stale_try = work_btl.member1_client.patch(
         f"/api/work/tasks/{task_a['id']}/block/",
         {"expected_version": 999, "blocked_reason": "Version cũ"},
@@ -404,7 +404,7 @@ def test_us03_task_blocking_unblocking_and_workflow_ordering_guards(work_btl: Wo
     assert stale_try.status_code == 409
     assert stale_try.json()["error"]["code"] == "VERSION_CONFLICT"
 
-    # Assigned member1 blocks task_a successfully (TC_US03_001)
+    # Assigned member1 blocks task_a successfully (TC_US3_02_001)
     blocked_resp = work_btl.member1_client.patch(
         f"/api/work/tasks/{task_a['id']}/block/",
         {"expected_version": task_a["version"], "blocked_reason": "Đang chờ tài liệu API"},
@@ -415,12 +415,12 @@ def test_us03_task_blocking_unblocking_and_workflow_ordering_guards(work_btl: Wo
     assert blocked_data["is_blocked"] is True
     assert blocked_data["blocked_reason"] == "Đang chờ tài liệu API"
 
-    # Leader and member2 can read blocked_reason (TC_US03_006)
+    # Leader and member2 can read blocked_reason (TC_US3_02_006)
     detail_resp = work_btl.member2_client.get(f"/api/work/tasks/{task_a['id']}/")
     assert detail_resp.status_code == 200
     assert detail_resp.json()["data"]["blocked_reason"] == "Đang chờ tài liệu API"
 
-    # Leader unblocks task_a (TC_US03_002, TC_US03_010, TC_US03_011)
+    # Leader unblocks task_a (TC_US3_02_002, TC_US3_02_010, TC_US3_02_011)
     unblock_resp = work_btl.leader_client.patch(
         f"/api/work/tasks/{task_a['id']}/unblock/",
         {"expected_version": blocked_data["version"]},
@@ -462,7 +462,7 @@ def test_us03_task_blocking_unblocking_and_workflow_ordering_guards(work_btl: Wo
     assert move_a.status_code == 200
     moved_a = move_a.json()["data"]
 
-    # Blocking a COMPLETED task is rejected -> 400 INVALID_OPERATION (TC_US03_008)
+    # Blocking a COMPLETED task is rejected -> 400 INVALID_OPERATION (TC_US3_02_008)
     block_done = work_btl.leader_client.patch(
         f"/api/work/tasks/{task_a['id']}/block/",
         {"expected_version": moved_a["version"], "blocked_reason": "Đã xong"},
@@ -590,19 +590,19 @@ def test_us03_task_blocking_unblocking_and_workflow_ordering_guards(work_btl: Wo
 
 
 @pytest.mark.case_id(
-    "TC_US01_001",
-    "TC_US01_005",
-    "TC_US01_007",
-    "TC_US01_008",
-    "TC_US01_010",
-    "TC_US01_011",
-    "TC_US01_013",
-    "TC_US01_014",
+    "TC_US1_01_001",
+    "TC_US1_01_005",
+    "TC_US1_01_007",
+    "TC_US1_01_008",
+    "TC_US1_01_010",
+    "TC_US1_01_011",
+    "TC_US1_01_013",
+    "TC_US1_01_014",
 )
 def test_us01_github_task_links_lifecycle_dedup_and_pr_merged_rule(work_btl: WorkBtlBundle):
     task = work_btl.create_task("Liên kết PR GitHub", assignee_ids=[str(work_btl.member1.pk)])
 
-    # Project not connected yet -> 400 INVALID_OPERATION (TC_US01_005)
+    # Project not connected yet -> 400 INVALID_OPERATION (TC_US1_01_005)
     no_conn = work_btl.member1_client.post(
         f"/api/work/tasks/{task['id']}/github-links/",
         {"link_type": "PULL_REQUEST", "github_ref_id": "42"},
@@ -651,7 +651,7 @@ def test_us01_github_task_links_lifecycle_dedup_and_pr_merged_rule(work_btl: Wor
         assert link_data["github_ref_id"] == "42"
         assert link_data["confirmation_status"] == "CONFIRMED"
 
-        # Replay with same key -> no duplicate TaskGitHubLink (TC_US01_008)
+        # Replay with same key -> no duplicate TaskGitHubLink (TC_US1_01_008)
         replayed = work_btl.member1_client.post(
             f"/api/work/tasks/{task['id']}/github-links/",
             {"link_type": "PULL_REQUEST", "github_ref_id": "#42"},
@@ -663,7 +663,33 @@ def test_us01_github_task_links_lifecycle_dedup_and_pr_merged_rule(work_btl: Wor
             TaskGitHubLink.objects.filter(task_id=task["id"], deleted_at__isnull=True).count() == 1
         )
 
-    # GET github-links and GET expanded task detail return link summary (TC_US01_004)
+        # Cross-repo reference must be rejected without persisting link (TC_US1_01_007)
+        fake_client.verify_reference.return_value = ReferenceFact(
+            project_id=UUID(work_btl.project_id),
+            repo_id="repo-9999",
+            generation=1,
+            source_version=1,
+            link_type="PULL_REQUEST",
+            ref_id="99",
+            title="feat: wrong repo pull request",
+            status="OPEN",
+            url="https://github.com/other-org/other-repo/pull/99",
+            is_verified=True,
+            synced_at=datetime.now(UTC),
+        )
+        cross_repo = work_btl.member1_client.post(
+            f"/api/work/tasks/{task['id']}/github-links/",
+            {"link_type": "PULL_REQUEST", "github_ref_id": "99"},
+            format="json",
+            **_idem(),
+        )
+        assert cross_repo.status_code == 409
+        assert cross_repo.json()["error"]["code"] == "VERSION_CONFLICT"
+        assert (
+            TaskGitHubLink.objects.filter(task_id=task["id"], deleted_at__isnull=True).count() == 1
+        )
+
+    # GET github-links and GET expanded task detail return link summary (TC_US1_01_004)
     list_links = work_btl.member1_client.get(f"/api/work/tasks/{task['id']}/github-links/")
     assert list_links.status_code == 200
     assert len(list_links.json()["data"]) == 1
@@ -674,7 +700,7 @@ def test_us01_github_task_links_lifecycle_dedup_and_pr_merged_rule(work_btl: Wor
     assert task_detail.status_code == 200
     assert task_detail.json()["data"]["github_links"][0]["github_ref_id"] == "42"
 
-    # Outsider cannot view, create, or delete links -> 404 (TC_US01_010)
+    # Outsider cannot view, create, or delete links -> 404 (TC_US1_01_010)
     assert (
         work_btl.outsider_client.get(f"/api/work/tasks/{task['id']}/github-links/").status_code
         == 404
@@ -689,7 +715,7 @@ def test_us01_github_task_links_lifecycle_dedup_and_pr_merged_rule(work_btl: Wor
         == 404
     )
 
-    # Merged PR snapshot updates link status without auto-completing task (TC_US01_013)
+    # Merged PR snapshot updates link status without auto-completing task (TC_US1_01_013)
     merged_fact = ReferenceFact(
         project_id=UUID(work_btl.project_id),
         repo_id="repo-main",
@@ -710,7 +736,7 @@ def test_us01_github_task_links_lifecycle_dedup_and_pr_merged_rule(work_btl: Wor
     assert task_row.state.group != "COMPLETED"
     assert task_row.completed_at is None
 
-    # Unlink soft-deletes in UTask only and records activity (TC_US01_011, TC_US01_014)
+    # Unlink soft-deletes in UTask only and records activity (TC_US1_01_011, TC_US1_01_014)
     unlinked = work_btl.member1_client.delete(
         f"/api/work/tasks/{task['id']}/github-links/{link_data['id']}/"
     )

@@ -52,7 +52,7 @@ def _register_plan(scope, chat_plans, **extra):
     return {"plan_id": str(plan_id), "version": 1, "digest": DIGEST}
 
 
-@pytest.mark.case_id("TC_US3_02_009", "TC_US3_02_012")
+@pytest.mark.case_id("TC_US1_02_021", "TC_US1_02_009")
 def test_leader_applies_verified_plan_with_receipt_provenance_and_outbox(work_story, chat_plans):
     scope = work_story
     payload = _register_plan(scope, chat_plans)
@@ -102,7 +102,7 @@ def test_leader_applies_verified_plan_with_receipt_provenance_and_outbox(work_st
     assert chat_plans.calls[0]["project_id"] == scope.project.pk
 
 
-@pytest.mark.case_id("TC_US3_01_007", "TC_US3_02_011")
+@pytest.mark.case_id("TC_US3_01_007", "TC_US1_02_023")
 @pytest.mark.parametrize(
     ("actor", "status", "code"),
     [
@@ -125,7 +125,7 @@ def test_only_leader_can_apply_create_task_plan(work_story, chat_plans, actor, s
     assert not IdempotencyRecord.objects.filter(ai_proposal_id=payload["plan_id"]).exists()
 
 
-@pytest.mark.case_id("TC_US3_02_013", "TC_US3_02_014")
+@pytest.mark.case_id("TC_US1_02_010", "TC_US1_02_011")
 def test_plan_http_replay_and_fresh_key_cannot_duplicate_tasks(work_story, chat_plans):
     scope = work_story
     payload = _register_plan(scope, chat_plans)
@@ -149,7 +149,7 @@ def test_plan_http_replay_and_fresh_key_cannot_duplicate_tasks(work_story, chat_
     assert len(chat_plans.calls) == 1
 
 
-@pytest.mark.case_id("TC_US3_02_015")
+@pytest.mark.case_id("TC_US1_02_024")
 @pytest.mark.parametrize("mismatch", ["version", "digest"])
 def test_changed_plan_version_or_digest_cannot_create_tasks(work_story, chat_plans, mismatch):
     payload = _register_plan(work_story, chat_plans, version=2)
@@ -165,7 +165,7 @@ def test_changed_plan_version_or_digest_cannot_create_tasks(work_story, chat_pla
     assert not IdempotencyRecord.objects.filter(ai_proposal_id=payload["plan_id"]).exists()
 
 
-@pytest.mark.case_id("TC_US3_02_009")
+@pytest.mark.case_id("TC_US1_02_021")
 def test_invalid_later_action_rolls_back_prior_task_activity_outbox_and_receipt(
     work_story, chat_plans
 ):

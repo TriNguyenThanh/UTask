@@ -60,6 +60,7 @@ export interface ChatMessagesProps {
   ): Promise<void>;
   onReload(messageId: string, plan: PublicChatPlan): Promise<void>;
   onApply?(messageId: string, plan: PublicChatPlan): Promise<ApplyChatPlanResult>;
+  canApplyLeaderActions?: boolean;
   busyPlanId: string | null;
   disabled: boolean;
   now: number;
@@ -73,6 +74,7 @@ export function ChatMessages({
   onRevise,
   onReload,
   onApply,
+  canApplyLeaderActions = true,
   busyPlanId,
   disabled,
   now,
@@ -177,6 +179,7 @@ export function ChatMessages({
                   onRevise={onRevise}
                   onReload={onReload}
                   onApply={onApply}
+                  canApplyLeaderActions={canApplyLeaderActions}
                   busy={busyPlanId === entry.result.plan.plan_id}
                   disabled={disabled}
                   now={now}

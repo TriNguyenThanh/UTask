@@ -36,10 +36,16 @@ if ! command -v k6 >/dev/null 2>&1; then
   exit 1
 fi
 
-if [[ -x "${REPO_ROOT}/apps/core-service/.venv/bin/python" ]]; then
+if [[ -n "${US3_PYTHON:-}" ]]; then
+  PY_EXE="$US3_PYTHON"
+elif [[ -x "${REPO_ROOT}/apps/core-service/.venv/bin/python" ]]; then
   PY_EXE="${REPO_ROOT}/apps/core-service/.venv/bin/python"
-else
+elif [[ -x "${REPO_ROOT}/apps/core-service/.venv/Scripts/python.exe" ]]; then
+  PY_EXE="${REPO_ROOT}/apps/core-service/.venv/Scripts/python.exe"
+elif command -v python3 >/dev/null 2>&1 && python3 -c "import sys" >/dev/null 2>&1; then
   PY_EXE="$(command -v python3)"
+else
+  PY_EXE="$(command -v python)"
 fi
 
 cleanup() {
@@ -67,11 +73,14 @@ if [[ -z "$THROTTLE_OVERRIDE" || ! "$THROTTLE_LIMIT" =~ ^[0-9]+$ || "$THROTTLE_L
   exit 1
 fi
 
-echo "[2/5] Khoi tao du lieu co lap US3-01..US3-05 & dang nhap lay JWT..."
-SEED_OUTPUT="$(docker exec -i "$CORE_CONTAINER" /app/.venv/bin/python manage.py shell < "$SEED_SCRIPT")"
+seed_us3_fixtures() {
+  local label="$1"
+  echo "  -> Khoi tao du lieu co lap (${label}) & dang nhap lay JWT..."
+  local seed_output vars_json key
+  seed_output="$(MSYS2_ARG_CONV_EXCL="/app" docker exec -i "$CORE_CONTAINER" /app/.venv/bin/python manage.py shell < "$SEED_SCRIPT")"
 
-VARS_JSON="$(
-  SEED_OUTPUT="$SEED_OUTPUT" BASE_URL="$BASE_URL" "$PY_EXE" - <<'PYEOF'
+  vars_json="$(
+    SEED_OUTPUT="$seed_output" BASE_URL="$BASE_URL" "$PY_EXE" - <<'PYEOF'
 import json, os, urllib.request
 
 raw = os.environ["SEED_OUTPUT"]
@@ -108,12 +117,15 @@ out = {
 }
 print(json.dumps(out))
 PYEOF
-)"
+  )"
 
-export BASE_URL
-for key in LEADER_TOKEN MEMBER_TOKEN MAIN_PROJECT_ID LINKS_PROJECT_ID PARENT_TASK_ID BLOCKED_TASK_ID LINKS_TASK_ID; do
-  export "$key"="$("$PY_EXE" -c 'import json,sys; print(json.loads(sys.argv[1])[sys.argv[2]])' "$VARS_JSON" "$key")"
-done
+  export BASE_URL
+  for key in LEADER_TOKEN MEMBER_TOKEN MAIN_PROJECT_ID LINKS_PROJECT_ID PARENT_TASK_ID BLOCKED_TASK_ID LINKS_TASK_ID; do
+    export "$key"="$("$PY_EXE" -c 'import json,sys; print(json.loads(sys.argv[1])[sys.argv[2]])' "$vars_json" "$key")"
+  done
+}
+
+echo "[2/5] Ghi thong tin may do & chuan bi du lieu co lap US3-01..US3-03..."
 
 K6_VERSION="$(k6 version 2>/dev/null | head -n 1 || echo "k6")"
 K6_VERSION="$K6_VERSION" "$PY_EXE" - "${REPORT_DIR}/machine-info.json" <<'PYEOF'
@@ -127,7 +139,27 @@ if cpuinfo.is_file():
             cpu_model = line.split(":", 1)[1].strip()
             break
 
-mem_gb = round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / (1024 ** 3), 1)
+if hasattr(os, "sysconf"):
+    mem_gb = round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / (1024 ** 3), 1)
+else:
+    import ctypes
+
+    class _MemStatus(ctypes.Structure):
+        _fields_ = [
+            ("dwLength", ctypes.c_ulong),
+            ("dwMemoryLoad", ctypes.c_ulong),
+            ("ullTotalPhys", ctypes.c_ulonglong),
+            ("ullAvailPhys", ctypes.c_ulonglong),
+            ("ullTotalPageFile", ctypes.c_ulonglong),
+            ("ullAvailPageFile", ctypes.c_ulonglong),
+            ("ullTotalVirtual", ctypes.c_ulonglong),
+            ("ullAvailVirtual", ctypes.c_ulonglong),
+            ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+        ]
+
+    st = _MemStatus(dwLength=ctypes.sizeof(_MemStatus))
+    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st))
+    mem_gb = round(st.ullTotalPhys / (1024 ** 3), 1)
 info = {
     "cpu": cpu_model,
     "cores": os.cpu_count() or 1,
@@ -148,6 +180,7 @@ K6_EXIT=0
 echo "[3/5] Chay Load Test User Story 3 (20 VU x 40s, ${#LOAD_RUNS[@]} lan)..."
 for idx in "${LOAD_RUNS[@]}"; do
   echo "--- Load Test Lan ${idx}/${#LOAD_RUNS[@]} ---"
+  seed_us3_fixtures "Load ${idx}/${#LOAD_RUNS[@]}"
   set +e
   k6 run "$LOAD_SCRIPT" --summary-export "${REPORT_DIR}/load-run-${idx}.json"
   rc=$?
@@ -162,6 +195,7 @@ done
 
 sleep 3
 echo "[4/5] Chay Spike Test User Story 3 (5 -> 60 -> 5 VU)..."
+seed_us3_fixtures "Spike"
 set +e
 k6 run "$SPIKE_SCRIPT" --summary-export "${REPORT_DIR}/spike-run.json"
 rc=$?
@@ -173,6 +207,7 @@ fi
 if [[ "$WITH_STRESS" -eq 1 ]]; then
   sleep 3
   echo "[4b/5] Chay Stress Test User Story 3 (15 -> 35 -> 70 VU)..."
+  seed_us3_fixtures "Stress"
   set +e
   k6 run "$STRESS_SCRIPT" --summary-export "${REPORT_DIR}/stress-run.json"
   rc=$?

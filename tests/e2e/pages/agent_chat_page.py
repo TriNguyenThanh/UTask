@@ -1,4 +1,4 @@
-"""Page Object for the floating `UAssistant` project AI chat panel (`US-02`)."""
+"""Page Object for the floating `UAssistant` project AI chat panel (`US1-02`)."""
 
 from __future__ import annotations
 

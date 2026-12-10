@@ -1,4 +1,4 @@
-"""Unit tests for G15-8 class creation serializers, join code issuance, and permissions."""
+"""Unit tests for US2-02 class creation serializers, join code issuance, and permissions."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from common.errors import CoreAPIError
 pytestmark = pytest.mark.unit
 
 
-@pytest.mark.case_id("TC_G15_08_002", "TC_G15_08_003", "TC_G15_08_008")
+@pytest.mark.case_id("TC_US2_02_002", "TC_US2_02_003", "TC_US2_02_008")
 def test_class_input_serializer_bva_and_validation():
     course_id = str(uuid4())
     base = {
@@ -75,7 +75,7 @@ def test_class_input_serializer_bva_and_validation():
         assert not ClassInputSerializer(data=bad).is_valid(), f"Expected invalid for {bad}"
 
 
-@pytest.mark.case_id("TC_G15_08_005", "TC_G15_08_009")
+@pytest.mark.case_id("TC_US2_02_005", "TC_US2_02_009")
 def test_code_input_serializer_validates_version_and_enabled_bounds():
     ok_default = CodeInputSerializer(data={"version": 1})
     assert ok_default.is_valid(), ok_default.errors
@@ -88,7 +88,7 @@ def test_code_input_serializer_validates_version_and_enabled_bounds():
         assert not CodeInputSerializer(data=bad).is_valid(), f"Expected invalid for {bad}"
 
 
-@pytest.mark.case_id("TC_G15_08_006", "TC_G15_08_007", "TC_G15_08_010")
+@pytest.mark.case_id("TC_US2_02_006", "TC_US2_02_007", "TC_US2_02_010")
 def test_create_class_and_verified_teacher_cover_permissions_and_replay():
     teacher_id = uuid4()
     other_teacher_id = uuid4()
@@ -208,7 +208,7 @@ def test_create_class_and_verified_teacher_cover_permissions_and_replay():
     )
 
 
-@pytest.mark.case_id("TC_G15_08_005", "TC_G15_08_009", "TC_G15_08_011")
+@pytest.mark.case_id("TC_US2_02_005", "TC_US2_02_009", "TC_US2_02_011")
 def test_issue_class_code_covers_expiry_disable_collision_and_success_branches():
     actor = SimpleNamespace(id=uuid4())
     request = SimpleNamespace(user=actor)
@@ -378,7 +378,7 @@ def test_issue_class_code_covers_expiry_disable_collision_and_success_branches()
     assert resp_on.data["data"]["code"] == "JOIN2026ABCD"
 
 
-@pytest.mark.case_id("TC_G15_08_006", "TC_G15_08_007", "TC_G15_08_012")
+@pytest.mark.case_id("TC_US2_02_006", "TC_US2_02_007", "TC_US2_02_012")
 def test_course_permissions_cover_class_read_manage_visibility_and_open_guards(monkeypatch):
     actor_id = uuid4()
     section = SimpleNamespace(pk=uuid4(), status="OPEN", grouping_phase="FORMING")

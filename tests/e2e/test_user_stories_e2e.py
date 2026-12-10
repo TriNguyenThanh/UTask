@@ -1,4 +1,4 @@
-"""End-to-End Playwright UI test suite covering UTask US-01 through US-05 (POM)."""
+"""End-to-End Playwright UI test suite covering UTask US1-01 through US1-04 (POM)."""
 
 from __future__ import annotations
 
@@ -36,14 +36,14 @@ def test_login_invalid_then_valid_leader(
     login.expect_logged_in()
 
 
-@pytest.mark.case_id("TC_US05_013")
+@pytest.mark.case_id("TC_US1_04_013")
 def test_us05_student_joins_group_by_invite_code(
     page,
     vite_base_url: str,
     e2e_fixtures: dict[str, str],
     screenshot_dir: Path,
 ) -> None:
-    """US-05 (AC-02..04): Sinh viên nhập mã sai báo lỗi, nhập mã đúng vào nhóm & thấy dự án."""
+    """US1-04 (AC-02..04): Sinh viên nhập mã sai báo lỗi, nhập mã đúng vào nhóm & thấy dự án."""
     login = LoginPage(page, vite_base_url, screenshot_dir)
     login.open()
     login.login(e2e_fixtures["joiner_email"], e2e_fixtures["password"])
@@ -61,7 +61,7 @@ def test_us05_student_joins_group_by_invite_code(
     team_page.save_screenshot("us05_joined_team.png")
 
 
-@pytest.mark.case_id("TC_US04_014")
+@pytest.mark.case_id("TC_US1_03_014")
 def test_us04_leader_creates_and_assigns_issue_member_cannot(
     page,
     browser: Browser,
@@ -69,7 +69,7 @@ def test_us04_leader_creates_and_assigns_issue_member_cannot(
     e2e_fixtures: dict[str, str],
     screenshot_dir: Path,
 ) -> None:
-    """US-04 (AC-02,06,07): Leader tạo và gán issue trên Board; Member không có nút Tạo Issue."""
+    """US1-03 (AC-02,06,07): Leader tạo và gán issue trên Board; Member không có nút Tạo Issue."""
     login = LoginPage(page, vite_base_url, screenshot_dir)
     login.open()
     login.login(e2e_fixtures["leader_email"], e2e_fixtures["password"])
@@ -111,7 +111,7 @@ def test_us04_leader_creates_and_assigns_issue_member_cannot(
         member_context.close()
 
 
-@pytest.mark.case_id("TC_US03_012")
+@pytest.mark.case_id("TC_US3_02_012")
 def test_us03_block_validation_red_badge_xss_and_unblock(
     page,
     browser: Browser,
@@ -119,7 +119,7 @@ def test_us03_block_validation_red_badge_xss_and_unblock(
     e2e_fixtures: dict[str, str],
     screenshot_dir: Path,
 ) -> None:
-    """US-03 (AC-03,05,06,07): Chặn lý do khoảng trắng, hiện cảnh báo đỏ + chống XSS, xem & bỏ chặn."""
+    """US3-02 (AC-03,05,06,07): Chặn lý do khoảng trắng, hiện cảnh báo đỏ + chống XSS, xem & bỏ chặn."""
     task_key = e2e_fixtures["block_task_key"]
     xss_reason = "<script>window.__utaskXssExecuted = true;</script> Đang chờ API đối tác"
 
@@ -166,14 +166,14 @@ def test_us03_block_validation_red_badge_xss_and_unblock(
         leader_context.close()
 
 
-@pytest.mark.case_id("TC_US01_015")
+@pytest.mark.case_id("TC_US1_01_015")
 def test_us01_issue_panel_displays_github_links_real_mode(
     page,
     vite_base_url: str,
     e2e_fixtures: dict[str, str],
     screenshot_dir: Path,
 ) -> None:
-    """US-01 (AC-04): Xác minh IssuePanel hiển thị liên kết Pull Request GitHub ở chế độ Work thật (tái kiểm BUG-01)."""
+    """US1-01 (AC-04): Xác minh IssuePanel hiển thị liên kết Pull Request GitHub ở chế độ Work thật (tái kiểm BUG-01)."""
     login = LoginPage(page, vite_base_url, screenshot_dir)
     login.open()
     login.login(e2e_fixtures["member1_email"], e2e_fixtures["password"])
@@ -189,14 +189,14 @@ def test_us01_issue_panel_displays_github_links_real_mode(
     panel.expect_github_link_text(e2e_fixtures["github_task_key"], "pull/42")
 
 
-@pytest.mark.case_id("TC_US02_015")
+@pytest.mark.case_id("TC_US1_02_015")
 def test_us02_agent_chat_draft_revise_cancel_and_apply_plan(
     page,
     vite_base_url: str,
     e2e_fixtures: dict[str, str],
     screenshot_dir: Path,
 ) -> None:
-    """US-02 (AC-02,04..07,10): UAssistant trả bản nháp kế hoạch, hủy/lưu sửa chọn lọc và áp dụng có biên nhận."""
+    """US1-02 (AC-02,04..07,10): UAssistant trả bản nháp kế hoạch, hủy/lưu sửa chọn lọc và áp dụng có biên nhận."""
     project_id = e2e_fixtures["project_id"]
     turn_id = str(uuid4())
     plan_id = str(uuid4())
@@ -375,7 +375,8 @@ def test_us02_agent_chat_draft_revise_cancel_and_apply_plan(
     chat.expect_plan_version(2)
 
     revised = captured["revised_actions"]
-    assert isinstance(revised, list) and len(revised) == 1
+    assert isinstance(revised, list)
+    assert len(revised) == 1
     assert revised[0]["action_id"] == "create_auth_api"
 
     # AC-06 & AC-10: Confirming sends Idempotency-Key + v2 digest and renders receipt.
@@ -384,7 +385,8 @@ def test_us02_agent_chat_draft_revise_cancel_and_apply_plan(
     chat.save_screenshot("us02_agent_chat_applied_plan.png")
 
     apply_calls = captured["apply_calls"]
-    assert isinstance(apply_calls, list) and len(apply_calls) == 1
+    assert isinstance(apply_calls, list)
+    assert len(apply_calls) == 1
     assert apply_calls[0]["idem"], "Expected Idempotency-Key header on chat-plans/apply"
     assert apply_calls[0]["body"] == {
         "plan_id": plan_id_v2,

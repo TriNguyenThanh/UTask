@@ -1,4 +1,4 @@
-"""US3-04: liên kết thủ công và tiếp nhận dữ kiện đã xác minh, không gọi GitHub."""
+"""US1-01: liên kết thủ công và tiếp nhận dữ kiện đã xác minh, không gọi GitHub."""
 
 from dataclasses import asdict, replace
 from datetime import timedelta
@@ -36,7 +36,7 @@ def _reference(scope, **changes):
     return replace(fact, **changes)
 
 
-@pytest.mark.case_id("TC_US3_04_001", "TC_US3_04_005")
+@pytest.mark.case_id("TC_US1_01_001", "TC_US1_01_016")
 @pytest.mark.parametrize(
     ("link_type", "ref", "normalized"),
     [
@@ -74,7 +74,7 @@ def test_member_links_main_repository_without_personal_github_connection(
     assert call["github_ref_id"] == normalized
 
 
-@pytest.mark.case_id("TC_US3_04_004")
+@pytest.mark.case_id("TC_US1_01_005")
 @pytest.mark.parametrize("pending", [False, True])
 def test_unconnected_or_pending_repository_rejects_manual_links(
     work_story, integration_service, pending
@@ -102,7 +102,7 @@ def test_unconnected_or_pending_repository_rejects_manual_links(
     integration_service.verify_reference.assert_not_called()
 
 
-@pytest.mark.case_id("TC_US3_04_006")
+@pytest.mark.case_id("TC_US1_01_007")
 @pytest.mark.parametrize("failure", ["not_found", "unverified"])
 def test_missing_or_unverified_reference_is_not_persisted(
     connected_story, integration_service, failure
@@ -127,7 +127,7 @@ def test_missing_or_unverified_reference_is_not_persisted(
     assert not TaskGitHubLink.objects.filter(task=scope.task).exists()
 
 
-@pytest.mark.case_id("TC_US3_04_008")
+@pytest.mark.case_id("TC_US1_01_018")
 @pytest.mark.parametrize("action", ["create", "confirm", "delete"])
 @pytest.mark.parametrize(
     ("actor", "status", "code"),
@@ -171,7 +171,7 @@ def test_link_permission_matrix_preserves_pending_candidate(
     integration_service.verify_reference.assert_not_called()
 
 
-@pytest.mark.case_id("TC_US3_04_009")
+@pytest.mark.case_id("TC_US1_01_019")
 def test_member_confirms_verified_pending_candidate(connected_story, integration_service):
     scope = connected_story
     candidate, _ = ingest_reference(scope.task.pk, _reference(scope))
@@ -193,7 +193,7 @@ def test_member_confirms_verified_pending_candidate(connected_story, integration
     integration_service.verify_reference.assert_not_called()
 
 
-@pytest.mark.case_id("TC_US3_04_010")
+@pytest.mark.case_id("TC_US1_01_020")
 @pytest.mark.parametrize("missing_key", [False, True])
 def test_confirmation_requires_verified_candidate_and_idempotency_key(
     connected_story, integration_service, missing_key
@@ -219,7 +219,7 @@ def test_confirmation_requires_verified_candidate_and_idempotency_key(
     integration_service.verify_reference.assert_not_called()
 
 
-@pytest.mark.case_id("TC_US3_04_011")
+@pytest.mark.case_id("TC_US1_01_008")
 def test_reference_replay_older_version_and_conflicting_snapshot(connected_story):
     scope = connected_story
     fact = _reference(scope, source_version=2)
@@ -242,7 +242,7 @@ def test_reference_replay_older_version_and_conflicting_snapshot(connected_story
     assert WorkActivity.objects.filter(task=scope.task).count() == before_history
 
 
-@pytest.mark.case_id("TC_US3_04_012")
+@pytest.mark.case_id("TC_US1_01_021")
 def test_manual_link_http_replay_does_not_duplicate_or_reverify(
     connected_story, integration_service
 ):
@@ -263,7 +263,7 @@ def test_manual_link_http_replay_does_not_duplicate_or_reverify(
     assert integration_service.verify_reference.call_count == 1
 
 
-@pytest.mark.case_id("TC_US3_04_013")
+@pytest.mark.case_id("TC_US1_01_022")
 def test_unlink_soft_deletes_records_actor_and_never_calls_github(
     connected_story, integration_service
 ):
@@ -297,7 +297,7 @@ def test_unlink_soft_deletes_records_actor_and_never_calls_github(
     assert integration_service.mock_calls == []
 
 
-@pytest.mark.case_id("TC_US3_04_014")
+@pytest.mark.case_id("TC_US1_01_013")
 def test_merged_pull_request_updates_link_without_completing_task(connected_story):
     scope = connected_story
     fact = _reference(scope)
@@ -327,7 +327,7 @@ def test_merged_pull_request_updates_link_without_completing_task(connected_stor
     assert scope.task.version == 1
 
 
-@pytest.mark.case_id("TC_US3_04_015")
+@pytest.mark.case_id("TC_US1_01_023")
 @pytest.mark.parametrize("mismatch", ["project", "repo", "generation", "task_code"])
 def test_reference_consumer_ignores_foreign_or_stale_source(connected_story, mismatch):
     scope = connected_story

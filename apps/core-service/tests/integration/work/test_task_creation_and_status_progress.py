@@ -1,4 +1,4 @@
-"""Integration tests for G15-6 (task creation) and G15-10 (status workflow & project progress)."""
+"""Integration tests for US1-03 (task creation) and US2-04 (status workflow & project progress)."""
 
 from __future__ import annotations
 
@@ -126,7 +126,7 @@ def work_us2_bundle(make_user) -> WorkUs2Bundle:
         "/api/work/projects/",
         {
             "identifier": f"US2{uuid4().hex[:4].upper()}",
-            "name": "Dự án G15-6 & G15-10",
+            "name": "Dự án US1-03 & US2-04",
             "description": "Integration test project",
             "start_date": today.isoformat(),
             "end_date": (today + timedelta(days=90)).isoformat(),
@@ -186,17 +186,17 @@ def work_us2_bundle(make_user) -> WorkUs2Bundle:
 
 
 @pytest.mark.case_id(
-    "TC_G15_06_001",
-    "TC_G15_06_002",
-    "TC_G15_06_003",
-    "TC_G15_06_004",
-    "TC_G15_06_005",
-    "TC_G15_06_006",
-    "TC_G15_06_007",
-    "TC_G15_06_012",
-    "TC_G15_06_013",
+    "TC_US1_03_003",
+    "TC_US1_03_015",
+    "TC_US1_03_001",
+    "TC_US1_03_005",
+    "TC_US1_03_007",
+    "TC_US1_03_016",
+    "TC_US1_03_014",
+    "TC_US1_03_019",
+    "TC_US1_03_012",
 )
-def test_g15_06_project_task_creation_validation_permissions_and_audit(
+def test_us2_01_project_task_creation_validation_permissions_and_audit(
     work_us2_bundle: WorkUs2Bundle,
 ):
     pid = str(work_us2_bundle.project.pk)
@@ -204,7 +204,7 @@ def test_g15_06_project_task_creation_validation_permissions_and_audit(
     today = business_today()
     anon = APIClient()
 
-    # TC_G15_06_001: 401 unauth, 404 outsider, 403 teacher, 403 regular member
+    # TC_US1_03_003: 401 unauth, 404 outsider, 403 teacher, 403 regular member
     assert anon.post(url, {"title": "Anon"}, format="json", **_idem()).status_code == 401
     assert (
         work_us2_bundle.outsider_client.post(
@@ -225,7 +225,7 @@ def test_g15_06_project_task_creation_validation_permissions_and_audit(
     assert member_try.status_code == 403
     assert member_try.json()["error"]["code"] == "LEADER_PERMISSION_REQUIRED"
 
-    # TC_G15_06_002, 005, 006: missing Idempotency-Key & input/due_date validation
+    # TC_US1_03_015, 005, 006: missing Idempotency-Key & input/due_date validation
     assert (
         work_us2_bundle.leader_client.post(
             url, {"title": "No key", "due_date": today.isoformat()}, format="json"
@@ -245,7 +245,7 @@ def test_g15_06_project_task_creation_validation_permissions_and_audit(
         assert bad_resp.status_code == 400, (bad_payload, bad_resp.content)
         assert bad_resp.json()["error"]["code"] == "VALIDATION_ERROR"
 
-    # TC_G15_06_004: outsider or LEFT assignee rejected with 422 MEMBER_NOT_ACTIVE
+    # TC_US1_03_005: outsider or LEFT assignee rejected with 422 MEMBER_NOT_ACTIVE
     for bad_user in (work_us2_bundle.outsider, work_us2_bundle.left_member):
         bad_assign = work_us2_bundle.leader_client.post(
             url,
@@ -260,7 +260,7 @@ def test_g15_06_project_task_creation_validation_permissions_and_audit(
         assert bad_assign.status_code == 422
         assert bad_assign.json()["error"]["code"] == "MEMBER_NOT_ACTIVE"
 
-    # TC_G15_06_003, 007, 012, 013: valid creation (XSS cleaned) + replay + list + audit
+    # TC_US1_03_001, 007, 012, 013: valid creation (XSS cleaned) + replay + list + audit
     create_key = _idem()
     payload = {
         "title": "Xây dựng API tạo công việc",
@@ -298,17 +298,17 @@ def test_g15_06_project_task_creation_validation_permissions_and_audit(
 
 
 @pytest.mark.case_id(
-    "TC_G15_10_001",
-    "TC_G15_10_002",
-    "TC_G15_10_003",
-    "TC_G15_10_004",
-    "TC_G15_10_005",
-    "TC_G15_10_006",
-    "TC_G15_10_007",
-    "TC_G15_10_012",
-    "TC_G15_10_013",
+    "TC_US2_04_001",
+    "TC_US2_04_002",
+    "TC_US2_04_003",
+    "TC_US2_04_004",
+    "TC_US2_04_005",
+    "TC_US2_04_006",
+    "TC_US2_04_007",
+    "TC_US2_04_012",
+    "TC_US2_04_013",
 )
-def test_g15_10_task_status_transition_history_and_project_progress(work_us2_bundle: WorkUs2Bundle):
+def test_us2_05_task_status_transition_history_and_project_progress(work_us2_bundle: WorkUs2Bundle):
     pid = str(work_us2_bundle.project.pk)
     due = (business_today() + timedelta(days=7)).isoformat()
 
@@ -340,13 +340,13 @@ def test_g15_10_task_status_transition_history_and_project_progress(work_us2_bun
     ).json()["data"]
     assert t2["id"]
 
-    # TC_G15_10_003: states include UNSTARTED, STARTED, COMPLETED
+    # TC_US2_04_003: states include UNSTARTED, STARTED, COMPLETED
     states_resp = work_us2_bundle.member1_client.get(f"/api/work/projects/{pid}/states/")
     assert states_resp.status_code == 200
     state_by_group = {s["group"]: s for s in states_resp.json()["data"]}
     assert {"UNSTARTED", "STARTED", "COMPLETED"} <= set(state_by_group)
 
-    # TC_G15_10_001: Member1 sees Task 1 in /api/work/me/tasks/; Member2 does not
+    # TC_US2_04_001: Member1 sees Task 1 in /api/work/me/tasks/; Member2 does not
     m1_tasks = work_us2_bundle.member1_client.get(f"/api/work/me/tasks/?project_id={pid}")
     assert m1_tasks.status_code == 200
     assert [row["id"] for row in m1_tasks.json()["data"]] == [t1["id"]]
@@ -366,7 +366,7 @@ def test_g15_10_task_status_transition_history_and_project_progress(work_us2_bun
     assert dash_0.json()["data"]["totals"]["completed_work_item_count"] == 0
     assert float(dash_0.json()["data"]["totals"]["completion_percent"]) == 0.0
 
-    # TC_G15_10_005: permission guards (401 anon, 403 unassigned Member2, 404 outsider, 403 Teacher)
+    # TC_US2_04_005: permission guards (401 anon, 403 unassigned Member2, 404 outsider, 403 Teacher)
     trans_url = f"/api/work/tasks/{t1['id']}/transition/"
     started_id = state_by_group["STARTED"]["id"]
     done_id = state_by_group["COMPLETED"]["id"]
@@ -387,7 +387,7 @@ def test_g15_10_task_status_transition_history_and_project_progress(work_us2_bun
     assert t_try.status_code == 403
     assert t_try.json()["error"]["code"] == "TEACHER_MUTATION_RESTRICTED"
 
-    # TC_G15_10_002: stale version -> 409; foreign state -> 422; To Do -> In Progress -> Done
+    # TC_US2_04_002: stale version -> 409; foreign state -> 422; To Do -> In Progress -> Done
     assert (
         work_us2_bundle.member1_client.patch(
             trans_url,
@@ -422,7 +422,7 @@ def test_g15_10_task_status_transition_history_and_project_progress(work_us2_bun
         == 409
     )
 
-    # TC_G15_10_004: kanban reflects In Progress
+    # TC_US2_04_004: kanban reflects In Progress
     kanban = work_us2_bundle.member1_client.get(f"/api/work/projects/{pid}/kanban/")
     assert kanban.status_code == 200
     started_col = next(c for c in kanban.json()["data"]["columns"] if c["state_id"] == started_id)
@@ -440,7 +440,7 @@ def test_g15_10_task_status_transition_history_and_project_progress(work_us2_bun
     assert detail_done.json()["data"]["state"]["group"] == "COMPLETED"
     assert detail_done.json()["data"]["completed_at"] is not None
 
-    # TC_G15_10_012: completed excluded from default /me/tasks/ unless include_completed=true
+    # TC_US2_04_012: completed excluded from default /me/tasks/ unless include_completed=true
     assert (
         work_us2_bundle.member1_client.get(f"/api/work/me/tasks/?project_id={pid}").json()["data"]
         == []
@@ -450,7 +450,7 @@ def test_g15_10_task_status_transition_history_and_project_progress(work_us2_bun
     )
     assert [row["id"] for row in with_done.json()["data"]] == [t1["id"]]
 
-    # TC_G15_10_006 & TC_G15_10_013: activities & outbox recorded with timestamps
+    # TC_US2_04_006 & TC_US2_04_013: activities & outbox recorded with timestamps
     acts = work_us2_bundle.member1_client.get(f"/api/work/tasks/{t1['id']}/activities/")
     assert acts.status_code == 200
     state_changes = [a for a in acts.json()["data"] if a["field"] == "state_id"]
@@ -460,7 +460,7 @@ def test_g15_10_task_status_transition_history_and_project_progress(work_us2_bun
         aggregate_id=t1["id"], event_type="task.transitioned"
     ).exists()
 
-    # TC_G15_10_007: progress -> 50% (1/2, 5/10 pts), then Leader reverts Done -> In Progress (0%)
+    # TC_US2_04_007: progress -> 50% (1/2, 5/10 pts), then Leader reverts Done -> In Progress (0%)
     dash_50 = work_us2_bundle.member1_client.get(f"/api/work/projects/{pid}/dashboard/")
     assert dash_50.status_code == 200
     totals_50 = dash_50.json()["data"]["totals"]
