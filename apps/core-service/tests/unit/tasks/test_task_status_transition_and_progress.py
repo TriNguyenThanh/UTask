@@ -135,7 +135,11 @@ def test_transition_task_covers_invalid_state_and_completed_at_lifecycle():
 
     # Target state from another project -> 422 VALIDATION_ERROR
     task_open = SimpleNamespace(
-        pk=uuid4(), version=1, state=started_state, state_id=started_state.pk, completed_at=None
+        pk=uuid4(),
+        version=1,
+        state=started_state,
+        state_id=started_state.pk,
+        completed_at=None,
     )
     state_mgr = MagicMock()
     state_mgr.filter.return_value.first.return_value = None

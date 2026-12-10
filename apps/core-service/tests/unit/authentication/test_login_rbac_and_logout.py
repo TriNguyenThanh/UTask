@@ -133,21 +133,33 @@ def test_password_auth_and_email_verification_cover_account_status_branches():
 
 @pytest.mark.case_id("TC_US2_01_005", "TC_US2_01_009")
 def test_global_role_permissions_enforce_admin_and_teacher_matrices():
-    def _user(has_role: bool):
-        user = SimpleNamespace(is_authenticated=True, global_role_assignments=MagicMock())
+    def _user(has_role: bool, *, is_authenticated: bool = True):
+        user = SimpleNamespace(
+            is_authenticated=is_authenticated,
+            global_role_assignments=MagicMock(),
+        )
         user.global_role_assignments.filter.return_value.exists.return_value = has_role
         return user
 
+    # Unauthenticated user -> 401 AUTHENTICATION_REQUIRED
+    unauth_user = _user(False, is_authenticated=False)
+    with pytest.raises(CoreAPIError) as unauth_exc:
+        require_global_roles(unauth_user, {"SYSTEM_ADMIN"})
+    assert unauth_exc.value.status_code == 401
+    assert unauth_exc.value.code == "AUTHENTICATION_REQUIRED"
+
     # Admin-only rejects non-admin with FORBIDDEN_ADMIN_ONLY
+    non_admin = _user(False)
     with pytest.raises(CoreAPIError) as admin_exc:
-        require_global_roles(_user(False), {"SYSTEM_ADMIN"})
+        require_global_roles(non_admin, {"SYSTEM_ADMIN"})
     assert admin_exc.value.status_code == 403
     assert admin_exc.value.code == "FORBIDDEN_ADMIN_ONLY"
     assert SystemAdminPermission().has_permission(SimpleNamespace(user=_user(True)), None) is True
 
     # Teacher-or-admin rejects STUDENT with FORBIDDEN_TEACHER_OR_ADMIN
+    student = _user(False)
     with pytest.raises(CoreAPIError) as teacher_exc:
-        require_global_roles(_user(False), {"SYSTEM_ADMIN", "TEACHER"})
+        require_global_roles(student, {"SYSTEM_ADMIN", "TEACHER"})
     assert teacher_exc.value.status_code == 403
     assert teacher_exc.value.code == "FORBIDDEN_TEACHER_OR_ADMIN"
     assert (

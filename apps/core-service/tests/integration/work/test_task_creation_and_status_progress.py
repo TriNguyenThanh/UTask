@@ -414,7 +414,7 @@ def test_us2_05_task_status_transition_history_and_project_progress(work_us2_bun
     assert to_started.status_code == 200
     v_started = to_started.json()["data"]["version"]
 
-    # Leader xếp lại vị trí nên phải chỉ định neighbor; thiếu neighbor khi cột To Do còn t2 -> 409
+    # Leader missing neighbor returning to non-empty To Do (contains t2) -> 409 VERSION_CONFLICT
     assert (
         work_us2_bundle.leader_client.patch(
             trans_url, {"expected_version": v_started, "target_state_id": todo_id}, format="json"

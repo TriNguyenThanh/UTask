@@ -25,13 +25,13 @@ Toàn bộ các bài kiểm thử đơn vị và tích hợp được sắp xế
 
 ## Yêu cầu môi trường trên máy sạch
 
-| Thành phần                         | Mục đích                                                                                  | Điều kiện cần                                                                        |
-| ---------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| **Python 3.11+ & `uv`**            | Chạy Unit / Integration Test, `openpyxl`, Playwright E2E và đo Coverage                   | `uv sync --locked` trong `apps/core-service` & `apps/ai-service`; `openpyxl`         |
-| **Docker Desktop + Compose**       | PostgreSQL 16 (cổng `55432` cho test DB) & stack UTask + `ai-service` (`localhost:8080`)  | Bật đủ container khi chạy Integration Test, Newman API, Playwright E2E, k6           |
+| Thành phần                         | Mục đích                                                                                 | Điều kiện cần                                                                        |
+| ---------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| **Python 3.11+ & `uv`**            | Chạy Unit / Integration Test, `openpyxl`, Playwright E2E và đo Coverage                  | `uv sync --locked` trong `apps/core-service` & `apps/ai-service`; `openpyxl`         |
+| **Docker Desktop + Compose**       | PostgreSQL 16 (cổng `55432` cho test DB) & stack UTask + `ai-service` (`localhost:8080`) | Bật đủ container khi chạy Integration Test, Newman API, Playwright E2E, k6           |
 | **Node.js 22 + `pnpm` + `newman`** | Chạy Vite `apps/web` cho E2E (`5174..5176`) và Postman CLI (`npm install -g newman`)     | Cần cho API Test & UI E2E                                                            |
-| **Playwright Chromium**            | Chạy trình duyệt thật cho cả 3 bộ E2E (`tests/e2e/requirements.txt`)                      | `pip install -r tests/e2e/requirements.txt && python -m playwright install chromium` |
-| **Grafana k6 (`k6`)**              | Chạy Load, Spike & Stress Test (`tests/performance/`)                                     | Cài `k6` binary (`C:\Program Files\k6\k6.exe` hoặc trong `PATH`)                     |
+| **Playwright Chromium**            | Chạy trình duyệt thật cho cả 3 bộ E2E (`tests/e2e/requirements.txt`)                     | `pip install -r tests/e2e/requirements.txt && python -m playwright install chromium` |
+| **Grafana k6 (`k6`)**              | Chạy Load, Spike & Stress Test (`tests/performance/`)                                    | Cài `k6` binary (`C:\Program Files\k6\k6.exe` hoặc trong `PATH`)                     |
 
 ---
 
@@ -67,7 +67,7 @@ cd apps/ai-service
 uv run pytest -q
 ```
 
-*(Chạy đạt `480 passed, 11 skipped, 0 failed` trên cả Windows và Linux CI sau khi đóng `BUG-04`.)*
+_(Chạy đạt `480 passed, 11 skipped, 0 failed` trên cả Windows và Linux CI sau khi đóng `BUG-04`.)_
 
 ### 4. API Test (Postman + Newman qua Nginx Gateway `localhost:8080`)
 
@@ -85,7 +85,7 @@ bash tests/api/run_user_story_2_api_tests.sh
 bash tests/api/run_user_story_3_api_tests.sh
 ```
 
-*(Trên Windows Git Bash nếu `python3` trỏ tới Microsoft Store stub, truyền `US2_PYTHON=python` và `US3_PYTHON=python`.)*
+_(Trên Windows Git Bash nếu `python3` trỏ tới Microsoft Store stub, truyền `US2_PYTHON=python` và `US3_PYTHON=python`.)_
 
 ### 5. Automation UI / E2E Full-Stack (Playwright Chromium + POM)
 

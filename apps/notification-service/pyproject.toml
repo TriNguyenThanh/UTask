@@ -44,4 +44,5 @@ markers = [
     "unit: health, configuration and startup behavior without a database",
     "notification: behavior with the isolated Notification PostgreSQL database",
     "contract: HTTP contracts",
+    "case_id(*ids): related API and security test-case IDs",
 ]
