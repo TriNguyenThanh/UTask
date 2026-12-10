@@ -23,8 +23,10 @@ Identity, không lấy mapping GitHub legacy/Profile làm nguồn đúng và kh�
 chuyển dữ liệu cũ. Model/migration và API đọc/thu hồi mapping đã có trong
 Integration. M3 có OAuth App identity-only, pending consent và provider `/user`
 trong source; không lưu GitHub token. State/nonce lưu dạng hash, verifier tạm
-mã hóa Fernet bằng khóa riêng Integration; consent gắn actor và chính access
-Bearer đã được Identity xác minh (không có session ID từ `/users/me`).
+mã hóa Fernet bằng khóa riêng Integration; consent gắn actor và phiên đăng
+nhập đã được Identity xác minh (`session_id`/`token_family` trong access JWT,
+cho phép làm mới access token cùng phiên; fallback theo đúng chuỗi Bearer với
+token không phải JWT).
 Generation của actor chặn callback đến sau DELETE kể cả chưa có mapping.
 OAuth thực tế chưa xác minh; xem [API Integration](../integration-service/api.md). Source Identity
 legacy giữ nguyên, không làm dependency cho luồng Integration mới.

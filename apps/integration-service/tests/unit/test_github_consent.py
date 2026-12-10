@@ -14,6 +14,7 @@ from rest_framework.exceptions import ParseError
 
 from apps.github_accounts import consent
 from infrastructure.github_oauth import GitHubOAuthUnavailable
+from tests.factories import identity_access_jwt
 
 pytestmark = pytest.mark.unit
 
@@ -46,6 +47,31 @@ def test_session_binding_is_keyed_and_binds_exact_bearer(configured, settings):
     assert first != consent.session_binding("access-token")
 
 
+def test_session_binding_matches_refreshed_jwt_in_same_session_and_rejects_other_session(
+    configured, settings
+):
+    user_id, session_id, family = uuid4(), uuid4(), uuid4()
+    initial = identity_access_jwt(user_id=user_id, session_id=session_id, token_family=family)
+    refreshed = identity_access_jwt(
+        user_id=user_id,
+        session_id=session_id,
+        token_family=family,
+        jti="rotated-jti",
+        exp=1_800_005_000,
+        signature="refreshed-signature",
+    )
+    other_session = identity_access_jwt(user_id=user_id, session_id=uuid4(), token_family=family)
+    other_family = identity_access_jwt(user_id=user_id, session_id=session_id, token_family=uuid4())
+
+    first = consent.session_binding(initial, user_id=user_id)
+    assert first == consent.session_binding(refreshed, user_id=user_id)
+    assert first != consent.session_binding(other_session, user_id=user_id)
+    assert first != consent.session_binding(other_family, user_id=user_id)
+    assert first != consent.session_binding(initial, user_id=uuid4())
+    settings.INTEGRATION_CONSENT_KEY = Fernet.generate_key().decode()
+    assert first != consent.session_binding(refreshed, user_id=user_id)
+
+
 def test_start_generates_pkce_and_persists_only_encrypted_secrets(configured, monkeypatch):
     manager = MagicMock()
     generation = SimpleNamespace(generation=0, save=Mock())
@@ -62,7 +88,7 @@ def test_start_generates_pkce_and_persists_only_encrypted_secrets(configured, mo
     assert query["code_challenge_method"] == ["S256"]
     assert persisted["state_hash"] == consent.digest(query["state"][0])
     assert persisted["nonce_hash"] == consent.digest(nonce)
-    assert persisted["session_hash"] == consent.session_binding("access-token")
+    assert persisted["session_hash"] == consent.session_binding("access-token", user_id=user_id)
     assert persisted["user_id"] == user_id
     assert persisted["generation"] == generation.generation == 1
     assert verifier not in str(persisted)
@@ -141,3 +167,48 @@ def test_consume_validates_all_bindings_before_erasing_verifier(configured, monk
         pending.save.assert_not_called()
         assert pending.encrypted_verifier == encrypted
     lookup.assert_called_once_with(state_hash=consent.digest(state), user_id=user_id)
+
+
+@pytest.mark.parametrize("same_session", [True, False])
+def test_consume_jwt_session_binding_allows_refresh_and_blocks_new_session(
+    configured, monkeypatch, same_session
+):
+    now = timezone.now()
+    user_id, session_id, family = uuid4(), uuid4(), uuid4()
+    state, nonce, verifier = "s" * 43, "n" * 43, "v" * 43
+    initial_jwt = identity_access_jwt(user_id=user_id, session_id=session_id, token_family=family)
+    callback_jwt = identity_access_jwt(
+        user_id=user_id,
+        session_id=session_id if same_session else uuid4(),
+        token_family=family,
+        jti="callback-jti",
+        signature="callback-signature",
+    )
+    encrypted = consent.consent_cipher().encrypt(verifier.encode()).decode()
+    pending = SimpleNamespace(
+        consumed_at=None,
+        expires_at=now + timedelta(seconds=10),
+        generation=1,
+        session_hash=consent.session_binding(initial_jwt, user_id=user_id),
+        nonce_hash=consent.digest(nonce),
+        encrypted_verifier=encrypted,
+        save=Mock(),
+    )
+    manager = MagicMock()
+    manager.select_for_update.return_value.filter.return_value.first.return_value = pending
+    monkeypatch.setattr(consent.GitHubPendingConsent, "objects", manager)
+    monkeypatch.setattr(consent.transaction, "atomic", nullcontext)
+    monkeypatch.setattr(consent, "lock_generation", lambda actor: SimpleNamespace(generation=1))
+    monkeypatch.setattr(consent.timezone, "now", lambda: now)
+
+    if same_session:
+        result, plaintext = consent.consume_consent(
+            user_id=user_id, bearer=callback_jwt, state=state, nonce=nonce
+        )
+        assert result is pending and plaintext == verifier
+        pending.save.assert_called_once_with(update_fields=["consumed_at", "encrypted_verifier"])
+    else:
+        with pytest.raises(ParseError):
+            consent.consume_consent(user_id=user_id, bearer=callback_jwt, state=state, nonce=nonce)
+        pending.save.assert_not_called()
+        assert pending.encrypted_verifier == encrypted

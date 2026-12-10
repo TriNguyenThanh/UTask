@@ -15,6 +15,7 @@ from apps.github_accounts.consent import ConsentConflict, lock_generation
 from apps.github_installations import services
 from apps.github_installations.models import GitHubInstallation, GitHubPendingInstallation
 from infrastructure.github_app import GitHubAccessDenied, GitHubNotFound
+from tests.factories import identity_access_jwt
 
 pytestmark = [pytest.mark.integration, pytest.mark.django_db]
 
@@ -245,3 +246,52 @@ def test_credential_change_fails_before_provider(flow):
     with pytest.raises(ConsentConflict):
         services.complete_installation(**arguments)
     flow.installations.assert_not_called()
+
+
+def test_installation_complete_succeeds_after_access_token_refresh_in_same_session(flow):
+    session_id, family = uuid4(), uuid4()
+    initial_jwt = identity_access_jwt(
+        user_id=flow.user_id, session_id=session_id, token_family=family
+    )
+    refreshed_jwt = identity_access_jwt(
+        user_id=flow.user_id,
+        session_id=session_id,
+        token_family=family,
+        jti="refreshed-jti",
+        exp=1_800_009_000,
+        signature="refreshed-rs256-signature",
+    )
+    data, nonce = services.start_installation(user_id=flow.user_id, bearer=initial_jwt)
+    state = parse_qs(urlsplit(data["installation_url"]).query)["state"][0]
+    result = services.complete_installation(
+        user_id=flow.user_id,
+        bearer=refreshed_jwt,
+        state=state,
+        nonce=nonce,
+        installation_id="123",
+        setup_action="install",
+    )
+    assert result["status"] == "ACTIVE"
+    assert GitHubInstallation.objects.get().installation_id == "123"
+
+
+def test_installation_complete_rejects_different_login_session_for_same_user(flow):
+    session_one = identity_access_jwt(
+        user_id=flow.user_id, session_id=uuid4(), token_family=uuid4()
+    )
+    session_two = identity_access_jwt(
+        user_id=flow.user_id, session_id=uuid4(), token_family=uuid4()
+    )
+    data, nonce = services.start_installation(user_id=flow.user_id, bearer=session_one)
+    state = parse_qs(urlsplit(data["installation_url"]).query)["state"][0]
+    with pytest.raises(ParseError):
+        services.complete_installation(
+            user_id=flow.user_id,
+            bearer=session_two,
+            state=state,
+            nonce=nonce,
+            installation_id="123",
+            setup_action="install",
+        )
+    flow.installations.assert_not_called()
+    assert not GitHubInstallation.objects.exists()

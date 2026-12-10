@@ -106,9 +106,10 @@ paths:
       security:
       - ActorBearer: []
       description: Không nhận body/query. State một lần TTL600, PKCE S256 và redirect cố định. Cookie
-        utask_github_consent HttpOnly/SameSite=Lax/Secure mặc định; binding đúng Bearer đã được Identity
-        xác minh. Consent mới vô hiệu consent trước; không nhận project_id. Feature hoặc cấu hình thiếu
-        trả503.
+        utask_github_consent HttpOnly/SameSite=Lax/Secure mặc định; ràng buộc phiên đăng nhập đã được
+        Identity xác minh (`session_id`/`token_family` trong access JWT, giữ hiệu lực qua lần refresh
+        cùng phiên; token không phải JWT ràng buộc theo đúng Bearer). Consent mới vô hiệu consent trước;
+        không nhận project_id. Feature hoặc cấu hình thiếu trả503.
       responses:
         '200':
           description: URL GitHub authorize đã ràng buộc state, không token.
@@ -129,7 +130,7 @@ paths:
       x-utask-status: implemented
       security:
       - ActorBearer: []
-      description: Nhận code/state, kiểm actor/Bearer/nonce/generation/TTL; consume trước exchange. GitHub
+      description: Nhận code/state, kiểm actor/phiên đăng nhập/nonce/generation/TTL; consume trước exchange. GitHub
         /user xác minh ID/login; lưu mapping cùng credential mã hóa trong một transaction. Yêu cầu token
         có hạn và refresh token. Giữ quy tắc unlink trước khi đổi GitHub ID. DELETE/webhook revoke chặn
         callback cũ. Không trả token.
@@ -186,7 +187,7 @@ paths:
       operationId: startOwnGitHubInstallation
       summary: Bắt đầu cài GitHub App
       description: Không body/query; credential hoạt động. State600giây và cookie utask_github_installation
-        ràng buộc actor/Bearer/browser; chỉ consent installation mới nhất còn hiệu lực.
+        ràng buộc actor/phiên đăng nhập/browser; chỉ consent installation mới nhất còn hiệu lực.
       x-utask-status: implemented
       security:
       - ActorBearer: []
