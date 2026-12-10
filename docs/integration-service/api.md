@@ -3,7 +3,7 @@
 **Trạng thái: Đã triển khai trong source.** Các ca GitHub dev theo kế hoạch
 đã nghiệm thu local; bằng chứng tại [checkpoint 20/10/2026](checkpoint-2026-10-20.md).
 Runtime production chưa xác minh. Contract máy đọc được ở
-[OpenAPI 1.4.0](../../contracts/api/integration-service-v1.yaml). Path tính từ root server,
+[OpenAPI 1.5.0](../../contracts/api/integration-service-v1.yaml). Path tính từ root server,
 chưa gồm prefix gateway. Response thành công dùng `{success:true,data:...}`;
 riêng AI context trả trực tiếp `ContextDocument` để tương thích AI adapter.
 
@@ -78,8 +78,8 @@ chưa nghiệm thu nối runtime, dù provider nội bộ dưới đây đã có
 
 ## Internal API M5/M6
 
-**Trạng thái: Đã triển khai phía provider; flags mặc định tắt.** OpenAPI 1.4.0
-có sáu capability nội bộ, kiểm thử PostgreSQL và HTTP stub; Work/AI thật chưa
+**Trạng thái: Đã triển khai phía provider; flags mặc định tắt.** OpenAPI 1.5.0
+có bảy capability nội bộ, kiểm thử PostgreSQL và HTTP stub; Work/AI thật chưa
 nghiệm thu. Tất cả dùng `X-Service-Key` theo caller và bị chặn tại gateway:
 
 | Method và path | Caller | Mục đích |
@@ -89,6 +89,7 @@ nghiệm thu. Tất cả dùng `X-Service-Key` theo caller và bị chặn tại
 | POST `.../connection/abort` | Work | Hủy operation chưa được Work áp dụng |
 | GET `.../connection/operations/{operation_id}` | Work | Phục hồi sau timeout/mất response |
 | POST `.../github/references/verify` | Work + Bearer | Xác minh branch/commit/Pull Request |
+| GET `.../github/activity` | Work + Bearer | Trả hoạt động GitHub live (nhánh, commit, PR, issue) cho tab Code của Work |
 | GET `.../github/context` | AI + Bearer | Trả `ContextDocument` GitHub đã lọc sau Work authorize |
 
 Schema request/response và error là nguồn chuẩn trong OpenAPI. Quy trình phía

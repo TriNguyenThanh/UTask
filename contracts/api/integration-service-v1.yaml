@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: UTask Integration API
-  version: 1.4.0
+  version: 1.5.0
   description: Integration sở hữu mapping và credential GitHub App mã hóa, consent PKCE,
     installation/repository discovery, kết nối repository của Project, context GitHub đã lọc
     và webhook bền vững. Provider public và internal đã triển khai trong source và kiểm thử;
@@ -638,6 +638,43 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReferenceFactResponse'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ServiceDenied'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/internal/projects/{project_id}/github/activity:
+    get:
+      operationId: getProjectGitHubActivity
+      summary: Đọc hoạt động GitHub live cho tab Code của Work
+      description: Chỉ Work gọi với service key riêng và Bearer actor. Trả snapshot hoạt động
+        GitHub live (nhánh, commit, Pull Request, issue) tối đa 20 item mỗi loại cùng bộ đếm
+        PR đang mở; phản ánh trạng thái CONNECTED/PARTIAL/STALE/REAUTH_REQUIRED và trả 404
+        nếu Project chưa có connection CONNECTED. Không trả token hoặc raw payload.
+      x-utask-status: implemented
+      x-utask-callers: [work]
+      security:
+      - ActorBearer: []
+        ServiceKey: []
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/ServiceKeyHeader'
+      responses:
+        '200':
+          description: Hoạt động GitHub của repository kết nối (CONNECTED/PARTIAL/STALE/REAUTH_REQUIRED).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectGitHubActivityResponse'
         '400':
           $ref: '#/components/responses/InvalidRequest'
         '401':
@@ -1505,6 +1542,163 @@ components:
         warning:
           type: [string, 'null']
           maxLength: 500
+    GitHubBranchItem:
+      type: object
+      additionalProperties: false
+      required: [name, sha, url]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 300
+        sha:
+          type: string
+          pattern: '^[0-9a-fA-F]{7,40}$'
+        url:
+          type: string
+          format: uri
+          pattern: '^https://github\.com/[^?#\s\\]+$'
+          maxLength: 1000
+    GitHubCommitItem:
+      type: object
+      additionalProperties: false
+      required: [id, title, url, occurred_at]
+      properties:
+        id:
+          type: string
+          pattern: '^[0-9a-fA-F]{7,40}$'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 300
+        url:
+          type: string
+          format: uri
+          pattern: '^https://github\.com/[^?#\s\\]+$'
+          maxLength: 1000
+        occurred_at:
+          type: string
+          format: date-time
+    GitHubPullRequestItem:
+      type: object
+      additionalProperties: false
+      required: [id, title, status, url, occurred_at]
+      properties:
+        id:
+          type: string
+          pattern: '^[1-9][0-9]{0,99}$'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 300
+        status:
+          enum: [OPEN, MERGED, CLOSED]
+        url:
+          type: string
+          format: uri
+          pattern: '^https://github\.com/[^?#\s\\]+$'
+          maxLength: 1000
+        occurred_at:
+          type: string
+          format: date-time
+    GitHubIssueItem:
+      type: object
+      additionalProperties: false
+      required: [id, title, status, url, occurred_at]
+      properties:
+        id:
+          type: string
+          pattern: '^[1-9][0-9]{0,99}$'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 300
+        status:
+          enum: [OPEN, CLOSED]
+        url:
+          type: string
+          format: uri
+          pattern: '^https://github\.com/[^?#\s\\]+$'
+          maxLength: 1000
+        occurred_at:
+          type: string
+          format: date-time
+    ProjectGitHubActivity:
+      type: object
+      additionalProperties: false
+      required:
+      - project_id
+      - repo_id
+      - repo_owner
+      - repo_name
+      - default_branch
+      - generation
+      - status
+      - open_pull_requests_count
+      - branches
+      - commits
+      - pull_requests
+      - issues
+      - synced_at
+      properties:
+        project_id:
+          type: string
+          format: uuid
+        repo_id:
+          type: string
+          pattern: '^[1-9][0-9]{0,99}$'
+        repo_owner:
+          type: string
+          minLength: 1
+          maxLength: 100
+        repo_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        default_branch:
+          type: string
+          minLength: 1
+          maxLength: 100
+        generation:
+          type: integer
+          minimum: 1
+        status:
+          enum: [CONNECTED, PARTIAL, STALE, REAUTH_REQUIRED]
+        open_pull_requests_count:
+          type: integer
+          minimum: 0
+        branches:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/GitHubBranchItem'
+        commits:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/GitHubCommitItem'
+        pull_requests:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/GitHubPullRequestItem'
+        issues:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/GitHubIssueItem'
+        synced_at:
+          type: string
+          format: date-time
+    ProjectGitHubActivityResponse:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          const: true
+        data:
+          $ref: '#/components/schemas/ProjectGitHubActivity'
     WebhookReceipt:
       type: object
       additionalProperties: false

@@ -298,6 +298,7 @@ def test_two_prepares_one_generation_wins(configured):
         ("connection/abort", "post"),
         ("connection/operations/operation:1", "get"),
         ("references/verify", "post"),
+        ("activity", "get"),
         ("context", "get"),
     ],
 )
@@ -421,3 +422,67 @@ def test_accepted_receipt_survives_pending_operation_retention(configured, provi
         (ROOT / "contracts/events/integration.project.connection.changed.v1.json").read_text()
     )
     Draft202012Validator(schema, format_checker=FormatChecker()).validate(event.envelope)
+
+
+def test_activity_endpoint_boundary_rejects_bad_inputs_and_ignores_ai_flag(
+    client, configured, settings
+):
+    actor, project = configured
+    settings.INTEGRATION_AI_CONTEXT_ENABLED = False
+    path = f"/api/v1/internal/projects/{project}/github/activity"
+    with patch("common.authentication.IdentityUserClient.current_user") as identity:
+        assert client.get(path, HTTP_X_SERVICE_KEY=WORK_KEY).status_code == 401
+        settings.INTEGRATION_CONNECTIONS_ENABLED = False
+        assert (
+            client.get(
+                path, HTTP_X_SERVICE_KEY=WORK_KEY, HTTP_AUTHORIZATION="Bearer actor-test"
+            ).status_code
+            == 503
+        )
+        identity.assert_not_called()
+
+    settings.INTEGRATION_CONNECTIONS_ENABLED = True
+    settings.INTEGRATION_GITHUB_APP_SLUG = "utask"
+    settings.INTEGRATION_GITHUB_CLIENT_ID = "client"
+    settings.INTEGRATION_GITHUB_CLIENT_SECRET = "secret"
+    settings.INTEGRATION_GITHUB_REDIRECT_URI = "https://utask.test/callback"
+    with patch(
+        "common.authentication.IdentityUserClient.current_user", return_value=Principal(actor)
+    ):
+        assert (
+            client.post(
+                path,
+                {},
+                content_type="application/json",
+                HTTP_X_SERVICE_KEY=WORK_KEY,
+                HTTP_AUTHORIZATION="Bearer actor-test",
+            ).status_code
+            == 405
+        )
+        assert (
+            client.get(
+                path + "?extra=1",
+                HTTP_X_SERVICE_KEY=WORK_KEY,
+                HTTP_AUTHORIZATION="Bearer actor-test",
+            ).status_code
+            == 400
+        )
+        assert (
+            client.generic(
+                "GET",
+                path,
+                data='{"x":1}',
+                content_type="application/json",
+                HTTP_X_SERVICE_KEY=WORK_KEY,
+                HTTP_AUTHORIZATION="Bearer actor-test",
+            ).status_code
+            == 400
+        )
+        assert (
+            client.get(
+                path,
+                HTTP_X_SERVICE_KEY=WORK_KEY,
+                HTTP_AUTHORIZATION="Bearer actor-test",
+            ).status_code
+            == 404
+        )
