@@ -14,6 +14,7 @@ from rest_framework.exceptions import APIException, ParseError
 
 from infrastructure.github_app import GitHubAppClient
 from infrastructure.github_oauth import GitHubOAuthUnavailable
+from infrastructure.identity import verified_session_key
 
 from .credentials import encrypt_secret, require_enabled, retire_token, store_credential
 from .errors import (
@@ -46,13 +47,15 @@ def digest(value):
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
-def session_binding(bearer):
-    # Identity /users/me exposes no session ID. Bind the exact verified access
-    # bearer, so token refresh during consent requires a new flow.
+def session_binding(bearer, *, user_id=None):
+    # Bind the Identity-verified login session (sub, session_id, token_family)
+    # so SPA access-token refresh survives redirects, falling back to exact
+    # bearer binding for opaque or non-matching tokens.
     consent_cipher()
+    subject = verified_session_key(bearer, user_id=user_id)
     return hmac.new(
         settings.INTEGRATION_CONSENT_KEY.encode("ascii"),
-        bearer.encode("ascii"),
+        subject.encode("ascii"),
         hashlib.sha256,
     ).hexdigest()
 
@@ -83,7 +86,7 @@ def start_consent(*, user_id, bearer):
         GitHubPendingConsent.objects.create(
             state_hash=digest(state),
             user_id=user_id,
-            session_hash=session_binding(bearer),
+            session_hash=session_binding(bearer, user_id=user_id),
             nonce_hash=digest(nonce),
             generation=generation.generation,
             encrypted_verifier=cipher.encrypt(verifier.encode("ascii")).decode("ascii"),
@@ -108,7 +111,9 @@ def consume_consent(*, user_id, bearer, state, nonce):
             or pending.consumed_at is not None
             or pending.expires_at <= timezone.now()
             or pending.generation != generation.generation
-            or not hmac.compare_digest(pending.session_hash, session_binding(bearer))
+            or not hmac.compare_digest(
+                pending.session_hash, session_binding(bearer, user_id=user_id)
+            )
             or not hmac.compare_digest(pending.nonce_hash, digest(nonce))
         ):
             raise ParseError("Consent không hợp lệ hoặc đã hết hạn.")

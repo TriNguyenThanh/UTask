@@ -27,7 +27,10 @@ không được trả như account đang link. Response riêng tư có
 
 Consent giữ state một lần, PKCE S256, cookie `utask_github_consent` HttpOnly,
 SameSite=Lax, path `/`, TTL 600 giây và Secure mặc định. Complete cần cùng
-Bearer UTask và nonce browser. Provider exchange lấy user ID/login từ GitHub;
+phiên đăng nhập UTask đã được Identity xác minh (`session_id`/`token_family`
+trong access JWT, cho phép SPA làm mới access token sau reload trong cùng
+phiên, vẫn từ chối phiên đăng nhập/thiết bị khác; fallback theo đúng chuỗi
+Bearer với token không phải JWT) và nonce browser. Provider exchange lấy user ID/login từ GitHub;
 credential access và refresh được mã hóa trong Integration. Token không xuất
 hiện trong response hoặc log. Lỗi refresh mơ hồ yêu cầu consent lại.
 
@@ -40,7 +43,8 @@ hiện trong response hoặc log. Lỗi refresh mơ hồ yêu cầu consent lạ
 | GET `/api/v1/github/installations` | Đã triển khai trong source | Query tùy chọn `page` (mặc định 1) và `per_page` (mặc định 30, tối đa 100); trả `{items,next_page}` |
 | GET `/api/v1/github/installations/{installation_id}/repositories` | Đã triển khai trong source | Cùng phân trang; trả `{items,next_page}` với item `repository_id`, `name`, `full_name`, `private` |
 
-Complete ràng buộc actor, Bearer, nonce, state, generation và credential
+Complete ràng buộc actor, phiên đăng nhập UTask (cho phép refresh access JWT
+cùng phiên, từ chối phiên khác), nonce, state, generation và credential
 version. Với `setup_action=request`, kết quả là
 `{status:"PENDING_APPROVAL",installation_id}`; không khẳng định installation
 đã hoạt động. Với install/update, Integration kiểm tra installation và
