@@ -5,13 +5,12 @@ from __future__ import annotations
 import re
 
 from playwright.sync_api import Locator, expect
-from work_api_support import today_vn
 
-from .base_page import BasePage
+from .base_page import BasePage, today_vn
 
 
 class ProjectBoardPage(BasePage):
-    """Encapsulates Scrum board interactions for US-03 and US-04."""
+    """Encapsulates Scrum board interactions for US3-02 and US1-03."""
 
     def open(self, project_id: str) -> None:
         """Open the board and wait for the toolbar, which renders with or without an active sprint."""

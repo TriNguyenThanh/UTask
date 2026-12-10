@@ -2,6 +2,7 @@
 
 import secrets
 
+from allauth.account.models import EmailAddress
 from allauth.socialaccount.adapter import get_adapter
 from allauth.socialaccount.models import SocialAccount
 from allauth.socialaccount.providers.oauth2.utils import generate_code_challenge
@@ -10,10 +11,22 @@ from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.utils.http import urlencode
 
-from apps.accounts.models import AccountStatus, GlobalRole, User, UserGlobalRole, UserProfile
+from apps.accounts.models import (
+    AccountStatus,
+    GlobalRole,
+    GlobalRoleCode,
+    SessionRevocationReason,
+    User,
+    UserGlobalRole,
+    UserProfile,
+)
 from apps.authentication.adapters.oauth import BoundGoogleAdapter
 from apps.authentication.oauth.context import consume_context, create_context
-from apps.authentication.services.session_service import audit, require_current_session
+from apps.authentication.services.session_service import (
+    audit,
+    require_current_session,
+    revoke_sessions,
+)
 from apps.messaging.services.outbox import emit_identity_event, emit_identity_user
 from common.errors import CoreAPIError
 from infrastructure.integration import GitHubIdentityProofClient
@@ -40,8 +53,9 @@ class OAuthAccountService:
         raise CoreAPIError(code, "Tài khoản không đủ điều kiện đăng nhập.", status_code=status)
 
     @staticmethod
-    def resolve_google_account(login, request):
-        login.lookup()
+    def resolve_google_account(login, request, *, lookup: bool = True):
+        if lookup:
+            login.lookup()
         if not login.is_existing:
             verified = [
                 address.email.lower() for address in login.email_addresses if address.verified
@@ -51,6 +65,24 @@ class OAuthAccountService:
                 with transaction.atomic():
                     current = User.objects.select_for_update().get(pk=existing.pk)
                     OAuthAccountService.require_active_google_account(current)
+                    if not EmailAddress.objects.filter(
+                        user=current, email__iexact=current.email, verified=True
+                    ).exists():
+                        raise CoreAPIError(
+                            "OAUTH_EMAIL_VERIFICATION_REQUIRED",
+                            "Tài khoản hiện có chưa xác minh email nên không thể tự động "
+                            "liên kết với Google.",
+                            status_code=403,
+                        )
+                    if current.global_role_assignments.filter(
+                        role__code__in=(GlobalRoleCode.TEACHER, GlobalRoleCode.SYSTEM_ADMIN)
+                    ).exists():
+                        raise CoreAPIError(
+                            "OAUTH_MANUAL_LINK_REQUIRED",
+                            "Tài khoản giảng viên hoặc quản trị viên không được tự động liên kết "
+                            "qua Google. Vui lòng đăng nhập bằng mật khẩu để liên kết tài khoản.",
+                            status_code=403,
+                        )
                     if (
                         SocialAccount.objects.filter(user=current, provider="google")
                         .exclude(uid=login.account.uid)
@@ -195,6 +227,12 @@ class OAuthAccountService:
                         {"user_id": str(user.pk), "github_user_id": account.uid},
                     )
                 disconnect_account(account.pk)
+            if provider == "google" and accounts:
+                revoke_sessions(
+                    user,
+                    SessionRevocationReason.LOGOUT_ALL,
+                    exclude_session_id=request.auth.get("session_id"),
+                )
             if provider == "github":
                 user.profile.github_username = None
                 user.profile.save(update_fields=("github_username", "updated_at"))

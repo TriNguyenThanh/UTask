@@ -1,22 +1,22 @@
 # Kiểm thử Tự động Giao diện UI / E2E (Playwright + POM) — UTask BTL
 
-Bộ kiểm thử sử dụng **Playwright (Chromium thật)** theo mô hình **Page Object Model (POM)**, chạy trực tiếp trên giao diện Web React/Vite (`http://127.0.0.1:5174`) kết nối tới backend Docker thật qua Nginx Gateway (`http://localhost:8080`).
+Bộ kiểm thử sử dụng **Playwright (Chromium thật)** theo mô hình **Page Object Model (POM)**, chạy trực tiếp trên giao diện Web React/Vite kết nối tới backend Docker thật qua Nginx Gateway (`http://localhost:8080`).
 
-## Cấu trúc Page Object Model (`tests/e2e/pages/`)
+## Cấu trúc Page Object Model dùng chung (`tests/e2e/pages/`)
 
-- [base_page.py](pages/base_page.py): Điều hướng và chụp ảnh minh chứng màn hình.
-- [login_page.py](pages/login_page.py): Màn hình `/login` (đăng nhập sai & đăng nhập hợp lệ, kiểm tra validation rỗng, điều hướng vai trò và đăng xuất).
-- [teacher_courses_page.py](pages/teacher_courses_page.py): Màn hình `/teacher/courses` & `/teacher/courses/:classId/settings` (tạo lớp, validate dữ liệu, cấp mã tham gia, cô lập giảng viên).
-- [courses_page.py](pages/courses_page.py): Màn hình `/courses` (nhập mã tham gia lớp học `G15-9`, idempotent re-join, kiểm tra chặn truy cập lớp ngoài phạm vi).
-- [course_team_page.py](pages/course_team_page.py): Màn hình `/courses/:classId/team` (nhập mã mời nhóm `US-05`).
-- [my_work_page.py](pages/my_work_page.py): Màn hình `/my-work` (danh sách công việc được giao hôm nay `G15-10`).
-- [project_board_page.py](pages/project_board_page.py): Màn hình `/projects/:projectId/board` (tạo issue `US-04`/`G15-6`, kiểm tra quyền leader/member/outsider, đánh dấu bị chặn `US-03`, xác nhận cột theo trạng thái).
-- [issue_panel_page.py](pages/issue_panel_page.py): Modal chi tiết công việc (lý do bị chặn, khối GitHub Development `US-01`, chuyển trạng thái `To Do -> In Progress -> Code Review -> Done` và lịch sử có mốc thời gian `G15-10`).
-- [project_info_page.py](pages/project_info_page.py): Màn hình `/projects/:projectId/info` (phần trăm hoàn thành, `Việc xong`, `Điểm xong` `G15-10`).
+- [agent_chat_page.py](pages/agent_chat_page.py): Khung trò chuyện nổi `UAssistant` và thẻ đề xuất kế hoạch `ChatPlanCard` (`US1-02`).
+- [base_page.py](pages/base_page.py): Điều hướng, chụp ảnh minh chứng màn hình và hàm ngày theo múi giờ Việt Nam (`today_vn`).
+- [login_page.py](pages/login_page.py): Màn hình `/login` (`US2-01`: đăng nhập sai/hợp lệ, kiểm tra validation rỗng, điều hướng vai trò và đăng xuất).
+- [teacher_courses_page.py](pages/teacher_courses_page.py): Màn hình `/teacher/courses` & `/teacher/courses/:classId/settings` (`US2-02`: tạo lớp, validate dữ liệu, cấp mã tham gia, cô lập giảng viên).
+- [courses_page.py](pages/courses_page.py): Màn hình `/courses` (`US2-03`: nhập mã tham gia lớp học, idempotent re-join, chặn truy cập lớp ngoài phạm vi).
+- [course_team_page.py](pages/course_team_page.py): Màn hình `/courses/:classId/team` (`US1-04`: nhập mã mời nhóm).
+- [my_work_page.py](pages/my_work_page.py): Màn hình `/my-work` (`US2-04`: danh sách công việc được giao hôm nay).
+- [project_board_page.py](pages/project_board_page.py): Màn hình `/projects/:projectId/board` (`US1-03` tạo công việc, `US3-02` đánh dấu gặp trở ngại, kiểm tra quyền leader/member/outsider).
+- [project_workspace_page.py](pages/project_workspace_page.py): Page Object tổng hợp cho không gian dự án `Board / Backlog / Code / Settings / UAssistant` (`US3-01..US3-03`, `US1-01..US1-02`).
+- [issue_panel_page.py](pages/issue_panel_page.py): Modal chi tiết công việc (lý do bị chặn `US3-02`, khối GitHub Development `US1-01`, chuyển trạng thái Kanban và lịch sử thay đổi `US2-04`).
+- [project_info_page.py](pages/project_info_page.py): Màn hình `/projects/:projectId/info` (`US2-04`: phần trăm hoàn thành, `Việc xong`, `Điểm xong`).
 
 ## Cài đặt trên máy sạch
-
-Cài đặt phụ thuộc Python cho bộ E2E và trình duyệt Chromium của Playwright (1 lần):
 
 ```powershell
 pip install -r tests/e2e/requirements.txt
@@ -25,45 +25,47 @@ python -m playwright install chromium
 
 Ngoài ra cần cài đặt gói frontend trong `apps/web` (`pnpm install --frozen-lockfile`) và bật Docker Compose local (`http://localhost:8080`). Nếu máy có nhiều phiên bản Python, đặt `$env:E2E_PYTHON` trỏ tới `python.exe` đã cài Playwright trước khi chạy.
 
-## Cách chạy nhanh
-
-**Chạy chế độ tự động không hiện cửa sổ (Headless):**
+## 1. Bộ E2E Nhóm Project, GitHub & AI (`US1-01..US1-04`, `US3-02` — Vite `5174`)
 
 ```powershell
+# Headless
 powershell -ExecutionPolicy Bypass -File tests/e2e/run_e2e_tests.ps1
-```
-
-**Chạy mở cửa sổ Chrome để quay video / Demo bảo vệ (`-Headed`):**
-
-```powershell
+# Mở cửa sổ Chrome để Demo (-Headed)
 powershell -ExecutionPolicy Bypass -File tests/e2e/run_e2e_tests.ps1 -Headed
 ```
 
-## Ghi chú kết quả & `BUG-01`
+- Báo cáo HTML và ảnh chụp xuất tại `tests/reports/e2e/e2e-summary.html` và `tests/reports/e2e/screenshots/`.
+- Kiểm chứng hiển thị liên kết GitHub `pull/42` trong `RealGitLinks` (`TC_US1_01_015`, tái kiểm `BUG-01`), luồng trò chuyện `UAssistant` draft/revise/cancel/apply (`TC_US1_02_015`), đánh dấu trở ngại (`US3-02`), tạo công việc (`US1-03`) và tham gia nhóm (`US1-04`).
+- Bộ hồi quy giao diện Web mở rộng (`T0–T5`) được tách riêng tại [apps/web/e2e/](../../apps/web/e2e/README.md) để giữ `tests/e2e/` thuần túy cho kiểm thử nghiệm thu BTL.
 
-- File báo cáo HTML kèm ảnh chụp tự động xuất tại `tests/reports/e2e/e2e-summary.html` và thư mục ảnh `tests/reports/e2e/screenshots/`.
-- Ca kiểm thử `test_us01_issue_panel_displays_github_links_real_mode` được đánh dấu `@pytest.mark.xfail(strict=True)` để ghi nhận lỗi thật **BUG-01** ở [workspaceAdapters.ts](../../apps/web/src/lib/api/work/workspaceAdapters.ts): hàm `toIssueDetail` đang gán cứng `gitLinks: []` dù database đã có liên kết Pull Request `#42` được xác nhận.
+---
 
-Luồng dialog backlog AI cũ đã gỡ. Bộ E2E hiện không nghiệm thu chatbox hoặc Work apply kế hoạch chat.
-
-## Bộ E2E User Story 2 (`G15-6` đến `G15-10`, Linux / Bash)
-
-Bộ kịch bản bổ sung cho `tests/user_story_2.md` được đặt tách biệt tại [user_story_2/](user_story_2/test_user_story_2_e2e.py) (loại trừ khỏi `tests/e2e/pytest.ini` để không làm đổi cấu hình chạy CI mặc định):
+## 2. Bộ E2E Nhóm Auth, Classroom & Workflow (`US2-01..US2-04`, `US1-03` — Vite `5175`)
 
 - **Seed dữ liệu cô lập:** [seed_us2_e2e_fixtures.py](user_story_2/seed_us2_e2e_fixtures.py)
 - **Kịch bản Playwright + POM:** [test_user_story_2_e2e.py](user_story_2/test_user_story_2_e2e.py)
 - **Runner Bash:** [run_user_story_2_e2e_tests.sh](user_story_2/run_user_story_2_e2e_tests.sh)
 
-**Chạy trên Linux (Headless):**
-
 ```bash
 bash tests/e2e/user_story_2/run_user_story_2_e2e_tests.sh
-```
-
-**Chạy mở cửa sổ Chromium (`--headed`):**
-
-```bash
+# Hoặc mở Chromium (--headed):
 bash tests/e2e/user_story_2/run_user_story_2_e2e_tests.sh --headed
 ```
 
-Báo cáo HTML và ảnh chụp màn hình được xuất tại `tests/reports/e2e/user_story_2/us2-e2e-summary.html` và `tests/reports/e2e/user_story_2/screenshots/`. Ca `test_g15_6_past_due_date_rejected_in_ui` kiểm chứng giao diện tạo công việc từ chối khi bỏ trống `due_date` (AC2) hoặc nhập hạn chót ở quá khứ (AC6).
+Báo cáo HTML và ảnh chụp xuất tại `tests/reports/e2e/user_story_2/us2-e2e-summary.html` và `tests/reports/e2e/user_story_2/screenshots/`.
+
+---
+
+## 3. Bộ E2E Full-Stack Chuyên sâu (`US3-01..US3-03`, `US1-01..US1-02` — Vite `5176`)
+
+Chi tiết ranh giới stub và bảng ánh xạ mã ca kiểm thử xem tại [user_story_3/README.md](user_story_3/README.md):
+
+- **Seed DB & Redis thật:** [seed_us3_e2e_fixtures.py](user_story_3/seed_us3_e2e_fixtures.py) (`core_db` + cache `github-activity`) và [seed_us3_ai_plan.py](user_story_3/seed_us3_ai_plan.py) (`ai_chat_plan` trong `ai_context_db`).
+- **Stub ranh giới ngoài duy nhất:** [external_boundary_stubs.py](user_story_3/external_boundary_stubs.py) — cấm tuyệt đối stub `/api/auth/`, `/api/classroom/`, `/api/work/`; chỉ stub lượt trả lời LLM và 3 route đọc GitHub OAuth picker.
+- **Runner:** [user_story_3/run_user_story_3_e2e_tests.sh](user_story_3/run_user_story_3_e2e_tests.sh).
+
+```bash
+bash tests/e2e/user_story_3/run_user_story_3_e2e_tests.sh
+# Hoặc mở Chromium (--headed):
+bash tests/e2e/user_story_3/run_user_story_3_e2e_tests.sh --headed
+```

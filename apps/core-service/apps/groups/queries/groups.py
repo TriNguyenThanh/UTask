@@ -12,13 +12,14 @@ from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 
 from apps.courses.filters import apply_filterset, list_status
-from apps.courses.permissions import actor_roles, require_read, visible_classes
+from apps.courses.permissions import actor_roles, is_teacher, require_read, visible_classes
 from apps.groups.filters import StudyGroupFilter
 from apps.groups.models import GroupMember, GroupProjectLink, StudyGroup
 from apps.groups.permissions import active_enrollment, require_group_read
 from apps.groups.queries.profiles import fetch_user_profiles
 from apps.groups.serializers.groups import GroupSerializer, MyGroupSerializer, ProjectLinkSerializer
 from apps.groups.serializers.members import MemberSerializer
+from apps.groups.serializers.validators import build_minimal_profile
 from common.pagination import paginate
 
 
@@ -77,8 +78,9 @@ def visible_groups(request):
 
 
 def my_class_group(request, section):
+    roles = actor_roles(request)
     require_read(request, section)
-    enrollment = active_enrollment(section, request.user)
+    enrollment = active_enrollment(section, request.user, roles=roles)
     membership = (
         GroupMember.objects.filter(
             class_section=section,
@@ -100,7 +102,9 @@ def my_class_group(request, section):
     if members:
         profiles = fetch_user_profiles([row.enrollment.user_id for row in members])
         for row in members:
-            row.profile = profiles.get(str(row.enrollment.user_id), {})
+            row.profile = build_minimal_profile(
+                row.enrollment.user_id, profiles.get(str(row.enrollment.user_id))
+            )
     group._member_count = len(members)
     group._leader_id = next(
         (row.enrollment.user_id for row in members if row.role == "LEADER"), None
@@ -120,8 +124,14 @@ def group_detail(request, group_id):
 
 def group_members(request, group_id):
     group = get_object_or_404(StudyGroup.objects.select_related("class_section"), pk=group_id)
-    require_group_read(group, request.user, roles=actor_roles(request), admin_allowed=True)
-    status = list_status(request.query_params, {"ACTIVE", "LEFT", "REMOVED"})
+    roles = actor_roles(request)
+    require_group_read(group, request.user, roles=roles, admin_allowed=True)
+    is_manager = (
+        is_teacher(request.user, group.class_section, roles=roles) or "SYSTEM_ADMIN" in roles
+    )
+    status = (
+        list_status(request.query_params, {"ACTIVE", "LEFT", "REMOVED"}) if is_manager else "ACTIVE"
+    )
     qs = GroupMember.objects.filter(group=group).select_related("enrollment")
     if status is not None:
         qs = qs.filter(status=status)
@@ -139,7 +149,13 @@ def group_members(request, group_id):
     if rows:
         profiles = fetch_user_profiles([row.enrollment.user_id for row in rows])
         for row in rows:
-            row.profile = profiles.get(str(row.enrollment.user_id), {})
+            row.profile = (
+                profiles.get(str(row.enrollment.user_id), {})
+                if is_manager
+                else build_minimal_profile(
+                    row.enrollment.user_id, profiles.get(str(row.enrollment.user_id))
+                )
+            )
     return MemberSerializer(rows, many=True).data, meta
 
 

@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -62,13 +62,26 @@ describe("LoginForm — tiếp tục với Google", () => {
 
   it("remembers a safe returnTo across the trip to Google and drops an unsafe one", async () => {
     stubLocationAssign();
+    server.use(
+      http.post("/api/auth/oauth/google/start", () =>
+        HttpResponse.json({
+          success: true,
+          message: "OK",
+          data: { authorization_url: "https://accounts.google.test/auth?x=1", expires_in: 600 },
+          meta: null,
+          error: null,
+        }),
+      ),
+    );
     const user = userEvent.setup();
     const view = renderApp(<LoginForm />, {
       route: "/login",
       session: null,
       routes: [{ path: "/login", element: <LoginForm /> }],
     });
-    await view.router.navigate("/login", { state: { returnTo: "/courses" } });
+    await act(async () => {
+      await view.router.navigate("/login", { state: { returnTo: "/courses" } });
+    });
 
     await user.click(await screen.findByRole("button", { name: /Tiếp tục với Google/ }));
 

@@ -7,6 +7,7 @@ from apps.courses.access_codes import code_hash
 from apps.courses.models import Enrollment
 from apps.courses.permissions import (
     actor_roles,
+    is_teacher,
     require_manage,
     require_open,
     require_read,
@@ -23,6 +24,7 @@ from apps.groups.permissions import (
 from apps.groups.queries.profiles import fetch_user_profiles
 from apps.groups.serializers.groups import GroupSerializer
 from apps.groups.serializers.members import MemberSerializer
+from apps.groups.serializers.validators import build_minimal_profile
 from apps.groups.services.groups import check_group_version, lock_group, publish_membership
 from apps.messaging.services.receipts import (
     begin_receipt,
@@ -68,7 +70,16 @@ def join_group(request, payload):
             require_group_read(group, request.user, roles=actor_roles(request))
             return replay_response(receipt)
         require_role(request, "STUDENT")
-        enrollment = active_enrollment(section, request.user)
+        try:
+            enrollment = active_enrollment(section, request.user)
+        except CoreAPIError as exc:
+            if exc.code == "ENROLLMENT_REQUIRED":
+                raise CoreAPIError(
+                    "RESOURCE_NOT_FOUND",
+                    "Mã mời nhóm không hợp lệ hoặc không tồn tại.",
+                    404,
+                ) from exc
+            raise
         require_open(section, forming=True)
         if (
             group.invite_code_hash != code_hash(payload["code"])
@@ -182,23 +193,48 @@ def end_membership(
     membership.status = status
     membership.left_at = max(timezone.now(), membership.joined_at)
     membership.save(update_fields=["status", "left_at"])
+    if status == "REMOVED" and (group.invite_code_hash or group.invite_expires_at):
+        group.invite_code_hash = None
+        group.invite_expires_at = None
+        group.save(update_fields=["invite_code_hash", "invite_expires_at", "updated_at"])
     publish_membership(section, group, actor_id, "group.member." + status.lower(), reason=reason)
 
 
+def _apply_member_exit(section, group, actor, payload, action):
+    if action == "remove-member":
+        member = get_object_or_404(
+            GroupMember,
+            group=group,
+            enrollment__user_id=payload["user_id"],
+            status="ACTIVE",
+        )
+    else:
+        member = active_member(group, actor)
+        if member is None:
+            raise CoreAPIError("RESOURCE_NOT_FOUND", GROUP_MEMBER_NOT_FOUND_MESSAGE, 404)
+    end_membership(
+        section,
+        group,
+        member,
+        actor.id,
+        "LEFT" if action == "leave" else "REMOVED",
+        payload["reason"],
+        dissolve_if_sole_member=bool(payload.get("dissolve_if_sole_member", False)),
+    )
+
+
 def change_member(request, group_id, payload, *, action):
-    actor_roles(request)
+    roles = actor_roles(request)
     with transaction.atomic():
         section, group = lock_group(group_id)
         admin_allowed = action in {"remove-member", "transfer-leader"}
-        require_group_read(
-            group, request.user, roles=actor_roles(request), admin_allowed=admin_allowed
-        )
+        require_group_read(group, request.user, roles=roles, admin_allowed=admin_allowed)
         if action in {"remove-member", "transfer-leader"}:
             require_leader(
                 group,
                 request.user,
                 teacher_allowed=True,
-                roles=actor_roles(request),
+                roles=roles,
                 admin_allowed=admin_allowed,
             )
         elif active_member(group, request.user) is None:
@@ -208,10 +244,18 @@ def change_member(request, group_id, payload, *, action):
         )
         if receipt.status == "COMPLETED":
             return replay_response(receipt)
-        require_open(section, forming=action == "leave")
+        is_manager = is_teacher(request.user, section, roles=roles) or "SYSTEM_ADMIN" in roles
+        must_be_forming = action == "leave" or (action == "remove-member" and not is_manager)
+        require_open(section, forming=must_be_forming)
         if group.status != "ACTIVE":
             raise CoreAPIError("GROUP_ARCHIVED", GROUP_ARCHIVED_MESSAGE, 409)
         check_group_version(group, payload["version"])
+        if action == "remove-member" and not is_manager and payload["user_id"] == request.user.id:
+            raise CoreAPIError(
+                "INVALID_OPERATION",
+                "Vui lòng dùng chức năng rời nhóm thay vì tự loại chính mình.",
+                400,
+            )
         if action == "transfer-leader":
             transfer_leader(group, payload["user_id"])
             publish_membership(
@@ -222,26 +266,7 @@ def change_member(request, group_id, payload, *, action):
                 reason=payload["reason"],
             )
         else:
-            if action == "remove-member":
-                member = get_object_or_404(
-                    GroupMember,
-                    group=group,
-                    enrollment__user_id=payload["user_id"],
-                    status="ACTIVE",
-                )
-            else:
-                member = active_member(group, request.user)
-                if member is None:
-                    raise CoreAPIError("RESOURCE_NOT_FOUND", GROUP_MEMBER_NOT_FOUND_MESSAGE, 404)
-            end_membership(
-                section,
-                group,
-                member,
-                request.user.id,
-                "LEFT" if action == "leave" else "REMOVED",
-                payload["reason"],
-                dissolve_if_sole_member=bool(payload.get("dissolve_if_sole_member", False)),
-            )
+            _apply_member_exit(section, group, request.user, payload, action)
         return finish_receipt(
             receipt,
             GroupSerializer(group).data,
@@ -355,10 +380,10 @@ def adjust_member(request, class_id, payload):
 
 
 def update_my_member_profile(request, group_id, payload):
-    actor_roles(request)
+    roles = actor_roles(request)
     with transaction.atomic():
         section, group = lock_group(group_id)
-        member = active_member(group, request.user)
+        member = active_member(group, request.user, roles=roles)
         if member is None:
             raise CoreAPIError("RESOURCE_NOT_FOUND", GROUP_MEMBER_NOT_FOUND_MESSAGE, 404)
         require_open(section)
@@ -390,7 +415,9 @@ def update_my_member_profile(request, group_id, payload):
                 new=new_values,
             )
     profiles = fetch_user_profiles([member.enrollment.user_id])
-    member.profile = profiles.get(str(member.enrollment.user_id), {})
+    member.profile = build_minimal_profile(
+        member.enrollment.user_id, profiles.get(str(member.enrollment.user_id))
+    )
     return MemberSerializer(member).data
 
 
@@ -424,5 +451,7 @@ def update_member_responsibility(request, group_id, target_user_id, payload):
             },
         )
     profiles = fetch_user_profiles([member.enrollment.user_id])
-    member.profile = profiles.get(str(member.enrollment.user_id), {})
+    member.profile = build_minimal_profile(
+        member.enrollment.user_id, profiles.get(str(member.enrollment.user_id))
+    )
     return MemberSerializer(member).data

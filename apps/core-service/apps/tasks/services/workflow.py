@@ -1,6 +1,7 @@
 import math
 
 from django.db import transaction
+from django.db.models import Max
 from django.utils import timezone
 
 from apps.activities.services import record_work_activities as record_activities
@@ -77,10 +78,20 @@ def rank_for_position(project, actor, task, state, previous_id, next_id):
     return value
 
 
+def _append_rank_for_state(project, task, state) -> float:
+    last_order = (
+        Task.objects.select_for_update()
+        .filter(project=project, state=state, deleted_at__isnull=True, archived_at__isnull=True)
+        .exclude(pk=task.pk)
+        .aggregate(max_order=Max("sort_order"))["max_order"]
+    )
+    return 10000.0 if last_order is None else float(last_order) + 10000.0
+
+
 def transition_task(actor, task_id, payload):
     with transaction.atomic():
         project, task = lock_task(task_id, target_state_id=payload["target_state_id"])
-        require_task_writer(project, actor, task)
+        member = require_task_writer(project, actor, task)
         check_version(task, payload["expected_version"])
         target = (
             State.objects.select_for_update()
@@ -91,14 +102,30 @@ def transition_task(actor, task_id, payload):
             raise CoreAPIError(
                 "VALIDATION_ERROR", "Trạng thái đích không thuộc dự án hiện tại.", 422
             )
-        rank = rank_for_position(
-            project,
-            actor,
-            task,
-            target,
-            payload.get("previous_task_id"),
-            payload.get("next_task_id"),
-        )
+        if (
+            target.pk == task.state_id
+            and (
+                payload.get("previous_task_id") is not None
+                or payload.get("next_task_id") is not None
+            )
+            and member.role != "LEADER"
+        ):
+            raise CoreAPIError(
+                "LEADER_PERMISSION_REQUIRED",
+                "Chỉ trưởng nhóm mới có quyền sắp xếp lại thứ tự công việc trong cùng cột.",
+                403,
+            )
+        if member.role == "LEADER" or target.pk == task.state_id:
+            rank = rank_for_position(
+                project,
+                actor,
+                task,
+                target,
+                payload.get("previous_task_id"),
+                payload.get("next_task_id"),
+            )
+        else:
+            rank = _append_rank_for_state(project, task, target)
         completed = (
             task.completed_at
             if task.state.group == "COMPLETED" and target.group == "COMPLETED"

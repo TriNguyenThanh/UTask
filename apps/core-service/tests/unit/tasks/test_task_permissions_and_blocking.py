@@ -1,4 +1,4 @@
-"""Unit tests for US-03 task permissions, BlockSerializer BVA, and block/unblock workflow."""
+"""Unit tests for US3-02 task permissions, BlockSerializer BVA, and block/unblock workflow."""
 
 from __future__ import annotations
 
@@ -39,7 +39,15 @@ def _make_project(*, archived=None, deleted=None):
     return SimpleNamespace(pk=uuid4(), archived_at=archived, deleted_at=deleted)
 
 
-@pytest.mark.case_id("TC_US03_001", "TC_US03_002", "TC_US03_003", "TC_US03_004", "TC_US04_003")
+@pytest.mark.case_id(
+    "TC_US3_02_001",
+    "TC_US3_02_002",
+    "TC_US3_02_003",
+    "TC_US3_02_004",
+    "TC_US1_03_003",
+    "TC_US1_03_018",
+    "TC_US2_04_005",
+)
 def test_require_task_writer_covers_all_permission_and_readonly_branches():
     actor = SimpleNamespace(id=uuid4())
     project = _make_project()
@@ -126,7 +134,7 @@ def test_require_member_fields_restricts_member_and_allows_leader():
     assert [d["field"] for d in exc_info.value.details] == ["due_date", "priority"]
 
 
-@pytest.mark.case_id("TC_US03_005", "TC_US03_006", "TC_US03_007")
+@pytest.mark.case_id("TC_US3_02_005", "TC_US3_02_006", "TC_US3_02_007")
 def test_block_serializer_bva_and_unblock_flag_validation():
     # Missing, empty, whitespace-only, > 10000 rejected
     for bad_payload in [
@@ -152,7 +160,9 @@ def test_block_serializer_bva_and_unblock_flag_validation():
     assert not TaskVersionSerializer(data={"expected_version": 0}).is_valid()
 
 
-@pytest.mark.case_id("TC_US03_001", "TC_US03_002", "TC_US03_008", "TC_US03_009", "TC_US03_010")
+@pytest.mark.case_id(
+    "TC_US3_02_001", "TC_US3_02_002", "TC_US3_02_008", "TC_US3_02_009", "TC_US3_02_010"
+)
 def test_check_version_and_block_unblock_workflow():
     task = _make_task(state_group="IN_PROGRESS", version=2)
     check_version(task, 2)
@@ -164,7 +174,7 @@ def test_check_version_and_block_unblock_workflow():
     actor = SimpleNamespace(id=uuid4())
     project = _make_project()
 
-    # Completed or Cancelled tasks cannot be blocked (TC_US03_008)
+    # Completed or Cancelled tasks cannot be blocked (TC_US3_02_008)
     for terminal_group in ("COMPLETED", "CANCELLED"):
         done_task = _make_task(state_group=terminal_group, version=1)
         with (
@@ -183,7 +193,7 @@ def test_check_version_and_block_unblock_workflow():
             )
         assert term_exc.value.code == "INVALID_OPERATION"
 
-    # Block OPEN task (TC_US03_001 / TC_US03_002)
+    # Block OPEN task (TC_US3_02_001 / TC_US3_02_002)
     open_task = _make_task(state_group="IN_PROGRESS", version=1)
     with (
         patch("apps.tasks.services.workflow.transaction.atomic", side_effect=lambda: nullcontext()),
@@ -209,7 +219,7 @@ def test_check_version_and_block_unblock_workflow():
     )
     mock_qs.return_value.get.assert_called_once_with(pk=open_task.pk)
 
-    # Unblock clears blocked_reason (TC_US03_010)
+    # Unblock clears blocked_reason (TC_US3_02_010)
     with (
         patch("apps.tasks.services.workflow.transaction.atomic", side_effect=lambda: nullcontext()),
         patch("apps.tasks.services.workflow.lock_task", return_value=(project, open_task)),

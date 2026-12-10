@@ -208,6 +208,7 @@ def test_replay_requires_explicit_unknown_confirmation():
 
 
 @override_settings(NOTIFICATION_IDENTITY_ENABLED=True)
+@pytest.mark.django_db(transaction=True)
 def test_consumer_persists_before_manual_commit_and_closes():
     message = Mock()
     message.error.return_value = None
@@ -226,6 +227,7 @@ def test_consumer_persists_before_manual_commit_and_closes():
 
 
 @override_settings(NOTIFICATION_IDENTITY_ENABLED=True)
+@pytest.mark.django_db(transaction=True)
 def test_consumer_does_not_commit_when_database_fails():
     message = Mock()
     message.error.return_value = None

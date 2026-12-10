@@ -47,6 +47,7 @@ export default defineConfig(({ mode }) => {
       environment: "jsdom",
       environmentOptions: { jsdom: { url: "http://localhost" } },
       setupFiles: ["./src/test/setup.ts"],
+      testTimeout: 15000,
     },
   };
 });

@@ -165,7 +165,15 @@ export default function ProjectWorkspaceLayout() {
 
   return (
     <ProjectWorkspaceContext.Provider value={contextValue}>
-      <AgentChatWorkspace projectId={projectId} projectName={workspaceData.name}>
+      <AgentChatWorkspace
+        projectId={projectId}
+        projectName={workspaceData.name}
+        canApplyPlans={!contextValue.readOnly}
+        canApplyLeaderActions={
+          workspaceData.viewer.kind === "team-member" &&
+          workspaceData.viewer.role === "leader"
+        }
+      >
         <ProjectChatContext />
       {/* On desktop the board fills the viewport under the header and scrolls
           per column; other modules scroll as a whole inside <main>. */}

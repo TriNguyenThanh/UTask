@@ -48,8 +48,19 @@ class InMemoryStorage:
         return facts
 
     @classmethod
-    def put_avatar(cls, key: str, *, content_type: str, content_length: int) -> dict[str, Any]:
-        meta = {"ContentType": content_type, "ContentLength": content_length}
+    def put_avatar(
+        cls,
+        key: str,
+        *,
+        content_type: str,
+        content_length: int,
+        valid_content: bool = True,
+    ) -> dict[str, Any]:
+        meta = {
+            "ContentType": content_type,
+            "ContentLength": content_length,
+            "valid_content": valid_content,
+        }
         cls.avatars[key] = meta
         return meta
 
@@ -94,10 +105,15 @@ class InMemoryStorage:
 
     # --- Avatar operations (Identity) ---
 
-    def presign_avatar(self, key: str, mime: str, size: int) -> str:
+    def presign_avatar(self, key: str, mime: str, size: int) -> tuple[str, dict[str, str]]:
         self._maybe_fail("presign_avatar")
         self.presigned_avatars.append((key, mime, size))
-        return f"https://storage.test/avatars/put/{key}"
+        headers = {
+            "Content-Type": mime,
+            "Content-Length": str(size),
+            "If-None-Match": "*",
+        }
+        return f"https://storage.test/avatars/put/{key}", headers
 
     def head_avatar(self, key: str) -> dict[str, Any]:
         self._maybe_fail("head_avatar")
@@ -108,6 +124,21 @@ class InMemoryStorage:
                 status_code=404,
             )
         return dict(self.avatars[key])
+
+    def inspect_avatar(self, key: str, expected_size: int, expected_mime: str) -> dict[str, Any]:
+        self._maybe_fail("inspect_avatar")
+        meta = self.head_avatar(key)
+        if meta.get("ContentLength") != expected_size or meta.get("ContentType") != expected_mime:
+            raise CoreAPIError(
+                "UPLOAD_METADATA_MISMATCH",
+                "Loại hoặc dung lượng ảnh đã tải lên không khớp với yêu cầu ban đầu.",
+            )
+        if not meta.get("valid_content", True):
+            raise CoreAPIError(
+                "UPLOAD_METADATA_MISMATCH",
+                "Nội dung tệp ảnh không đúng định dạng JPEG, PNG hoặc WebP.",
+            )
+        return meta
 
     def delete_avatar(self, key: str) -> bool:
         self._maybe_fail("delete_avatar")

@@ -1,13 +1,16 @@
 """Password recovery/change transactions; Django forms and generators remain authoritative."""
 
+from datetime import timedelta
+
 from allauth.account.forms import default_token_generator
 from axes.utils import reset as reset_axes
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
+from django.utils import timezone
 from rest_framework import serializers
 
-from apps.accounts.models import AccountStatus, User
+from apps.accounts.models import AccountStatus, User, UserSession
 from apps.authentication.services.session_service import (
     audit,
     require_current_session,
@@ -71,6 +74,17 @@ class PasswordService:
         with transaction.atomic():
             current = User.objects.select_for_update().get(pk=request.user.pk)
             require_current_session(current, request.auth)
+            session = UserSession.objects.filter(
+                pk=request.auth.get("session_id"),
+                user=current,
+                is_revoked=False,
+            ).first()
+            if session is None or session.created_at < timezone.now() - timedelta(minutes=15):
+                raise CoreAPIError(
+                    "RECENT_LOGIN_REQUIRED",
+                    "Vui lòng đăng nhập lại trong vòng 15 phút gần đây trước khi đặt mật khẩu.",
+                    status_code=403,
+                )
             if current.has_usable_password():
                 raise CoreAPIError(
                     "PASSWORD_ALREADY_SET",

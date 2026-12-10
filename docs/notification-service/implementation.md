@@ -12,7 +12,7 @@ Tài liệu này hướng dẫn các service phát sự kiện, Notification x�
 | Web Notification với API thật | Đã triển khai | Bật bằng `notifications` trong `VITE_REAL_SERVICES`; polling khi tab hiển thị. |
 | Identity/Work thật → Kafka → Notification → SMTP TLS kiểm thử | Đã triển khai và kiểm chứng local | [Smoke domain](../../scripts/smoke_notification_domains.py) đạt; reset/kích hoạt dùng link từ thư thực tế, giữ chính sách tạm đăng ký/import. |
 | Gmail và staging | Một phần | Bản kiểm chứng ghi nhận Gmail toàn tuyến ngày 28/11/2026; Inbox/Spam và VPS staging chưa xác minh. Các khả năng email mới cần kiểm chứng riêng. |
-| Yêu cầu mail chung và cảnh báo lỗi cuối | Đã triển khai trong source | Consumer `--source requests`; Core phát email đăng nhập/cảnh báo DLQ, Integration phát cảnh báo job lỗi cuối, AI phát cảnh báo khi `PROVIDER_UNAVAILABLE`. Runtime xem verification. |
+| Yêu cầu mail chung và cảnh báo lỗi cuối | Đã triển khai trong source | Nguồn `requests` trong consumer chung (giữ `--source requests` cho thao tác riêng); Core phát email đăng nhập/cảnh báo DLQ, Integration phát cảnh báo job lỗi cuối, AI phát cảnh báo khi `PROVIDER_UNAVAILABLE`. Runtime xem verification. |
 
 Quy trình xử lý hiện tại: producer ghi outbox cùng transaction nghiệp vụ; publisher chuyển event lên topic; consumer validate và lưu inbox/quarantine rồi commit Kafka offset. Beat mỗi 5 giây gọi dispatcher không kèm tham số; dispatcher đọc các inbox/delivery ID từ PostgreSQL và xử lý trực tiếp trong task. Redis/Celery là cơ chế job nội bộ, không phải nơi giữ payload event hay token.
 
@@ -54,6 +54,17 @@ chỉ kiểm URL trước render mà bỏ qua nội dung thư thực tế.
 Integration Service là service duy nhất gọi GitHub API. Notification không gọi GitHub, không suy ra event GitHub/AI từ schema hiện có.
 
 ## Kafka và envelope
+
+Compose chạy một `notification-consumer` bằng lệnh không `--source` cho cả
+Identity, Work và requests. Đây là một process với vòng đọc luân phiên và ba
+Kafka client độc lập khi cả ba nguồn bật, không gộp consumer group. Cờ nguồn
+vẫn được kiểm riêng, nguồn tắt không tạo client; tất cả tắt thì process chờ.
+Lỗi một nguồn làm process lỗi và Docker khởi động lại chung; SIGINT/SIGTERM
+đóng mọi client. Offset vẫn commit đồng bộ sau lưu inbox/cách ly của từng
+message. **Runtime local cô lập đã kiểm chứng** theo
+[snapshot 09/12/2026](verification.md#consumer-chung-cho-ba-nguồn-09122026); phạm vi còn thiếu gồm staging/Gmail,
+Compose dưới `256M` và domain HTTP thật. Thao tác chuyển đổi ở
+[runbook](operations.md#chuyển-từ-ba-consumer-cũ-sang-consumer-chung).
 
 Cấu hình hiện tại dùng topic `utask.identity.events` và `utask.work.events`; consumer group mặc định lần lượt là `notification-identity-v1` và `notification-work-v1`. Đây là tên mặc định, không phải danh sách topic tự khám phá. Trong container,
 settings đọc `KAFKA_IDENTITY_TOPIC`, `KAFKA_WORK_TOPIC`,
@@ -175,7 +186,7 @@ Trước khi triển khai, chốt chủ sở hữu dữ liệu, ý nghĩa ngư�
 1. Producer ghi outbox cùng transaction thay đổi nghiệp vụ, phát envelope theo quy ước service và có test producer/outbox.
 2. Đặt schema chuẩn trong `contracts/events/` sau khi contract được chốt; cập nhật kiểm tra schema Notification và adapter xử lý event.
 3. Cung cấp resolver/domain endpoint để xác minh quyền và dữ liệu hiện tại; không để Notification đọc database service khác. Bổ sung contract, integration và failure tests.
-4. Thêm cấu hình topic, ACL, consumer source/group riêng và cờ bật/tắt rõ ràng; sửa lệnh/điểm khởi chạy consumer có chủ đích. Hiện `consume_notifications --source` chấp nhận `identity`, `work`, `requests`; không tự khám phá topic.
+4. Thêm cấu hình topic, ACL, consumer source/group riêng và cờ bật/tắt rõ ràng; sửa lệnh/điểm khởi chạy consumer có chủ đích. Hiện `consume_notifications` chọn các nguồn được bật; `--source` vẫn giới hạn riêng một trong `identity`, `work`, `requests`. Lệnh không tự khám phá topic.
 5. Cập nhật runbook, tài liệu trạng thái, Web nếu contract public thay đổi; rollout producer và resolver đã deploy/kiểm tra trước khi bật consumer tương ứng.
 
 Nếu event mới cần đổi ranh giới service, quyền dữ liệu hoặc luồng đồng bộ/bất đồng bộ, phải có quyết định kiến trúc trong tài liệu/ADR hiện hành trước khi coi là mục tiêu triển khai.

@@ -68,6 +68,26 @@ const valueLabels: Record<string, string> = {
   completed: "Đã hoàn thành",
 };
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const LEADER_ONLY_ACTION_TYPES: ReadonlySet<ChatAction["type"]> = new Set([
+  "create_task",
+  "create_sprint",
+  "update_sprint",
+  "start_sprint",
+  "complete_sprint",
+]);
+
+function hasLeaderOnlyAction(actions: readonly ChatAction[]): boolean {
+  return actions.some((action) => LEADER_ONLY_ACTION_TYPES.has(action.type));
+}
+
+function getApplyButtonLabel(
+  pendingKind: "revise" | "reload" | "apply" | null,
+  isApplied: boolean,
+): string {
+  if (pendingKind === "apply") return "Đang áp dụng…";
+  if (isApplied) return "Đã áp dụng";
+  return "Áp dụng";
+}
 const RICH_TEXT_KEYS = new Set([
   "description_html",
   "acceptance_criteria",
@@ -348,6 +368,7 @@ export interface ChatPlanCardProps {
   ): Promise<void>;
   onReload(messageId: string, plan: PublicChatPlan): Promise<void>;
   onApply?(messageId: string, plan: PublicChatPlan): Promise<ApplyChatPlanResult>;
+  canApplyLeaderActions?: boolean;
   busy: boolean;
   disabled: boolean;
   now: number;
@@ -361,6 +382,7 @@ export function ChatPlanCard({
   onRevise,
   onReload,
   onApply,
+  canApplyLeaderActions = true,
   busy,
   disabled,
   now,
@@ -376,6 +398,11 @@ export function ChatPlanCard({
   const expired = !Number.isFinite(expires) || expires <= now;
   const isApplied = Boolean(applied);
   const locked = disabled || busy || pending;
+  const applyRestrictedToLeader =
+    !canApplyLeaderActions && hasLeaderOnlyAction(plan.actions);
+  const showApplyButton =
+    isApplied || (Boolean(onApply) && !applyRestrictedToLeader);
+  const applyButtonLabel = getApplyButtonLabel(pendingKind, isApplied);
   const invalid = draft.some(
     (action) => editableField(action)?.value.trim() === "",
   );
@@ -384,7 +411,8 @@ export function ChatPlanCard({
       locked ||
       isApplied ||
       (kind === "revise" && (expired || invalid || !dirty)) ||
-      (kind === "apply" && (expired || dirty || !onApply))
+      (kind === "apply" &&
+        (expired || dirty || !onApply || applyRestrictedToLeader))
     ) {
       return;
     }
@@ -724,18 +752,16 @@ export function ChatPlanCard({
             Hủy sửa
           </Button>
         ) : null}
-        <Button
-          type="button"
-          size="sm"
-          disabled={locked || expired || dirty || isApplied || !onApply}
-          onClick={() => void submit("apply")}
-        >
-          {pendingKind === "apply"
-            ? "Đang áp dụng…"
-            : isApplied
-              ? "Đã áp dụng"
-              : "Áp dụng"}
-        </Button>
+        {showApplyButton ? (
+          <Button
+            type="button"
+            size="sm"
+            disabled={locked || expired || dirty || isApplied || !onApply}
+            onClick={() => void submit("apply")}
+          >
+            {applyButtonLabel}
+          </Button>
+        ) : null}
       </div>
       {busy || pending ? (
         <p role="status">
@@ -744,9 +770,16 @@ export function ChatPlanCard({
             : "Đang kiểm tra đề xuất…"}
         </p>
       ) : null}
-      {dirty && !isApplied ? (
+      {dirty && !isApplied && showApplyButton ? (
         <p className="text-muted-foreground">
           Lưu sửa hoặc hủy sửa trước khi áp dụng kế hoạch.
+        </p>
+      ) : null}
+      {!showApplyButton ? (
+        <p className="text-muted-foreground">
+          {applyRestrictedToLeader
+            ? "Chỉ trưởng nhóm mới có quyền áp dụng các thao tác quản lý trong kế hoạch này."
+            : "Bạn đang ở chế độ chỉ xem nên không thể áp dụng kế hoạch vào dự án."}
         </p>
       ) : null}
       {applied ? (

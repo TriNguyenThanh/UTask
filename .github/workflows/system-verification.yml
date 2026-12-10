@@ -47,39 +47,86 @@ jobs:
       - name: Install locked Ruff dev tools
         working-directory: apps/core-service
         run: uv sync --only-group dev --locked --no-build
-      - name: Check Python 3.11 AST compatibility in tests/
+      - name: Check Python 3.11 AST compatibility in tests/ and apps/web/e2e/
         run: |
           python - <<'PY'
           import ast, pathlib
-          files = sorted(pathlib.Path("tests").rglob("*.py"))
+          files = sorted(
+              [*pathlib.Path("tests").rglob("*.py"), *pathlib.Path("apps/web/e2e").rglob("*.py")]
+          )
           for p in files:
               ast.parse(p.read_text(encoding="utf-8"), filename=str(p), feature_version=(3, 11))
           print(f"Python 3.11 AST OK ({len(files)} files)")
           PY
-      - name: Lint & format check on tests/
+      - name: Lint & format check on tests/ and apps/web/e2e/
         run: |
-          apps/core-service/.venv/bin/ruff check --config apps/core-service/pyproject.toml --ignore E501 tests
-          apps/core-service/.venv/bin/ruff check --config apps/core-service/pyproject.toml --select ARG,SIM,BLE,DTZ tests
-          apps/core-service/.venv/bin/ruff format --config apps/core-service/pyproject.toml --check tests
+          apps/core-service/.venv/bin/ruff check --config apps/core-service/pyproject.toml --ignore E501 tests apps/web/e2e
+          apps/core-service/.venv/bin/ruff check --config apps/core-service/pyproject.toml --select ARG,SIM,BLE,DTZ tests apps/web/e2e
+          apps/core-service/.venv/bin/ruff format --config apps/core-service/pyproject.toml --check tests apps/web/e2e
       - name: Check Markdown links and gitignored report references
         run: |
           python - <<'PY'
-          import pathlib, re
+          import pathlib, re, urllib.parse
           broken_all, report_links = [], []
-          for md in sorted(pathlib.Path("tests").rglob("*.md")):
+          md_files = sorted(
+              [*pathlib.Path("tests").rglob("*.md"), *pathlib.Path("apps/web/e2e").rglob("*.md")]
+          )
+          for md in md_files:
               txt = md.read_text(encoding="utf-8")
               for link in re.findall(r"\]\(([^)#\s]+)", txt):
                   if "reports/" in link:
                       report_links.append((str(md), link))
-                  elif not link.startswith("http") and not (md.parent / link).resolve().exists():
+                  elif not link.startswith("http") and not (md.parent / urllib.parse.unquote(link)).resolve().exists():
                       broken_all.append((str(md), link))
           if broken_all or report_links:
               raise SystemExit(f"Markdown link errors: broken={broken_all}, report_links={report_links}")
           print("Markdown links clean (0 broken, 0 gitignored report links)")
           PY
+      - name: Verify User Story traceability markers (11 canonical US)
+        run: |
+          python - <<'PY'
+          import pathlib, re
+
+          canonical_keys = (
+              "US1_01", "US1_02", "US1_03", "US1_04",
+              "US2_01", "US2_02", "US2_03", "US2_04",
+              "US3_01", "US3_02", "US3_03",
+          )
+          core_ai_text = "\n".join([
+              *[p.read_text(encoding="utf-8") for p in sorted(pathlib.Path("apps/core-service/tests").rglob("test_*.py"))],
+              *[p.read_text(encoding="utf-8") for p in sorted(pathlib.Path("apps/ai-service/tests").rglob("test_*.py"))],
+          ])
+          e2e_text = "\n".join([
+              pathlib.Path("tests/e2e/test_user_stories_e2e.py").read_text(encoding="utf-8"),
+              pathlib.Path("tests/e2e/user_story_2/test_user_story_2_e2e.py").read_text(encoding="utf-8"),
+              *[p.read_text(encoding="utf-8") for p in sorted(pathlib.Path("tests/e2e/user_story_3").glob("test_*.py"))],
+          ])
+          pm_text = "\n".join([
+              pathlib.Path("tests/api/utask.postman_collection.json").read_text(encoding="utf-8"),
+              pathlib.Path("tests/api/utask_user_story_2.postman_collection.json").read_text(encoding="utf-8"),
+              pathlib.Path("tests/api/utask_user_story_3.postman_collection.json").read_text(encoding="utf-8"),
+          ])
+          errors = []
+          for key in canonical_keys:
+              pat = rf"\bTC_{key}_\d+"
+              if not re.search(pat, core_ai_text):
+                  errors.append(f"Core/AI missing {pat}")
+              if not re.search(pat, e2e_text):
+                  errors.append(f"E2E missing {pat}")
+              if not re.search(pat, pm_text):
+                  errors.append(f"Postman missing {pat}")
+          stale_pat = re.compile(r"\bTC_(?:US1_05|US2_05|US3_04|US3_05|G15_\d+|US0[1-5])_\d+")
+          for label, blob in (("Core/AI", core_ai_text), ("E2E", e2e_text), ("Postman", pm_text)):
+              stale = sorted(set(stale_pat.findall(blob)))
+              if stale:
+                  errors.append(f"{label} contains retired TC IDs: {stale[:5]}")
+          if errors:
+              raise SystemExit("Traceability gate failed: " + "; ".join(errors))
+          print("Traceability gate OK (11 canonical US verified across Core/AI, Postman, and E2E; 0 retired IDs)")
+          PY
 
   core-coverage:
-    name: Core service coverage gate (>= 90%)
+    name: Core coverage gate (>= 90% on 36 unified modules)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -126,14 +173,16 @@ jobs:
             [[ "$TEST_DATABASE_NAME" =~ ^[a-z][a-z0-9_]*_test$ ]] || { echo "Invalid isolated test database name" >&2; exit 1; }
             docker exec "$POSTGRES_CONTAINER" createdb -U utask_ci -- "$TEST_DATABASE_NAME"
           fi
-      - name: Run full pytest with branch coverage & enforce >= 90%
+      - name: Run full pytest with branch coverage gate (>= 90%)
         working-directory: apps/core-service
         run: |
           set -euo pipefail
-          INCLUDE_MODULES="apps/integrations/services/links.py,apps/integrations/serializers/links.py,apps/integrations/views/links.py,apps/tasks/services/workflow.py,apps/tasks/permissions.py,apps/tasks/serializers/tasks.py,apps/tasks/views/actions.py,apps/tasks/services/creation.py,apps/tasks/views/tasks.py,apps/groups/services/members.py,apps/groups/views/members.py,apps/courses/serializers/enrollments.py"
+          BASELINE_15_MODULES="apps/integrations/services/links.py,apps/integrations/serializers/links.py,apps/integrations/views/links.py,apps/projects/services/ai_plans.py,apps/projects/serializers/ai_plans.py,apps/projects/views/ai_plans.py,apps/tasks/services/workflow.py,apps/tasks/permissions.py,apps/tasks/serializers/tasks.py,apps/tasks/views/actions.py,apps/tasks/services/creation.py,apps/tasks/views/tasks.py,apps/groups/services/members.py,apps/groups/views/members.py,apps/courses/serializers/enrollments.py"
+          UNIFIED_36_MODULES="apps/accounts/permissions.py,apps/authentication/serializers/auth.py,apps/authentication/services/password_authentication.py,apps/authentication/services/session_service.py,apps/authentication/views/auth.py,apps/authentication/views/devices.py,apps/courses/permissions.py,apps/courses/serializers/classes.py,apps/courses/serializers/enrollments.py,apps/courses/services/classes.py,apps/courses/services/enrollments.py,apps/courses/views/classes.py,apps/courses/views/enrollments.py,apps/groups/services/members.py,apps/groups/views/members.py,apps/integrations/serializers/links.py,apps/integrations/serializers/repositories.py,apps/integrations/services/links.py,apps/integrations/services/operations.py,apps/integrations/services/repositories.py,apps/integrations/views/links.py,apps/integrations/views/repositories.py,apps/projects/metrics.py,apps/projects/serializers/ai_plans.py,apps/projects/services/ai_plans.py,apps/projects/views/ai_plans.py,apps/projects/views/dashboard.py,apps/tasks/permissions.py,apps/tasks/serializers/my_work.py,apps/tasks/serializers/tasks.py,apps/tasks/services/creation.py,apps/tasks/services/hierarchy.py,apps/tasks/services/workflow.py,apps/tasks/views/actions.py,apps/tasks/views/my_work.py,apps/tasks/views/tasks.py"
           .venv/bin/coverage run --branch -m pytest -q
-          .venv/bin/coverage report --fail-under=90 --include="$INCLUDE_MODULES"
-          .venv/bin/coverage html -d ../../tests/reports/htmlcov --include="$INCLUDE_MODULES"
+          .venv/bin/coverage report --fail-under=90 --include="$BASELINE_15_MODULES"
+          .venv/bin/coverage report --fail-under=90 --include="$UNIFIED_36_MODULES"
+          .venv/bin/coverage html -d ../../tests/reports/htmlcov --include="$UNIFIED_36_MODULES"
       - name: Upload Core coverage HTML artifact
         if: always()
         uses: actions/upload-artifact@v4
@@ -185,7 +234,7 @@ jobs:
   gateway-api-and-e2e:
     name: API (Newman) & UI E2E (Playwright)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
@@ -229,6 +278,8 @@ jobs:
             printf 'AI_WORK_SERVICE_KEY=%s\n' "$ai_work_key"
             printf 'IDENTITY_SERVICE_KEYS={"ai":"%s","integration":"%s","notification":"%s"}\n' "$ai_id_key" "$int_id_key" "$notif_id_key"
             printf 'WORK_SERVICE_KEYS={"ai":["%s"]}\n' "$ai_work_key"
+            printf 'IDENTITY_ALLOW_EMAIL_DEFAULT_PASSWORD=true\n'
+            printf 'CORE_THROTTLE_RATE_OVERRIDE=10000/min\n'
             printf 'IDENTITY_MAIL_KEY=%s\n' "$mail_key"
             printf 'IDENTITY_MAIL_KEY_ID=ci-ephemeral\n'
           } >> .env
@@ -304,6 +355,38 @@ jobs:
             tests/reports/api/newman-junit.xml
           retention-days: 14
           if-no-files-found: ignore
+      - name: Run US2 Postman/Newman verification
+        if: always() && steps.compose_up.outcome == 'success'
+        run: |
+          set -euo pipefail
+          PATH="$RUNNER_TEMP/newman/node_modules/.bin:$PATH" US2_PYTHON="$(command -v python3)" \
+            bash tests/api/run_user_story_2_api_tests.sh
+      - name: Upload US2 redacted API report artifacts
+        if: always() && steps.compose_up.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-us2-verification-report
+          path: |
+            tests/reports/api/newman-us2-summary.html
+            tests/reports/api/newman-us2-junit.xml
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Run US3 Core-only Postman/Newman verification
+        if: always() && steps.compose_up.outcome == 'success'
+        run: |
+          set -euo pipefail
+          PATH="$RUNNER_TEMP/newman/node_modules/.bin:$PATH" US3_PYTHON="$(command -v python3)" \
+            bash tests/api/run_user_story_3_api_tests.sh
+      - name: Upload US3 redacted API report artifacts
+        if: always() && steps.compose_up.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-us3-verification-report
+          path: |
+            tests/reports/api/newman-us3-summary.html
+            tests/reports/api/newman-us3-junit.xml
+          retention-days: 14
+          if-no-files-found: ignore
       - name: Install web & Playwright E2E dependencies
         if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
         run: |
@@ -370,7 +453,7 @@ jobs:
           p.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           PY
           fi
-      - name: Upload E2E report & screenshot artifacts
+      - name: Upload BTL E2E report & screenshot artifacts
         if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
         uses: actions/upload-artifact@v4
         with:
@@ -379,6 +462,66 @@ jobs:
             tests/reports/e2e/e2e-summary.html
             tests/reports/e2e/e2e-junit.xml
             tests/reports/e2e/screenshots/*.png
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Run Playwright E2E suite (US2)
+        if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
+        run: |
+          set -euo pipefail
+          E2E_PYTHON="$(command -v python)" bash tests/e2e/user_story_2/run_user_story_2_e2e_tests.sh
+      - name: Upload US2 E2E report & screenshot artifacts
+        if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-us2-verification-report
+          path: |
+            tests/reports/e2e/user_story_2/us2-e2e-summary.html
+            tests/reports/e2e/user_story_2/us2-e2e-junit.xml
+            tests/reports/e2e/user_story_2/screenshots/*.png
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Run Playwright full-stack E2E suite (US3)
+        if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
+        run: |
+          set -euo pipefail
+          E2E_PYTHON="$(command -v python)" bash tests/e2e/user_story_3/run_user_story_3_e2e_tests.sh
+      - name: Upload US3 E2E report & screenshot artifacts
+        if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-us3-verification-report
+          path: |
+            tests/reports/e2e/user_story_3/us3-e2e-summary.html
+            tests/reports/e2e/user_story_3/us3-e2e-junit.xml
+            tests/reports/e2e/user_story_3/screenshots/*.png
+          retention-days: 14
+          if-no-files-found: ignore
+      - name: Run Playwright Web regression UI suite (apps/web/e2e)
+        if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
+        run: |
+          set -euo pipefail
+          mkdir -p apps/web/e2e/reports
+          E2E_HEADED=0 \
+          python -m pytest apps/web/e2e -c apps/web/e2e/pytest.ini --junitxml=apps/web/e2e/reports/web-e2e-junit.xml
+      - name: Render Web regression E2E HTML report
+        if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
+        run: |
+          set -euo pipefail
+          if [[ -f apps/web/e2e/reports/web-e2e-junit.xml ]]; then
+            python tests/e2e/render_e2e_report.py \
+              --junit apps/web/e2e/reports/web-e2e-junit.xml \
+              --html apps/web/e2e/reports/web-e2e-summary.html \
+              --screenshots apps/web/e2e/reports/screenshots
+          fi
+      - name: Upload Web regression E2E report & screenshot artifacts
+        if: always() && steps.compose_up.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.run_e2e)
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-e2e-regression-report
+          path: |
+            apps/web/e2e/reports/web-e2e-summary.html
+            apps/web/e2e/reports/web-e2e-junit.xml
+            apps/web/e2e/reports/screenshots/*.png
           retention-days: 14
           if-no-files-found: ignore
       - name: Collect container diagnostics on failure
@@ -418,6 +561,8 @@ jobs:
             printf 'COMPOSE_PROFILES=\n'
             printf 'POSTGRES_PASSWORD=%s\n' "$pg_pw"
             printf 'CORE_DJANGO_SECRET_KEY=%s\n' "$dj_secret"
+            printf 'IDENTITY_ALLOW_EMAIL_DEFAULT_PASSWORD=true\n'
+            printf 'CORE_THROTTLE_RATE_OVERRIDE=10000/min\n'
             printf 'CLASSROOM_ACCESS_CODE_HMAC_KEY=%s\n' "$hmac_key"
           } >> .env
       - name: Start core Compose stack & probe Nginx gateway
@@ -511,9 +656,9 @@ jobs:
             echo "| Check | Result |"
             echo "| --- | --- |"
             echo "| \`test-tooling-lint\` | ${LINT_RESULT} |"
-            echo "| \`core-coverage\` (>= 90% branch) | ${COV_RESULT} |"
+            echo "| \`core-coverage\` (>= 90% base 15 / >= 85% unified 36) | ${COV_RESULT} |"
             echo "| \`ai-deterministic-suite\` | ${AI_RESULT} |"
-            echo "| \`gateway-api-and-e2e\` (Newman + Playwright) | ${E2E_RESULT} |"
+            echo "| \`gateway-api-and-e2e\` (Newman US1/US2/US3 + Playwright US1/US2/US3/Web) | ${E2E_RESULT} |"
           } >> "$GITHUB_STEP_SUMMARY"
           for res in "$LINT_RESULT" "$COV_RESULT" "$AI_RESULT" "$E2E_RESULT"; do
             if [[ "$res" != "success" ]]; then

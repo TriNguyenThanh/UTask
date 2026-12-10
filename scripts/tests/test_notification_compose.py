@@ -18,15 +18,13 @@ class NotificationComposeTests(unittest.TestCase):
         for filename in ("docker-compose.yml", "docker-compose.staging.yml"):
             with self.subTest(filename=filename):
                 services = load_compose_services(ROOT / filename)
-                consumer = services["notification-requests-consumer"]
+                consumer = services["notification-consumer"]
                 self.assertEqual(
                     consumer["command"],
                     [
                         "python",
                         "manage.py",
                         "consume_notifications",
-                        "--source",
-                        "requests",
                     ],
                 )
                 self.assertEqual(
@@ -38,8 +36,48 @@ class NotificationComposeTests(unittest.TestCase):
                 )
                 self.assertNotIn("ports", consumer)
                 self.assertNotIn("environment", consumer)
+                self.assertEqual(consumer["restart"], "unless-stopped")
+                self.assertTrue(consumer["init"])
+                self.assertEqual(
+                    consumer["deploy"]["resources"]["limits"]["memory"], "256M"
+                )
+                self.assertEqual(
+                    {
+                        name
+                        for name, process in services.items()
+                        if "consume_notifications" in process.get("command", [])
+                    },
+                    {"notification-consumer"},
+                )
+                expected = {
+                    "notification-service",
+                    "notification-worker",
+                    "notification-consumer",
+                }
+                if "staging" not in filename:
+                    expected.add("notification-migrate")
+                self.assertEqual(
+                    {name for name in services if name.startswith("notification-")},
+                    expected,
+                )
 
     def test_requests_rollout_defaults_and_custom_values_reach_runtime(self):
+        source_defaults = {
+            "NOTIFICATION_IDENTITY_ENABLED": "false",
+            "NOTIFICATION_WORK_ENABLED": "false",
+            "IDENTITY_KAFKA_TOPIC": "utask.identity.events",
+            "WORK_KAFKA_TOPIC": "utask.work.events",
+            "NOTIFICATION_IDENTITY_KAFKA_GROUP": "notification-identity-v1",
+            "NOTIFICATION_WORK_KAFKA_GROUP": "notification-work-v1",
+        }
+        source_custom = {
+            "NOTIFICATION_IDENTITY_ENABLED": "true",
+            "NOTIFICATION_WORK_ENABLED": "true",
+            "IDENTITY_KAFKA_TOPIC": "fixture.identity.events",
+            "WORK_KAFKA_TOPIC": "fixture.work.events",
+            "NOTIFICATION_IDENTITY_KAFKA_GROUP": "fixture-notification-identity",
+            "NOTIFICATION_WORK_KAFKA_GROUP": "fixture-notification-work",
+        }
         defaults = {
             "NOTIFICATION_REQUESTS_ENABLED": "false",
             "NOTIFICATION_REQUESTS_TOPIC": "utask.notification.requests",
@@ -57,7 +95,8 @@ class NotificationComposeTests(unittest.TestCase):
         base_environment = {
             key: value
             for key, value in os.environ.items()
-            if key not in defaults and not key.startswith(("COMPOSE_", "UTASK_"))
+            if key not in defaults | source_defaults
+            and not key.startswith(("COMPOSE_", "UTASK_"))
         }
         base_environment.update(UTASK_IMAGE_PREFIX="test/utask", UTASK_IMAGE_TAG="test")
         for filename in ("docker-compose.yml", "docker-compose.staging.yml"):
@@ -79,13 +118,27 @@ class NotificationComposeTests(unittest.TestCase):
                             "json",
                         ],
                         cwd=ROOT,
-                        env=base_environment | overrides,
+                        env=base_environment
+                        | overrides
+                        | (source_custom if overrides else {}),
                         capture_output=True,
                         text=True,
                         check=False,
                     )
                     self.assertEqual(result.returncode, 0, result.stderr)
                     services = json.loads(result.stdout)["services"]
+                    expected_sources = source_defaults | (
+                        source_custom if overrides else {}
+                    )
+                    consumer_environment = services["notification-consumer"][
+                        "environment"
+                    ]
+                    for key, value in expected_sources.items():
+                        runtime_key = {
+                            "IDENTITY_KAFKA_TOPIC": "KAFKA_IDENTITY_TOPIC",
+                            "WORK_KAFKA_TOPIC": "KAFKA_WORK_TOPIC",
+                        }.get(key, key)
+                        self.assertEqual(consumer_environment[runtime_key], value)
                     for name, process in services.items():
                         if not name.startswith(
                             ("core-", "integration-", "notification-")
@@ -140,9 +193,7 @@ class NotificationComposeTests(unittest.TestCase):
                 runtime_names = (
                     "notification-service",
                     "notification-worker",
-                    "notification-identity-consumer",
-                    "notification-work-consumer",
-                    "notification-requests-consumer",
+                    "notification-consumer",
                 )
                 for name in runtime_names:
                     process = services[name]
@@ -172,11 +223,7 @@ class NotificationComposeTests(unittest.TestCase):
                         services["notification-migrate"]["command"],
                         ["python", "manage.py", "migrate", "--noinput"],
                     )
-                for name in (
-                    "notification-identity-consumer",
-                    "notification-work-consumer",
-                    "notification-requests-consumer",
-                ):
+                for name in ("notification-consumer",):
                     self.assertEqual(
                         services[name]["depends_on"]["kafka"],
                         {

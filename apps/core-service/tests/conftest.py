@@ -111,3 +111,21 @@ def auth_client_for(make_access_token):
         return client
 
     return _client
+
+
+@pytest.fixture
+def login_client_for():
+    def _client(user, *, password: str = "StrongPass123!") -> APIClient:
+        auth_client = APIClient()
+        reply = auth_client.post(
+            "/api/auth/login",
+            {"email": user.email, "password": password},
+            format="json",
+            secure=True,
+        )
+        assert reply.status_code == 200, reply.content
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {reply.json()['data']['access']}")
+        return client
+
+    return _client

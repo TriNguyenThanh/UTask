@@ -7,7 +7,7 @@ from apps.projects.services.membership import synchronize_membership
 
 
 def sync_group_membership(group_id: UUID | str, snapshot) -> int:
-    """Synchronize Classroom group membership across all active non-deleted projects."""
+    """Synchronize Classroom group membership across all non-deleted projects."""
     try:
         group_key = str(UUID(str(group_id)))
     except (ValueError, TypeError, AttributeError):
@@ -16,7 +16,6 @@ def sync_group_membership(group_id: UUID | str, snapshot) -> int:
         Project.objects.filter(
             classroom_group_id=group_key,
             deleted_at__isnull=True,
-            archived_at__isnull=True,
         )
         .order_by("id")
         .values_list("id", flat=True)

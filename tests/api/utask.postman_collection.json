@@ -1,7 +1,7 @@
 {
   "info": {
     "_postman_id": "f4c12a80-7b31-41e0-9f1a-882026btl001",
-    "name": "UTask API Verification Suite (US-01 to US-05)",
+    "name": "UTask API Verification Suite — Project, GitHub & AI (US1-01..US1-04, US3-02)",
     "description": "Bộ kiểm thử API tự động cho dự án UTask (Postman + Newman qua Nginx Gateway http://localhost:8080).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -578,11 +578,11 @@
       ]
     },
     {
-      "name": "01 - US-05 Join Group by Code",
+      "name": "01 - US1-04 Join Group by Code",
       "description": "Kiểm thử tham gia nhóm bằng mã mời: 401/403/400/404/409, idempotency replay, sĩ số biên và truy cập dự án sau khi vào nhóm.",
       "item": [
         {
-          "name": "TC_US05_001 - Chưa đăng nhập gọi Join Group (401)",
+          "name": "TC_US1_04_001 - Chưa đăng nhập gọi Join Group (401)",
           "event": [
             {
               "listen": "test",
@@ -642,7 +642,7 @@
           "response": []
         },
         {
-          "name": "TC_US05_002 - Teacher gọi Join Group (403)",
+          "name": "TC_US1_04_002 - Teacher gọi Join Group (403)",
           "event": [
             {
               "listen": "test",
@@ -705,7 +705,7 @@
           "response": []
         },
         {
-          "name": "TC_US05_012 - Idempotency-Key không phải UUID (400)",
+          "name": "TC_US1_04_012 - Idempotency-Key không phải UUID (400)",
           "event": [
             {
               "listen": "test",
@@ -769,7 +769,7 @@
           "response": []
         },
         {
-          "name": "TC_US05_005 - Mã mời rỗng (400)",
+          "name": "TC_US1_04_005 - Mã mời rỗng (400)",
           "event": [
             {
               "listen": "test",
@@ -833,7 +833,7 @@
           "response": []
         },
         {
-          "name": "TC_US05_004 - Mã mời không tồn tại (404)",
+          "name": "TC_US1_04_004 - Mã mời không tồn tại (404)",
           "event": [
             {
               "listen": "test",
@@ -897,7 +897,7 @@
           "response": []
         },
         {
-          "name": "TC_US05_006 - Mã mời hết hạn (409 ACCESS_CODE_EXPIRED)",
+          "name": "TC_US1_04_006 - Mã mời hết hạn (409 ACCESS_CODE_EXPIRED)",
           "event": [
             {
               "listen": "test",
@@ -961,14 +961,14 @@
           "response": []
         },
         {
-          "name": "TC_US05_007 - Sinh viên khác lớp dùng mã đúng (403 ENROLLMENT_REQUIRED)",
+          "name": "TC_US1_04_007 - Sinh viên khác lớp dùng mã đúng (404 RESOURCE_NOT_FOUND)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Khác lớp học: status 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"Khác lớp học không lộ mã: status 404\", function () { pm.response.to.have.status(404); });",
                   "const json = pm.response.json();",
                   "pm.test(\"Envelope báo lỗi hợp lệ (success=false)\", function () {",
                   "  pm.expect(json).to.have.all.keys(\"success\", \"message\", \"data\", \"meta\", \"error\");",
@@ -976,7 +976,7 @@
                   "  pm.expect(json.message).to.be.a(\"string\").and.not.be.empty;",
                   "  pm.expect(json.error).to.be.an(\"object\");",
                   "  pm.expect(json.error.code).to.be.a(\"string\").and.not.be.empty;",
-                  "  pm.expect(json.error.code).to.eql(\"ENROLLMENT_REQUIRED\");",
+                  "  pm.expect(json.error.code).to.eql(\"RESOURCE_NOT_FOUND\");",
                   "});"
                 ]
               }
@@ -1025,7 +1025,7 @@
           "response": []
         },
         {
-          "name": "TC_US05_003 - Sinh viên cùng lớp join nhóm hợp lệ (201)",
+          "name": "TC_US1_04_003 - Sinh viên cùng lớp join nhóm hợp lệ (201)",
           "event": [
             {
               "listen": "test",
@@ -1091,7 +1091,7 @@
           "response": []
         },
         {
-          "name": "TC_US05_003B - Thành viên mới xem được dự án liên kết của nhóm (200)",
+          "name": "TC_US1_04_003B - Thành viên mới xem được dự án liên kết của nhóm (200)",
           "event": [
             {
               "listen": "test",
@@ -1139,7 +1139,7 @@
           "response": []
         },
         {
-          "name": "TC_US05_011A - Gửi lại cùng Idempotency-Key (Replay 201)",
+          "name": "TC_US1_04_011A - Gửi lại cùng Idempotency-Key (Replay 201)",
           "event": [
             {
               "listen": "test",
@@ -1204,7 +1204,7 @@
           "response": []
         },
         {
-          "name": "TC_US05_011B - Đã ở nhóm, nhập lại mã nhóm bằng key mới (409 ALREADY_IN_GROUP)",
+          "name": "TC_US1_04_011B - Đã ở nhóm, nhập lại mã nhóm bằng key mới (409 ALREADY_IN_GROUP)",
           "event": [
             {
               "listen": "test",
@@ -1268,7 +1268,7 @@
           "response": []
         },
         {
-          "name": "TC_US05_008 - Đã có nhóm trong lớp, thử vào nhóm khác cùng lớp (409 ALREADY_IN_GROUP)",
+          "name": "TC_US1_04_008 - Đã có nhóm trong lớp, thử vào nhóm khác cùng lớp (409 ALREADY_IN_GROUP)",
           "event": [
             {
               "listen": "test",
@@ -1332,7 +1332,7 @@
           "response": []
         },
         {
-          "name": "TC_US05_009 - Biên sĩ số tối đa 4/4 (409 GROUP_FULL)",
+          "name": "TC_US1_04_009 - Biên sĩ số tối đa 4/4 (409 GROUP_FULL)",
           "event": [
             {
               "listen": "test",
@@ -1396,7 +1396,7 @@
           "response": []
         },
         {
-          "name": "TC_US05_010 - Nhóm đã lưu trữ (409 GROUP_ARCHIVED)",
+          "name": "TC_US1_04_010 - Nhóm đã lưu trữ (409 GROUP_ARCHIVED)",
           "event": [
             {
               "listen": "test",
@@ -1462,11 +1462,11 @@
       ]
     },
     {
-      "name": "02 - US-04 Task Create & Assign",
+      "name": "02 - US1-03 Task Create & Assign",
       "description": "Kiểm thử tạo công việc, phân quyền Leader-only, phân công active member, biên đầu vào và idempotency.",
       "item": [
         {
-          "name": "TC_US04_003 - Member thường tạo task chung (403 LEADER_PERMISSION_REQUIRED)",
+          "name": "TC_US1_03_003 - Member thường tạo task chung (403 LEADER_PERMISSION_REQUIRED)",
           "event": [
             {
               "listen": "test",
@@ -1531,7 +1531,7 @@
           "response": []
         },
         {
-          "name": "TC_US04_004 - Người ngoài dự án tạo task (404 RESOURCE_NOT_FOUND)",
+          "name": "TC_US1_03_004 - Người ngoài dự án tạo task (404 RESOURCE_NOT_FOUND)",
           "event": [
             {
               "listen": "test",
@@ -1596,7 +1596,7 @@
           "response": []
         },
         {
-          "name": "TC_US04_011 - Thiếu header Idempotency-Key (400 IDEMPOTENCY_KEY_REQUIRED)",
+          "name": "TC_US1_03_011 - Thiếu header Idempotency-Key (400 IDEMPOTENCY_KEY_REQUIRED)",
           "event": [
             {
               "listen": "test",
@@ -1657,7 +1657,7 @@
           "response": []
         },
         {
-          "name": "TC_US04_007_008_009 - Đầu vào biên không hợp lệ: title rỗng, story_points=-1, priority sai (400)",
+          "name": "TC_US1_04_007_008_009 - Đầu vào biên không hợp lệ: title rỗng, story_points=-1, priority sai (400)",
           "event": [
             {
               "listen": "test",
@@ -1726,7 +1726,7 @@
           "response": []
         },
         {
-          "name": "TC_US04_005 - Phân công cho người ngoài dự án (422 MEMBER_NOT_ACTIVE)",
+          "name": "TC_US1_03_005 - Phân công cho người ngoài dự án (422 MEMBER_NOT_ACTIVE)",
           "event": [
             {
               "listen": "test",
@@ -1791,7 +1791,7 @@
           "response": []
         },
         {
-          "name": "TC_US04_006 - Phân công cho thành viên đã rời nhóm (422 MEMBER_NOT_ACTIVE)",
+          "name": "TC_US1_03_006 - Phân công cho thành viên đã rời nhóm (422 MEMBER_NOT_ACTIVE)",
           "event": [
             {
               "listen": "test",
@@ -1856,7 +1856,7 @@
           "response": []
         },
         {
-          "name": "TC_US04_001 - Leader tạo task hợp lệ và giao cho Member1 (201)",
+          "name": "TC_US1_03_001 - Leader tạo task hợp lệ và giao cho Member1 (201)",
           "event": [
             {
               "listen": "test",
@@ -1930,7 +1930,7 @@
           "response": []
         },
         {
-          "name": "TC_US04_012 - Gửi lặp tạo task với cùng Idempotency-Key (Replay 201)",
+          "name": "TC_US1_03_012 - Gửi lặp tạo task với cùng Idempotency-Key (Replay 201)",
           "event": [
             {
               "listen": "test",
@@ -1997,7 +1997,7 @@
           "response": []
         },
         {
-          "name": "TC_US04_002 - Tạo task thứ 2 sinh mã code riêng không trùng (201)",
+          "name": "TC_US1_03_002 - Tạo task thứ 2 sinh mã code riêng không trùng (201)",
           "event": [
             {
               "listen": "test",
@@ -2066,11 +2066,11 @@
       ]
     },
     {
-      "name": "03 - US-03 Task Blocked & Unblocked",
+      "name": "03 - US3-02 Task Blocked & Unblocked",
       "description": "Kiểm thử đánh dấu/bỏ đánh dấu trở ngại (PATCH), phân quyền assignee/Leader, lý do rỗng, xung đột version và XSS payload.",
       "item": [
         {
-          "name": "TC_US03_003 - Member2 không được giao việc thử block (403 PERMISSION_DENIED)",
+          "name": "TC_US3_02_003 - Member2 không được giao việc thử block (403 PERMISSION_DENIED)",
           "event": [
             {
               "listen": "test",
@@ -2131,7 +2131,7 @@
           "response": []
         },
         {
-          "name": "TC_US03_004 - Outsider thử block task (404 RESOURCE_NOT_FOUND)",
+          "name": "TC_US3_02_004 - Outsider thử block task (404 RESOURCE_NOT_FOUND)",
           "event": [
             {
               "listen": "test",
@@ -2192,7 +2192,7 @@
           "response": []
         },
         {
-          "name": "TC_US03_005 - Lý do block chỉ chứa khoảng trắng (400 VALIDATION_ERROR)",
+          "name": "TC_US3_02_005 - Lý do block chỉ chứa khoảng trắng (400 VALIDATION_ERROR)",
           "event": [
             {
               "listen": "test",
@@ -2253,7 +2253,7 @@
           "response": []
         },
         {
-          "name": "TC_US03_007 - Gửi is_blocked=false vào endpoint /block/ (400 VALIDATION_ERROR)",
+          "name": "TC_US3_02_007 - Gửi is_blocked=false vào endpoint /block/ (400 VALIDATION_ERROR)",
           "event": [
             {
               "listen": "test",
@@ -2314,7 +2314,7 @@
           "response": []
         },
         {
-          "name": "TC_US03_001 - Member1 được giao việc block thành công (200)",
+          "name": "TC_US3_02_001 - Member1 được giao việc block thành công (200)",
           "event": [
             {
               "listen": "test",
@@ -2378,7 +2378,7 @@
           "response": []
         },
         {
-          "name": "TC_US03_011 - Thành viên khác đọc được lý do chặn của task (200)",
+          "name": "TC_US3_02_011 - Thành viên khác đọc được lý do chặn của task (200)",
           "event": [
             {
               "listen": "test",
@@ -2427,7 +2427,7 @@
           "response": []
         },
         {
-          "name": "TC_US03_009 - Gửi expected_version cũ (409 VERSION_CONFLICT)",
+          "name": "TC_US3_02_009 - Gửi expected_version cũ (409 VERSION_CONFLICT)",
           "event": [
             {
               "listen": "test",
@@ -2488,7 +2488,7 @@
           "response": []
         },
         {
-          "name": "TC_US03_010 - Member1 bỏ chặn thành công với expected_version=2 (200)",
+          "name": "TC_US3_02_010 - Member1 bỏ chặn thành công với expected_version=2 (200)",
           "event": [
             {
               "listen": "test",
@@ -2552,7 +2552,7 @@
           "response": []
         },
         {
-          "name": "TC_US03_002_013 - Leader block task của Member1 với XSS payload lưu văn bản thuần (200)",
+          "name": "TC_US1_03_002_013 - Leader block task của Member1 với XSS payload lưu văn bản thuần (200)",
           "event": [
             {
               "listen": "test",
@@ -2616,7 +2616,7 @@
           "response": []
         },
         {
-          "name": "TC_US03_008 - Không thể chặn công việc đã COMPLETED (400 INVALID_OPERATION)",
+          "name": "TC_US3_02_008 - Không thể chặn công việc đã COMPLETED (400 INVALID_OPERATION)",
           "event": [
             {
               "listen": "test",
@@ -2679,11 +2679,11 @@
       ]
     },
     {
-      "name": "04 - US-01 Task GitHub Links",
+      "name": "04 - US1-01 Task GitHub Links",
       "description": "Kiểm thử validate tham chiếu GitHub, từ chối khi dự án chưa nối repo, IDOR ngoài dự án, xem/xác nhận và soft-delete link.",
       "item": [
         {
-          "name": "TC_US01_005 - Dự án chưa kết nối GitHub từ chối tạo link (400 INVALID_OPERATION)",
+          "name": "TC_US1_01_005 - Dự án chưa kết nối GitHub từ chối tạo link (400 INVALID_OPERATION)",
           "event": [
             {
               "listen": "test",
@@ -2748,7 +2748,7 @@
           "response": []
         },
         {
-          "name": "TC_US01_004A - Commit SHA dưới biên 6 ký tự bị từ chối (400 VALIDATION_ERROR)",
+          "name": "TC_US1_01_004A - Commit SHA dưới biên 6 ký tự bị từ chối (400 VALIDATION_ERROR)",
           "event": [
             {
               "listen": "test",
@@ -2813,7 +2813,7 @@
           "response": []
         },
         {
-          "name": "TC_US01_004B - Pull Request số 0 bị từ chối (400 VALIDATION_ERROR)",
+          "name": "TC_US1_01_004B - Pull Request số 0 bị từ chối (400 VALIDATION_ERROR)",
           "event": [
             {
               "listen": "test",
@@ -2878,7 +2878,7 @@
           "response": []
         },
         {
-          "name": "TC_US01_010A - Người ngoài dự án xem link GitHub (404 IDOR)",
+          "name": "TC_US1_01_010A - Người ngoài dự án xem link GitHub (404 IDOR)",
           "event": [
             {
               "listen": "test",
@@ -2926,7 +2926,7 @@
           "response": []
         },
         {
-          "name": "TC_US01_010B - Người ngoài dự án xóa link GitHub (404 IDOR)",
+          "name": "TC_US1_01_010B - Người ngoài dự án xóa link GitHub (404 IDOR)",
           "event": [
             {
               "listen": "test",
@@ -2975,7 +2975,7 @@
           "response": []
         },
         {
-          "name": "TC_US01_001_003 - Member đọc danh sách GitHub links của task (200)",
+          "name": "TC_US1_01_001_003 - Member đọc danh sách GitHub links của task (200)",
           "event": [
             {
               "listen": "test",
@@ -3026,7 +3026,7 @@
           "response": []
         },
         {
-          "name": "TC_US01_004 - Xem chi tiết task kèm ?expand=github_links (200)",
+          "name": "TC_US1_01_004 - Xem chi tiết task kèm ?expand=github_links (200)",
           "event": [
             {
               "listen": "test",
@@ -3083,7 +3083,7 @@
           "response": []
         },
         {
-          "name": "TC_US01_008A - Xác nhận liên kết Commit candidate đang chờ duyệt (200)",
+          "name": "TC_US1_01_008A - Xác nhận liên kết Commit candidate đang chờ duyệt (200)",
           "event": [
             {
               "listen": "test",
@@ -3139,7 +3139,7 @@
           "response": []
         },
         {
-          "name": "TC_US01_008B - Replay xác nhận liên kết với cùng Idempotency-Key (200)",
+          "name": "TC_US1_01_008B - Replay xác nhận liên kết với cùng Idempotency-Key (200)",
           "event": [
             {
               "listen": "test",
@@ -3195,7 +3195,7 @@
           "response": []
         },
         {
-          "name": "TC_US01_011A - Hủy liên kết Commit vừa xác nhận trên UTask (200)",
+          "name": "TC_US1_01_011A - Hủy liên kết Commit vừa xác nhận trên UTask (200)",
           "event": [
             {
               "listen": "test",
@@ -3245,7 +3245,7 @@
           "response": []
         },
         {
-          "name": "TC_US01_011B - Kiểm tra danh sách sau khi gỡ link (200)",
+          "name": "TC_US1_01_011B - Kiểm tra danh sách sau khi gỡ link (200)",
           "event": [
             {
               "listen": "test",
@@ -3294,6 +3294,704 @@
             "description": ""
           },
           "response": []
+        }
+      ]
+    },
+    {
+      "name": "05 - US1-02 AI Chat & Plan Apply",
+      "item": [
+        {
+          "name": "[TC_US1_02_001a] POST /api/ai/v1/chat/turns thiếu token -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Từ chối chưa đăng nhập (401)\", function () { pm.response.to.have.status(401); });",
+                  "pm.test(\"Mã lỗi AUTHENTICATION_REQUIRED\", function () { pm.expect(pm.response.json().error.code).to.eql(\"AUTHENTICATION_REQUIRED\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "us02-unauth-turn-{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/ai/v1/chat/turns",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "v1",
+                "chat",
+                "turns"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"project_id\": \"{{project_id}}\",\n  \"session_id\": \"{{unknown_uuid}}\",\n  \"message\": \"Đề xuất công việc\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[TC_US1_02_001b] POST /api/ai/v1/chat/turns thiếu Idempotency-Key -> 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Thiếu Idempotency-Key trả 422\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"Mã lỗi INVALID_INPUT\", function () { pm.expect(pm.response.json().error.code).to.eql(\"INVALID_INPUT\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/ai/v1/chat/turns",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "v1",
+                "chat",
+                "turns"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"project_id\": \"{{project_id}}\",\n  \"session_id\": \"{{unknown_uuid}}\",\n  \"message\": \"Đề xuất công việc\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[TC_US1_02_001c] POST /api/ai/v1/chat/turns tin nhắn toàn khoảng trắng -> 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Từ chối tin nhắn rỗng (422)\", function () { pm.response.to.have.status(422); });",
+                  "pm.test(\"Mã lỗi INVALID_INPUT\", function () { pm.expect(pm.response.json().error.code).to.eql(\"INVALID_INPUT\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "us02-blank-msg-{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/ai/v1/chat/turns",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "v1",
+                "chat",
+                "turns"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"project_id\": \"{{project_id}}\",\n  \"session_id\": \"{{unknown_uuid}}\",\n  \"message\": \"   \"\n}"
+            }
+          }
+        },
+        {
+          "name": "[TC_US1_02_002] POST /api/ai/v1/chat/turns Outsider ngoài dự án -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AI kiểm tra quyền liên service và chặn Outsider (403)\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"Mã lỗi TARGET_ACCESS_DENIED\", function () { pm.expect(pm.response.json().error.code).to.eql(\"TARGET_ACCESS_DENIED\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{outsider_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "us02-outsider-turn-{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/ai/v1/chat/turns",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "v1",
+                "chat",
+                "turns"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"project_id\": \"{{project_id}}\",\n  \"session_id\": \"{{unknown_uuid}}\",\n  \"message\": \"Tóm tắt dự án\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[TC_US1_02_003a] GET /api/ai/v1/chat/turns/{unknown} không tồn tại -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Lượt chat không tồn tại (404)\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Mã lỗi CHAT_TURN_NOT_FOUND\", function () { pm.expect(pm.response.json().error.code).to.eql(\"CHAT_TURN_NOT_FOUND\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/ai/v1/chat/turns/{{unknown_uuid}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "v1",
+                "chat",
+                "turns",
+                "{{unknown_uuid}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[TC_US1_02_003b] GET /api/ai/v1/chat/plans/{unknown} không tồn tại -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Kế hoạch AI không tồn tại (404)\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Mã lỗi PLAN_NOT_FOUND\", function () { pm.expect(pm.response.json().error.code).to.eql(\"PLAN_NOT_FOUND\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/ai/v1/chat/plans/{{unknown_uuid}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "v1",
+                "chat",
+                "plans",
+                "{{unknown_uuid}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "[TC_US1_02_006a] POST chat-plans/apply thiếu token -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Từ chối chưa đăng nhập (401)\", function () { pm.response.to.have.status(401); });",
+                  "pm.test(\"Mã lỗi AUTHENTICATION_REQUIRED\", function () { pm.expect(pm.response.json().error.code).to.eql(\"AUTHENTICATION_REQUIRED\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "us02-apply-unauth-{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/projects/{{project_id}}/chat-plans/apply/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "projects",
+                "{{project_id}}",
+                "chat-plans",
+                "apply",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plan_id\": \"{{unknown_uuid}}\",\n  \"version\": 1,\n  \"digest\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[TC_US1_02_010] POST chat-plans/apply thiếu Idempotency-Key -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Thiếu Idempotency-Key trả 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Mã lỗi IDEMPOTENCY_KEY_REQUIRED\", function () { pm.expect(pm.response.json().error.code).to.eql(\"IDEMPOTENCY_KEY_REQUIRED\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/projects/{{project_id}}/chat-plans/apply/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "projects",
+                "{{project_id}}",
+                "chat-plans",
+                "apply",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plan_id\": \"{{unknown_uuid}}\",\n  \"version\": 1,\n  \"digest\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[TC_US1_02_012a] POST chat-plans/apply sai định dạng digest -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Sai định dạng digest trả 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Mã lỗi VALIDATION_ERROR\", function () { pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "us02-bad-digest-{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/projects/{{project_id}}/chat-plans/apply/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "projects",
+                "{{project_id}}",
+                "chat-plans",
+                "apply",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plan_id\": \"{{unknown_uuid}}\",\n  \"version\": 1,\n  \"digest\": \"not-a-sha256\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[TC_US1_02_012b] POST chat-plans/apply version biên 0 -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Version = 0 trả 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Mã lỗi VALIDATION_ERROR\", function () { pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "us02-bad-version-{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/projects/{{project_id}}/chat-plans/apply/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "projects",
+                "{{project_id}}",
+                "chat-plans",
+                "apply",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plan_id\": \"{{unknown_uuid}}\",\n  \"version\": 0,\n  \"digest\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[TC_US1_02_008a] POST chat-plans/apply Teacher chỉ đọc bị chặn -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Teacher bị chặn áp dụng kế hoạch AI (403)\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"Mã lỗi TEACHER_MUTATION_RESTRICTED\", function () { pm.expect(pm.response.json().error.code).to.eql(\"TEACHER_MUTATION_RESTRICTED\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{teacher_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "us02-teacher-apply-{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/projects/{{project_id}}/chat-plans/apply/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "projects",
+                "{{project_id}}",
+                "chat-plans",
+                "apply",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plan_id\": \"{{unknown_uuid}}\",\n  \"version\": 1,\n  \"digest\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[TC_US1_02_008b] POST chat-plans/apply Outsider ngoài dự án -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Outsider bị ẩn dự án (404)\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Mã lỗi RESOURCE_NOT_FOUND\", function () { pm.expect(pm.response.json().error.code).to.eql(\"RESOURCE_NOT_FOUND\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{outsider_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "us02-outsider-apply-{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/projects/{{project_id}}/chat-plans/apply/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "projects",
+                "{{project_id}}",
+                "chat-plans",
+                "apply",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plan_id\": \"{{unknown_uuid}}\",\n  \"version\": 1,\n  \"digest\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[TC_US1_02_006b] POST chat-plans/apply Leader xác minh kế hoạch không tồn tại -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Work gọi verify AI liên service và trả 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Mã lỗi PLAN_NOT_FOUND\", function () { pm.expect(pm.response.json().error.code).to.eql(\"PLAN_NOT_FOUND\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "us02-missing-plan-{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/projects/{{project_id}}/chat-plans/apply/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "projects",
+                "{{project_id}}",
+                "chat-plans",
+                "apply",
+                ""
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plan_id\": \"{{unknown_uuid}}\",\n  \"version\": 1,\n  \"digest\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[TC_US1_02_009a] GET chat-plans/{unknown}/receipt chưa áp dụng -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Biên nhận chưa tồn tại trả 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Mã lỗi PLAN_RECEIPT_NOT_FOUND\", function () { pm.expect(pm.response.json().error.code).to.eql(\"PLAN_RECEIPT_NOT_FOUND\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{leader_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/projects/{{project_id}}/chat-plans/{{unknown_uuid}}/receipt/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "projects",
+                "{{project_id}}",
+                "chat-plans",
+                "{{unknown_uuid}}",
+                "receipt",
+                ""
+              ]
+            }
+          }
+        },
+        {
+          "name": "[TC_US1_02_009b] GET chat-plans/{unknown}/receipt Outsider ngoài dự án -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Outsider không xem được biên nhận dự án khác (404)\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Mã lỗi RESOURCE_NOT_FOUND\", function () { pm.expect(pm.response.json().error.code).to.eql(\"RESOURCE_NOT_FOUND\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{outsider_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/work/projects/{{project_id}}/chat-plans/{{unknown_uuid}}/receipt/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "work",
+                "projects",
+                "{{project_id}}",
+                "chat-plans",
+                "{{unknown_uuid}}",
+                "receipt",
+                ""
+              ]
+            }
+          }
         }
       ]
     },

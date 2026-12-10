@@ -6,6 +6,8 @@ from rest_framework.response import Response
 from apps.accounts.serializers.avatars import AvatarConfirmSerializer, AvatarPresignSerializer
 from apps.accounts.services.avatars import confirm_avatar, delete_avatar, presign_avatar
 
+_AVATAR_UPLOAD_SCOPE = "avatar_upload"
+
 
 @extend_schema_view(
     post=extend_schema(
@@ -15,6 +17,7 @@ from apps.accounts.services.avatars import confirm_avatar, delete_avatar, presig
                 "upload_url": serializers.URLField(),
                 "public_url": serializers.URLField(),
                 "file_key": serializers.CharField(),
+                "headers": serializers.DictField(child=serializers.CharField()),
                 "expires_in": serializers.IntegerField(),
             },
         )
@@ -22,6 +25,7 @@ from apps.accounts.services.avatars import confirm_avatar, delete_avatar, presig
 )
 class AvatarPresignView(GenericAPIView):
     serializer_class = AvatarPresignSerializer
+    throttle_scope = _AVATAR_UPLOAD_SCOPE
     success_message = "Khởi tạo URL tải ảnh đại diện thành công."
 
     def post(self, request):
@@ -42,6 +46,7 @@ class AvatarPresignView(GenericAPIView):
 )
 class AvatarConfirmView(GenericAPIView):
     serializer_class = AvatarConfirmSerializer
+    throttle_scope = _AVATAR_UPLOAD_SCOPE
     success_message = "Cập nhật ảnh đại diện thành công."
 
     def post(self, request):
@@ -66,6 +71,7 @@ class AvatarConfirmView(GenericAPIView):
 class AvatarDeleteView(GenericAPIView):
     serializer_class = AvatarConfirmSerializer
     http_method_names = ["delete", "options"]
+    throttle_scope = _AVATAR_UPLOAD_SCOPE
     success_message = "Đã xóa ảnh đại diện."
 
     def delete(self, request):

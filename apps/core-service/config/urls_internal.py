@@ -16,8 +16,12 @@ from apps.projects.urls import internal_urlpatterns as projects_internal_urlpatt
 from apps.tasks.urls import internal_urlpatterns as tasks_internal_urlpatterns
 
 urlpatterns = [
-    path(".well-known/jwks.json", JWKSView.as_view(), name="internal-jwks"),
-    path("users/me", CurrentUserView.as_view(), name="internal-current-user"),
+    path(".well-known/jwks.json", JWKSView.as_view(throttle_classes=[]), name="internal-jwks"),
+    path(
+        "users/me",
+        CurrentUserView.as_view(http_method_names=["get", "head", "options"], throttle_classes=[]),
+        name="internal-current-user",
+    ),
     path("", include(auth_internal_urlpatterns)),
     path("", include(accounts_internal_urlpatterns)),
     path("", include(projects_internal_urlpatterns)),

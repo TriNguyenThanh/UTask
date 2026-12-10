@@ -61,6 +61,7 @@ export interface AvatarPresignDataDto {
   upload_url: string;
   public_url: string;
   file_key: string;
+  headers?: Record<string, string>;
   expires_in: number;
 }
 

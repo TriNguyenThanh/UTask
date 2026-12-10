@@ -30,6 +30,8 @@ from apps.messaging.services.receipts import (
 )
 from common.errors import CoreAPIError
 
+_SYSTEM_ADMIN_ROLE = "SYSTEM_ADMIN"
+
 
 def lock_class(class_id):
     return get_object_or_404(ClassSection.objects.select_for_update(), pk=class_id)
@@ -57,7 +59,7 @@ def verified_teacher(user_id):
 
 
 def create_class(request, payload):
-    require_role(request, "TEACHER", "SYSTEM_ADMIN")
+    require_role(request, "TEACHER", _SYSTEM_ADMIN_ROLE)
     saved = lookup_receipt(
         receipt_scope(request, require_key(request, require_uuid=True), domain="classroom"),
         payload,
@@ -68,7 +70,7 @@ def create_class(request, payload):
             require_manage(request, section)
             return replay_response(saved)
     teacher_id = payload.get("primary_teacher_id", request.user.id)
-    if teacher_id != request.user.id and "SYSTEM_ADMIN" not in actor_roles(request):
+    if teacher_id != request.user.id and _SYSTEM_ADMIN_ROLE not in actor_roles(request):
         raise CoreAPIError(
             "PERMISSION_DENIED",
             "Chỉ quản trị viên được tạo lớp cho giảng viên khác phụ trách.",
@@ -100,6 +102,70 @@ def create_class(request, payload):
             status=201,
             message="Đã tạo lớp học và phân công giảng viên chính.",
         )
+
+
+def _update_class_teacher(request, section, payload):
+    teacher = ClassTeacher.objects.filter(class_section=section, user_id=payload["user_id"]).first()
+    if payload["status"] == "LEFT" and teacher is None:
+        raise CoreAPIError(
+            "RESOURCE_NOT_FOUND",
+            "Không tìm thấy phân công giảng viên trong lớp học.",
+            404,
+        )
+    roles = actor_roles(request)
+    actor_is_admin = _SYSTEM_ADMIN_ROLE in roles
+    actor_is_primary = section.teachers.filter(
+        user_id=request.user.id, role="PRIMARY", status="ACTIVE"
+    ).exists()
+    target_was_primary = teacher is not None and teacher.role == "PRIMARY"
+    if (target_was_primary or payload["role"] == "PRIMARY") and not (
+        actor_is_admin or actor_is_primary
+    ):
+        raise CoreAPIError(
+            "PERMISSION_DENIED",
+            "Chỉ giảng viên chính hoặc quản trị viên mới có quyền thay đổi "
+            "phân công giảng viên chính.",
+            403,
+        )
+    if (
+        teacher
+        and teacher.status == "ACTIVE"
+        and payload["status"] == "LEFT"
+        and not section.teachers.filter(status="ACTIVE").exclude(pk=teacher.pk).exists()
+    ):
+        raise CoreAPIError("LAST_TEACHER_REQUIRED", "Lớp phải còn giảng viên phụ trách.", 409)
+    removing_or_demoting_primary = (
+        teacher is not None
+        and teacher.status == "ACTIVE"
+        and teacher.role == "PRIMARY"
+        and (payload["status"] == "LEFT" or payload["role"] != "PRIMARY")
+    )
+    if (
+        removing_or_demoting_primary
+        and not section.teachers.filter(role="PRIMARY", status="ACTIVE")
+        .exclude(pk=teacher.pk)
+        .exists()
+    ):
+        raise CoreAPIError(
+            "PRIMARY_TEACHER_REQUIRED",
+            "Lớp học phải duy trì ít nhất một giảng viên chính đang hoạt động.",
+            409,
+        )
+    teacher, _ = ClassTeacher.objects.update_or_create(
+        class_section=section,
+        user_id=payload["user_id"],
+        defaults={
+            "role": payload["role"],
+            "status": payload["status"],
+            "left_at": timezone.now() if payload["status"] == "LEFT" else None,
+        },
+    )
+    record_activity(
+        teacher,
+        request.user.id,
+        "class.teacher.changed",
+        new=TeacherSerializer(teacher).data,
+    )
 
 
 def change_class(request, class_id, payload, *, action="update"):
@@ -239,33 +305,7 @@ def change_class(request, class_id, payload, *, action="update"):
             section.grouping_phase = "FORMING"
             section.grouping_locked_at = None
         elif action == "teacher":
-            teacher = ClassTeacher.objects.filter(
-                class_section=section, user_id=payload["user_id"]
-            ).first()
-            if (
-                teacher
-                and teacher.status == "ACTIVE"
-                and payload["status"] == "LEFT"
-                and not section.teachers.filter(status="ACTIVE").exclude(pk=teacher.pk).exists()
-            ):
-                raise CoreAPIError(
-                    "LAST_TEACHER_REQUIRED", "Lớp phải còn giảng viên phụ trách.", 409
-                )
-            teacher, _ = ClassTeacher.objects.update_or_create(
-                class_section=section,
-                user_id=payload["user_id"],
-                defaults={
-                    "role": payload["role"],
-                    "status": payload["status"],
-                    "left_at": timezone.now() if payload["status"] == "LEFT" else None,
-                },
-            )
-            record_activity(
-                teacher,
-                request.user.id,
-                "class.teacher.changed",
-                new=TeacherSerializer(teacher).data,
-            )
+            _update_class_teacher(request, section, payload)
         section.version += 1
         section.save()
         serialized = ClassSerializer(section, context={"actor_id": request.user.id}).data

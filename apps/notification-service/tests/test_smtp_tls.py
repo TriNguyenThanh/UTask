@@ -104,6 +104,7 @@ def smtp_server(smtp_certificate):
             assert not thread.is_alive()
 
 
+@pytest.mark.case_id("TC_SEC05_009", "TC_SEC05_010", "TC_SEC05_011")
 def test_smtp_client_context_requires_certificate_and_hostname_verification(settings):
     smtp = Mock()
     smtp.__enter__ = Mock(return_value=smtp)
@@ -117,6 +118,7 @@ def test_smtp_client_context_requires_certificate_and_hostname_verification(sett
     assert context.check_hostname is True
 
 
+@pytest.mark.case_id("TC_SEC05_009", "TC_SEC05_010", "TC_SEC05_011")
 @pytest.mark.parametrize("certificate_case", ["trusted", "untrusted", "wrong_hostname"])
 def test_starttls_verifies_certificate_before_credentials_and_data(
     certificate_case, smtp_server, smtp_certificate, tmp_path, monkeypatch, settings

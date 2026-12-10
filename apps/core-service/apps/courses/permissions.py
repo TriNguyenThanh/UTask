@@ -1,4 +1,4 @@
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 
 from apps.accounts.interface import get_user_roles
 from apps.courses.models import ClassSection, ClassTeacher, Course, Enrollment
@@ -25,12 +25,16 @@ def is_teacher(actor, section, *, roles=()):
 
 
 def can_read(request, section):
+    roles = actor_roles(request)
     return (
-        is_teacher(request.user, section, roles=actor_roles(request))
-        or Enrollment.objects.filter(
-            class_section=section, user_id=request.user.id, status="ACTIVE"
-        ).exists()
-        or "SYSTEM_ADMIN" in actor_roles(request)
+        is_teacher(request.user, section, roles=roles)
+        or (
+            "STUDENT" in roles
+            and Enrollment.objects.filter(
+                class_section=section, user_id=request.user.id, status="ACTIVE"
+            ).exists()
+        )
+        or "SYSTEM_ADMIN" in roles
     )
 
 
@@ -63,19 +67,20 @@ def visible_classes(request):
     roles = actor_roles(request)
     if "SYSTEM_ADMIN" in roles:
         return qs
-    enrolled = Exists(
-        Enrollment.objects.filter(
-            class_section_id=OuterRef("pk"), user_id=request.user.id, status="ACTIVE"
+    predicates = Q(pk__in=())
+    if "STUDENT" in roles:
+        predicates |= Exists(
+            Enrollment.objects.filter(
+                class_section_id=OuterRef("pk"), user_id=request.user.id, status="ACTIVE"
+            )
         )
-    )
     if "TEACHER" in roles:
-        teaching = Exists(
+        predicates |= Exists(
             ClassTeacher.objects.filter(
                 class_section_id=OuterRef("pk"), user_id=request.user.id, status="ACTIVE"
             )
         )
-        return qs.filter(enrolled | teaching)
-    return qs.filter(enrolled)
+    return qs.filter(predicates)
 
 
 def require_open(section, *, forming=False):

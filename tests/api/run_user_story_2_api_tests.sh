@@ -24,9 +24,9 @@ if ! command -v docker >/dev/null 2>&1; then
   exit 1
 fi
 
-PYTHON_EXE="${REPO_ROOT}/apps/core-service/.venv/bin/python"
-if [[ ! -x "${PYTHON_EXE}" ]]; then
-  if command -v python3 >/dev/null 2>&1; then
+PYTHON_EXE="${US2_PYTHON:-${REPO_ROOT}/apps/core-service/.venv/bin/python}"
+if [[ ! -x "${PYTHON_EXE}" ]] && ! "${PYTHON_EXE}" -c "import sys" >/dev/null 2>&1; then
+  if command -v python3 >/dev/null 2>&1 && python3 -c "import sys" >/dev/null 2>&1; then
     PYTHON_EXE="python3"
   else
     PYTHON_EXE="python"
@@ -41,7 +41,7 @@ for probe in "/api/auth/healthz" "/api/classroom/healthz" "/api/work/healthz"; d
   fi
 done
 
-echo "[2/4] Khoi tao du lieu kiem thu co lap cho user_story_2 (G15-6..G15-10)..."
+echo "[2/4] Khoi tao du lieu kiem thu co lap (US2-01..US2-04, US1-03)..."
 SEED_OUTPUT_PATH="$(mktemp)"
 cleanup_seed_tmp() {
   rm -f "${SEED_OUTPUT_PATH}"

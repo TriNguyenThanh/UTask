@@ -4,6 +4,7 @@ from apps.accounts.interface import has_global_role
 from apps.groups.interface import (
     get_teacher_group_ids,
     get_teacher_mention_ids,
+    verify_admin_group_binding,
     verify_feedback_scope,
 )
 from apps.projects.models import Project, ProjectMember
@@ -15,8 +16,9 @@ from common.errors import CoreAPIError
 
 
 def admin_feedback_access(actor, project):
-    # Work owns this binding, verified against Classroom when the project was created.
     if not project.class_id or not project.classroom_group_id:
+        return False
+    if not verify_admin_group_binding(project.class_id, project.classroom_group_id):
         return False
     return has_global_role(actor.id, "SYSTEM_ADMIN")
 
@@ -51,6 +53,15 @@ def subject_access(actor, *, task_id=None, project_id=None, for_feedback=False):
 def verified_teacher_mentions(actor, project, payload):
     _, _, html_ids = clean_content(payload.get("content_html", ""))
     ids = html_ids | set(payload.get("mentioned_user_ids", []))
+    if not ids:
+        return frozenset()
+    is_member = project.members.filter(user_id=actor.id, status="ACTIVE").exists()
+    if not is_member and project.classroom_group_id not in get_teacher_group_ids(actor):
+        raise CoreAPIError(
+            "PERMISSION_DENIED",
+            "Quản trị viên không có quyền nhắc tên thành viên trong dự án này.",
+            403,
+        )
     member_ids = set(
         project.members.filter(user_id__in=ids, status="ACTIVE").values_list("user_id", flat=True)
     )

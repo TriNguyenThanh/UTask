@@ -13,9 +13,9 @@ from apps.messaging.services.receipts import (
     replay_response,
     save_receipt,
 )
-from apps.projects.permissions import active_member
 from apps.projects.services.locking import lock_project
 from apps.tasks.models import Task
+from apps.tasks.permissions import require_task_writer
 from common.errors import CoreAPIError
 from common.responses import success_response
 from infrastructure.integration import integration_client, source_error
@@ -24,10 +24,7 @@ GITHUB_LINK_CONFIRMED_MESSAGE = "Liên kết GitHub đã được xác nhận."
 
 
 def require_link_writer(project, actor, task):
-    if active_member(project, actor) is None:
-        raise NotFound("Không tìm thấy công việc hoặc dự án yêu cầu.")
-    if project.archived_at or project.deleted_at or task.archived_at or task.deleted_at:
-        raise CoreAPIError("INVALID_OPERATION", "Công việc hoặc dự án đang ở chế độ chỉ đọc.")
+    return require_task_writer(project, actor, task)
 
 
 def lock_subject(task_id):

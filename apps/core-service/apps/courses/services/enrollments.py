@@ -4,7 +4,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
-from apps.accounts.interface import provision_students
+from apps.accounts.interface import get_users_batch, provision_students
 from apps.activities.services import record_classroom_activity as record_activity
 from apps.courses.access_codes import code_hash
 from apps.courses.models import ClassSection, Enrollment
@@ -17,6 +17,7 @@ from apps.courses.permissions import (
 )
 from apps.courses.serializers.enrollments import EnrollmentSerializer
 from apps.courses.services.classes import lock_class
+from apps.groups.queries.profiles import normalize_users_batch
 from apps.messaging.services.receipts import (
     begin_receipt,
     finish_receipt,
@@ -277,6 +278,19 @@ def reactivate_enrollment(request, class_id, enrollment_id, payload):
                 "Sinh viên hiện đang ghi danh hoạt động trong lớp học này.",
                 409,
             )
+        target_user = normalize_users_batch(get_users_batch([enrollment.user_id])).get(
+            str(enrollment.user_id)
+        )
+        if (
+            target_user is None
+            or target_user.get("account_status") not in {"ACTIVE", "PENDING_ACTIVATION"}
+            or "STUDENT" not in target_user.get("roles", [])
+        ):
+            raise CoreAPIError(
+                "INVALID_STUDENT",
+                "Tài khoản sinh viên không còn hợp lệ để khôi phục ghi danh.",
+                422,
+            )
         old_status = enrollment.status
         enrollment.status = "ACTIVE"
         enrollment.left_at = None
@@ -313,6 +327,12 @@ def exit_class(request, class_id, enrollment_id, payload):
         if receipt.status == "COMPLETED":
             return replay_response(receipt)
         require_open(section)
+        if enrollment.status != "ACTIVE":
+            raise CoreAPIError(
+                "INVALID_OPERATION",
+                "Ghi danh của sinh viên hiện không còn ở trạng thái đang hoạt động.",
+                409,
+            )
         membership = GroupMember.objects.filter(enrollment=enrollment, status="ACTIVE").first()
         if membership:
             require_open(section, forming=own)

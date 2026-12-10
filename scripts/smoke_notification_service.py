@@ -278,9 +278,7 @@ def _create_smoke_tls_context(path):
 def _start_smoke_processes(path, logs, requests):
     children = []
     for args in (
-        ["manage.py", "consume_notifications", "--source", "identity"],
-        ["manage.py", "consume_notifications", "--source", "work"],
-        ["manage.py", "consume_notifications", "--source", "requests"],
+        ["manage.py", "consume_notifications"],
         [
             "-m",
             "celery",

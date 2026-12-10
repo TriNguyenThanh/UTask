@@ -5,7 +5,7 @@ from rest_framework.exceptions import NotFound
 from apps.activities.services import record_work_activity as record_activity
 from apps.messaging.services.outbox import emit_work_event as emit_event
 from apps.projects.models import ProjectMember
-from apps.projects.permissions import active_member, require_leader
+from apps.projects.permissions import active_member, require_leader, require_project_writable
 from apps.projects.services.locking import lock_project
 from apps.tasks.models import Epic, Label, Task, TaskLabel
 from apps.tasks.permissions import require_member_fields, require_task_writer
@@ -23,8 +23,7 @@ def metadata_command(actor, project_id, kind, payload, *, subject_id=None, delet
         member = active_member(project, actor)
         if member is None:
             raise NotFound("Không tìm thấy dự án yêu cầu.")
-        if project.archived_at:
-            raise CoreAPIError("INVALID_OPERATION", "Dự án đang chỉ đọc.")
+        require_project_writable(project)
         model, serializer_class = (
             (Epic, EpicSerializer) if kind == "epic" else (Label, LabelSerializer)
         )
@@ -41,7 +40,7 @@ def metadata_command(actor, project_id, kind, payload, *, subject_id=None, delet
                 if kind == "epic"
                 else "Không tìm thấy nhãn công việc yêu cầu."
             )
-        if delete or (kind == "epic" and not subject_id):
+        if delete or kind == "label" or (kind == "epic" and not subject_id):
             require_leader(project, actor)
         if kind == "epic" and subject_id and not delete and member.role != "LEADER":
             if subject.lead_user_id != actor.id:
@@ -119,7 +118,7 @@ def metadata_command(actor, project_id, kind, payload, *, subject_id=None, delet
 def task_labels_command(actor, task_id, payload):
     with transaction.atomic():
         project, task = lock_task(task_id)
-        require_task_writer(project, actor, task)
+        require_task_writer(project, actor, task, leader_only=True)
         check_version(task, payload["expected_version"])
         ids = set(payload["label_ids"])
         actual = set(

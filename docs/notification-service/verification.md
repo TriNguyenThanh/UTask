@@ -1,4 +1,4 @@
-# Kiểm chứng Notification — 22/10/2026
+# Kiểm chứng Notification
 
 Các kết quả role riêng dưới đây là lịch sử lượt triển khai ban đầu. Sau yêu
 cầu đổi sang credential PostgreSQL chung, cấu hình hiện hành được ghi tại
@@ -221,3 +221,47 @@ Chưa xác minh Kafka/SMTP thật hoặc Inbox/Spam cho mẫu `student_account_c
   Cần build/cập nhật các process theo runbook để dùng mã mới: cập nhật
   Notification trước Core để consumer hiểu mẫu mới trước khi producer phát.
   Kết quả test không chứng minh stack hiện đang chạy đã nạp thay đổi.
+
+
+## Consumer chung cho ba nguồn (09/12/2026)
+
+**Đã triển khai và kiểm chứng runtime local cô lập bằng một command
+`consume_notifications` không `--source`; Gmail và staging chưa xác minh cho
+bố trí này.** Kết quả dưới đây thuộc worktree của lượt gộp consumer, không
+khẳng định stack Compose đang chạy đã nạp thay đổi.
+
+Kiểm tra tự động:
+
+- Notification: `uv run --no-sync pytest -q` đạt 260 test, bỏ qua hai test
+  concurrency chỉ dành PostgreSQL; lượt này dùng SQLite.
+- `tests/test_kafka_consumer.py` và `tests/test_boundaries.py` đạt 54 test trên
+  PostgreSQL 16 tạm, trong 2,34 giây.
+- Nhóm unittest script liên quan đạt 87 test trong 22,95 giây, gồm cấu hình
+  Compose, discovery, profile Kafka, triển khai giả lập và smoke helper.
+  Các test signal/lỗi và vòng đời client Kafka dùng Kafka mock; không phải
+  nghiệm thu restart Docker và đọc lại sự kiện toàn tuyến.
+
+[Smoke runtime](../../scripts/smoke_notification_service.py) chạy bằng
+`apps/notification-service/.venv/bin/python scripts/smoke_notification_service.py`
+với một process consumer chung. PostgreSQL 16, Redis 7 và Kafka 3.9 tạm chạy
+trên loopback; database `notification_consumer_smoke_test`, topic và consumer
+group riêng cho kiểm thử. Kafka/PostgreSQL/Redis/Celery/API và SMTP STARTTLS
+được chạy thật; Identity HTTP và Work HTTP dùng stub. Không dùng SMTP Gmail.
+
+Kết quả smoke đạt:
+
+- Mail Identity và Work được SMTP kiểm thử chấp nhận; sự kiện giao trùng không
+  gửi thêm; thư hết hạn không gửi.
+- Yêu cầu mail qua nguồn `requests` được chấp nhận và chống gửi trùng; OTP đúng
+  trong thư SMTP kiểm thử; mã OTP không nằm trong envelope lưu trữ và ciphertext
+  đã được xóa sau xử lý.
+- Digest cảnh báo được SMTP nhận đúng một lần; thông báo in-app đọc được và
+  bị ẩn sau thu hồi quyền qua stub; sự kiện sai định dạng được cách ly.
+- Kết quả SMTP không rõ không tự thử lại.
+
+Dependency và fixture tách biệt đã được dọn sau kiểm thử. Không build Docker
+image, triển khai lại stack hoặc sửa môi trường staging trong lượt này.
+**Chưa xác minh:** runtime container Compose mới dưới giới hạn `256M`, mức
+RAM/CPU, lag và tải lớn, restart/replay toàn tuyến, Identity/Work HTTP thật
+với consumer gộp, Gmail/Inbox/Spam và VPS staging. Các mốc Gmail/domain thật
+trước đó là bằng chứng lịch sử riêng, không thay thế các kiểm tra còn thiếu này.

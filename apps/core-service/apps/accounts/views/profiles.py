@@ -16,7 +16,7 @@ from rest_framework.generics import GenericAPIView, RetrieveAPIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.accounts.models import GlobalRoleCode, User, UserGlobalRole
+from apps.accounts.models import AccountStatus, GlobalRoleCode, User, UserGlobalRole
 from apps.accounts.serializers.commands import (
     BatchUsersSerializer,
     EmailChangeConfirmSerializer,
@@ -36,6 +36,7 @@ from apps.accounts.services.self_service import (
     request_email_change,
     self_delete_account,
 )
+from common.errors import CoreAPIError
 from common.permissions import TeacherOrAdminPermission
 from config.api_documentation import RoleChangeAutoSchema
 
@@ -67,6 +68,11 @@ class CurrentUserView(UserDetailsView):
         "PATCH": "Cập nhật hồ sơ cá nhân thành công.",
         "DELETE": "Đã vô hiệu hóa tài khoản của bạn.",
     }
+
+    def get_throttles(self):
+        if self.request and self.request.method == "DELETE":
+            self.throttle_scope = "recovery"
+        return super().get_throttles()
 
     def get_object(self):
         return (
@@ -212,12 +218,22 @@ class EmailChangeConfirmView(GenericAPIView):
         return Response(CurrentUserSerializer(user).data)
 
 
+def _visible_public_users(request):
+    queryset = public_users().filter(account_status=AccountStatus.ACTIVE)
+    if not request.user.global_role_assignments.filter(
+        role__code=GlobalRoleCode.SYSTEM_ADMIN
+    ).exists():
+        queryset = queryset.exclude(global_role_assignments__role__code=GlobalRoleCode.SYSTEM_ADMIN)
+    return queryset.distinct()
+
+
 class PublicUserView(RetrieveAPIView):
     serializer_class = PublicUserSerializer
+    throttle_scope = "user_lookup"
     success_message = "Lấy thông tin người dùng thành công."
 
     def get_object(self):
-        return get_object_or_404(public_users(), pk=self.kwargs["user_id"])
+        return get_object_or_404(_visible_public_users(self.request), pk=self.kwargs["user_id"])
 
 
 @extend_schema_view(
@@ -232,13 +248,14 @@ class PublicUserView(RetrieveAPIView):
 )
 class BatchUsersView(GenericAPIView):
     serializer_class = BatchUsersSerializer
+    throttle_scope = "user_lookup"
     success_message = "Truy vấn danh sách người dùng thành công."
 
     def post(self, request):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         ids = list(dict.fromkeys(serializer.validated_data["user_ids"]))
-        found = {user.pk: user for user in public_users().filter(pk__in=ids)}
+        found = {user.pk: user for user in _visible_public_users(request).filter(pk__in=ids)}
         data = PublicUserSerializer([found[i] for i in ids if i in found], many=True).data
         response = Response({"users": data})
         response.identity_meta = {"total": len(data)}
@@ -289,7 +306,17 @@ class UserSearchView(GenericAPIView):
         q = query_serializer.validated_data["q"]
         role = query_serializer.validated_data.get("role")
         limit = query_serializer.validated_data.get("limit", 10)
-        rows = search_active_users(q, role=role, limit=limit)
+        is_admin = request.user.global_role_assignments.filter(
+            role__code=GlobalRoleCode.SYSTEM_ADMIN
+        ).exists()
+        if not is_admin and role == GlobalRoleCode.SYSTEM_ADMIN:
+            raise CoreAPIError(
+                "FORBIDDEN_ADMIN_ONLY",
+                "Bạn không có quyền tìm kiếm quản trị viên hệ thống.",
+                status_code=403,
+            )
+        exclude_roles = None if is_admin else {GlobalRoleCode.SYSTEM_ADMIN}
+        rows = search_active_users(q, role=role, exclude_roles=exclude_roles, limit=limit)
         data = UserSearchSerializer(rows, many=True).data
         response = Response({"users": data})
         response.identity_meta = {"total": len(data), "limit": limit}

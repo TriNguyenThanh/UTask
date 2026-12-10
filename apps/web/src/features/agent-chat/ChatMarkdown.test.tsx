@@ -62,7 +62,7 @@ describe("ChatMarkdown", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders only safe http/https/mailto links and blocks raw HTML, images, and unsafe schemes", () => {
+  it("[TC_SEC04_001, TC_SEC04_002, TC_SEC04_003, TC_SEC04_004] renders only safe http/https/mailto links and blocks raw HTML, images, and unsafe schemes", () => {
     const md = [
       "Xem [tài liệu](https://example.com/docs) hoặc [XSS](javascript:alert(1)).",
       "Ảnh bị chặn ![logo](https://example.com/a.png).",
@@ -79,5 +79,19 @@ describe("ChatMarkdown", () => {
     expect(
       screen.getByText('<img src=x onerror="alert(1)">'),
     ).toBeInTheDocument();
+  });
+
+  it("[TC_SEC04_001, TC_SEC04_004] strips or disables script tags, data: URIs, and vbscript: links", () => {
+    const md = [
+      "<script>alert(1)</script>",
+      "Tải [DataPayload](data:text/html,<script>alert(1)</script>) hoặc [VBS](vbscript:msgbox(1)).",
+    ].join("\n\n");
+
+    const { container } = render(<ChatMarkdown text={md} />);
+
+    expect(container.querySelector("script")).toBeNull();
+    expect(screen.queryByRole("link", { name: "DataPayload" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "VBS" })).toBeNull();
+    expect(screen.getByText("<script>alert(1)</script>")).toBeInTheDocument();
   });
 });

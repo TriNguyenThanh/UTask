@@ -101,26 +101,26 @@ export function setup() {
 }
 
 export default function runUs2LoadScenario(data) {
-  // G15-7: Session verification
+  // US2-01: Session verification
   const meRes = http.get(`${BASE_URL}/api/auth/users/me`, {
     headers: authHeaders(MEMBER_TOKEN),
-    tags: { name: "G15-7 GET auth me" },
+    tags: { name: "US2-01 GET auth me" },
   });
-  check(meRes, { "G15-7 auth me 200": (r) => r.status === 200 });
+  check(meRes, { "US2-01 auth me 200": (r) => r.status === 200 });
 
-  // G15-8: Teacher class listing
+  // US2-02: Teacher class listing
   const teacherClassesRes = http.get(`${BASE_URL}/api/classroom/classes/`, {
     headers: authHeaders(TEACHER_TOKEN),
-    tags: { name: "G15-8 GET teacher classes" },
+    tags: { name: "US2-02 GET teacher classes" },
   });
-  check(teacherClassesRes, { "G15-8 teacher classes 200": (r) => r.status === 200 });
+  check(teacherClassesRes, { "US2-02 teacher classes 200": (r) => r.status === 200 });
 
-  // G15-9: Student class listing + periodic idempotent join check
+  // US2-03: Student class listing + periodic idempotent join check
   const studentClassesRes = http.get(`${BASE_URL}/api/classroom/classes/`, {
     headers: authHeaders(JOINER_TOKEN),
-    tags: { name: "G15-9 GET student classes" },
+    tags: { name: "US2-03 GET student classes" },
   });
-  check(studentClassesRes, { "G15-9 student classes 200": (r) => r.status === 200 });
+  check(studentClassesRes, { "US2-03 student classes 200": (r) => r.status === 200 });
 
   if (__VU <= 4 && __ITER % 10 === 0) {
     const rejoinRes = http.post(
@@ -131,43 +131,43 @@ export default function runUs2LoadScenario(data) {
           "Content-Type": "application/json",
           "Idempotency-Key": uuid4(),
         }),
-        tags: { name: "G15-9 POST join class idempotent" },
+        tags: { name: "US2-03 POST join class idempotent" },
       },
     );
     check(rejoinRes, {
-      "G15-9 rejoin 200": (r) => r.status === 200 && Boolean(r.json("data.id")),
+      "US2-03 rejoin 200": (r) => r.status === 200 && Boolean(r.json("data.id")),
     });
   }
 
-  // G15-10: Member My Work, Kanban board, activity log, and project progress dashboard
+  // US2-04: Member My Work, Kanban board, activity log, and project progress dashboard
   const myTasksRes = http.get(
     `${BASE_URL}/api/work/me/tasks/?project_id=${PROJECT_WORKFLOW_ID}`,
     {
       headers: authHeaders(MEMBER_TOKEN),
-      tags: { name: "G15-10 GET my tasks" },
+      tags: { name: "US2-04 GET my tasks" },
     },
   );
-  check(myTasksRes, { "G15-10 my tasks 200": (r) => r.status === 200 });
+  check(myTasksRes, { "US2-04 my tasks 200": (r) => r.status === 200 });
 
   const kanbanRes = http.get(`${BASE_URL}/api/work/projects/${PROJECT_WORKFLOW_ID}/kanban/`, {
     headers: authHeaders(MEMBER_TOKEN),
-    tags: { name: "G15-10 GET kanban" },
+    tags: { name: "US2-04 GET kanban" },
   });
-  check(kanbanRes, { "G15-10 kanban 200": (r) => r.status === 200 });
+  check(kanbanRes, { "US2-04 kanban 200": (r) => r.status === 200 });
 
   const activitiesRes = http.get(`${BASE_URL}/api/work/tasks/${WF_TASK_ID}/activities/`, {
     headers: authHeaders(MEMBER_TOKEN),
-    tags: { name: "G15-10 GET task activities" },
+    tags: { name: "US2-04 GET task activities" },
   });
-  check(activitiesRes, { "G15-10 activities 200": (r) => r.status === 200 });
+  check(activitiesRes, { "US2-04 activities 200": (r) => r.status === 200 });
 
   const dashboardRes = http.get(`${BASE_URL}/api/work/projects/${PROJECT_WORKFLOW_ID}/dashboard/`, {
     headers: authHeaders(MEMBER_TOKEN),
-    tags: { name: "G15-10 GET project dashboard" },
+    tags: { name: "US2-04 GET project dashboard" },
   });
-  check(dashboardRes, { "G15-10 dashboard 200": (r) => r.status === 200 });
+  check(dashboardRes, { "US2-04 dashboard 200": (r) => r.status === 200 });
 
-  // G15-6: Leader creates task with due_date and assignee (~10% iterations on subset of VUs)
+  // US1-03: Leader creates task with due_date and assignee (~10% iterations on subset of VUs)
   if (__VU <= 4 && __ITER % 10 === 0) {
     const createRes = http.post(
       `${BASE_URL}/api/work/projects/${PROJECT_CREATE_ID}/tasks/`,
@@ -183,10 +183,10 @@ export default function runUs2LoadScenario(data) {
           "Content-Type": "application/json",
           "Idempotency-Key": uuid4(),
         }),
-        tags: { name: "G15-6 POST create task" },
+        tags: { name: "US1-03 POST create task" },
       },
     );
-    const createdOk = check(createRes, { "G15-6 create task 201": (r) => r.status === 201 });
+    const createdOk = check(createRes, { "US1-03 create task 201": (r) => r.status === 201 });
 
     // Only VU 1 sequentially transitions its created task to prevent column neighbor race conflicts.
     if (createdOk && __VU === 1) {
@@ -196,7 +196,7 @@ export default function runUs2LoadScenario(data) {
         `${BASE_URL}/api/work/projects/${PROJECT_CREATE_ID}/tasks/?state_id=${data.inProgressStateId}`,
         {
           headers: authHeaders(LEADER_TOKEN),
-          tags: { name: "G15-10 GET column tail" },
+          tags: { name: "US2-04 GET column tail" },
         },
       );
       let prevTaskId = null;
@@ -222,10 +222,10 @@ export default function runUs2LoadScenario(data) {
         }),
         {
           headers: authHeaders(LEADER_TOKEN, { "Content-Type": "application/json" }),
-          tags: { name: "G15-10 PATCH transition task" },
+          tags: { name: "US2-04 PATCH transition task" },
         },
       );
-      check(transRes, { "G15-10 transition 200": (r) => r.status === 200 });
+      check(transRes, { "US2-04 transition 200": (r) => r.status === 200 });
     }
   }
 

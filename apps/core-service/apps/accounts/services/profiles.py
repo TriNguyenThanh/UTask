@@ -26,7 +26,13 @@ def admin_users(deleted: str = "active"):
     )
 
 
-def search_active_users(query: str, *, role: str | None = None, limit: int = 10) -> list[User]:
+def search_active_users(
+    query: str,
+    *,
+    role: str | None = None,
+    exclude_roles: set[str] | None = None,
+    limit: int = 10,
+) -> list[User]:
     queryset = (
         public_users()
         .filter(account_status=AccountStatus.ACTIVE)
@@ -39,6 +45,8 @@ def search_active_users(query: str, *, role: str | None = None, limit: int = 10)
     )
     if role:
         queryset = queryset.filter(global_role_assignments__role__code=role)
+    if exclude_roles:
+        queryset = queryset.exclude(global_role_assignments__role__code__in=exclude_roles)
     return list(queryset.distinct().order_by("profile__display_name", "email", "id")[:limit])
 
 
