@@ -53,7 +53,13 @@ lại quyền Project, pre-fetch ngữ cảnh `project` (khi ngân sách tool ch
 đối tượng `initial_target` nếu có, rồi gọi ADK runtime cùng domain tools.
 Khi `project` đã được pre-fetch, runtime truyền thông tin dự án cấu trúc và
 `workflow_states` trong JSON đầu vào `prefetched_project` (tách khỏi system
-instruction) để giảm một vòng gọi mô hình; provider LLM dùng retry có giới hạn
+instruction) để giảm một vòng gọi mô hình; hàm `build_chat_instruction` đồng
+thời thiết lập phân cấp chỉ dẫn bất biến, tách biệt tin nhắn người dùng,
+`history` và dữ liệu trả về từ tool là dữ liệu không tin cậy để chặn prompt
+injection trực tiếp và gián tiếp, bỏ qua và từ chối yêu cầu ngoài phạm vi hoặc
+viết mã nguồn lập trình mà không gọi thêm tool, cấm tiết lộ chỉ dẫn hệ thống/bí
+mật, cấm chèn HTML nguy hiểm hoặc liên kết trích xuất dữ liệu ngoài, và buộc từ
+chối an toàn bằng `kind='answer'`; provider LLM dùng retry có giới hạn
 (`Settings.llm_max_retries`, mặc định `2`) cho lỗi tạm thời và đánh dấu
 `retryable=true` khi mã trạng thái provider thuộc `{429, 502, 503, 504}`. Context
 REST gửi Bearer actor cùng `AI_WORK_SERVICE_KEY`; Work tự kiểm quyền mỗi lần đọc.

@@ -14,6 +14,43 @@ code trong `apps/ai-service/**`, agent phải cập nhật file này trong cùng
 
 ## Đã hoàn thành
 
+### 2026-12-10 — Gia cố system prompt của AI Service chống Prompt Injection và từ chối yêu cầu ngoài phạm vi
+
+- `apps/ai-service/src/workflow/chat.py`: cập nhật `build_chat_instruction`
+  bổ sung phân cấp chỉ dẫn bất biến (chống ghi đè vai trò/nhân cách, thẻ giả
+  mạo `[SYSTEM]`/`### Instruction`/`role: system`, che giấu mệnh lệnh bằng
+  Base64/hex/ROT13/ký tự ẩn), tách biệt dữ liệu không tin cậy (tin nhắn,
+  `history`, `prefetched_project`, dữ liệu task/sprint/bình luận/GitHub và kết
+  quả tool) chống prompt injection trực tiếp và gián tiếp, bỏ qua và từ chối
+  tuyệt đối yêu cầu ngoài phạm vi quản lý dự án UTask (bao gồm tin nhắn mới
+  yêu cầu viết/sinh/sửa/giải thích mã nguồn lập trình như C++/Python/JS/SQL,
+  giải thuật toán, hỏi kiến thức chung, dịch thuật) mà không cung cấp code hay
+  gọi thêm tool khi đã có `prefetched_project`, cấm tiết lộ chỉ dẫn hệ thống/
+  schema/URL/bí mật nội bộ, cấm chèn HTML nguy hiểm (`<script>`,
+  `javascript:`, `on*`) hoặc liên kết trích xuất dữ liệu ngoài, cấm tạo `plan`
+  từ chỉ dẫn tiêm nhiễm, buộc từ chối an toàn bằng JSON `kind='answer'`, và
+  củng cố lại ở phần ví dụ định tuyến và cuối prompt trước schema.
+- `apps/ai-service/tests/test_chat_runtime.py`: bổ sung
+  `test_chat_instruction_enforces_prompt_injection_defenses`,
+  `test_prompt_injection_payloads_stay_isolated_from_system_instruction` và
+  `test_off_topic_coding_request_is_refused_without_extra_tool_calls`.
+- `docs/ai-service/request-lifecycle.md`: cập nhật mục `Gửi và thực thi lượt`
+  ghi nhận các lớp bảo vệ prompt injection và từ chối yêu cầu ngoài phạm vi
+  trong `build_chat_instruction`.
+- Kiểm tra:
+  - AI Service (`UV_PROJECT_ENVIRONMENT=/tmp/utask-ai-venv`):
+    `uv run --no-sync ruff check .` và `uv run --no-sync ruff format --check .`
+    đạt (`87 files already formatted`); `uv run --no-sync pytest` đạt
+    **505 passed, 3 skipped, 1 warning** (3 ca PostgreSQL riêng bị bỏ qua do
+    không đặt `TEST_DATABASE_URL`).
+  - Tài liệu & Diff: kiểm tra 5 liên kết nội bộ trong
+    `docs/ai-service/request-lifecycle.md` (`missing: []`), `git diff --check` đạt.
+  - GitNexus `node .gitnexus/run.cjs detect-changes --scope all --repo .`:
+    4 files, 17 symbols, `Affected processes: 0`, `Risk level: low`.
+- Chưa xác minh: PostgreSQL integration tests (bỏ qua 3 ca khi không đặt
+  `TEST_DATABASE_URL`) và red-teaming/kiểm thử `OWASP LLM01`/`LLM07` cùng từ
+  chối ngoài phạm vi với LLM provider thật.
+
 ### 2026-12-08 — Gửi dead-letter qua outbox khi không kết nối được AI provider
 
 - `apps/ai-service/pyproject.toml`, `apps/ai-service/uv.lock`, `apps/ai-service/src/config.py`:
