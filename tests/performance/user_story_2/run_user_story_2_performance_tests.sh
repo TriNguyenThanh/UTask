@@ -35,10 +35,16 @@ if ! command -v k6 >/dev/null 2>&1; then
   exit 1
 fi
 
-if [[ -x "${REPO_ROOT}/apps/core-service/.venv/bin/python" ]]; then
+if [[ -n "${US2_PYTHON:-}" ]]; then
+  PY_EXE="$US2_PYTHON"
+elif [[ -x "${REPO_ROOT}/apps/core-service/.venv/bin/python" ]]; then
   PY_EXE="${REPO_ROOT}/apps/core-service/.venv/bin/python"
-else
+elif [[ -x "${REPO_ROOT}/apps/core-service/.venv/Scripts/python.exe" ]]; then
+  PY_EXE="${REPO_ROOT}/apps/core-service/.venv/Scripts/python.exe"
+elif command -v python3 >/dev/null 2>&1 && python3 -c "import sys" >/dev/null 2>&1; then
   PY_EXE="$(command -v python3)"
+else
+  PY_EXE="$(command -v python)"
 fi
 
 cleanup() {
@@ -58,8 +64,8 @@ for probe in "/api/auth/healthz" "/api/classroom/healthz" "/api/work/healthz"; d
   fi
 done
 
-echo "[2/5] Khoi tao du lieu co lap G15-6..G15-10 & dang nhap lay JWT..."
-SEED_OUTPUT="$(docker exec -i utask-core-service-1 /app/.venv/bin/python manage.py shell < "$SEED_SCRIPT")"
+echo "[2/5] Khoi tao du lieu co lap US2-01..US2-04 & US1-03, dang nhap lay JWT..."
+SEED_OUTPUT="$(MSYS2_ARG_CONV_EXCL="/app" docker exec -i utask-core-service-1 /app/.venv/bin/python manage.py shell < "$SEED_SCRIPT")"
 
 VARS_JSON="$(
   SEED_OUTPUT="$SEED_OUTPUT" BASE_URL="$BASE_URL" "$PY_EXE" - <<'PYEOF'
@@ -118,7 +124,27 @@ if cpuinfo.is_file():
             cpu_model = line.split(":", 1)[1].strip()
             break
 
-mem_gb = round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / (1024 ** 3), 1)
+if hasattr(os, "sysconf"):
+    mem_gb = round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / (1024 ** 3), 1)
+else:
+    import ctypes
+
+    class _MemStatus(ctypes.Structure):
+        _fields_ = [
+            ("dwLength", ctypes.c_ulong),
+            ("dwMemoryLoad", ctypes.c_ulong),
+            ("ullTotalPhys", ctypes.c_ulonglong),
+            ("ullAvailPhys", ctypes.c_ulonglong),
+            ("ullTotalPageFile", ctypes.c_ulonglong),
+            ("ullAvailPageFile", ctypes.c_ulonglong),
+            ("ullTotalVirtual", ctypes.c_ulonglong),
+            ("ullAvailVirtual", ctypes.c_ulonglong),
+            ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+        ]
+
+    st = _MemStatus(dwLength=ctypes.sizeof(_MemStatus))
+    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st))
+    mem_gb = round(st.ullTotalPhys / (1024 ** 3), 1)
 info = {
     "cpu": cpu_model,
     "cores": os.cpu_count() or 1,

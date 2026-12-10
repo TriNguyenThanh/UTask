@@ -1,4 +1,4 @@
-"""Integration tests for G15-7 login, role-based access control, and logout on PostgreSQL."""
+"""Integration tests for US2-01 login, role-based access control, and logout on PostgreSQL."""
 
 from __future__ import annotations
 
@@ -23,17 +23,17 @@ def _login_with_credentials(payload: dict) -> tuple[APIClient, dict]:
 
 
 @pytest.mark.case_id(
-    "TC_G15_07_001",
-    "TC_G15_07_002",
-    "TC_G15_07_003",
-    "TC_G15_07_004",
-    "TC_G15_07_005",
-    "TC_G15_07_006",
-    "TC_G15_07_011",
-    "TC_G15_07_012",
-    "TC_G15_07_013",
+    "TC_US2_01_001",
+    "TC_US2_01_002",
+    "TC_US2_01_003",
+    "TC_US2_01_004",
+    "TC_US2_01_005",
+    "TC_US2_01_006",
+    "TC_US2_01_011",
+    "TC_US2_01_012",
+    "TC_US2_01_013",
 )
-def test_g15_07_login_rbac_session_revocation_and_audit(make_user):
+def test_us2_02_login_rbac_session_revocation_and_audit(make_user):
     password = "StrongPassword123!"
     student = make_user(
         roles=("STUDENT",),
@@ -67,7 +67,7 @@ def test_g15_07_login_rbac_session_revocation_and_audit(make_user):
         verified=False,
     )
 
-    # TC_G15_07_003: empty body, blank password, or both email + username -> 400 VALIDATION_ERROR
+    # TC_US2_01_003: empty body, blank password, or both email + username -> 400 VALIDATION_ERROR
     anon = APIClient()
     for bad_body in [
         {},
@@ -78,7 +78,7 @@ def test_g15_07_login_rbac_session_revocation_and_audit(make_user):
         assert bad_resp.status_code == 400, bad_resp.content
         assert bad_resp.json()["error"]["code"] == "VALIDATION_ERROR"
 
-    # TC_G15_07_002: wrong password -> 401; suspended -> 403 ACCOUNT_SUSPENDED; unverified -> 403
+    # TC_US2_01_002: wrong password -> 401; suspended -> 403 ACCOUNT_SUSPENDED; unverified -> 403
     _, wrong_pw = _login_with_credentials({"email": student.email, "password": "WrongPassword!"})
     assert wrong_pw.status_code == 401
     assert wrong_pw.json()["error"]["code"] == "INVALID_CREDENTIALS"
@@ -92,7 +92,7 @@ def test_g15_07_login_rbac_session_revocation_and_audit(make_user):
     assert pend_resp.status_code == 403
     assert pend_resp.json()["error"]["code"] == "ACCOUNT_PENDING_ACTIVATION"
 
-    # TC_G15_07_001 & TC_G15_07_004: login with username/email and verify /api/auth/users/me roles
+    # TC_US2_01_001 & TC_US2_01_004: login with username/email and verify /api/auth/users/me roles
     sv_client_1, sv_login_1 = _login_with_credentials(
         {"username": student.username, "password": password, "device_name": "Desktop 1"}
     )
@@ -123,7 +123,7 @@ def test_g15_07_login_rbac_session_revocation_and_audit(make_user):
         assert me_resp.status_code == 200
         assert expected_role in me_resp.json()["data"]["roles"]
 
-    # TC_G15_07_005: RBAC matrix + cross-domain Work isolation for SYSTEM_ADMIN
+    # TC_US2_01_005: RBAC matrix + cross-domain Work isolation for SYSTEM_ADMIN
     assert anon.get("/api/auth/users/me", secure=True).status_code == 401
 
     assert sv_client_1.get("/api/auth/admin/users", secure=True).status_code == 403
@@ -155,7 +155,7 @@ def test_g15_07_login_rbac_session_revocation_and_audit(make_user):
     GroupProjectLink.objects.create(class_section=section, group=group, project_id=project.pk)
     assert ad_client.get(f"/api/work/projects/{project.pk}/tasks/", secure=True).status_code == 404
 
-    # TC_G15_07_006, 012, 013: logout device 1, keep device 2 active, then logout-all
+    # TC_US2_01_006, 012, 013: logout device 1, keep device 2 active, then logout-all
     sv_client_1.cookies["refresh_token"] = sv_cookies_1["refresh_token"].value
     sv_client_1.cookies["csrftoken"] = sv_cookies_1["csrftoken"].value
     logout_resp = sv_client_1.post(

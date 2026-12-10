@@ -1,4 +1,4 @@
-"""US3-03: quyền ghi, khóa phiên bản, lịch sử và outbox của cờ trở ngại."""
+"""US3-02: quyền ghi, khóa phiên bản, lịch sử và outbox của cờ trở ngại."""
 
 import json
 
@@ -14,7 +14,7 @@ from apps.tasks.models import Task
 pytestmark = [pytest.mark.integration, pytest.mark.django_db]
 
 
-@pytest.mark.case_id("TC_US3_03_001", "TC_US3_03_011", "TC_US3_03_012", "TC_US3_03_013")
+@pytest.mark.case_id("TC_US3_02_001", "TC_US3_02_010", "TC_US3_02_011", "TC_US3_02_014")
 def test_member_blocks_then_unblocks_with_actor_timestamp_and_outbox(work_story):
     client = work_story.clients["member"]
     state_id = work_story.task.state_id
@@ -66,7 +66,7 @@ def test_member_blocks_then_unblocks_with_actor_timestamp_and_outbox(work_story)
     assert events.count() == 2
 
 
-@pytest.mark.case_id("TC_US3_03_002")
+@pytest.mark.case_id("TC_US3_02_002")
 def test_leader_can_block_task_assigned_to_another_member(work_story):
     response = work_story.clients["leader"].patch(
         work_story.task_url + "block/",
@@ -80,7 +80,7 @@ def test_leader_can_block_task_assigned_to_another_member(work_story):
     ).exists()
 
 
-@pytest.mark.case_id("TC_US3_03_003", "TC_US3_03_004")
+@pytest.mark.case_id("TC_US3_02_003", "TC_US3_02_004")
 @pytest.mark.parametrize("action", ["block", "unblock"])
 @pytest.mark.parametrize(
     ("actor", "status", "code"),
@@ -113,7 +113,7 @@ def test_blocking_permission_matrix_preserves_task(work_story, actor, status, co
     assert OutboxEvent.objects.filter(aggregate_id=str(work_story.task.pk)).count() == before_events
 
 
-@pytest.mark.case_id("TC_US3_03_005")
+@pytest.mark.case_id("TC_US3_02_005")
 @pytest.mark.parametrize(
     "reason_payload",
     [
@@ -143,7 +143,7 @@ def test_blank_or_missing_reason_has_no_side_effects(work_story, reason_payload)
     ).exists()
 
 
-@pytest.mark.case_id("TC_US3_03_007")
+@pytest.mark.case_id("TC_US3_02_007")
 @pytest.mark.parametrize(
     ("action", "extra"),
     [
@@ -164,7 +164,7 @@ def test_wrong_endpoint_fields_are_rejected(work_story, action, extra):
     assert work_story.task.is_blocked is False
 
 
-@pytest.mark.case_id("TC_US3_03_008")
+@pytest.mark.case_id("TC_US3_02_009")
 @pytest.mark.parametrize("action", ["block", "unblock"])
 def test_stale_version_does_not_overwrite_existing_reason(work_story, action):
     client = work_story.clients["member"]
@@ -188,7 +188,7 @@ def test_stale_version_does_not_overwrite_existing_reason(work_story, action):
     assert WorkActivity.objects.filter(task=work_story.task).count() == before_history
 
 
-@pytest.mark.case_id("TC_US3_03_009")
+@pytest.mark.case_id("TC_US3_02_008")
 @pytest.mark.parametrize("group", ["COMPLETED", "CANCELLED"])
 def test_terminal_task_cannot_be_blocked(work_story, group):
     state = work_story.states.get(group) or State.objects.create(
@@ -213,7 +213,7 @@ def test_terminal_task_cannot_be_blocked(work_story, group):
     assert work_story.task.version == 1
 
 
-@pytest.mark.case_id("TC_US3_03_010")
+@pytest.mark.case_id("TC_US3_02_011")
 @pytest.mark.parametrize("actor", ["unassigned", "teacher"])
 def test_project_readers_can_see_blocked_reason(work_story, actor):
     blocked = work_story.clients["member"].patch(

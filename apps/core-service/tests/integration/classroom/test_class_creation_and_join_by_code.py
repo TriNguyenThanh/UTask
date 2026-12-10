@@ -1,4 +1,4 @@
-"""Integration tests for G15-8 class creation/join code and G15-9 joining class by code."""
+"""Integration tests for US2-02 class creation/join code and US2-03 joining class by code."""
 
 from __future__ import annotations
 
@@ -45,17 +45,17 @@ def _session_client(user: User) -> APIClient:
 
 
 @pytest.mark.case_id(
-    "TC_G15_08_001",
-    "TC_G15_08_002",
-    "TC_G15_08_003",
-    "TC_G15_08_004",
-    "TC_G15_08_005",
-    "TC_G15_08_006",
-    "TC_G15_08_007",
-    "TC_G15_08_013",
-    "TC_G15_08_014",
+    "TC_US2_02_001",
+    "TC_US2_02_002",
+    "TC_US2_02_003",
+    "TC_US2_02_004",
+    "TC_US2_02_005",
+    "TC_US2_02_006",
+    "TC_US2_02_007",
+    "TC_US2_02_013",
+    "TC_US2_02_014",
 )
-def test_g15_08_teacher_creates_class_issues_join_code_and_isolation(make_user):
+def test_us2_03_teacher_creates_class_issues_join_code_and_isolation(make_user):
     admin = make_user(roles=("SYSTEM_ADMIN",), first_name="Quan", last_name="Tri")
     teacher_1 = make_user(roles=("TEACHER",), first_name="Lan", last_name="Pham")
     teacher_2 = make_user(roles=("TEACHER",), first_name="Minh", last_name="Tran")
@@ -96,13 +96,13 @@ def test_g15_08_teacher_creates_class_issues_join_code_and_isolation(make_user):
         "group_max_size": 5,
     }
 
-    # TC_G15_08_001: unauthenticated -> 401
+    # TC_US2_02_001: unauthenticated -> 401
     assert (
         anon.post("/api/classroom/classes/", valid_payload, format="json", **_idem()).status_code
         == 401
     )
 
-    # TC_G15_08_006: student cannot create class -> 403
+    # TC_US2_02_006: student cannot create class -> 403
     assert (
         s_client.post(
             "/api/classroom/classes/", valid_payload, format="json", **_idem()
@@ -110,7 +110,7 @@ def test_g15_08_teacher_creates_class_issues_join_code_and_isolation(make_user):
         == 403
     )
 
-    # TC_G15_08_003: validation errors (missing fields/dates/sizes/key, archived course)
+    # TC_US2_02_003: validation errors (missing fields/dates/sizes/key, archived course)
     assert (
         t1_client.post("/api/classroom/classes/", {}, format="json", **_idem()).status_code == 400
     )
@@ -149,7 +149,7 @@ def test_g15_08_teacher_creates_class_issues_join_code_and_isolation(make_user):
         == 404
     )
 
-    # TC_G15_08_006C: teacher cannot assign another teacher as PRIMARY -> 403
+    # TC_US2_02_006C: teacher cannot assign another teacher as PRIMARY -> 403
     assert (
         t1_client.post(
             "/api/classroom/classes/",
@@ -160,7 +160,7 @@ def test_g15_08_teacher_creates_class_issues_join_code_and_isolation(make_user):
         == 403
     )
 
-    # TC_G15_08_002, 004, 014: create class, replay, duplicate code, list, no hash leak
+    # TC_US2_02_002, 004, 014: create class, replay, duplicate code, list, no hash leak
     create_key = _idem()
     created_resp = t1_client.post(
         "/api/classroom/classes/", valid_payload, format="json", **create_key
@@ -186,7 +186,7 @@ def test_g15_08_teacher_creates_class_issues_join_code_and_isolation(make_user):
     assert listed_resp.status_code == 200
     assert [row["id"] for row in listed_resp.json()["data"]] == [cls_data["id"]]
 
-    # TC_G15_08_007 & 006B: teacher_1 PRIMARY; teacher_2 404; enrolled student gets 403 on code
+    # TC_US2_02_007 & 006B: teacher_1 PRIMARY; teacher_2 404; enrolled student gets 403 on code
     teachers_resp = t1_client.get(f"/api/classroom/classes/{cls_data['id']}/teachers/")
     assert teachers_resp.status_code == 200
     assert teachers_resp.json()["data"][0]["user_id"] == str(teacher_1.pk)
@@ -203,7 +203,7 @@ def test_g15_08_teacher_creates_class_issues_join_code_and_isolation(make_user):
         == 403
     )
 
-    # TC_G15_08_005: issue join code (past expiry -> 400; valid -> 200; stale version -> 409)
+    # TC_US2_02_005: issue join code (past expiry -> 400; valid -> 200; stale version -> 409)
     past_exp = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
     assert (
         t1_client.post(
@@ -234,7 +234,7 @@ def test_g15_08_teacher_creates_class_issues_join_code_and_isolation(make_user):
     assert stale_resp.status_code == 409
     assert stale_resp.json()["error"]["code"] == "VERSION_CONFLICT"
 
-    # TC_G15_08_013: SYSTEM_ADMIN assigns valid teacher (201) vs student (422 INVALID_TEACHER)
+    # TC_US2_02_013: SYSTEM_ADMIN assigns valid teacher (201) vs student (422 INVALID_TEACHER)
     bad_admin_cls = admin_client.post(
         "/api/classroom/classes/",
         {
@@ -261,7 +261,7 @@ def test_g15_08_teacher_creates_class_issues_join_code_and_isolation(make_user):
     assert ok_admin_cls.status_code == 201
     assert ok_admin_cls.json()["data"]["primary_teacher_id"] == str(teacher_2.pk)
 
-    # TC_G15_08_014: ClassroomActivity audit records exist
+    # TC_US2_02_014: ClassroomActivity audit records exist
     assert ClassroomActivity.objects.filter(
         class_section_id=cls_data["id"], verb="class.created"
     ).exists()
@@ -271,18 +271,18 @@ def test_g15_08_teacher_creates_class_issues_join_code_and_isolation(make_user):
 
 
 @pytest.mark.case_id(
-    "TC_G15_09_001",
-    "TC_G15_09_002",
-    "TC_G15_09_003",
-    "TC_G15_09_004",
-    "TC_G15_09_005",
-    "TC_G15_09_006",
-    "TC_G15_09_007",
-    "TC_G15_09_011",
-    "TC_G15_09_012",
-    "TC_G15_09_013",
+    "TC_US2_03_001",
+    "TC_US2_03_002",
+    "TC_US2_03_003",
+    "TC_US2_03_004",
+    "TC_US2_03_005",
+    "TC_US2_03_006",
+    "TC_US2_03_007",
+    "TC_US2_03_011",
+    "TC_US2_03_012",
+    "TC_US2_03_013",
 )
-def test_g15_09_student_joins_class_by_code_guards_idempotency_and_isolation(make_user):
+def test_us2_04_student_joins_class_by_code_guards_idempotency_and_isolation(make_user):
     teacher = make_user(roles=("TEACHER",), first_name="Giao", last_name="Vien")
     joiner = make_user(
         roles=("STUDENT",),
@@ -316,7 +316,7 @@ def test_g15_09_student_joins_class_by_code_guards_idempotency_and_isolation(mak
         {
             "course_id": str(course.pk),
             "code": f"CLS{uuid4().hex[:5].upper()}",
-            "name": "Lớp Chính G15-9",
+            "name": "Lớp Chính US2-03",
             "term": "2026-2",
             "starts_on": today.isoformat(),
             "ends_on": (today + timedelta(days=90)).isoformat(),
@@ -368,7 +368,7 @@ def test_g15_09_student_joins_class_by_code_guards_idempotency_and_isolation(mak
         left_at=now - timedelta(days=1),
     )
 
-    # TC_G15_09_001 & 011: unauth 401, teacher 403, missing/non-UUID Idempotency-Key 400
+    # TC_US2_03_001 & 011: unauth 401, teacher 403, missing/non-UUID Idempotency-Key 400
     assert (
         anon.post(
             "/api/classroom/classes/join/", {"code": valid_code}, format="json", **_idem()
@@ -397,7 +397,7 @@ def test_g15_09_student_joins_class_by_code_guards_idempotency_and_isolation(mak
         == 400
     )
 
-    # TC_G15_09_007: before joining, student gets 404 on class detail, /groups/, /open-groups/
+    # TC_US2_03_007: before joining, student gets 404 on class detail, /groups/, /open-groups/
     for endpoint in (
         f"/api/classroom/classes/{open_cls['id']}/",
         f"/api/classroom/classes/{open_cls['id']}/groups/",
@@ -405,7 +405,7 @@ def test_g15_09_student_joins_class_by_code_guards_idempotency_and_isolation(mak
     ):
         assert s_client.get(endpoint).status_code == 404
 
-    # TC_G15_09_004: empty (400), unknown (404), expired/closed/inactive enrollment (409)
+    # TC_US2_03_004: empty (400), unknown (404), expired/closed/inactive enrollment (409)
     assert (
         s_client.post(
             "/api/classroom/classes/join/", {"code": ""}, format="json", **_idem()
@@ -439,7 +439,7 @@ def test_g15_09_student_joins_class_by_code_guards_idempotency_and_isolation(mak
 
     assert s_client.get("/api/classroom/classes/").json()["data"] == []
 
-    # TC_G15_09_002, 003, 005, 006, 012: join, replay, rejoin
+    # TC_US2_03_002, 003, 005, 006, 012: join, replay, rejoin
     join_key = _idem()
     joined = s_client.post(
         "/api/classroom/classes/join/", {"code": valid_code}, format="json", **join_key
@@ -469,7 +469,7 @@ def test_g15_09_student_joins_class_by_code_guards_idempotency_and_isolation(mak
         == 1
     )
 
-    # TC_G15_09_003 & TC_G15_09_007: class appears in student's list and detail/groups are now 200
+    # TC_US2_03_003 & TC_US2_03_007: class appears in student's list and detail/groups are now 200
     student_classes = s_client.get("/api/classroom/classes/")
     assert student_classes.status_code == 200
     assert [row["id"] for row in student_classes.json()["data"]] == [open_cls["id"]]
@@ -480,7 +480,7 @@ def test_g15_09_student_joins_class_by_code_guards_idempotency_and_isolation(mak
     ):
         assert s_client.get(endpoint).status_code == 200
 
-    # TC_G15_09_013: disabling join code immediately invalidates old code (404)
+    # TC_US2_03_013: disabling join code immediately invalidates old code (404)
     disable_resp = t_client.post(
         f"/api/classroom/classes/{open_cls['id']}/join-code/",
         {"version": latest_version, "enabled": False},

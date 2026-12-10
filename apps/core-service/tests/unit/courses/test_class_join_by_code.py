@@ -1,4 +1,4 @@
-"""Unit tests for G15-9 joining a class section by join code."""
+"""Unit tests for US2-03 joining a class section by join code."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from common.errors import CoreAPIError
 pytestmark = pytest.mark.unit
 
 
-@pytest.mark.case_id("TC_G15_09_004", "TC_G15_09_008")
+@pytest.mark.case_id("TC_US2_03_004", "TC_US2_03_008")
 def test_join_code_serializer_enforces_class_code_boundaries():
     assert JoinCodeSerializer(data={"code": "A"}).is_valid()
     assert JoinCodeSerializer(data={"code": "K" * 100}).is_valid()
@@ -27,13 +27,13 @@ def test_join_code_serializer_enforces_class_code_boundaries():
 
 
 @pytest.mark.case_id(
-    "TC_G15_09_001",
-    "TC_G15_09_002",
-    "TC_G15_09_004",
-    "TC_G15_09_005",
-    "TC_G15_09_006",
-    "TC_G15_09_009",
-    "TC_G15_09_010",
+    "TC_US2_03_001",
+    "TC_US2_03_002",
+    "TC_US2_03_004",
+    "TC_US2_03_005",
+    "TC_US2_03_006",
+    "TC_US2_03_009",
+    "TC_US2_03_010",
 )
 def test_join_class_service_covers_roles_expiry_inactive_idempotency_and_rejoin():
     user = SimpleNamespace(id=uuid4())
@@ -41,7 +41,7 @@ def test_join_class_service_covers_roles_expiry_inactive_idempotency_and_rejoin(
     payload = {"code": "CLS2026"}
     now = datetime.now(UTC)
 
-    # Non-STUDENT rejected -> 403 (TC_G15_09_001)
+    # Non-STUDENT rejected -> 403 (TC_US2_03_001)
     with (
         patch(
             "apps.courses.services.enrollments.require_role",
@@ -52,7 +52,7 @@ def test_join_class_service_covers_roles_expiry_inactive_idempotency_and_rejoin(
         enrollment_service.join_class(request, payload)
     assert role_exc.value.status_code == 403
 
-    # Unknown class code -> Http404 (TC_G15_09_004)
+    # Unknown class code -> Http404 (TC_US2_03_004)
     with (
         patch("apps.courses.services.enrollments.require_role"),
         patch("apps.courses.services.enrollments.code_hash", return_value="hash-missing"),
@@ -116,7 +116,7 @@ def test_join_class_service_covers_roles_expiry_inactive_idempotency_and_rejoin(
     assert closed_exc.value.status_code == 409
     assert closed_exc.value.code == "CLASS_NOT_OPEN"
 
-    # Expiry BVA: None, now, now - 1s -> 409 ACCESS_CODE_EXPIRED (TC_G15_09_010)
+    # Expiry BVA: None, now, now - 1s -> 409 ACCESS_CODE_EXPIRED (TC_US2_03_010)
     for bad_expiry in (None, now, now - timedelta(seconds=1)):
         exp_section = SimpleNamespace(pk=uuid4(), status="OPEN", join_code_expires_at=bad_expiry)
         with (

@@ -1,117 +1,211 @@
-"""US3-01/02: hội thoại, bản nháp và xác nhận qua UI với HTTP fixture."""
+"""US3-01/02 (hợp nhất US1-02): UAssistant nối `chat-plans/apply/` + DB thật; chỉ stub lượt LLM."""
+
+from __future__ import annotations
+
+from pathlib import Path
 
 import pytest
-from network_fixtures import AI_TITLE, PROJECT_ID, TASK_ID, TASK_TITLE
-from page_objects import ProjectPage
-from playwright.sync_api import expect
+from external_boundary_stubs import install_llm_turn_stub
+from pages import ProjectWorkspacePage
+from playwright.sync_api import Page, expect
+
+_PROJECT_ID_KEY = "project_id"
+_PROJECT_NAME_KEY = "project_name"
+_PROPOSE_CHANGES_LABEL = "Đề xuất thay đổi"
+_HIDE_ASSISTANT_LABEL = "Ẩn UAssistant"
 
 
-class LeaderOnlyControlVisible(AssertionError):
-    """Chỉ lỗi guard đã biết được phép xfail, không nuốt lỗi mạng/selector."""
-
-
-def apply_calls(workspace):
-    return [call for call in workspace.calls if call["path"].endswith("/chat-plans/apply/")]
+def _apply_calls(recorder) -> list[dict]:
+    return recorder.by_path_suffix("/chat-plans/apply/")
 
 
 @pytest.mark.case_id("TC_US3_01_014")
 def test_TC_US3_01_014_member_requests_decomposition_without_creating_tasks(
-    page, vite_base_url, workspace
-):
-    """Member nhận phản hồi tham khảo; không giả định có quyền create_task bằng AI."""
-    workspace.answer_only = True
-    workspace.hold_events = True
-    ui = ProjectPage(page, vite_base_url)
-    ui.sign_in()
-    before = len(workspace.tasks)
+    page: Page,
+    vite_base_url: str,
+    us3_fixtures: dict,
+    screenshot_dir: Path,
+    recorder,
+) -> None:
+    """Member xem phản hồi phân rã tham khảo; `/backlog` trên DB thật không phát sinh task mới."""
+    task = us3_fixtures["tasks"]["ai_member"]
+    stub = install_llm_turn_stub(
+        page,
+        project_id=us3_fixtures[_PROJECT_ID_KEY],
+        answer_only=True,
+        hold_events=True,
+    )
+    ui = ProjectWorkspacePage(
+        page,
+        vite_base_url,
+        screenshot_dir,
+        us3_fixtures[_PROJECT_ID_KEY],
+        us3_fixtures[_PROJECT_NAME_KEY],
+    )
+    ui.sign_in(us3_fixtures["member_email"], us3_fixtures["password"])
+
     with page.expect_request("**/api/ai/v1/chat/turns/*/events"):
-        chat = ui.send("Phân rã task US3-1 thành các subtask nhỏ", target=TASK_ID)
-    # Header và footer đều có role=status; chọn đúng badge xử lý thay vì locator trùng.
+        chat = ui.send("Phân rã task US3-1 thành các subtask nhỏ", target=task["id"])
+
     expect(chat.locator("header").get_by_role("status")).to_have_text("Đang trả lời")
-    # Chờ request stream thật, không dùng sleep hoặc thay state ứng dụng.
     expect(chat.get_by_role("button", name="Hủy lượt", exact=True)).to_be_visible()
-    workspace.finish_turn()
-    expect(chat.get_by_role("article", name="Trợ lý")).to_contain_text("Có thể chia nhỏ công việc")
+    stub.finish_turn()
+
+    expect(chat.get_by_role("article", name="Trợ lý")).to_contain_text(
+        "Có thể chia nhỏ công việc", timeout=15_000
+    )
     expect(chat.get_by_role("button", name="Áp dụng", exact=True)).to_be_hidden()
-    request = next(call for call in workspace.calls if call["path"] == "/api/ai/v1/chat/turns")
-    assert request["body"]["project_id"] == PROJECT_ID
-    assert request["body"]["message"] == "Phân rã task US3-1 thành các subtask nhỏ"
-    assert request["body"]["initial_target"] == {"type": "task", "id": TASK_ID}
-    assert request["key"]
-    assert apply_calls(workspace) == []
-    chat.get_by_role("button", name="Ẩn UAssistant").click()
+
+    assert len(stub.turn_requests) == 1
+    req = stub.turn_requests[0]
+    assert req["body"][_PROJECT_ID_KEY] == us3_fixtures[_PROJECT_ID_KEY]
+    assert req["body"]["message"] == "Phân rã task US3-1 thành các subtask nhỏ"
+    assert req["body"]["initial_target"] == {"type": "task", "id": task["id"]}
+    assert req["key"]
+    assert _apply_calls(recorder) == []
+
+    chat.get_by_role("button", name=_HIDE_ASSISTANT_LABEL).click()
     ui.open_route("backlog")
-    expect(page.get_by_text(TASK_TITLE, exact=True)).to_be_visible()
-    expect(page.get_by_text(AI_TITLE, exact=True)).to_be_hidden()
-    assert len(workspace.tasks) == before
+    expect(page.get_by_text(task["title"], exact=True)).to_be_visible(timeout=15_000)
+    expect(page.get_by_text(us3_fixtures["ai_title"], exact=True)).to_be_hidden()
 
 
-@pytest.mark.case_id("TC_US3_02_016")
-def test_TC_US3_02_016_leader_previews_draft_without_changing_backlog(
-    page, vite_base_url, workspace
-):
-    """Đề xuất hiện trong chat nhưng chưa tồn tại trong danh sách công việc."""
-    ui = ProjectPage(page, vite_base_url)
-    ui.sign_in("leader")
-    chat = ui.send("Đề xuất backlog cho dự án")
-    plan = chat.get_by_role("region", name="Đề xuất thay đổi")
-    expect(plan.get_by_text("Đề xuất · v1", exact=True)).to_be_visible()
-    expect(plan.get_by_role("textbox").first).to_have_value(AI_TITLE)
-    expect(plan.get_by_role("button", name="Áp dụng", exact=True)).to_be_enabled()
-    assert apply_calls(workspace) == []
-    chat.get_by_role("button", name="Ẩn UAssistant").click()
+@pytest.mark.case_id("TC_US1_02_025")
+def test_TC_US1_02_025_leader_previews_draft_without_changing_backlog(
+    page: Page,
+    vite_base_url: str,
+    us3_fixtures: dict,
+    screenshot_dir: Path,
+    recorder,
+) -> None:
+    """Đề xuất bản nháp hiện trong UAssistant nhưng `/backlog` trên DB thật không đổi khi chưa Áp dụng."""
+    preview_plan = us3_fixtures["ai_plans"]["preview"]
+    preview_title = us3_fixtures["ai_preview_title"]
+    task = us3_fixtures["tasks"]["ai_leader"]
+
+    install_llm_turn_stub(
+        page,
+        project_id=us3_fixtures[_PROJECT_ID_KEY],
+        plan=preview_plan,
+        stub_plan_get=False,
+    )
+    ui = ProjectWorkspacePage(
+        page,
+        vite_base_url,
+        screenshot_dir,
+        us3_fixtures[_PROJECT_ID_KEY],
+        us3_fixtures[_PROJECT_NAME_KEY],
+    )
+    ui.sign_in(us3_fixtures["leader_email"], us3_fixtures["password"])
+
+    chat = ui.send("Đề xuất backlog nháp cho dự án")
+    plan_region = chat.get_by_role("region", name=_PROPOSE_CHANGES_LABEL)
+    expect(plan_region.get_by_text("Đề xuất · v1", exact=True)).to_be_visible(timeout=15_000)
+    expect(plan_region.get_by_role("textbox").first).to_have_value(preview_title)
+    expect(plan_region.get_by_role("button", name="Áp dụng", exact=True)).to_be_enabled()
+    assert _apply_calls(recorder) == []
+
+    chat.get_by_role("button", name=_HIDE_ASSISTANT_LABEL).click()
     ui.open_route("backlog")
-    expect(page.get_by_text(TASK_TITLE, exact=True)).to_be_visible()
-    expect(page.get_by_text(AI_TITLE, exact=True)).to_be_hidden()
-    assert len(workspace.tasks) == 1
+    expect(page.get_by_text(task["title"], exact=True)).to_be_visible(timeout=15_000)
+    expect(page.get_by_text(preview_title, exact=True)).to_be_hidden()
 
 
-@pytest.mark.case_id("TC_US3_02_009")
-def test_TC_US3_02_009_leader_confirms_and_sees_receipt_then_backlog(
-    page, vite_base_url, workspace
-):
-    """Bổ sung tầng UI: chính nút Áp dụng gửi payload và hiển thị biên nhận."""
-    ui = ProjectPage(page, vite_base_url)
-    ui.sign_in("leader")
-    chat = ui.send("Đề xuất backlog cho dự án")
-    plan = chat.get_by_role("region", name="Đề xuất thay đổi")
-    button = plan.get_by_role("button", name="Áp dụng", exact=True)
-    expect(button).to_be_enabled()
-    assert apply_calls(workspace) == []
-    button.click()
-    expect(plan.get_by_text("Đã áp dụng 1 thao tác vào dự án.", exact=True)).to_be_visible()
-    expect(plan.get_by_role("button", name="Đã áp dụng", exact=True)).to_be_disabled()
-    writes = apply_calls(workspace)
+@pytest.mark.case_id("TC_US1_02_021")
+def test_TC_US1_02_021_leader_confirms_and_sees_receipt_then_backlog(
+    page: Page,
+    vite_base_url: str,
+    us3_fixtures: dict,
+    screenshot_dir: Path,
+    recorder,
+) -> None:
+    """Bấm Áp dụng gửi POST `chat-plans/apply/` qua Core -> AI (`ai_chat_plan` thật) -> Core DB."""
+    apply_plan = us3_fixtures["ai_plans"]["apply"]
+    ai_title = us3_fixtures["ai_title"]
+
+    install_llm_turn_stub(
+        page,
+        project_id=us3_fixtures[_PROJECT_ID_KEY],
+        plan=apply_plan,
+        stub_plan_get=False,
+    )
+    ui = ProjectWorkspacePage(
+        page,
+        vite_base_url,
+        screenshot_dir,
+        us3_fixtures[_PROJECT_ID_KEY],
+        us3_fixtures[_PROJECT_NAME_KEY],
+    )
+    ui.sign_in(us3_fixtures["leader_email"], us3_fixtures["password"])
+
+    chat = ui.send("Đề xuất backlog để áp dụng chính thức")
+    plan_region = chat.get_by_role("region", name=_PROPOSE_CHANGES_LABEL)
+    button = plan_region.get_by_role("button", name="Áp dụng", exact=True)
+    expect(button).to_be_enabled(timeout=15_000)
+    assert _apply_calls(recorder) == []
+
+    with page.expect_response(
+        lambda resp: (
+            resp.request.method == "POST"
+            and resp.url.endswith(
+                f"/api/work/projects/{us3_fixtures[_PROJECT_ID_KEY]}/chat-plans/apply/"
+            )
+            and resp.status == 200
+        ),
+        timeout=20_000,
+    ):
+        button.click()
+
+    expect(plan_region.get_by_text("Đã áp dụng 1 thao tác vào dự án.", exact=True)).to_be_visible(
+        timeout=15_000
+    )
+    expect(plan_region.get_by_role("button", name="Đã áp dụng", exact=True)).to_be_disabled()
+
+    writes = _apply_calls(recorder)
     assert len(writes) == 1
     assert writes[0]["key"]
     assert writes[0]["body"] == {
-        "plan_id": workspace.plan["plan_id"],
-        "version": 1,
-        "digest": "a" * 64,
+        "plan_id": apply_plan["plan_id"],
+        "version": apply_plan["version"],
+        "digest": apply_plan["digest"],
     }
-    chat.get_by_role("button", name="Ẩn UAssistant").click()
+
+    chat.get_by_role("button", name=_HIDE_ASSISTANT_LABEL).click()
     ui.open_route("backlog")
-    expect(page.get_by_text(AI_TITLE, exact=True)).to_be_visible()
+    expect(page.get_by_text(ai_title, exact=True)).to_be_visible(timeout=15_000)
 
 
-@pytest.mark.case_id("TC_US3_02_011", "TC_US3_01_007")
-@pytest.mark.xfail(
-    strict=True,
-    raises=LeaderOnlyControlVisible,
-    reason=(
-        "Khoảng trống UI: AgentChatWorkspace.tsx:427-435 luôn truyền session.apply; "
-        "ChatPlanCard.tsx:726-738 luôn render Áp dụng, không lọc Leader/Member. "
-        "Đây là UI guard chưa triển khai, không khẳng định Backend cho phép Member."
-    ),
-)
-@pytest.mark.usefixtures("workspace")
-def test_TC_US3_02_011_TC_US3_01_007_member_has_no_leader_apply_action(page, vite_base_url):
-    """Ép dữ liệu plan để kiểm tra UI phòng vệ, không giả mạo quyền Backend."""
-    ui = ProjectPage(page, vite_base_url)
-    ui.sign_in()
+@pytest.mark.case_id("TC_US1_02_023", "TC_US3_01_007")
+def test_TC_US1_02_023_TC_US3_01_007_member_has_no_leader_apply_action(
+    page: Page,
+    vite_base_url: str,
+    us3_fixtures: dict,
+    screenshot_dir: Path,
+) -> None:
+    """Member không thấy nút Áp dụng cho kế hoạch quản lý (create_task); Auth/Work chạy stack thật."""
+    preview_plan = us3_fixtures["ai_plans"]["preview"]
+    install_llm_turn_stub(
+        page,
+        project_id=us3_fixtures[_PROJECT_ID_KEY],
+        plan=preview_plan,
+        stub_plan_get=True,
+    )
+    ui = ProjectWorkspacePage(
+        page,
+        vite_base_url,
+        screenshot_dir,
+        us3_fixtures[_PROJECT_ID_KEY],
+        us3_fixtures[_PROJECT_NAME_KEY],
+    )
+    ui.sign_in(us3_fixtures["member_email"], us3_fixtures["password"])
+
     chat = ui.send("Đề xuất backlog cho dự án")
-    plan = chat.get_by_role("region", name="Đề xuất thay đổi")
-    expect(plan.get_by_text("Đề xuất · v1", exact=True)).to_be_visible()
-    # Dùng count ngay sau tín hiệu plan-ready, tránh xfail do timeout/mạng không liên quan.
-    if plan.get_by_role("button", name="Áp dụng", exact=True).count():
-        raise LeaderOnlyControlVisible("Member vẫn thấy nút Áp dụng cho kế hoạch create_task")
+    plan_region = chat.get_by_role("region", name=_PROPOSE_CHANGES_LABEL)
+    expect(plan_region.get_by_text("Đề xuất · v1", exact=True)).to_be_visible(timeout=15_000)
+    expect(plan_region.get_by_role("button", name="Áp dụng", exact=True)).to_have_count(0)
+    expect(
+        plan_region.get_by_text(
+            "Chỉ trưởng nhóm mới có quyền áp dụng các thao tác quản lý trong kế hoạch này.",
+            exact=True,
+        )
+    ).to_be_visible()

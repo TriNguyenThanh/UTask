@@ -1,4 +1,4 @@
-"""Unit tests for US-01 GitHub task link validation, connection guards, and lifecycle."""
+"""Unit tests for US1-01 GitHub task link validation, connection guards, and lifecycle."""
 
 from __future__ import annotations
 
@@ -82,7 +82,7 @@ def _make_task(*, project=None, archived_at=None, deleted_at=None, assigned=Fals
     )
 
 
-@pytest.mark.case_id("TC_US01_001", "TC_US01_002", "TC_US01_003")
+@pytest.mark.case_id("TC_US1_01_001", "TC_US1_01_002", "TC_US1_01_003")
 @pytest.mark.parametrize(
     ("payload", "expected_ref"),
     [
@@ -102,7 +102,7 @@ def test_link_input_serializer_accepts_valid_refs_and_normalizes_pr(payload, exp
     assert serializer.validated_data["github_ref_id"] == expected_ref
 
 
-@pytest.mark.case_id("TC_US01_004")
+@pytest.mark.case_id("TC_US1_01_004")
 @pytest.mark.parametrize(
     "payload",
     [
@@ -120,7 +120,7 @@ def test_link_input_serializer_rejects_invalid_formats(payload):
     assert not serializer.is_valid()
 
 
-@pytest.mark.case_id("TC_US01_010")
+@pytest.mark.case_id("TC_US1_01_010")
 def test_require_link_writer_enforces_membership_and_writable_state():
     actor = SimpleNamespace(id=uuid4())
     project = _make_project()
@@ -158,7 +158,7 @@ def test_require_link_writer_enforces_membership_and_writable_state():
         link_service.require_link_writer(project, actor, unassigned_task)
 
 
-@pytest.mark.case_id("TC_US01_005", "TC_US01_006", "TC_US01_007")
+@pytest.mark.case_id("TC_US1_01_005", "TC_US1_01_006", "TC_US1_01_007")
 def test_require_connection_covers_all_branches():
     project = _make_project()
     fact = _make_fact(project_id=project.pk, repo_id="repo-1", generation=1)
@@ -201,7 +201,7 @@ def test_require_connection_covers_all_branches():
         link_service.require_connection(project, fact)
 
 
-@pytest.mark.case_id("TC_US01_007")
+@pytest.mark.case_id("TC_US1_01_007")
 def test_confirm_link_locked_covers_all_branches():
     actor = SimpleNamespace(id=uuid4())
     project = _make_project(repo_id="repo-1", generation=2)
@@ -257,7 +257,9 @@ def test_confirm_link_locked_covers_all_branches():
     mock_event.assert_called_once_with(project, task, candidate, actor.id, "confirmed")
 
 
-@pytest.mark.case_id("TC_US01_008", "TC_US01_009", "TC_US01_012", "TC_US01_013", "TC_US01_014")
+@pytest.mark.case_id(
+    "TC_US1_01_008", "TC_US1_01_009", "TC_US1_01_012", "TC_US1_01_013", "TC_US1_01_014"
+)
 def test_ingest_reference_handles_duplicates_tombstones_merged_pr_and_creation():
     project = _make_project(repo_id="repo-1", generation=1)
     task = _make_task(project=project)
@@ -374,7 +376,7 @@ def test_ingest_reference_handles_duplicates_tombstones_merged_pr_and_creation()
     assert existing_link.synced_at == later_time
     existing_link.save.assert_called_once_with(update_fields=["synced_at"])
 
-    # PR merged snapshot updates link metadata without changing task.state (TC_US01_013)
+    # PR merged snapshot updates link metadata without changing task.state (TC_US1_01_013)
     merged_fact = _make_fact(
         project_id=project.pk,
         repo_id="repo-1",
@@ -402,7 +404,7 @@ def test_ingest_reference_handles_duplicates_tombstones_merged_pr_and_creation()
     assert task.completed_at is None
     mock_event.assert_called_once_with(project, task, existing_link, None, "updated")
 
-    # Tombstone blocks auto-relink when allow_relink=False (TC_US01_012)
+    # Tombstone blocks auto-relink when allow_relink=False (TC_US1_01_012)
     tombstone = SimpleNamespace(connection_generation=1, source_version=6)
     qs_empty = MagicMock()
     qs_empty.filter.return_value.first.return_value = None
@@ -442,7 +444,7 @@ def test_ingest_reference_handles_duplicates_tombstones_merged_pr_and_creation()
     mock_event.assert_called_once_with(project, task, created_obj, None, "candidate_created")
 
 
-@pytest.mark.case_id("TC_US01_001", "TC_US01_008", "TC_US01_011")
+@pytest.mark.case_id("TC_US1_01_001", "TC_US1_01_008", "TC_US1_01_011")
 def test_manual_link_confirm_link_and_unlink_flows():
     actor = SimpleNamespace(id=uuid4())
     project = _make_project(repo_id="repo-1", generation=1)
@@ -509,7 +511,7 @@ def test_manual_link_confirm_link_and_unlink_flows():
     assert resp.status_code == 201
     assert resp.data["data"] == {"id": "lnk-1"}
 
-    # Unlink soft-deletes in UTask only and emits event (TC_US01_011)
+    # Unlink soft-deletes in UTask only and emits event (TC_US1_01_011)
     active_link = MagicMock(pk=uuid4(), deleted_at=None)
     with (
         patch(

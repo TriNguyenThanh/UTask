@@ -1,11 +1,11 @@
-"""Seed isolated E2E fixtures into local Core DB for User Story 2 (G15-6..G15-10).
+"""Seed isolated E2E fixtures into local Core DB for E2E suite 2 (US2-01..US2-04, US1-03).
 
 Intended to be executed inside the running core-service container via:
     docker exec -i utask-core-service-1 /app/.venv/bin/python manage.py shell
 
 Creates uniquely tagged users (TEACHER, STUDENT), courses, class sections
-(for G15-8 course management, G15-9 student join, G15-6 task creation, and
-G15-10 status/progress workflow), study groups, linked projects, active sprints,
+(for US2-02 course management, US2-03 student join, US1-03 task creation, and
+US2-04 status/progress workflow), study groups, linked projects, active sprints,
 and initial tasks without disturbing existing database rows.
 """
 
@@ -159,7 +159,7 @@ def _resolve_local_today(fallback_today: date) -> date:
 
 
 def main() -> None:
-    """Seed isolated G15-6..G15-10 E2E fixtures and print JSON payload."""
+    """Seed isolated US2-01..US2-04 & US1-03 E2E fixtures and print JSON payload."""
     tag = uuid4().hex[:6]
     run_password = f"Utk!{secrets.token_hex(8)}aA9"
     now = timezone.now()
@@ -311,27 +311,27 @@ def main() -> None:
 
         project_create, _create_states, _create_sprint = _create_project_with_states_and_sprint(
             identifier=f"EC{tag.upper()}",
-            name=f"Dự án E2E G15-6 ({tag})",
-            description="Dự án cô lập phục vụ kiểm thử E2E G15-6.",
+            name=f"Dự án E2E US1-03 ({tag})",
+            description="Dự án cô lập phục vụ kiểm thử E2E US1-03.",
             group=group_create,
             section=section_create,
             leader=users["leader"],
             members=[users["member1"], users["member2"]],
             joined_at=joined_at,
-            sprint_name=f"Sprint G15-6 ({tag})",
+            sprint_name=f"Sprint US1-03 ({tag})",
             today=today,
             now=now,
         )
         project_workflow, wf_states, wf_sprint = _create_project_with_states_and_sprint(
             identifier=f"EW{tag.upper()}",
-            name=f"Dự án E2E G15-10 ({tag})",
-            description="Dự án cô lập phục vụ kiểm thử E2E G15-10.",
+            name=f"Dự án E2E US2-04 ({tag})",
+            description="Dự án cô lập phục vụ kiểm thử E2E US2-04.",
             group=group_workflow,
             section=section_workflow,
             leader=users["leader"],
             members=[users["member1"], users["member2"]],
             joined_at=joined_at,
-            sprint_name=f"Sprint G15-10 ({tag})",
+            sprint_name=f"Sprint US2-04 ({tag})",
             today=today,
             now=now,
         )
@@ -342,7 +342,7 @@ def main() -> None:
             project=project_workflow,
             sequence_id=1,
             state=wf_states["todo"],
-            title=f"Cập nhật giao diện G15-10 ({tag})",
+            title=f"Cập nhật giao diện US2-04 ({tag})",
             priority="HIGH",
             story_points=5,
             due_date=today,
@@ -354,14 +354,14 @@ def main() -> None:
             sprint=wf_sprint,
             task=wf_task_assigned,
             added_at=now - timedelta(days=1),
-            scope_change_reason="Khởi tạo Sprint kiểm thử G15-10",
+            scope_change_reason="Khởi tạo Sprint kiểm thử US2-04",
         )
 
         wf_task_other = Task.objects.create(
             project=project_workflow,
             sequence_id=2,
             state=wf_states["todo"],
-            title=f"Viết test phụ G15-10 ({tag})",
+            title=f"Viết test phụ US2-04 ({tag})",
             priority="MEDIUM",
             story_points=5,
             due_date=today + timedelta(days=3),
@@ -372,7 +372,7 @@ def main() -> None:
             sprint=wf_sprint,
             task=wf_task_other,
             added_at=now - timedelta(days=1),
-            scope_change_reason="Khởi tạo Sprint kiểm thử G15-10",
+            scope_change_reason="Khởi tạo Sprint kiểm thử US2-04",
         )
 
         payload = {

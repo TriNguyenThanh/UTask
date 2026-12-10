@@ -1,11 +1,11 @@
-"""Seed isolated test fixtures into local Core DB for User Story 2 (G15-6..G15-10) API tests.
+"""Seed isolated test fixtures into local Core DB for API suite 2 (US2-01..US2-04, US1-03).
 
 Intended to be executed inside the running core-service container via:
     docker exec -i utask-core-service-1 /app/.venv/bin/python manage.py shell
 
 Creates an isolated set of uniquely tagged users (SYSTEM_ADMIN, TEACHER, STUDENT,
 SUSPENDED), courses, class sections (with active/expired/closed join codes),
-study groups, and separate projects for G15-6 (task creation) and G15-10
+study groups, and separate projects for US1-03 (task creation) and US2-04
 (status transitions and project progress) without modifying existing rows.
 """
 
@@ -154,7 +154,7 @@ def _make_postman_env(values: dict[str, str], run_tag: str) -> dict:
 
 
 def main() -> None:
-    """Seed isolated G15-6..G15-10 fixtures and emit Postman environment JSON."""
+    """Seed isolated US2-01..US2-04 & US1-03 fixtures and emit Postman environment JSON."""
     tag = uuid4().hex[:6]
     run_password = f"Utk!{secrets.token_hex(8)}aA9"
     now = timezone.now()
@@ -356,8 +356,8 @@ def main() -> None:
 
         project_create, create_states = _create_project_with_states(
             identifier=f"GC{tag.upper()}",
-            name=f"Dự án G15-6 Tạo Công Việc ({tag})",
-            description="Dự án cô lập phục vụ kiểm thử G15-6.",
+            name=f"Dự án US1-03 Tạo Công Việc ({tag})",
+            description="Dự án cô lập phục vụ kiểm thử US1-03.",
             group=group_create,
             section=section_seed,
             leader=users["leader"],
@@ -368,8 +368,8 @@ def main() -> None:
         )
         project_workflow, wf_states = _create_project_with_states(
             identifier=f"GW{tag.upper()}",
-            name=f"Dự án G15-10 Trạng Thái & Tiến Độ ({tag})",
-            description="Dự án cô lập phục vụ kiểm thử G15-10.",
+            name=f"Dự án US2-04 Trạng Thái & Tiến Độ ({tag})",
+            description="Dự án cô lập phục vụ kiểm thử US2-04.",
             group=group_workflow,
             section=section_workflow,
             leader=users["leader"],
@@ -385,7 +385,7 @@ def main() -> None:
             project=project_workflow,
             sequence_id=1,
             state=wf_states["todo"],
-            title="Cập nhật giao diện bảng công việc G15-10",
+            title="Cập nhật giao diện bảng công việc US2-04",
             priority="HIGH",
             story_points=5,
             due_date=today + timedelta(days=7),
@@ -398,7 +398,7 @@ def main() -> None:
             project=project_workflow,
             sequence_id=2,
             state=wf_states["todo"],
-            title="Công việc đối chứng của Leader (G15-10)",
+            title="Công việc đối chứng của Leader (US2-04)",
             priority="MEDIUM",
             story_points=5,
             due_date=today + timedelta(days=10),

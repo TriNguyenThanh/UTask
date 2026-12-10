@@ -1,6 +1,6 @@
-"""Unit tests for US3-02: input contract when a leader confirms an AI backlog plan.
+"""Unit tests for US1-02: input contract when a leader confirms an AI backlog plan.
 
-Nguồn yêu cầu: tests/user_story_3.md (US3-02) và tests/user_story_3_test_cases.xlsx.
+Nguồn yêu cầu: tests/user_story.md (US1-02) và tests/utask_test_cases.xlsx.
 Phạm vi: apps/projects/serializers/ai_plans.py::ApplyChatPlanInputSerializer.
 """
 
@@ -23,7 +23,7 @@ def _payload(**overrides):
     return payload
 
 
-@pytest.mark.case_id("TC_US3_02_010")
+@pytest.mark.case_id("TC_US1_02_022")
 @pytest.mark.parametrize("version", [1, 2, 100000])
 def test_apply_plan_input_accepts_version_boundaries(version):
     serializer = ApplyChatPlanInputSerializer(data=_payload(version=version))
@@ -31,7 +31,7 @@ def test_apply_plan_input_accepts_version_boundaries(version):
     assert serializer.validated_data["version"] == version
 
 
-@pytest.mark.case_id("TC_US3_02_010")
+@pytest.mark.case_id("TC_US1_02_022")
 @pytest.mark.parametrize(
     "payload",
     [
@@ -53,7 +53,7 @@ def test_apply_plan_input_rejects_invalid_payloads(payload):
     assert not ApplyChatPlanInputSerializer(data=payload).is_valid(), payload
 
 
-@pytest.mark.case_id("TC_US3_02_007")
+@pytest.mark.case_id("TC_US1_02_019")
 @pytest.mark.parametrize("extra_field", ["selected_action_ids", "project_id", "actions"])
 def test_apply_plan_input_rejects_unknown_fields(extra_field):
     """Xác nhận kế hoạch chỉ nhận plan_id/version/digest.
