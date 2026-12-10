@@ -54,6 +54,10 @@ def test_openapi_separates_implemented_public_and_target_internal_security(contr
     assert context["security"] == [{"ActorBearer": [], "ServiceKey": []}]
     assert context["x-utask-callers"] == ["ai"]
     assert context["x-utask-status"] == "implemented"
+    activity = contract["paths"]["/api/v1/internal/projects/{project_id}/github/activity"]["get"]
+    assert activity["security"] == [{"ActorBearer": [], "ServiceKey": []}]
+    assert activity["x-utask-callers"] == ["work"]
+    assert activity["x-utask-status"] == "implemented"
     field = GitHubAccount._meta.get_field("user_id")
     assert field.get_internal_type() == "UUIDField"
     assert field.remote_field is None
@@ -120,6 +124,74 @@ def test_github_context_contract_rejects_secrets_and_unbounded_activity(contract
     }
     body["data"]["commits"] = [item] * 21
     assert not validator.is_valid(body)
+
+
+def test_project_activity_contract_rejects_secrets_extra_commit_fields_and_unbounded_lists(
+    contract,
+):
+    sha = "a" * 40
+    body = {
+        "success": True,
+        "data": {
+            "project_id": str(USER_ID),
+            "repo_id": "12",
+            "repo_owner": "octo",
+            "repo_name": "demo",
+            "default_branch": "main",
+            "generation": 1,
+            "status": "CONNECTED",
+            "open_pull_requests_count": 1,
+            "branches": [
+                {"name": "main", "sha": sha, "url": "https://github.com/octo/demo/tree/main"}
+            ],
+            "commits": [
+                {
+                    "id": sha,
+                    "title": "Fix bug",
+                    "url": f"https://github.com/octo/demo/commit/{sha}",
+                    "occurred_at": "2026-10-20T02:00:00Z",
+                }
+            ],
+            "pull_requests": [
+                {
+                    "id": "3",
+                    "title": "Fix PR",
+                    "status": "OPEN",
+                    "url": "https://github.com/octo/demo/pull/3",
+                    "occurred_at": "2026-10-20T02:00:00Z",
+                }
+            ],
+            "issues": [
+                {
+                    "id": "4",
+                    "title": "Issue",
+                    "status": "OPEN",
+                    "url": "https://github.com/octo/demo/issues/4",
+                    "occurred_at": "2026-10-20T02:00:00Z",
+                }
+            ],
+            "synced_at": "2026-10-20T03:00:00Z",
+        },
+    }
+    validator = schema_validator(contract, "ProjectGitHubActivityResponse")
+    validator.validate(body)
+
+    bad_secret = copy.deepcopy(body)
+    bad_secret["data"]["access_token"] = "secret"
+    assert not validator.is_valid(bad_secret)
+
+    bad_commit = copy.deepcopy(body)
+    bad_commit["data"]["commits"][0]["status"] = None
+    assert not validator.is_valid(bad_commit)
+
+    bad_status = copy.deepcopy(body)
+    bad_status["data"]["status"] = "DISCONNECTED"
+    assert not validator.is_valid(bad_status)
+
+    for field in ("branches", "commits", "pull_requests", "issues"):
+        over = copy.deepcopy(body)
+        over["data"][field] = [body["data"][field][0]] * 21
+        assert not validator.is_valid(over)
 
 
 def test_linked_account_example_is_valid(contract):

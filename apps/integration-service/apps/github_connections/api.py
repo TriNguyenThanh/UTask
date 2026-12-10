@@ -97,6 +97,18 @@ class VerifyReferenceView(ActorConnectionView):
         )
 
 
+class ProjectActivityView(ActorConnectionView):
+    allowed_callers = ("work",)
+    http_method_names = ["get"]
+
+    def get(self, request, project_id):
+        if request.query_params or request.body:
+            raise ParseError("Endpoint không nhận query hoặc body.")
+        return response_data(
+            services.project_activity(project_id=validation.project_uuid(project_id))
+        )
+
+
 class GitHubContextView(ActorConnectionView):
     allowed_callers = ("ai",)
     http_method_names = ["get"]

@@ -104,7 +104,7 @@ class GitHubProjectClient(GitHubAppClient):
         except RecursionError:
             raise GitHubOAuthUnavailable() from None
 
-    def _array(self, token, path, *, params):
+    def _array(self, token, path, *, params, allow_empty_conflict=False):
         """Read one bounded JSON array; never follow provider pagination URLs."""
         try:
             with requests.request(
@@ -131,6 +131,19 @@ class GitHubProjectClient(GitHubAppClient):
                     raise GitHubAccessDenied()
                 if response.status_code == 404:
                     raise GitHubNotFound()
+                if allow_empty_conflict and response.status_code == 409:
+                    body = bytearray()
+                    for chunk in response.iter_content(chunk_size=4096):
+                        body.extend(chunk)
+                        if len(body) > MAX_BODY_BYTES:
+                            raise ValueError()
+                    payload = json.loads(body)
+                    if (
+                        isinstance(payload, dict)
+                        and "empty" in str(payload.get("message", "")).lower()
+                    ):
+                        return []
+                    raise ValueError()
                 if response.status_code != 200:
                     raise ValueError()
                 body = bytearray()
@@ -327,10 +340,34 @@ class GitHubProjectClient(GitHubAppClient):
             "occurred_at": _timestamp(occurred),
         }
 
-    def activity(self, token, *, repo_id, repo_owner, repo_name):
+    def _parse_branch_item(self, item, repo_owner, repo_name):
+        name = _branch(item.get("name"))
+        commit = item.get("commit")
+        if not isinstance(commit, dict):
+            raise GitHubOAuthUnavailable()
+        sha = self._sha(commit.get("sha"))
+        url = _url(
+            f"https://github.com/{repo_owner}/{repo_name}/tree/{quote(name, safe='/')}",
+            repo_owner,
+            repo_name,
+        )
+        return {"name": name, "sha": sha, "url": url}
+
+    def activity(self, token, *, repo_id, repo_owner, repo_name, include_branches=False):
         path = _repository(repo_id, repo_owner, repo_name)
         self._metadata(token, repo_id, owner=repo_owner, name=repo_name)
         result = {"commits": [], "pull_requests": [], "issues": [], "partial": False}
+        if include_branches:
+            result["branches"] = []
+            try:
+                branch_items = self._array(
+                    token, f"{path}/branches", params={"per_page": 20, "page": 1}
+                )
+            except GitHubAccessDenied:
+                result["partial"] = True
+            else:
+                for item in branch_items:
+                    result["branches"].append(self._parse_branch_item(item, repo_owner, repo_name))
         for key, endpoint in (
             ("commits", "commits"),
             ("pull_requests", "pulls"),
@@ -340,7 +377,12 @@ class GitHubProjectClient(GitHubAppClient):
             if key != "commits":
                 params.update(state="all", sort="updated", direction="desc")
             try:
-                items = self._array(token, f"{path}/{endpoint}", params=params)
+                items = self._array(
+                    token,
+                    f"{path}/{endpoint}",
+                    params=params,
+                    allow_empty_conflict=(key == "commits"),
+                )
             except GitHubAccessDenied:
                 result["partial"] = True
                 continue

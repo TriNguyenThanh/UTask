@@ -229,6 +229,8 @@ def wire(settings, request):
                 "default_branch": "main",
                 "provider_secret": "discard",
             }
+        if path == "repos/octo/demo/branches":
+            return 200, [{"name": "main", "commit": {"sha": SHA}}]
         if path == "repos/octo/demo/commits":
             return 200, [
                 {
@@ -358,7 +360,32 @@ def test_work_connect_receipt_event_and_ai_context_over_local_http(wire):
     assert document["data"]["commits"][0]["title"] == "Fix bug"
     assert wire.authorize_calls == 2
     assert not GitHubCredential.objects.filter(user_id=wire.reader).exists()
-    serialized = json.dumps([connected.json(), document, envelope])
+
+    activity_resp = requests.get(
+        base + "/activity",
+        headers={"X-Service-Key": WORK_KEY, "Authorization": "Bearer reader-bearer"},
+        timeout=10,
+    )
+    assert activity_resp.status_code == 200, activity_resp.text
+    assert activity_resp.headers.get("Cache-Control") == "no-store"
+    activity_envelope = activity_resp.json()
+    validate("ProjectGitHubActivityResponse", activity_envelope)
+    activity_data = activity_envelope["data"]
+    assert activity_data["status"] == "CONNECTED"
+    assert activity_data["open_pull_requests_count"] == 1
+    assert len(activity_data["branches"]) == 1
+    assert len(activity_data["commits"]) == 1
+    assert set(activity_data["commits"][0]) == {"id", "title", "url", "occurred_at"}
+    assert wire.authorize_calls == 2
+
+    denied_activity = requests.get(
+        base + "/activity",
+        headers={"X-Service-Key": AI_KEY, "Authorization": "Bearer reader-bearer"},
+        timeout=10,
+    )
+    assert denied_activity.status_code == 403
+
+    serialized = json.dumps([connected.json(), document, envelope, activity_envelope])
     assert all(
         secret not in serialized
         for secret in (

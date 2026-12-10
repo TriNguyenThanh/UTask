@@ -14,6 +14,8 @@ from apps.github_accounts.credentials import (
     get_access_token,
 )
 from apps.github_installations.services import provider_call
+from infrastructure.github_app import GitHubAppReauthorizationRequired, GitHubRateLimited
+from infrastructure.github_oauth import GitHubOAuthUnavailable
 from infrastructure.github_project import GitHubProjectClient
 from infrastructure.work import WorkClient
 
@@ -605,3 +607,95 @@ def context_document(*, project_id, bearer):
         },
     )
     return document
+
+
+def _activity_payload(
+    row,
+    *,
+    status,
+    branches=(),
+    commits=(),
+    pull_requests=(),
+    issues=(),
+    synced_at=None,
+):
+    prs = list(pull_requests)
+    return {
+        "project_id": str(row.project_id),
+        "repo_id": row.repo_id,
+        "repo_owner": row.repo_owner,
+        "repo_name": row.repo_name,
+        "default_branch": row.default_branch,
+        "generation": row.accepted_generation,
+        "status": status,
+        "open_pull_requests_count": sum(1 for item in prs if item["status"] == "OPEN"),
+        "branches": list(branches),
+        "commits": list(commits),
+        "pull_requests": prs,
+        "issues": list(issues),
+        "synced_at": synced_at or row.synced_at.isoformat(),
+    }
+
+
+def project_activity(*, project_id):
+    """Return bounded live GitHub activity for a Work project's Code tab."""
+    require_connections()
+    outside_transaction()
+    GitHubProjectClient()._configuration()
+    row = read_snapshot(project_id)
+    if row is None:
+        raise ConnectionMissing()
+    if row.needs_revalidation:
+        return _activity_payload(row, status="STALE")
+    revision = provider_revision()
+    access = None
+    try:
+        access, client = read_provider(row)
+        activity = provider_call(
+            row.user_id,
+            access,
+            client.activity,
+            access.access_token,
+            repo_id=row.repo_id,
+            repo_owner=row.repo_owner,
+            repo_name=row.repo_name,
+            include_branches=True,
+        )
+    except (ReauthorizationRequired, GitHubAppReauthorizationRequired):
+        return _activity_payload(row, status="REAUTH_REQUIRED")
+    except (GitHubRateLimited, GitHubOAuthUnavailable):
+        if access is not None:
+            try:
+                assert_read_current(row, access, revision)
+            except ReauthorizationRequired:
+                return _activity_payload(row, status="REAUTH_REQUIRED")
+        elif (
+            provider_revision() != revision
+            or not ProjectConnection.objects.filter(
+                pk=row.project_id, revision=row.revision, status="CONNECTED"
+            ).exists()
+        ):
+            raise VersionConflict() from None
+        return _activity_payload(row, status="STALE")
+    try:
+        assert_read_current(row, access, revision)
+    except ReauthorizationRequired:
+        return _activity_payload(row, status="REAUTH_REQUIRED")
+    commits = [
+        {
+            "id": item["id"],
+            "title": item["title"],
+            "url": item["url"],
+            "occurred_at": item["occurred_at"],
+        }
+        for item in activity["commits"]
+    ]
+    return _activity_payload(
+        row,
+        status="PARTIAL" if activity["partial"] else "CONNECTED",
+        branches=activity["branches"],
+        commits=commits,
+        pull_requests=activity["pull_requests"],
+        issues=activity["issues"],
+        synced_at=timezone.now().isoformat(),
+    )

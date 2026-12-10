@@ -455,3 +455,97 @@ def test_find_repository_rejects_invalid_id_before_network(provider, repo_id):
     with patch.object(provider, "installations") as request, pytest.raises(GitHubOAuthUnavailable):
         provider.find_repository("token", repo_id)
     request.assert_not_called()
+
+
+def test_activity_with_branches_validates_and_normalizes_tree_urls(provider):
+    branch_payload = [
+        {"name": "main", "commit": {"sha": SHA}},
+        {"name": "feature/utask-12", "commit": {"sha": "b" * 40}},
+    ]
+    with patch(
+        "infrastructure.github_project.requests.request",
+        side_effect=[
+            response(metadata()),
+            response(branch_payload),
+            response([commit()]),
+            response([issue()]),
+            response([issue(html_url="https://github.com/octo/demo/issues/3")]),
+        ],
+    ):
+        result = provider.activity("token", **REPO, include_branches=True)
+    assert result["partial"] is False
+    assert result["branches"] == [
+        {"name": "main", "sha": SHA, "url": "https://github.com/octo/demo/tree/main"},
+        {
+            "name": "feature/utask-12",
+            "sha": "b" * 40,
+            "url": "https://github.com/octo/demo/tree/feature/utask-12",
+        },
+    ]
+    assert len(result["commits"]) == 1
+    assert len(result["pull_requests"]) == 1
+    assert len(result["issues"]) == 1
+
+
+def test_activity_branches_403_sets_partial_and_keeps_other_lists(provider):
+    with patch(
+        "infrastructure.github_project.requests.request",
+        side_effect=[
+            response(metadata()),
+            response({"message": "Forbidden"}, 403),
+            response([commit()]),
+            response([issue()]),
+            response([]),
+        ],
+    ):
+        result = provider.activity("token", **REPO, include_branches=True)
+    assert result["partial"] is True
+    assert result["branches"] == []
+    assert len(result["commits"]) == 1
+    assert len(result["pull_requests"]) == 1
+
+
+def test_activity_empty_repo_commits_409_returns_empty_list(provider):
+    with patch(
+        "infrastructure.github_project.requests.request",
+        side_effect=[
+            response(metadata()),
+            response(
+                [],
+            ),
+            response({"message": "Git Repository is empty."}, 409),
+            response([]),
+            response([]),
+        ],
+    ):
+        result = provider.activity("token", **REPO, include_branches=True)
+    assert result["partial"] is False
+    assert result["commits"] == []
+
+    with patch(
+        "infrastructure.github_project.requests.request",
+        side_effect=[
+            response(metadata()),
+            response([]),
+            response({"message": "Conflict"}, 409),
+        ],
+    ):
+        with pytest.raises(GitHubOAuthUnavailable):
+            provider.activity("token", **REPO, include_branches=True)
+
+
+@pytest.mark.parametrize(
+    "branch_item",
+    [
+        {"name": "bad..branch", "commit": {"sha": SHA}},
+        {"name": "main", "commit": None},
+        {"name": "main", "commit": {"sha": "short"}},
+    ],
+)
+def test_activity_rejects_malformed_branch_facts(provider, branch_item):
+    with patch(
+        "infrastructure.github_project.requests.request",
+        side_effect=[response(metadata()), response([branch_item])],
+    ):
+        with pytest.raises(GitHubOAuthUnavailable):
+            provider.activity("token", **REPO, include_branches=True)

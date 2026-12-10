@@ -9,9 +9,10 @@ hợp đồng mục tiêu chưa triển khai; không tạo schema giả để l�
 
 ## Hợp đồng đã chốt
 
-- [`integration-service-v1.yaml`](integration-service-v1.yaml): OpenAPI 1.4.0;
-  public account/consent/installation/repository/webhook đã có trong source,
-  internal Work/AI M5/M6 **đã triển khai phía provider, flags mặc định tắt**;
+- [`integration-service-v1.yaml`](integration-service-v1.yaml): OpenAPI 1.5.0;
+  public account/consent/installation/repository/webhook và internal Work/AI
+  (bao gồm endpoint live `github/activity` cho tab Code của Work) **đã triển
+  khai phía provider, flags mặc định tắt**;
   Work đã có test hai backend qua HTTP/Kafka riêng với GitHub/Identity stub;
   AI và GitHub live cho Project chưa nghiệm thu.
   Xem [ADR-004](../../docs/system/adr/004-integration-github-account-ownership.md) và
