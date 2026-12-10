@@ -1,4 +1,4 @@
-"""Unit tests for US-04 task creation serializers, link validation, and idempotency."""
+"""Unit tests for US1-03 task creation serializers, link validation, and idempotency."""
 
 from __future__ import annotations
 
@@ -23,15 +23,7 @@ from common.errors import CoreAPIError
 pytestmark = pytest.mark.unit
 
 
-@pytest.mark.case_id(
-    "TC_US04_007",
-    "TC_US04_008",
-    "TC_US04_009",
-    "TC_US04_010",
-    "TC_G15_06_005",
-    "TC_G15_06_008",
-    "TC_G15_06_009",
-)
+@pytest.mark.case_id("TC_US1_03_007", "TC_US1_03_008", "TC_US1_03_009", "TC_US1_03_010")
 def test_create_task_serializer_bva_and_ep():
     valid_due_date = (business_today() + timedelta(days=1)).isoformat()
 
@@ -98,7 +90,7 @@ def test_create_task_serializer_bva_and_ep():
     assert SubtaskSerializer(data={"title": "Subtask"}).is_valid()
 
 
-@pytest.mark.case_id("G15-6-AC2", "G15-6-AC6", "TC_G15_06_002", "TC_G15_06_006")
+@pytest.mark.case_id("US1-03-AC2", "US1-03-AC6", "TC_US1_03_015", "TC_US1_03_016")
 def test_create_task_serializer_requires_non_past_due_date(monkeypatch):
     monkeypatch.setattr("apps.tasks.serializers.tasks.business_today", lambda: date(2026, 12, 9))
 
@@ -121,7 +113,7 @@ def test_create_task_serializer_requires_non_past_due_date(monkeypatch):
     assert future_due.is_valid(), future_due.errors
 
 
-@pytest.mark.case_id("TC_US04_005", "TC_US04_006", "TC_G15_06_004", "TC_G15_06_010")
+@pytest.mark.case_id("TC_US1_03_005", "TC_US1_03_006", "TC_US1_03_017")
 def test_validate_links_covers_all_state_epic_assignee_and_label_branches():
     project = SimpleNamespace(pk=uuid4())
     default_state = SimpleNamespace(pk=uuid4())
@@ -169,7 +161,7 @@ def test_validate_links_covers_all_state_epic_assignee_and_label_branches():
         validate_links(project, {"epic_id": uuid4()}, facts=facts)
     assert epic_exc.value.code == "VALIDATION_ERROR"
 
-    # Non-member or inactive assignee -> 422 MEMBER_NOT_ACTIVE (TC_US04_005 / TC_US04_006)
+    # Non-member or inactive assignee -> 422 MEMBER_NOT_ACTIVE (TC_US1_03_005 / TC_US1_03_006)
     with pytest.raises(CoreAPIError) as assignee_exc:
         validate_links(project, {"assignee_ids": [outsider_user]}, facts=facts)
     assert assignee_exc.value.status_code == 422
@@ -181,7 +173,7 @@ def test_validate_links_covers_all_state_epic_assignee_and_label_branches():
     assert label_exc.value.code == "VALIDATION_ERROR"
 
 
-@pytest.mark.case_id("TC_US04_001", "TC_US04_003", "TC_US04_012", "TC_G15_06_001", "TC_G15_06_003")
+@pytest.mark.case_id("TC_US1_03_001", "TC_US1_03_003", "TC_US1_03_012")
 def test_create_task_service_handles_leader_guard_creation_and_replay():
     actor = SimpleNamespace(id=uuid4())
     project = SimpleNamespace(pk=uuid4())
@@ -237,7 +229,7 @@ def test_create_task_service_handles_leader_guard_creation_and_replay():
     )
 
 
-@pytest.mark.case_id("TC_G15_06_005", "TC_G15_06_012")
+@pytest.mark.case_id("TC_US1_03_007", "TC_US1_03_019")
 def test_create_task_rejects_bad_due_date_format_and_sanitizes_xss_description():
     bad_fmt = CreateTaskSerializer(data={"title": "Task", "due_date": "2026-13-45"})
     assert not bad_fmt.is_valid()

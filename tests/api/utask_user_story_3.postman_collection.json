@@ -2,16 +2,32 @@
   "info": {
     "_postman_id": "7cdcdb2c-1d70-409a-b7a5-7fa70f1971d5",
     "name": "UTask — API User Story 3",
-    "description": "Kiểm thử HTTP theo tests/user_story_3_test_cases.xlsx. Chạy theo thứ tự với seed riêng. Nhóm provider thật opt-in; bỏ qua không được tính PASS.",
+    "description": "Kiểm thử HTTP cho bộ US3 (ánh xạ vào workbook tổng tests/utask_test_cases.xlsx). Chạy theo thứ tự với seed riêng. Nhóm provider thật và AI chat thật opt-in; bỏ qua không được tính PASS.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test(\"Hệ thống không phát sinh lỗi 5xx\", function () {",
+          "  pm.expect(pm.response.code).to.be.below(500);",
+          "});",
+          "pm.test(\"Thời gian phản hồi dưới 5000ms\", function () {",
+          "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+          "});"
+        ]
+      }
+    }
+  ],
   "item": [
     {
       "name": "00 — Đăng nhập các vai trò (tiền điều kiện)",
       "item": [
         {
           "id": "46d82a31-e785-48ea-8d4f-568e7ac9f4d3",
-          "name": "TC_US3_03_002 — Tiền điều kiện: đăng nhập leader",
+          "name": "TC_US3_02_002 — Tiền điều kiện: đăng nhập leader",
           "request": {
             "method": "POST",
             "header": [
@@ -51,7 +67,7 @@
         },
         {
           "id": "7f5b7c8b-240e-4e74-a2de-af8c6c9a1d44",
-          "name": "TC_US3_03_001 — Tiền điều kiện: đăng nhập member",
+          "name": "TC_US3_02_001 — Tiền điều kiện: đăng nhập member",
           "request": {
             "method": "POST",
             "header": [
@@ -91,7 +107,7 @@
         },
         {
           "id": "e8866378-37c0-4b10-b2e6-74a058a6415c",
-          "name": "TC_US3_03_003 — Tiền điều kiện: đăng nhập unassigned",
+          "name": "TC_US3_02_003 — Tiền điều kiện: đăng nhập unassigned",
           "request": {
             "method": "POST",
             "header": [
@@ -131,7 +147,7 @@
         },
         {
           "id": "8ef7dafc-3eb1-46e2-a5fb-bec01eb51e11",
-          "name": "TC_US3_03_010 — Tiền điều kiện: đăng nhập teacher",
+          "name": "TC_US3_02_011 — Tiền điều kiện: đăng nhập teacher",
           "request": {
             "method": "POST",
             "header": [
@@ -171,7 +187,7 @@
         },
         {
           "id": "a87224b7-666f-47ef-b3f9-98f550defb35",
-          "name": "TC_US3_03_004 — Tiền điều kiện: đăng nhập outsider",
+          "name": "TC_US3_02_004 — Tiền điều kiện: đăng nhập outsider",
           "request": {
             "method": "POST",
             "header": [
@@ -878,7 +894,7 @@
         },
         {
           "id": "5d2ba9b6-e45c-43af-899e-4c25ba891d9d",
-          "name": "TC_US3_02_010 — version 0",
+          "name": "TC_US1_02_022 — version 0",
           "request": {
             "method": "POST",
             "header": [
@@ -924,7 +940,7 @@
         },
         {
           "id": "04c8badf-f888-452c-a88f-eea577153862",
-          "name": "TC_US3_02_010 — version 100001",
+          "name": "TC_US1_02_022 — version 100001",
           "request": {
             "method": "POST",
             "header": [
@@ -970,7 +986,7 @@
         },
         {
           "id": "233f906f-a82e-4fec-ae70-154cdabd36b5",
-          "name": "TC_US3_02_010 — digest sai",
+          "name": "TC_US1_02_022 — digest sai",
           "request": {
             "method": "POST",
             "header": [
@@ -1016,7 +1032,7 @@
         },
         {
           "id": "384af425-8796-4ff8-bce8-a822af862b38",
-          "name": "TC_US3_02_010 — trường actions ngoài hợp đồng",
+          "name": "TC_US1_02_022 — trường actions ngoài hợp đồng",
           "request": {
             "method": "POST",
             "header": [
@@ -1062,7 +1078,7 @@
         },
         {
           "id": "eded00f3-4e1c-4236-91cb-c00ed7d0a37a",
-          "name": "TC_US3_02_011 — Apply plan bị chặn trước khi gọi AI: teacher",
+          "name": "TC_US1_02_023 — Apply plan bị chặn trước khi gọi AI: teacher",
           "request": {
             "method": "POST",
             "header": [
@@ -1108,7 +1124,7 @@
         },
         {
           "id": "4791fd39-ebf2-4108-97f2-41826e11524d",
-          "name": "TC_US3_02_011 — Apply plan bị chặn trước khi gọi AI: outsider",
+          "name": "TC_US1_02_023 — Apply plan bị chặn trước khi gọi AI: outsider",
           "request": {
             "method": "POST",
             "header": [
@@ -1159,7 +1175,7 @@
       "item": [
         {
           "id": "18889220-ab19-43aa-8afe-f126e7834584",
-          "name": "TC_US3_03_005 — Không lưu lý do rỗng",
+          "name": "TC_US3_02_005 — Không lưu lý do rỗng",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1201,7 +1217,7 @@
         },
         {
           "id": "e1f66f0d-2832-4802-93b4-1b40510bacdc",
-          "name": "TC_US3_03_005 — Không lưu lý do khoảng trắng",
+          "name": "TC_US3_02_005 — Không lưu lý do khoảng trắng",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1243,7 +1259,7 @@
         },
         {
           "id": "988b91bf-24c7-4657-bd66-1db9b86f42e1",
-          "name": "TC_US3_03_005 — Không lưu lý do tab",
+          "name": "TC_US3_02_005 — Không lưu lý do tab",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1285,7 +1301,7 @@
         },
         {
           "id": "fc0f4aa6-b36b-47c8-ac21-92748620cfcf",
-          "name": "TC_US3_03_005 — Không lưu lý do thiếu",
+          "name": "TC_US3_02_005 — Không lưu lý do thiếu",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1327,7 +1343,7 @@
         },
         {
           "id": "b45ed9bb-d145-4cc4-9404-e5f9dc6d106b",
-          "name": "TC_US3_03_005 — Không lưu lý do null",
+          "name": "TC_US3_02_005 — Không lưu lý do null",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1369,7 +1385,7 @@
         },
         {
           "id": "0a35a7a5-8006-4b7b-8a05-b52b1f7c1dcb",
-          "name": "TC_US3_03_007 — Không gửi is_blocked=false vào block",
+          "name": "TC_US3_02_007 — Không gửi is_blocked=false vào block",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1411,7 +1427,7 @@
         },
         {
           "id": "c1e5ca40-43fb-41a0-a817-5f0064da580b",
-          "name": "TC_US3_03_007 — Unblock không nhận blocked_reason",
+          "name": "TC_US3_02_007 — Unblock không nhận blocked_reason",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1453,7 +1469,7 @@
         },
         {
           "id": "7a5e9ccd-d51f-407c-9842-299d1d2bb689",
-          "name": "TC_US3_03_005 — Lý do sai không tăng version hoặc đổi trạng thái",
+          "name": "TC_US3_02_005 — Lý do sai không tăng version hoặc đổi trạng thái",
           "request": {
             "method": "GET",
             "header": [
@@ -1487,7 +1503,7 @@
         },
         {
           "id": "d7641bfb-f86c-465d-a00e-86f8a509fe57",
-          "name": "TC_US3_03_003 — Từ chối block bởi unassigned",
+          "name": "TC_US3_02_003 — Từ chối block bởi unassigned",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1529,7 +1545,7 @@
         },
         {
           "id": "be3a1f92-9c2e-4d6e-a271-6dc2ded64016",
-          "name": "TC_US3_03_003 — Từ chối unblock bởi unassigned",
+          "name": "TC_US3_02_003 — Từ chối unblock bởi unassigned",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1571,7 +1587,7 @@
         },
         {
           "id": "1c39ee32-531f-4798-bc04-430e36e31d4a",
-          "name": "TC_US3_03_004 — Từ chối block bởi outsider",
+          "name": "TC_US3_02_004 — Từ chối block bởi outsider",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1613,7 +1629,7 @@
         },
         {
           "id": "ad0f3ed8-665f-4546-afb0-6daee60e8bb1",
-          "name": "TC_US3_03_004 — Từ chối unblock bởi outsider",
+          "name": "TC_US3_02_004 — Từ chối unblock bởi outsider",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1655,7 +1671,7 @@
         },
         {
           "id": "13f0fed3-a29b-47c6-b24d-4b115708cbf3",
-          "name": "TC_US3_03_004 — Từ chối block bởi teacher",
+          "name": "TC_US3_02_004 — Từ chối block bởi teacher",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1697,7 +1713,7 @@
         },
         {
           "id": "ad0944f0-7f32-4b95-ae0d-800dd7c9c99b",
-          "name": "TC_US3_03_004 — Từ chối unblock bởi teacher",
+          "name": "TC_US3_02_004 — Từ chối unblock bởi teacher",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1739,7 +1755,7 @@
         },
         {
           "id": "2915b3a0-7e60-4be1-8e98-ed8cf21b119f",
-          "name": "TC_US3_03_001 — Member đánh dấu task được giao",
+          "name": "TC_US3_02_001 — Member đánh dấu task được giao",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1782,7 +1798,7 @@
         },
         {
           "id": "0b0b5ce5-6187-454b-9276-4f141e7d2320",
-          "name": "TC_US3_03_010 — unassigned đọc lý do trở ngại",
+          "name": "TC_US3_02_011 — unassigned đọc lý do trở ngại",
           "request": {
             "method": "GET",
             "header": [
@@ -1816,7 +1832,7 @@
         },
         {
           "id": "3ea623af-abfe-47ac-b278-097421822a28",
-          "name": "TC_US3_03_010 — teacher đọc lý do trở ngại",
+          "name": "TC_US3_02_011 — teacher đọc lý do trở ngại",
           "request": {
             "method": "GET",
             "header": [
@@ -1850,7 +1866,7 @@
         },
         {
           "id": "e5c90ad3-ce6d-40ee-8f09-1492fbd88410",
-          "name": "TC_US3_03_008 — Version cũ không ghi đè",
+          "name": "TC_US3_02_009 — Version cũ không ghi đè",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1892,7 +1908,7 @@
         },
         {
           "id": "05dea4fc-eb99-4c05-9c75-96d945b5f429",
-          "name": "TC_US3_03_008 — Sau conflict dữ liệu vẫn nguyên",
+          "name": "TC_US3_02_009 — Sau conflict dữ liệu vẫn nguyên",
           "request": {
             "method": "GET",
             "header": [
@@ -1926,7 +1942,7 @@
         },
         {
           "id": "22d773cc-437d-47ad-90e1-055bab82f669",
-          "name": "TC_US3_03_011 — Member bỏ đánh dấu",
+          "name": "TC_US3_02_010 — Member bỏ đánh dấu",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1969,7 +1985,7 @@
         },
         {
           "id": "2dbb29f6-4e57-4c0a-bee3-aa3c5b5bd24f",
-          "name": "TC_US3_03_012 — Lịch sử đủ hai lần thay đổi và actor",
+          "name": "TC_US3_02_011 — Lịch sử đủ hai lần thay đổi và actor",
           "request": {
             "method": "GET",
             "header": [
@@ -2003,7 +2019,7 @@
         },
         {
           "id": "ec610184-7630-4a4a-acc0-5a0d97d52c52",
-          "name": "TC_US3_03_002 — Leader không được giao vẫn đánh dấu được",
+          "name": "TC_US3_02_002 — Leader không được giao vẫn đánh dấu được",
           "request": {
             "method": "PATCH",
             "header": [
@@ -2046,7 +2062,7 @@
         },
         {
           "id": "9ce91ff1-ac9d-41fe-8ce6-0963c12fbf8f",
-          "name": "TC_US3_03_002 — Lịch sử ghi actor Leader",
+          "name": "TC_US3_02_002 — Lịch sử ghi actor Leader",
           "request": {
             "method": "GET",
             "header": [
@@ -2080,7 +2096,7 @@
         },
         {
           "id": "eef80fe8-e88d-4928-840e-9ee090dc467c",
-          "name": "TC_US3_03_009 — Không block trạng thái done",
+          "name": "TC_US3_02_008 — Không block trạng thái done",
           "request": {
             "method": "PATCH",
             "header": [
@@ -2122,7 +2138,7 @@
         },
         {
           "id": "0ff002db-e170-41fb-90a3-68c4ab314c9e",
-          "name": "TC_US3_03_009 — Không block trạng thái cancelled",
+          "name": "TC_US3_02_008 — Không block trạng thái cancelled",
           "request": {
             "method": "PATCH",
             "header": [
@@ -2169,7 +2185,7 @@
       "item": [
         {
           "id": "d36f064c-3084-48b7-a1ac-21dd062bad4e",
-          "name": "TC_US3_04_007 — Từ chối client tự gửi github_repo_id",
+          "name": "TC_US1_01_017 — Từ chối client tự gửi github_repo_id",
           "request": {
             "method": "POST",
             "header": [
@@ -2215,7 +2231,7 @@
         },
         {
           "id": "4844331b-bb25-4a4e-89ef-e5b13dc2ef18",
-          "name": "TC_US3_04_007 — Từ chối client tự gửi is_verified",
+          "name": "TC_US1_01_017 — Từ chối client tự gửi is_verified",
           "request": {
             "method": "POST",
             "header": [
@@ -2261,7 +2277,7 @@
         },
         {
           "id": "4997d2ad-238a-449f-8a4f-d94371c0deb7",
-          "name": "TC_US3_04_007 — Từ chối client tự gửi confirmation_status",
+          "name": "TC_US1_01_017 — Từ chối client tự gửi confirmation_status",
           "request": {
             "method": "POST",
             "header": [
@@ -2307,7 +2323,7 @@
         },
         {
           "id": "cff7182f-e587-494f-8450-2b705065824f",
-          "name": "TC_US3_04_002 — Commit sai định dạng a1b2c3 (6)",
+          "name": "TC_US1_01_002 — Commit sai định dạng a1b2c3 (6)",
           "request": {
             "method": "POST",
             "header": [
@@ -2349,7 +2365,7 @@
         },
         {
           "id": "fc365869-f751-471c-a09e-27f431c6dbc6",
-          "name": "TC_US3_04_002 — Commit sai định dạng aaaaaaaaaa (41)",
+          "name": "TC_US1_01_002 — Commit sai định dạng aaaaaaaaaa (41)",
           "request": {
             "method": "POST",
             "header": [
@@ -2391,7 +2407,7 @@
         },
         {
           "id": "28a4faed-4fac-4426-b00b-27e7f6466a18",
-          "name": "TC_US3_04_002 — Commit sai định dạng g123456 (7)",
+          "name": "TC_US1_01_002 — Commit sai định dạng g123456 (7)",
           "request": {
             "method": "POST",
             "header": [
@@ -2433,7 +2449,7 @@
         },
         {
           "id": "d6f1da2f-a0b0-4773-bea7-e202f4397547",
-          "name": "TC_US3_04_003 — PR không hợp lệ 0",
+          "name": "TC_US1_01_004 — PR không hợp lệ 0",
           "request": {
             "method": "POST",
             "header": [
@@ -2475,7 +2491,7 @@
         },
         {
           "id": "feea957b-d6c4-42d8-b94e-43259fbf8a22",
-          "name": "TC_US3_04_003 — PR không hợp lệ -5",
+          "name": "TC_US1_01_004 — PR không hợp lệ -5",
           "request": {
             "method": "POST",
             "header": [
@@ -2517,7 +2533,7 @@
         },
         {
           "id": "91f90a1b-bef7-4125-91bd-a6dce5cd689f",
-          "name": "TC_US3_04_003 — PR không hợp lệ abc",
+          "name": "TC_US1_01_004 — PR không hợp lệ abc",
           "request": {
             "method": "POST",
             "header": [
@@ -2559,7 +2575,7 @@
         },
         {
           "id": "aa03a4f7-1359-43dc-8e41-ecd1352b283d",
-          "name": "TC_US3_04_004 — Không tạo khi disconnected",
+          "name": "TC_US1_01_005 — Không tạo khi disconnected",
           "request": {
             "method": "POST",
             "header": [
@@ -2605,7 +2621,7 @@
         },
         {
           "id": "7600e74c-b7bb-49c3-b290-b81490fa8d94",
-          "name": "TC_US3_04_004 — Không tạo khi pending",
+          "name": "TC_US1_01_005 — Không tạo khi pending",
           "request": {
             "method": "POST",
             "header": [
@@ -2651,7 +2667,7 @@
         },
         {
           "id": "575ad28e-cece-433b-987a-c41e824ac186",
-          "name": "TC_US3_04_008 — unassigned bị từ chối POST",
+          "name": "TC_US1_01_018 — unassigned bị từ chối POST",
           "request": {
             "method": "POST",
             "header": [
@@ -2697,7 +2713,7 @@
         },
         {
           "id": "a7f85899-0428-458b-9c16-616aaec73afd",
-          "name": "TC_US3_04_008 — unassigned bị từ chối confirm",
+          "name": "TC_US1_01_018 — unassigned bị từ chối confirm",
           "request": {
             "method": "POST",
             "header": [
@@ -2743,7 +2759,7 @@
         },
         {
           "id": "bafdb902-8190-4993-9323-ed9bb9ab42b9",
-          "name": "TC_US3_04_008 — unassigned bị từ chối DELETE",
+          "name": "TC_US1_01_018 — unassigned bị từ chối DELETE",
           "request": {
             "method": "DELETE",
             "header": [
@@ -2785,7 +2801,7 @@
         },
         {
           "id": "8dcdb5b9-ffd6-40d6-815f-08c491e7bfd6",
-          "name": "TC_US3_04_008 — outsider bị từ chối POST",
+          "name": "TC_US1_01_018 — outsider bị từ chối POST",
           "request": {
             "method": "POST",
             "header": [
@@ -2831,7 +2847,7 @@
         },
         {
           "id": "1d40313d-e72d-493b-ae09-dfd8b1f3a2c2",
-          "name": "TC_US3_04_008 — outsider bị từ chối confirm",
+          "name": "TC_US1_01_018 — outsider bị từ chối confirm",
           "request": {
             "method": "POST",
             "header": [
@@ -2877,7 +2893,7 @@
         },
         {
           "id": "66eff749-d10b-4e62-9044-8230dd24809b",
-          "name": "TC_US3_04_008 — outsider bị từ chối DELETE",
+          "name": "TC_US1_01_018 — outsider bị từ chối DELETE",
           "request": {
             "method": "DELETE",
             "header": [
@@ -2919,7 +2935,7 @@
         },
         {
           "id": "7dd6824e-be40-49d4-96aa-d3a7eb9713b9",
-          "name": "TC_US3_04_008 — teacher bị từ chối POST",
+          "name": "TC_US1_01_018 — teacher bị từ chối POST",
           "request": {
             "method": "POST",
             "header": [
@@ -2965,7 +2981,7 @@
         },
         {
           "id": "1e04746d-035f-4806-8de5-19dd316e984e",
-          "name": "TC_US3_04_008 — teacher bị từ chối confirm",
+          "name": "TC_US1_01_018 — teacher bị từ chối confirm",
           "request": {
             "method": "POST",
             "header": [
@@ -3011,7 +3027,7 @@
         },
         {
           "id": "ebdc9bc7-1424-43b7-a4bd-5d794137c29b",
-          "name": "TC_US3_04_008 — teacher bị từ chối DELETE",
+          "name": "TC_US1_01_018 — teacher bị từ chối DELETE",
           "request": {
             "method": "DELETE",
             "header": [
@@ -3053,7 +3069,7 @@
         },
         {
           "id": "ff26bc8b-4215-4b3f-b927-3c4da1953029",
-          "name": "TC_US3_04_010 — Confirm bắt buộc khóa chống lặp",
+          "name": "TC_US1_01_020 — Confirm bắt buộc khóa chống lặp",
           "request": {
             "method": "POST",
             "header": [
@@ -3095,7 +3111,7 @@
         },
         {
           "id": "dc27bd83-44e0-45fb-b187-5e0a09e723f9",
-          "name": "TC_US3_04_010 — Không xác nhận liên kết chưa xác minh",
+          "name": "TC_US1_01_020 — Không xác nhận liên kết chưa xác minh",
           "request": {
             "method": "POST",
             "header": [
@@ -3141,7 +3157,7 @@
         },
         {
           "id": "167969e3-013f-416e-8855-63e0d122a23b",
-          "name": "TC_US3_04_009 — Xác nhận snapshot đã xác minh",
+          "name": "TC_US1_01_019 — Xác nhận snapshot đã xác minh",
           "request": {
             "method": "POST",
             "header": [
@@ -3188,7 +3204,7 @@
         },
         {
           "id": "84fee1d6-abae-4ab3-ab46-8e89579b81a9",
-          "name": "TC_US3_04_013 — Hủy liên kết sai",
+          "name": "TC_US1_01_022 — Hủy liên kết sai",
           "request": {
             "method": "DELETE",
             "header": [
@@ -3231,7 +3247,7 @@
         },
         {
           "id": "7c713ee2-719f-489d-b70d-b8b4498ca516",
-          "name": "TC_US3_04_013 — Danh sách không còn liên kết đã hủy",
+          "name": "TC_US1_01_022 — Danh sách không còn liên kết đã hủy",
           "request": {
             "method": "GET",
             "header": [
@@ -3265,7 +3281,7 @@
         },
         {
           "id": "0a602080-54c7-4e23-907d-3bcfe0b93eed",
-          "name": "TC_US3_04_013 — Hủy lần hai trả 404",
+          "name": "TC_US1_01_022 — Hủy lần hai trả 404",
           "request": {
             "method": "DELETE",
             "header": [
@@ -3307,7 +3323,7 @@
         },
         {
           "id": "54e5034d-e54b-45ff-aa34-32030872621d",
-          "name": "TC_US3_04_013 — Lịch sử ghi hủy liên kết",
+          "name": "TC_US1_01_022 — Lịch sử ghi hủy liên kết",
           "request": {
             "method": "GET",
             "header": [
@@ -3341,7 +3357,7 @@
         },
         {
           "id": "69d9aa0b-0a6c-4419-a4a3-f67996b022f1",
-          "name": "TC_US3_05_013 — Snapshot lịch sử kho cũ vẫn đọc được",
+          "name": "TC_US3_03_013 — Snapshot lịch sử kho cũ vẫn đọc được",
           "request": {
             "method": "GET",
             "header": [
@@ -3375,7 +3391,7 @@
         },
         {
           "id": "6eb85bbb-a5e7-421b-8d37-7333a6313ae8",
-          "name": "TC_US3_05_013 — Không xác nhận snapshot thế hệ cũ",
+          "name": "TC_US3_03_013 — Không xác nhận snapshot thế hệ cũ",
           "request": {
             "method": "POST",
             "header": [
@@ -3426,7 +3442,7 @@
       "item": [
         {
           "id": "2ebca4ff-647b-4530-a630-996d5a17332a",
-          "name": "TC_US3_05_008 — Đọc metadata snapshot kho chính",
+          "name": "TC_US3_03_008 — Đọc metadata snapshot kho chính",
           "request": {
             "method": "GET",
             "header": [
@@ -3460,7 +3476,7 @@
         },
         {
           "id": "b9857cab-cb0f-4d8b-bc4a-2863d79ed3a0",
-          "name": "TC_US3_05_009 — Phản hồi không chứa credential (chỉ phần HTTP)",
+          "name": "TC_US3_03_009 — Phản hồi không chứa credential (chỉ phần HTTP)",
           "request": {
             "method": "GET",
             "header": [
@@ -3494,7 +3510,7 @@
         },
         {
           "id": "9f649b7a-06df-427e-a25b-eaef28ad730f",
-          "name": "TC_US3_05_004 — repo zero",
+          "name": "TC_US3_03_004 — repo zero",
           "request": {
             "method": "POST",
             "header": [
@@ -3536,7 +3552,7 @@
         },
         {
           "id": "aab55117-87bf-4952-8517-614932129f40",
-          "name": "TC_US3_05_004 — repo zero đầu",
+          "name": "TC_US3_03_004 — repo zero đầu",
           "request": {
             "method": "POST",
             "header": [
@@ -3578,7 +3594,7 @@
         },
         {
           "id": "b7c62bc6-7a6a-400b-8bc6-3cc6b263c626",
-          "name": "TC_US3_05_004 — operation ..",
+          "name": "TC_US3_03_004 — operation ..",
           "request": {
             "method": "POST",
             "header": [
@@ -3620,7 +3636,7 @@
         },
         {
           "id": "88acbdaf-a53c-458b-a896-75febe43dfd2",
-          "name": "TC_US3_05_004 — generation âm",
+          "name": "TC_US3_03_004 — generation âm",
           "request": {
             "method": "POST",
             "header": [
@@ -3662,7 +3678,7 @@
         },
         {
           "id": "9c96b921-adf5-4f12-9254-9cbde822144d",
-          "name": "TC_US3_05_004 — trường ngoài hợp đồng",
+          "name": "TC_US3_03_004 — trường ngoài hợp đồng",
           "request": {
             "method": "POST",
             "header": [
@@ -3709,7 +3725,7 @@
       "item": [
         {
           "id": "05b04772-17ae-47d9-87dc-6cc3878c2013",
-          "name": "TC_US3_05_002 — member không được POST",
+          "name": "TC_US3_03_002 — member không được POST",
           "request": {
             "method": "POST",
             "header": [
@@ -3751,7 +3767,7 @@
         },
         {
           "id": "ded6ea84-942f-48a0-b123-f68640f8fe2d",
-          "name": "TC_US3_05_002 — member không được DELETE",
+          "name": "TC_US3_03_002 — member không được DELETE",
           "request": {
             "method": "DELETE",
             "header": [
@@ -3793,7 +3809,7 @@
         },
         {
           "id": "29fac02f-8856-4bea-ab75-402a28285783",
-          "name": "TC_US3_05_002 — teacher không được POST",
+          "name": "TC_US3_03_002 — teacher không được POST",
           "request": {
             "method": "POST",
             "header": [
@@ -3835,7 +3851,7 @@
         },
         {
           "id": "6e121d0d-9e0b-474d-8184-3002430dc10c",
-          "name": "TC_US3_05_002 — teacher không được DELETE",
+          "name": "TC_US3_03_002 — teacher không được DELETE",
           "request": {
             "method": "DELETE",
             "header": [
@@ -3877,7 +3893,7 @@
         },
         {
           "id": "e3fb68bf-0e82-4ddf-a737-328455e6008e",
-          "name": "TC_US3_05_002 — outsider không được POST",
+          "name": "TC_US3_03_002 — outsider không được POST",
           "request": {
             "method": "POST",
             "header": [
@@ -3919,7 +3935,7 @@
         },
         {
           "id": "7958ed77-f243-44b6-aa44-c75a355ffc61",
-          "name": "TC_US3_05_002 — outsider không được DELETE",
+          "name": "TC_US3_03_002 — outsider không được DELETE",
           "request": {
             "method": "DELETE",
             "header": [
@@ -3961,7 +3977,7 @@
         },
         {
           "id": "9d0899e3-263a-4e60-99cd-fd37b0d3f46d",
-          "name": "TC_US3_05_003 — Member không gắn kho riêng",
+          "name": "TC_US3_03_003 — Member không gắn kho riêng",
           "request": {
             "method": "POST",
             "header": [
@@ -4003,7 +4019,7 @@
         },
         {
           "id": "17d22c58-cf42-42c1-bb0b-1cf69a997b6e",
-          "name": "TC_US3_05_005 — Pending chặn operation khác",
+          "name": "TC_US3_03_005 — Pending chặn operation khác",
           "request": {
             "method": "POST",
             "header": [
@@ -4045,7 +4061,7 @@
         },
         {
           "id": "aaf0f47a-055a-4db0-a54f-70354fc8bc0e",
-          "name": "TC_US3_05_006 — Generation cũ bị từ chối",
+          "name": "TC_US3_03_006 — Generation cũ bị từ chối",
           "request": {
             "method": "POST",
             "header": [
@@ -4106,7 +4122,7 @@
       "item": [
         {
           "id": "63b40ee6-e7d1-4ea0-b001-41ce69922ec2",
-          "name": "TC_US3_05_001 — Tiền điều kiện: dự án chưa kết nối, lấy cursor",
+          "name": "TC_US3_03_001 — Tiền điều kiện: dự án chưa kết nối, lấy cursor",
           "request": {
             "method": "GET",
             "header": [
@@ -4141,7 +4157,7 @@
         },
         {
           "id": "9a12d35b-55e3-4301-898b-5c65db6fdae9",
-          "name": "TC_US3_04_001 — Tiền điều kiện: task provider không có liên kết",
+          "name": "TC_US1_01_001 — Tiền điều kiện: task provider không có liên kết",
           "request": {
             "method": "GET",
             "header": [
@@ -4175,7 +4191,7 @@
         },
         {
           "id": "b32e7343-fb19-419f-82b0-b9243836484d",
-          "name": "TC_US3_05_001 — Leader yêu cầu kết nối connect",
+          "name": "TC_US3_03_001 — Leader yêu cầu kết nối connect",
           "request": {
             "method": "POST",
             "header": [
@@ -4218,7 +4234,7 @@
         },
         {
           "id": "6d681836-d6d2-4f83-9ebd-334835ad6ce7",
-          "name": "TC_US3_05_008 — Chờ dữ liệu kết nối hoàn tất, không coi 202 là hoàn tất",
+          "name": "TC_US3_03_008 — Chờ dữ liệu kết nối hoàn tất, không coi 202 là hoàn tất",
           "request": {
             "method": "GET",
             "header": [
@@ -4257,7 +4273,7 @@
         },
         {
           "id": "ed37910b-18ad-45df-9592-5300589f1aaa",
-          "name": "TC_US3_04_001 — Member tạo PR thủ công trên kho chính",
+          "name": "TC_US1_01_001 — Member tạo PR thủ công trên kho chính",
           "request": {
             "method": "POST",
             "header": [
@@ -4305,7 +4321,7 @@
         },
         {
           "id": "7b01683b-bd94-450d-9c12-dc594970c4b7",
-          "name": "TC_US3_04_012 — Replay liên kết giữ nguyên ID",
+          "name": "TC_US1_01_021 — Replay liên kết giữ nguyên ID",
           "request": {
             "method": "POST",
             "header": [
@@ -4352,7 +4368,7 @@
         },
         {
           "id": "7a2f5ff5-2f0d-480d-9a13-6e21bc6b4da3",
-          "name": "TC_US3_04_012 — Cùng khóa khác payload bị từ chối",
+          "name": "TC_US1_01_021 — Cùng khóa khác payload bị từ chối",
           "request": {
             "method": "POST",
             "header": [
@@ -4398,7 +4414,7 @@
         },
         {
           "id": "6ff85619-c7d9-44d3-b437-e2aacd7bb838",
-          "name": "TC_US3_04_012 — Sau replay chỉ có một PR tương ứng",
+          "name": "TC_US1_01_021 — Sau replay chỉ có một PR tương ứng",
           "request": {
             "method": "GET",
             "header": [
@@ -4432,7 +4448,7 @@
         },
         {
           "id": "e4350889-b67d-4694-b02b-bb20313fa9a2",
-          "name": "TC_US3_04_005 — Member không có GitHub riêng vẫn liên kết branch",
+          "name": "TC_US1_01_016 — Member không có GitHub riêng vẫn liên kết branch",
           "request": {
             "method": "POST",
             "header": [
@@ -4479,7 +4495,7 @@
         },
         {
           "id": "c6dd0a4a-33b0-47e3-a18e-e56f0d1800d4",
-          "name": "TC_US3_04_002 — Liên kết commit thật (7 hoặc 40 hex)",
+          "name": "TC_US1_01_002 — Liên kết commit thật (7 hoặc 40 hex)",
           "request": {
             "method": "POST",
             "header": [
@@ -4526,7 +4542,7 @@
         },
         {
           "id": "9edafc0d-614e-4640-8347-20547a39e13b",
-          "name": "TC_US3_04_013 — Hủy PR đã tạo qua provider",
+          "name": "TC_US1_01_022 — Hủy PR đã tạo qua provider",
           "request": {
             "method": "DELETE",
             "header": [
@@ -4569,7 +4585,7 @@
         },
         {
           "id": "449b075c-1972-401a-abbe-f9f9de8dacd5",
-          "name": "TC_US3_05_010 — Leader yêu cầu ngắt kết nối trả 202",
+          "name": "TC_US3_03_010 — Leader yêu cầu ngắt kết nối trả 202",
           "request": {
             "method": "DELETE",
             "header": [
@@ -4612,7 +4628,7 @@
         },
         {
           "id": "1633be91-1254-4d35-9efc-9dda87097712",
-          "name": "TC_US3_05_010 — Chờ ngắt kết nối hoàn tất và generation tăng",
+          "name": "TC_US3_03_010 — Chờ ngắt kết nối hoàn tất và generation tăng",
           "request": {
             "method": "GET",
             "header": [
@@ -4651,7 +4667,7 @@
         },
         {
           "id": "e10cb61b-d974-456a-97bb-c909def2ea45",
-          "name": "TC_US3_05_011 — Leader yêu cầu kết nối reconnect",
+          "name": "TC_US3_03_011 — Leader yêu cầu kết nối reconnect",
           "request": {
             "method": "POST",
             "header": [
@@ -4694,7 +4710,7 @@
         },
         {
           "id": "ad6781fe-acbd-4fac-9114-61a585fdfc29",
-          "name": "TC_US3_05_011 — Chờ kết nối lại hoàn tất",
+          "name": "TC_US3_03_011 — Chờ kết nối lại hoàn tất",
           "request": {
             "method": "GET",
             "header": [
@@ -4753,7 +4769,7 @@
       "item": [
         {
           "id": "5a1ed5ba-3b8d-47eb-b4be-38891fd9adaf",
-          "name": "TC_US3_02_006 — Tiền điều kiện: đếm công việc trước khi hỏi AI",
+          "name": "TC_US1_02_004 — Tiền điều kiện: đếm công việc trước khi hỏi AI",
           "request": {
             "method": "GET",
             "header": [
@@ -4926,7 +4942,7 @@
         },
         {
           "id": "dd200f50-8f90-46cf-b082-d52afaa59240",
-          "name": "TC_US3_02_008 — Người ngoài không đọc được lượt chat của thành viên",
+          "name": "TC_US1_02_020 — Người ngoài không đọc được lượt chat của thành viên",
           "request": {
             "method": "GET",
             "header": [
@@ -4957,7 +4973,7 @@
         },
         {
           "id": "7fdde880-8b6f-4c3a-bb7c-4a5d9604d1ae",
-          "name": "TC_US3_02_008 — Trưởng nhóm cũng không đọc được lượt chat của người khác",
+          "name": "TC_US1_02_020 — Trưởng nhóm cũng không đọc được lượt chat của người khác",
           "request": {
             "method": "GET",
             "header": [
@@ -4988,7 +5004,7 @@
         },
         {
           "id": "a45f2651-1a91-4095-93f5-7b7e8e48a5eb",
-          "name": "TC_US3_02_001 — Trưởng nhóm yêu cầu AI đề xuất backlog",
+          "name": "TC_US1_02_001 — Trưởng nhóm yêu cầu AI đề xuất backlog",
           "request": {
             "method": "POST",
             "header": [
@@ -5036,7 +5052,7 @@
         },
         {
           "id": "db01bc59-9332-4508-bd49-0c25a2c5f7e2",
-          "name": "TC_US3_02_001 — Chờ kế hoạch backlog và kiểm hợp đồng plan",
+          "name": "TC_US1_02_001 — Chờ kế hoạch backlog và kiểm hợp đồng plan",
           "request": {
             "method": "GET",
             "header": [
@@ -5067,7 +5083,7 @@
                   "  const failed = json.status === 'failed';",
                   "  const retryable = failed && json.error && json.error.retryable === true;",
                   "  const tries = Number(pm.environment.get('backlog_turn_retry') || 0);",
-                  "  if (retryable && tries < 3) { pm.environment.set('backlog_turn_retry', tries + 1); console.warn('Nhà cung cấp mô hình lỗi tạm thời (' + json.error.code + '), gửi lại lượt chat lần ' + (tries + 1)); pm.execution.setNextRequest('TC_US3_02_001 — Trưởng nhóm yêu cầu AI đề xuất backlog'); return; }",
+                  "  if (retryable && tries < 3) { pm.environment.set('backlog_turn_retry', tries + 1); console.warn('Nhà cung cấp mô hình lỗi tạm thời (' + json.error.code + '), gửi lại lượt chat lần ' + (tries + 1)); pm.execution.setNextRequest('TC_US1_02_001 — Trưởng nhóm yêu cầu AI đề xuất backlog'); return; }",
                   "  pm.test('Lượt chat kết thúc thành công', function () { pm.expect(json.status).to.eql('succeeded'); });",
                   "  pm.test('Kế hoạch nháp đủ định danh, phiên bản và digest', function () { pm.expect(json.result.kind).to.eql('plan'); const plan = json.result.plan; pm.expect(plan.plan_id).to.be.a('string'); pm.expect(plan.project_id).to.eql(pm.environment.get('main_project_id')); pm.expect(plan.version).to.be.a('number').and.to.be.at.least(1); pm.expect(plan.digest).to.match(/^[0-9a-f]{64}$/); pm.expect(plan.actions).to.be.an('array').and.to.have.length.above(0); });",
                   "  if (json.result && json.result.plan) { pm.environment.set('draft_plan_id', json.result.plan.plan_id); }",
@@ -5080,7 +5096,7 @@
         },
         {
           "id": "2c3c6be9-8cfa-4c62-90ee-d67b86ebf630",
-          "name": "TC_US3_02_008 — Thành viên không đọc được kế hoạch nháp của trưởng nhóm",
+          "name": "TC_US1_02_020 — Thành viên không đọc được kế hoạch nháp của trưởng nhóm",
           "request": {
             "method": "GET",
             "header": [
@@ -5111,7 +5127,7 @@
         },
         {
           "id": "09afe183-2b67-46d1-ac9d-f162477cb876",
-          "name": "TC_US3_02_006 — Kế hoạch nháp chưa tạo công việc nào",
+          "name": "TC_US1_02_004 — Kế hoạch nháp chưa tạo công việc nào",
           "request": {
             "method": "GET",
             "header": [

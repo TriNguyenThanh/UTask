@@ -1,6 +1,6 @@
-"""Unit tests for US3-01: subtask decomposition payload rules and creation guards.
+"""Unit tests for US3-01: subtask decomposition payload rules, creation guards, and reparenting.
 
-Nguồn yêu cầu: tests/user_story_3.md (US3-01) và tests/user_story_3_test_cases.xlsx.
+Nguồn yêu cầu: tests/user_story.md (US3-01) và tests/utask_test_cases.xlsx.
 Phạm vi: apps/tasks/services/hierarchy.py, apps/tasks/permissions.py,
 apps/tasks/serializers/tasks.py::SubtaskSerializer.
 """
@@ -217,3 +217,108 @@ def test_create_subtask_keeps_parent_state_untouched():
     assert created_items[0]["type"] == "SUBTASK"
     assert created_items[0]["parent_id"] == parent.pk
     assert mock_save.call_args.kwargs["status"] == 201
+
+
+_ATOMIC_PATCH = "apps.tasks.services.hierarchy.transaction.atomic"
+_LOCK_TASK_PATCH = "apps.tasks.services.hierarchy.lock_task"
+_REQUIRE_WRITER_PATCH = "apps.tasks.services.hierarchy.require_task_writer"
+_CHECK_VERSION_PATCH = "apps.tasks.services.hierarchy.check_version"
+_TASK_FILTER_PATCH = "apps.tasks.services.hierarchy.Task.objects.filter"
+
+
+@pytest.mark.case_id("TC_US3_01_011")
+def test_reparent_task_rejects_detaching_subtask_without_parent():
+    actor = SimpleNamespace(id=uuid4())
+    project = SimpleNamespace(pk=uuid4())
+    subtask = _make_parent(task_type="SUBTASK")
+
+    with (
+        patch(_ATOMIC_PATCH, side_effect=lambda: nullcontext()),
+        patch(_LOCK_TASK_PATCH, return_value=(project, subtask)),
+        patch(_REQUIRE_WRITER_PATCH),
+        patch(_CHECK_VERSION_PATCH),
+        pytest.raises(CoreAPIError) as exc_info,
+    ):
+        hierarchy.reparent_task(actor, subtask.pk, None, subtask.version)
+
+    assert exc_info.value.code == "INVALID_OPERATION"
+
+
+@pytest.mark.case_id("TC_US3_01_011")
+def test_reparent_task_rejects_missing_parent_in_project():
+    actor = SimpleNamespace(id=uuid4())
+    project = SimpleNamespace(pk=uuid4())
+    task = _make_parent(task_type="TASK")
+    missing_parent_id = uuid4()
+
+    with (
+        patch(_ATOMIC_PATCH, side_effect=lambda: nullcontext()),
+        patch(_LOCK_TASK_PATCH, return_value=(project, task)),
+        patch(_REQUIRE_WRITER_PATCH),
+        patch(_CHECK_VERSION_PATCH),
+        patch(_TASK_FILTER_PATCH) as mock_filter,
+        pytest.raises(CoreAPIError) as exc_info,
+    ):
+        mock_filter.return_value.first.return_value = None
+        hierarchy.reparent_task(actor, task.pk, missing_parent_id, task.version)
+
+    assert exc_info.value.code == "INVALID_OPERATION"
+
+
+@pytest.mark.case_id("TC_US3_01_011")
+def test_reparent_task_rejects_cycle_inside_subtree():
+    actor = SimpleNamespace(id=uuid4())
+    project = SimpleNamespace(pk=uuid4())
+    task = _make_parent(task_type="TASK")
+    child_parent = _make_parent(task_type="TASK")
+
+    with (
+        patch(_ATOMIC_PATCH, side_effect=lambda: nullcontext()),
+        patch(_LOCK_TASK_PATCH, return_value=(project, task)),
+        patch(_REQUIRE_WRITER_PATCH),
+        patch(_CHECK_VERSION_PATCH),
+        patch(_TASK_FILTER_PATCH) as mock_filter,
+        patch(
+            "apps.tasks.services.hierarchy.subtree_ids",
+            return_value={task.pk, child_parent.pk},
+        ),
+        pytest.raises(CoreAPIError) as exc_info,
+    ):
+        mock_filter.return_value.first.return_value = child_parent
+        hierarchy.reparent_task(actor, task.pk, child_parent.pk, task.version)
+
+    assert exc_info.value.status_code == 409
+    assert exc_info.value.code == "DAG_CYCLE_DETECTED"
+
+
+@pytest.mark.case_id("TC_US3_01_012")
+@pytest.mark.parametrize("with_parent", [True, False])
+def test_reparent_task_persists_valid_parent_or_clears_root_task(with_parent):
+    actor = SimpleNamespace(id=uuid4())
+    project = SimpleNamespace(pk=uuid4())
+    task = _make_parent(task_type="TASK")
+    new_parent = _make_parent(task_type="TASK") if with_parent else None
+    parent_id = new_parent.pk if new_parent else None
+
+    with (
+        patch(_ATOMIC_PATCH, side_effect=lambda: nullcontext()),
+        patch(_LOCK_TASK_PATCH, return_value=(project, task)),
+        patch(_REQUIRE_WRITER_PATCH),
+        patch(_CHECK_VERSION_PATCH),
+        patch(_TASK_FILTER_PATCH) as mock_filter,
+        patch("apps.tasks.services.hierarchy.subtree_ids", return_value={task.pk}),
+        patch("apps.tasks.services.hierarchy.persist_task") as mock_persist,
+        patch("apps.tasks.services.hierarchy.task_queryset") as mock_queryset,
+        patch(
+            "apps.tasks.services.hierarchy.serialize_tasks",
+            return_value={"id": str(task.pk), "parent_id": str(parent_id) if parent_id else None},
+        ),
+    ):
+        mock_filter.return_value.first.return_value = new_parent
+        response = hierarchy.reparent_task(actor, task.pk, parent_id, task.version)
+
+    assert response.status_code == 200
+    mock_persist.assert_called_once_with(
+        project, actor, task, {"parent_id": parent_id}, event_type="task.reparented"
+    )
+    mock_queryset.return_value.get.assert_called_once_with(pk=task.pk)

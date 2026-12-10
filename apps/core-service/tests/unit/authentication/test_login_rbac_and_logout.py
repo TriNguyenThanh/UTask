@@ -1,4 +1,4 @@
-"""Unit tests for G15-7 login validation, RBAC permissions, and session logout/revocation."""
+"""Unit tests for US2-01 login validation, RBAC permissions, and session logout/revocation."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from common.errors import CoreAPIError
 pytestmark = pytest.mark.unit
 
 
-@pytest.mark.case_id("TC_G15_07_001", "TC_G15_07_003", "TC_G15_07_007")
+@pytest.mark.case_id("TC_US2_01_001", "TC_US2_01_003", "TC_US2_01_007")
 def test_login_request_serializer_validates_credentials_bounds_and_normalization():
     factory = APIRequestFactory()
     raw_request = factory.post("/api/auth/login")
@@ -46,7 +46,7 @@ def test_login_request_serializer_validates_credentials_bounds_and_normalization
         ser = LoginRequestSerializer(data=bad_payload, context={"request": wrapped_request})
         assert not ser.is_valid(), f"Expected invalid for {bad_payload}"
 
-    # Invalid credentials raise AuthenticationFailed(INVALID_CREDENTIALS) (TC_G15_07_002)
+    # Invalid credentials raise AuthenticationFailed(INVALID_CREDENTIALS) (TC_US2_01_002)
     with patch("apps.authentication.serializers.auth.authenticate", return_value=None):
         ser = LoginRequestSerializer(
             data={"email": "  SV01@UTask.edu.vn ", "password": "WrongPassword!"},
@@ -92,7 +92,7 @@ def test_login_request_serializer_validates_credentials_bounds_and_normalization
         mock_auth.assert_called_once()
 
 
-@pytest.mark.case_id("TC_G15_07_002", "TC_G15_07_008")
+@pytest.mark.case_id("TC_US2_01_002", "TC_US2_01_008")
 def test_password_auth_and_email_verification_cover_account_status_branches():
     # ACTIVE account passes
     active_user = SimpleNamespace(account_status=AccountStatus.ACTIVE, is_active=True)
@@ -131,7 +131,7 @@ def test_password_auth_and_email_verification_cover_account_status_branches():
     assert ver_exc.value.code == "ACCOUNT_PENDING_ACTIVATION"
 
 
-@pytest.mark.case_id("TC_G15_07_005", "TC_G15_07_009")
+@pytest.mark.case_id("TC_US2_01_005", "TC_US2_01_009")
 def test_global_role_permissions_enforce_admin_and_teacher_matrices():
     def _user(has_role: bool, *, is_authenticated: bool = True):
         user = SimpleNamespace(
@@ -167,7 +167,7 @@ def test_global_role_permissions_enforce_admin_and_teacher_matrices():
     )
 
 
-@pytest.mark.case_id("TC_G15_07_006", "TC_G15_07_010")
+@pytest.mark.case_id("TC_US2_01_006", "TC_US2_01_010")
 def test_require_current_session_and_logout_current_cover_all_branches():
     user = SimpleNamespace(pk=uuid4(), is_active=True)
     token = {"session_id": str(uuid4()), "token_family": str(uuid4())}
@@ -303,7 +303,7 @@ def test_require_current_session_and_logout_current_cover_all_branches():
     mock_audit_no.assert_not_called()
 
 
-@pytest.mark.case_id("TC_G15_07_006", "TC_G15_07_011")
+@pytest.mark.case_id("TC_US2_01_006", "TC_US2_01_011")
 def test_rotate_refresh_detects_replay_and_revokes_family():
     user_id, session_id, family_id = uuid4(), uuid4(), uuid4()
     verified_claims = {

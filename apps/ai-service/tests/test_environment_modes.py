@@ -1,4 +1,5 @@
 import json
+import os
 
 import jwt
 import pytest
@@ -88,9 +89,12 @@ async def test_setup_and_refresh_preserve_secrets_and_issue_valid_jwt(tmp_path, 
     assert after.get("AI_DB_PASSWORD") == legacy_db_password
     assert before_jwks != (tmp_path / ".env.mock/jwks.json").read_text()
     assert config.read_text() == mapping
-    assert (tmp_path / ".env").stat().st_mode & 0o777 == 0o600
-    assert (tmp_path / ".env.mock").stat().st_mode & 0o777 == 0o700
-    assert all(path.stat().st_mode & 0o777 == 0o600 for path in (tmp_path / ".env.mock").iterdir())
+    if os.name != "nt":
+        assert (tmp_path / ".env").stat().st_mode & 0o777 == 0o600
+        assert (tmp_path / ".env.mock").stat().st_mode & 0o777 == 0o700
+        assert all(
+            path.stat().st_mode & 0o777 == 0o600 for path in (tmp_path / ".env.mock").iterdir()
+        )
 
 
 @pytest.mark.parametrize("hours", [0, 25])

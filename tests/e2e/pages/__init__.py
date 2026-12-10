@@ -9,6 +9,7 @@ from .login_page import LoginPage
 from .my_work_page import MyWorkPage
 from .project_board_page import ProjectBoardPage
 from .project_info_page import ProjectInfoPage
+from .project_workspace_page import ProjectWorkspacePage
 from .teacher_courses_page import TeacherCoursesPage
 
 __all__ = [
@@ -21,5 +22,6 @@ __all__ = [
     "MyWorkPage",
     "ProjectBoardPage",
     "ProjectInfoPage",
+    "ProjectWorkspacePage",
     "TeacherCoursesPage",
 ]

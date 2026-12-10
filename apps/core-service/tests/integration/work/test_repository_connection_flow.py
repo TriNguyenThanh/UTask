@@ -1,4 +1,4 @@
-"""US3-05: chấp nhận bất đồng bộ, đối soát kết nối và bảo toàn lịch sử Core."""
+"""US3-03: chấp nhận bất đồng bộ, đối soát kết nối và bảo toàn lịch sử Core."""
 
 import json
 from dataclasses import replace
@@ -44,7 +44,7 @@ def _finish(scope, operation_id):
     return operation
 
 
-@pytest.mark.case_id("TC_US3_05_001", "TC_US3_05_008", "TC_US3_05_014")
+@pytest.mark.case_id("TC_US3_03_001", "TC_US3_03_008", "TC_US3_03_014")
 def test_connect_is_pending_until_recovery_then_persists_metadata_and_audit(
     work_story, integration_service
 ):
@@ -99,7 +99,7 @@ def test_connect_is_pending_until_recovery_then_persists_metadata_and_audit(
     ).exists()
 
 
-@pytest.mark.case_id("TC_US3_05_002")
+@pytest.mark.case_id("TC_US3_03_002")
 @pytest.mark.parametrize("method", ["post", "delete"])
 @pytest.mark.parametrize(
     ("actor", "status", "code"),
@@ -108,7 +108,7 @@ def test_connect_is_pending_until_recovery_then_persists_metadata_and_audit(
             "member",
             403,
             "LEADER_PERMISSION_REQUIRED",
-            marks=pytest.mark.case_id("TC_US3_05_003"),
+            marks=pytest.mark.case_id("TC_US3_03_003"),
         ),
         ("teacher", 403, "TEACHER_MUTATION_RESTRICTED"),
         ("outsider", 404, "RESOURCE_NOT_FOUND"),
@@ -134,7 +134,7 @@ def test_only_leader_may_connect_or_disconnect(
     integration_service.prepare.assert_not_called()
 
 
-@pytest.mark.case_id("TC_US3_05_005")
+@pytest.mark.case_id("TC_US3_03_005")
 def test_pending_connection_rejects_a_second_operation(work_story, integration_service):
     first = _request_connect(work_story)
     assert first.status_code == 202, first.content
@@ -147,7 +147,7 @@ def test_pending_connection_rejects_a_second_operation(work_story, integration_s
     integration_service.prepare.assert_called_once()
 
 
-@pytest.mark.case_id("TC_US3_05_006")
+@pytest.mark.case_id("TC_US3_03_006")
 def test_stale_connection_generation_never_reaches_integration(
     connected_story, integration_service
 ):
@@ -161,7 +161,7 @@ def test_stale_connection_generation_never_reaches_integration(
     integration_service.prepare.assert_not_called()
 
 
-@pytest.mark.case_id("TC_US3_05_001")
+@pytest.mark.case_id("TC_US3_03_001")
 def test_disabled_connection_feature_returns_unavailable(work_story, integration_service, settings):
     """Kiểm tra điều kiện bật tính năng của ca kết nối, không giả vờ đã kết nối."""
     settings.WORK_GITHUB_CONNECTION_ENABLED = False
@@ -172,7 +172,7 @@ def test_disabled_connection_feature_returns_unavailable(work_story, integration
     integration_service.prepare.assert_not_called()
 
 
-@pytest.mark.case_id("TC_US3_05_007")
+@pytest.mark.case_id("TC_US3_03_007")
 @pytest.mark.parametrize(
     ("status", "code"),
     [(403, "INTEGRATION_403"), (404, "INTEGRATION_404"), (503, "INTEGRATION_UNAVAILABLE")],
@@ -196,7 +196,7 @@ def test_repository_outside_provider_access_is_never_connected(
     integration_service.confirm.assert_not_called()
 
 
-@pytest.mark.case_id("TC_US3_05_010", "TC_US3_05_011", "TC_US3_05_014")
+@pytest.mark.case_id("TC_US3_03_010", "TC_US3_03_011", "TC_US3_03_014")
 def test_leader_disconnects_then_reconnects_with_current_generation(
     work_story, integration_service
 ):
@@ -234,7 +234,7 @@ def test_leader_disconnects_then_reconnects_with_current_generation(
     assert integration_service.confirm.call_count == 3
 
 
-@pytest.mark.case_id("TC_US3_05_013")
+@pytest.mark.case_id("TC_US3_03_013")
 def test_changing_main_repository_retains_old_links_but_fences_confirmation(
     connected_story, integration_service
 ):

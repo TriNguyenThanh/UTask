@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "a1b2c3d4-e5f6-4a7b-8c9d-2026g15us200",
-    "name": "UTask API Verification Suite - User Story 2 (G15-6 to G15-10)",
-    "description": "Bộ kiểm thử API tự động cho 5 User Story trong tests/user_story_2.md (G15-6..G15-10) qua Nginx Gateway http://localhost:8080.",
+    "name": "UTask API Verification Suite — Auth, Classroom & Workflow (US2-01..US2-04, US1-03)",
+    "description": "Bộ kiểm thử API tự động cho nhóm US2-01..US2-04 và mở rộng US1-03 theo tests/user_story.md qua Nginx Gateway http://localhost:8080.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -659,12 +659,12 @@
       ]
     },
     {
-      "name": "01 - G15-7 Login, RBAC & Logout",
-      "description": "Kiểm thử toàn bộ 6 AC của G15-7: đăng nhập đúng/sai, thiếu trường bắt buộc, phân biệt 3 vai trò, phân quyền RBAC và đăng xuất vô hiệu hóa phiên.",
+      "name": "01 - US2-01 Login, RBAC & Logout",
+      "description": "Kiểm thử toàn bộ 6 AC của US2-01: đăng nhập đúng/sai, thiếu trường bắt buộc, phân biệt 3 vai trò, phân quyền RBAC và đăng xuất vô hiệu hóa phiên.",
       "item": [
         {
           "id": "d5f952a4-7834-5f38-b766-8f58be5c91d1",
-          "name": "TC_G15_07_001 - Đăng nhập bằng username hợp lệ (200)",
+          "name": "TC_US2_01_001 - Đăng nhập bằng username hợp lệ (200)",
           "event": [
             {
               "listen": "test",
@@ -722,7 +722,7 @@
         },
         {
           "id": "2ef6c6a4-081a-5867-9a40-35429ef0fabe",
-          "name": "TC_G15_07_002A - Sai email/mật khẩu với email động (401 INVALID_CREDENTIALS)",
+          "name": "TC_US2_01_002A - Sai email/mật khẩu với email động (401 INVALID_CREDENTIALS)",
           "event": [
             {
               "listen": "test",
@@ -778,7 +778,7 @@
         },
         {
           "id": "0d63717a-0b8d-5629-ab82-08d8a92a1157",
-          "name": "TC_G15_07_002B - Tài khoản bị đình chỉ đăng nhập bị từ chối (403 ACCOUNT_SUSPENDED)",
+          "name": "TC_US2_01_002B - Tài khoản bị đình chỉ đăng nhập bị từ chối (403 ACCOUNT_SUSPENDED)",
           "event": [
             {
               "listen": "test",
@@ -834,7 +834,7 @@
         },
         {
           "id": "f2355522-ab4c-5c8a-a6aa-18cf81938dfc",
-          "name": "TC_G15_07_003A - Bỏ trống toàn bộ trường bắt buộc (400 VALIDATION_ERROR)",
+          "name": "TC_US2_01_003A - Bỏ trống toàn bộ trường bắt buộc (400 VALIDATION_ERROR)",
           "event": [
             {
               "listen": "test",
@@ -893,7 +893,7 @@
         },
         {
           "id": "f1db40ee-8f8d-542f-860b-1d15d56269f2",
-          "name": "TC_G15_07_003B - Để trống mật khẩu khi đăng nhập (400 VALIDATION_ERROR)",
+          "name": "TC_US2_01_003B - Để trống mật khẩu khi đăng nhập (400 VALIDATION_ERROR)",
           "event": [
             {
               "listen": "test",
@@ -953,7 +953,7 @@
         },
         {
           "id": "fec51e7d-2b03-51a7-8f91-2d8669c45bde",
-          "name": "TC_G15_07_003C - Gửi đồng thời email và username bị từ chối (400 VALIDATION_ERROR)",
+          "name": "TC_US2_01_003C - Gửi đồng thời email và username bị từ chối (400 VALIDATION_ERROR)",
           "event": [
             {
               "listen": "test",
@@ -1009,7 +1009,7 @@
         },
         {
           "id": "4c020722-fb15-505c-b6d3-d82422bfabb7",
-          "name": "TC_G15_07_004A - Xác định đúng vai trò STUDENT qua /api/auth/users/me (200)",
+          "name": "TC_US2_01_004A - Xác định đúng vai trò STUDENT qua /api/auth/users/me (200)",
           "event": [
             {
               "listen": "test",
@@ -1057,7 +1057,7 @@
         },
         {
           "id": "f13aa8df-b3b3-518a-b921-517633b1fb85",
-          "name": "TC_G15_07_004B - Xác định đúng vai trò TEACHER qua /api/auth/users/me (200)",
+          "name": "TC_US2_01_004B - Xác định đúng vai trò TEACHER qua /api/auth/users/me (200)",
           "event": [
             {
               "listen": "test",
@@ -1105,7 +1105,7 @@
         },
         {
           "id": "125cac3b-6ee8-54af-90a2-93c3e392c260",
-          "name": "TC_G15_07_004C - Xác định đúng vai trò SYSTEM_ADMIN qua /api/auth/users/me (200)",
+          "name": "TC_US2_01_004C - Xác định đúng vai trò SYSTEM_ADMIN qua /api/auth/users/me (200)",
           "event": [
             {
               "listen": "test",
@@ -1153,7 +1153,7 @@
         },
         {
           "id": "e66a128a-d891-5284-9f06-8ed7bc5d4d74",
-          "name": "TC_G15_07_005A - Chưa đăng nhập truy cập /api/auth/users/me (401 AUTHENTICATION_REQUIRED)",
+          "name": "TC_US2_01_005A - Chưa đăng nhập truy cập /api/auth/users/me (401 AUTHENTICATION_REQUIRED)",
           "event": [
             {
               "listen": "test",
@@ -1196,7 +1196,7 @@
         },
         {
           "id": "ae0d6be8-d5d8-51e9-b7c2-7d68cefb02f3",
-          "name": "TC_G15_07_005B - STUDENT bị chặn truy cập /api/auth/admin/users (403 FORBIDDEN_ADMIN_ONLY)",
+          "name": "TC_US2_01_005B - STUDENT bị chặn truy cập /api/auth/admin/users (403 FORBIDDEN_ADMIN_ONLY)",
           "event": [
             {
               "listen": "test",
@@ -1244,7 +1244,7 @@
         },
         {
           "id": "14d1645f-465c-5091-9c51-88228654e5d1",
-          "name": "TC_G15_07_005C - TEACHER bị chặn truy cập /api/auth/admin/users (403 FORBIDDEN_ADMIN_ONLY)",
+          "name": "TC_US2_01_005C - TEACHER bị chặn truy cập /api/auth/admin/users (403 FORBIDDEN_ADMIN_ONLY)",
           "event": [
             {
               "listen": "test",
@@ -1292,7 +1292,7 @@
         },
         {
           "id": "952b8af1-1c4b-5a0a-bd79-de26955cb246",
-          "name": "TC_G15_07_005D - SYSTEM_ADMIN truy cập thành công /api/auth/admin/users (200)",
+          "name": "TC_US2_01_005D - SYSTEM_ADMIN truy cập thành công /api/auth/admin/users (200)",
           "event": [
             {
               "listen": "test",
@@ -1347,7 +1347,7 @@
         },
         {
           "id": "15e612f2-03f4-510d-b598-1ac46d89b110",
-          "name": "TC_G15_07_005E - STUDENT bị chặn truy cập /api/auth/users/search (403 FORBIDDEN_TEACHER_OR_ADMIN)",
+          "name": "TC_US2_01_005E - STUDENT bị chặn truy cập /api/auth/users/search (403 FORBIDDEN_TEACHER_OR_ADMIN)",
           "event": [
             {
               "listen": "test",
@@ -1401,7 +1401,7 @@
         },
         {
           "id": "f0336a31-4d23-510a-b15e-e097f325d2a5",
-          "name": "TC_G15_07_005F - TEACHER truy cập thành công /api/auth/users/search (200)",
+          "name": "TC_US2_01_005F - TEACHER truy cập thành công /api/auth/users/search (200)",
           "event": [
             {
               "listen": "test",
@@ -1455,7 +1455,7 @@
         },
         {
           "id": "46122309-18b1-505d-9acf-fe13627f976d",
-          "name": "TC_G15_07_005G - SYSTEM_ADMIN không tự xem được dự án Work ngoài phạm vi (404 RESOURCE_NOT_FOUND)",
+          "name": "TC_US2_01_005G - SYSTEM_ADMIN không tự xem được dự án Work ngoài phạm vi (404 RESOURCE_NOT_FOUND)",
           "event": [
             {
               "listen": "test",
@@ -1505,7 +1505,7 @@
         },
         {
           "id": "2f12c296-9d45-53b2-bbdf-e56de06d576c",
-          "name": "TC_G15_07_006_PREP - Đăng nhập phiên riêng cho bài test đăng xuất (200)",
+          "name": "TC_US2_02_006_PREP - Đăng nhập phiên riêng cho bài test đăng xuất (200)",
           "event": [
             {
               "listen": "test",
@@ -1565,7 +1565,7 @@
         },
         {
           "id": "f469c66a-27cd-50b0-b49d-4245f811fc35",
-          "name": "TC_G15_07_006A - Đăng xuất kết thúc phiên đăng nhập hiện tại (200)",
+          "name": "TC_US2_01_006A - Đăng xuất kết thúc phiên đăng nhập hiện tại (200)",
           "event": [
             {
               "listen": "prerequest",
@@ -1632,7 +1632,7 @@
         },
         {
           "id": "ae91a2d7-cb37-513a-97e8-a1c88ee610b2",
-          "name": "TC_G15_07_006B - Token đã đăng xuất gọi /api/auth/users/me bị từ chối (401 TOKEN_REVOKED)",
+          "name": "TC_US2_01_006B - Token đã đăng xuất gọi /api/auth/users/me bị từ chối (401 TOKEN_REVOKED)",
           "event": [
             {
               "listen": "test",
@@ -1680,7 +1680,7 @@
         },
         {
           "id": "cffa2f9c-b5ac-5807-9359-dd8f56d57a70",
-          "name": "TC_G15_07_006C - Token đã đăng xuất gọi /api/classroom/classes/ bị từ chối (401 TOKEN_REVOKED)",
+          "name": "TC_US2_01_006C - Token đã đăng xuất gọi /api/classroom/classes/ bị từ chối (401 TOKEN_REVOKED)",
           "event": [
             {
               "listen": "test",
@@ -1729,12 +1729,12 @@
       ]
     },
     {
-      "name": "02 - G15-8 Teacher Create Class & Join Code",
-      "description": "Kiểm thử toàn bộ 7 AC của G15-8: tạo lớp học (bắt buộc, biên ngày/sĩ số, idempotency, trùng mã), cấp mã lớp tham gia, phân quyền STUDENT vs TEACHER và quyền giảng viên quản lý lớp.",
+      "name": "02 - US2-02 Teacher Create Class & Join Code",
+      "description": "Kiểm thử toàn bộ 7 AC của US2-02: tạo lớp học (bắt buộc, biên ngày/sĩ số, idempotency, trùng mã), cấp mã lớp tham gia, phân quyền STUDENT vs TEACHER và quyền giảng viên quản lý lớp.",
       "item": [
         {
           "id": "88343a1f-b5ef-53ca-84d3-0be7a787838b",
-          "name": "TC_G15_08_001 - Chưa đăng nhập gọi tạo lớp học bị chặn (401 AUTHENTICATION_REQUIRED)",
+          "name": "TC_US2_02_001 - Chưa đăng nhập gọi tạo lớp học bị chặn (401 AUTHENTICATION_REQUIRED)",
           "event": [
             {
               "listen": "test",
@@ -1795,7 +1795,7 @@
         },
         {
           "id": "b923f268-d68c-5035-b0a9-b6aba58eae39",
-          "name": "TC_G15_08_006A - Sinh viên không được phép tạo lớp học (403 PERMISSION_DENIED)",
+          "name": "TC_US2_02_006A - Sinh viên không được phép tạo lớp học (403 PERMISSION_DENIED)",
           "event": [
             {
               "listen": "test",
@@ -1860,7 +1860,7 @@
         },
         {
           "id": "6f03da53-3ecb-5c7e-89ce-17c130cd8596",
-          "name": "TC_G15_08_006B - Sinh viên không được phép cấp mã tham gia lớp (403 PERMISSION_DENIED)",
+          "name": "TC_US2_02_006B - Sinh viên không được phép cấp mã tham gia lớp (403 PERMISSION_DENIED)",
           "event": [
             {
               "listen": "test",
@@ -1927,7 +1927,7 @@
         },
         {
           "id": "45853fbe-dc7f-56f2-8f68-f656f23c37e6",
-          "name": "TC_G15_08_003A - Tạo lớp thiếu các trường bắt buộc (400 VALIDATION_ERROR)",
+          "name": "TC_US2_02_003A - Tạo lớp thiếu các trường bắt buộc (400 VALIDATION_ERROR)",
           "event": [
             {
               "listen": "test",
@@ -1998,7 +1998,7 @@
         },
         {
           "id": "54a5ebdd-75c1-5f92-8e40-518aed74daf4",
-          "name": "TC_G15_08_003B - Ngày bắt đầu lớn hơn ngày kết thúc (400 VALIDATION_ERROR)",
+          "name": "TC_US2_02_003B - Ngày bắt đầu lớn hơn ngày kết thúc (400 VALIDATION_ERROR)",
           "event": [
             {
               "listen": "test",
@@ -2063,7 +2063,7 @@
         },
         {
           "id": "dc8e455e-c9b7-58ad-bf04-1ee577cc35ea",
-          "name": "TC_G15_08_003C - Sĩ số tối thiểu lớn hơn tối đa (400 VALIDATION_ERROR)",
+          "name": "TC_US2_02_003C - Sĩ số tối thiểu lớn hơn tối đa (400 VALIDATION_ERROR)",
           "event": [
             {
               "listen": "test",
@@ -2128,7 +2128,7 @@
         },
         {
           "id": "8057f970-dd46-5cd5-a695-16f164ae03cb",
-          "name": "TC_G15_08_003D - Thiếu header Idempotency-Key khi tạo lớp (400 IDEMPOTENCY_KEY_REQUIRED)",
+          "name": "TC_US2_02_003D - Thiếu header Idempotency-Key khi tạo lớp (400 IDEMPOTENCY_KEY_REQUIRED)",
           "event": [
             {
               "listen": "test",
@@ -2189,7 +2189,7 @@
         },
         {
           "id": "2cd9c03b-3beb-5337-b70c-dbf4394996e1",
-          "name": "TC_G15_08_003E - Tạo lớp gắn môn học đã lưu trữ bị từ chối (404 RESOURCE_NOT_FOUND)",
+          "name": "TC_US2_02_003E - Tạo lớp gắn môn học đã lưu trữ bị từ chối (404 RESOURCE_NOT_FOUND)",
           "event": [
             {
               "listen": "test",
@@ -2254,7 +2254,7 @@
         },
         {
           "id": "4ec30a3c-0a0f-599d-8562-8f1bf54c80ae",
-          "name": "TC_G15_08_006C - Giảng viên chỉ định giảng viên khác làm PRIMARY bị chặn (403 PERMISSION_DENIED)",
+          "name": "TC_US2_02_006C - Giảng viên chỉ định giảng viên khác làm PRIMARY bị chặn (403 PERMISSION_DENIED)",
           "event": [
             {
               "listen": "test",
@@ -2319,7 +2319,7 @@
         },
         {
           "id": "2d6f797e-285f-5d26-843f-ec48dcfe6108",
-          "name": "TC_G15_08_002_004 - Giảng viên tạo lớp học hợp lệ thành công (201)",
+          "name": "TC_US2_03_002_004 - Giảng viên tạo lớp học hợp lệ thành công (201)",
           "event": [
             {
               "listen": "test",
@@ -2379,7 +2379,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"course_id\": \"{{course_id}}\",\n  \"code\": \"g15_new_{{run_tag}}\",\n  \"name\": \"Lớp Kiểm Thử G15-8 ({{run_tag}})\",\n  \"term\": \"2026-2\",\n  \"starts_on\": \"2026-12-01\",\n  \"ends_on\": \"2027-03-01\",\n  \"group_min_size\": 1,\n  \"group_max_size\": 5\n}",
+              "raw": "{\n  \"course_id\": \"{{course_id}}\",\n  \"code\": \"g15_new_{{run_tag}}\",\n  \"name\": \"Lớp Kiểm Thử US2-02 ({{run_tag}})\",\n  \"term\": \"2026-2\",\n  \"starts_on\": \"2026-12-01\",\n  \"ends_on\": \"2027-03-01\",\n  \"group_min_size\": 1,\n  \"group_max_size\": 5\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2391,7 +2391,7 @@
         },
         {
           "id": "ad65a115-c425-5acc-acd2-0c43187aa94f",
-          "name": "TC_G15_08_004B - Replay tạo lớp với cùng Idempotency-Key không tạo trùng (201)",
+          "name": "TC_US2_02_004B - Replay tạo lớp với cùng Idempotency-Key không tạo trùng (201)",
           "event": [
             {
               "listen": "test",
@@ -2444,7 +2444,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"course_id\": \"{{course_id}}\",\n  \"code\": \"g15_new_{{run_tag}}\",\n  \"name\": \"Lớp Kiểm Thử G15-8 ({{run_tag}})\",\n  \"term\": \"2026-2\",\n  \"starts_on\": \"2026-12-01\",\n  \"ends_on\": \"2027-03-01\",\n  \"group_min_size\": 1,\n  \"group_max_size\": 5\n}",
+              "raw": "{\n  \"course_id\": \"{{course_id}}\",\n  \"code\": \"g15_new_{{run_tag}}\",\n  \"name\": \"Lớp Kiểm Thử US2-02 ({{run_tag}})\",\n  \"term\": \"2026-2\",\n  \"starts_on\": \"2026-12-01\",\n  \"ends_on\": \"2027-03-01\",\n  \"group_min_size\": 1,\n  \"group_max_size\": 5\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2456,7 +2456,7 @@
         },
         {
           "id": "b259eb14-b415-5fc3-8bae-d400b77eba0f",
-          "name": "TC_G15_08_003F - Tạo lớp trùng mã lớp với Idempotency-Key mới bị từ chối (409 CLASS_CODE_EXISTS)",
+          "name": "TC_US2_02_003F - Tạo lớp trùng mã lớp với Idempotency-Key mới bị từ chối (409 CLASS_CODE_EXISTS)",
           "event": [
             {
               "listen": "test",
@@ -2521,7 +2521,7 @@
         },
         {
           "id": "6016f8ec-4d21-56a1-bc13-4b699af61acd",
-          "name": "TC_G15_08_004C - Lớp mới xuất hiện trong danh sách lớp của giảng viên (200)",
+          "name": "TC_US2_02_004C - Lớp mới xuất hiện trong danh sách lớp của giảng viên (200)",
           "event": [
             {
               "listen": "test",
@@ -2576,7 +2576,7 @@
         },
         {
           "id": "651230cb-e471-5f5b-9574-83632d0ae2a9",
-          "name": "TC_G15_08_005A - Cấp mã lớp với thời hạn trong quá khứ bị từ chối (400 VALIDATION_ERROR)",
+          "name": "TC_US2_02_005A - Cấp mã lớp với thời hạn trong quá khứ bị từ chối (400 VALIDATION_ERROR)",
           "event": [
             {
               "listen": "test",
@@ -2643,7 +2643,7 @@
         },
         {
           "id": "8d9506f0-cfff-5846-a1ea-23a9b2210643",
-          "name": "TC_G15_08_005B - Giảng viên cấp mã tham gia cho lớp vừa tạo (200)",
+          "name": "TC_US2_02_005B - Giảng viên cấp mã tham gia cho lớp vừa tạo (200)",
           "event": [
             {
               "listen": "test",
@@ -2699,7 +2699,7 @@
                 ""
               ]
             },
-            "description": "Lưu ý G15-8 AC5: UTask tách bước tạo lớp (POST /classes/) và cấp mã lớp (POST /classes/{id}/join-code/).",
+            "description": "Lưu ý US2-02 AC5: UTask tách bước tạo lớp (POST /classes/) và cấp mã lớp (POST /classes/{id}/join-code/).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"version\": 1,\n  \"enabled\": true\n}",
@@ -2714,7 +2714,7 @@
         },
         {
           "id": "66bc1808-d8bb-5c65-810d-1a62aefe377b",
-          "name": "TC_G15_08_005C - Cấp mã lớp với version cũ bị từ chối (409 VERSION_CONFLICT)",
+          "name": "TC_US2_02_005C - Cấp mã lớp với version cũ bị từ chối (409 VERSION_CONFLICT)",
           "event": [
             {
               "listen": "test",
@@ -2781,7 +2781,7 @@
         },
         {
           "id": "21d4e243-5f52-5454-85bb-12c9bea34bab",
-          "name": "TC_G15_08_007A - Xác minh giảng viên tạo lớp là PRIMARY teacher quản lý lớp (200)",
+          "name": "TC_US2_02_007A - Xác minh giảng viên tạo lớp là PRIMARY teacher quản lý lớp (200)",
           "event": [
             {
               "listen": "test",
@@ -2834,7 +2834,7 @@
         },
         {
           "id": "bdbd1110-b9f3-59ab-b5e7-b9dc35717c26",
-          "name": "TC_G15_08_007B - Giảng viên khác không được phân công không xem được lớp (404 RESOURCE_NOT_FOUND)",
+          "name": "TC_US2_02_007B - Giảng viên khác không được phân công không xem được lớp (404 RESOURCE_NOT_FOUND)",
           "event": [
             {
               "listen": "test",
@@ -2884,12 +2884,12 @@
       ]
     },
     {
-      "name": "03 - G15-9 Student Join Class by Code",
-      "description": "Kiểm thử toàn bộ 7 AC của G15-9: tham gia lớp bằng mã lớp, mã không hợp lệ/hết hạn/lớp đóng, chống trùng lặp bản ghi, thông báo đã tham gia và kiểm soát quyền xem nội dung lớp trước/sau khi tham gia.",
+      "name": "03 - US2-03 Student Join Class by Code",
+      "description": "Kiểm thử toàn bộ 7 AC của US2-03: tham gia lớp bằng mã lớp, mã không hợp lệ/hết hạn/lớp đóng, chống trùng lặp bản ghi, thông báo đã tham gia và kiểm soát quyền xem nội dung lớp trước/sau khi tham gia.",
       "item": [
         {
           "id": "22a2ab71-85af-5c90-8e83-8b90765618ad",
-          "name": "TC_G15_09_001A - Chưa đăng nhập gọi tham gia lớp bị chặn (401 AUTHENTICATION_REQUIRED)",
+          "name": "TC_US2_03_001A - Chưa đăng nhập gọi tham gia lớp bị chặn (401 AUTHENTICATION_REQUIRED)",
           "event": [
             {
               "listen": "test",
@@ -2951,7 +2951,7 @@
         },
         {
           "id": "10e2f377-b9e7-592d-8950-d8d9c0739b01",
-          "name": "TC_G15_09_001B - Giảng viên không được tham gia lớp bằng mã sinh viên (403 PERMISSION_DENIED)",
+          "name": "TC_US2_03_001B - Giảng viên không được tham gia lớp bằng mã sinh viên (403 PERMISSION_DENIED)",
           "event": [
             {
               "listen": "test",
@@ -3017,7 +3017,7 @@
         },
         {
           "id": "805ca9a7-a300-565a-a9bf-7dbd73186b69",
-          "name": "TC_G15_09_007A - Trước khi tham gia, sinh viên không xem được chi tiết lớp (404 RESOURCE_NOT_FOUND)",
+          "name": "TC_US2_03_007A - Trước khi tham gia, sinh viên không xem được chi tiết lớp (404 RESOURCE_NOT_FOUND)",
           "event": [
             {
               "listen": "test",
@@ -3066,7 +3066,7 @@
         },
         {
           "id": "01f63cce-b7c7-55b7-8b43-eb7714308869",
-          "name": "TC_G15_09_007B - Trước khi tham gia, sinh viên không xem được danh sách nhóm của lớp (404 RESOURCE_NOT_FOUND)",
+          "name": "TC_US2_03_007B - Trước khi tham gia, sinh viên không xem được danh sách nhóm của lớp (404 RESOURCE_NOT_FOUND)",
           "event": [
             {
               "listen": "test",
@@ -3116,7 +3116,7 @@
         },
         {
           "id": "f3fb7b49-0532-5bf4-a982-395a8667749a",
-          "name": "TC_G15_09_007C - Trước khi tham gia, sinh viên không xem được nhóm tuyển thành viên của lớp (404 RESOURCE_NOT_FOUND)",
+          "name": "TC_US2_03_007C - Trước khi tham gia, sinh viên không xem được nhóm tuyển thành viên của lớp (404 RESOURCE_NOT_FOUND)",
           "event": [
             {
               "listen": "test",
@@ -3166,7 +3166,7 @@
         },
         {
           "id": "cc4ccb7d-0c54-5af4-bcc6-d4fa0328553b",
-          "name": "TC_G15_09_004A - Nhập mã lớp rỗng bị từ chối (400 VALIDATION_ERROR)",
+          "name": "TC_US2_03_004A - Nhập mã lớp rỗng bị từ chối (400 VALIDATION_ERROR)",
           "event": [
             {
               "listen": "test",
@@ -3232,7 +3232,7 @@
         },
         {
           "id": "aff11f97-893c-54cc-86c8-73c5d5feed22",
-          "name": "TC_G15_09_004B - Nhập mã lớp không tồn tại (404 RESOURCE_NOT_FOUND)",
+          "name": "TC_US2_03_004B - Nhập mã lớp không tồn tại (404 RESOURCE_NOT_FOUND)",
           "event": [
             {
               "listen": "test",
@@ -3298,7 +3298,7 @@
         },
         {
           "id": "77898162-fbb0-5939-8edb-31966df7c6e8",
-          "name": "TC_G15_09_004C - Nhập mã lớp đã hết hạn (409 ACCESS_CODE_EXPIRED)",
+          "name": "TC_US2_03_004C - Nhập mã lớp đã hết hạn (409 ACCESS_CODE_EXPIRED)",
           "event": [
             {
               "listen": "test",
@@ -3364,7 +3364,7 @@
         },
         {
           "id": "11806d2f-d13d-5bcc-8329-883be8d8df9f",
-          "name": "TC_G15_09_004D - Nhập mã của lớp đã đóng (409 CLASS_NOT_OPEN)",
+          "name": "TC_US2_03_004D - Nhập mã của lớp đã đóng (409 CLASS_NOT_OPEN)",
           "event": [
             {
               "listen": "test",
@@ -3430,7 +3430,7 @@
         },
         {
           "id": "4969659a-f617-5447-8ec8-b7be8e0c7af9",
-          "name": "TC_G15_09_004E - Sinh viên đã bị loại/rời lớp không tự vào lại bằng mã (409 ENROLLMENT_INACTIVE)",
+          "name": "TC_US2_03_004E - Sinh viên đã bị loại/rời lớp không tự vào lại bằng mã (409 ENROLLMENT_INACTIVE)",
           "event": [
             {
               "listen": "test",
@@ -3496,7 +3496,7 @@
         },
         {
           "id": "45e4f312-402e-56b6-995f-aab7534d9ff9",
-          "name": "TC_G15_09_004F - Sau các lần nhập mã lỗi, lớp vẫn chưa có trong danh sách lớp của Joiner (200)",
+          "name": "TC_US2_03_004F - Sau các lần nhập mã lỗi, lớp vẫn chưa có trong danh sách lớp của Joiner (200)",
           "event": [
             {
               "listen": "test",
@@ -3545,7 +3545,7 @@
         },
         {
           "id": "9f1961da-ec14-588c-b1dd-bc94f1e18244",
-          "name": "TC_G15_09_002 - Sinh viên nhập mã hợp lệ tham gia lớp thành công (201)",
+          "name": "TC_US2_03_002 - Sinh viên nhập mã hợp lệ tham gia lớp thành công (201)",
           "event": [
             {
               "listen": "test",
@@ -3615,7 +3615,7 @@
         },
         {
           "id": "9d8bb5c7-dc81-5c42-a1e8-23f51cf05800",
-          "name": "TC_G15_09_003 - Sau khi tham gia, lớp xuất hiện trong danh sách lớp của sinh viên (200)",
+          "name": "TC_US2_03_003 - Sau khi tham gia, lớp xuất hiện trong danh sách lớp của sinh viên (200)",
           "event": [
             {
               "listen": "test",
@@ -3664,7 +3664,7 @@
         },
         {
           "id": "0841fa77-2632-599f-ba81-785af519e199",
-          "name": "TC_G15_09_005_006A - Replay cùng Idempotency-Key không tạo trùng ghi danh (201)",
+          "name": "TC_US2_04_005_006A - Replay cùng Idempotency-Key không tạo trùng ghi danh (201)",
           "event": [
             {
               "listen": "test",
@@ -3730,7 +3730,7 @@
         },
         {
           "id": "bffed7d4-1fd2-5b35-a7db-2c451fbc25b6",
-          "name": "TC_G15_09_005_006B - Đã thuộc lớp tiếp tục nhập mã lớp với key mới trả 200 và thông báo đã tham gia",
+          "name": "TC_US2_04_005_006B - Đã thuộc lớp tiếp tục nhập mã lớp với key mới trả 200 và thông báo đã tham gia",
           "event": [
             {
               "listen": "test",
@@ -3797,7 +3797,7 @@
         },
         {
           "id": "e84346f4-ab64-5b0a-a19e-92a4de2a79e7",
-          "name": "TC_G15_09_005C - Xác minh danh sách ghi danh chỉ có đúng 1 bản ghi cho Joiner (200)",
+          "name": "TC_US2_03_005C - Xác minh danh sách ghi danh chỉ có đúng 1 bản ghi cho Joiner (200)",
           "event": [
             {
               "listen": "test",
@@ -3854,7 +3854,7 @@
         },
         {
           "id": "876d3b54-c6b4-5d7a-bc4c-b93cc5db1c39",
-          "name": "TC_G15_09_007D - Sau khi tham gia, sinh viên xem được chi tiết lớp (200)",
+          "name": "TC_US2_03_007D - Sau khi tham gia, sinh viên xem được chi tiết lớp (200)",
           "event": [
             {
               "listen": "test",
@@ -3904,7 +3904,7 @@
         },
         {
           "id": "07b0c7e6-8efb-529a-8df3-ed4cb51011f4",
-          "name": "TC_G15_09_007E - Sau khi tham gia, sinh viên xem được nhóm tuyển thành viên của lớp (200)",
+          "name": "TC_US2_03_007E - Sau khi tham gia, sinh viên xem được nhóm tuyển thành viên của lớp (200)",
           "event": [
             {
               "listen": "test",
@@ -3954,7 +3954,7 @@
         },
         {
           "id": "078bd0d1-74d4-5be3-8643-a3dffe32e71c",
-          "name": "TC_G15_09_007F - Sau khi tham gia, sinh viên xem được danh sách nhóm của lớp (200)",
+          "name": "TC_US2_03_007F - Sau khi tham gia, sinh viên xem được danh sách nhóm của lớp (200)",
           "event": [
             {
               "listen": "test",
@@ -4005,12 +4005,12 @@
       ]
     },
     {
-      "name": "04 - G15-6 Student Create Project Task",
-      "description": "Kiểm thử 7 AC của G15-6 trên project_create_id cô lập: phân quyền thành viên/ngoài dự án, validation bắt buộc/biên/XSS, phân công thành viên thuộc dự án, ràng buộc AC2/AC6 về due_date và hiển thị trong danh sách công việc.",
+      "name": "04 - US1-03 Student Create Project Task",
+      "description": "Kiểm thử 7 AC của US1-03 trên project_create_id cô lập: phân quyền thành viên/ngoài dự án, validation bắt buộc/biên/XSS, phân công thành viên thuộc dự án, ràng buộc AC2/AC6 về due_date và hiển thị trong danh sách công việc.",
       "item": [
         {
           "id": "8cfa29e7-4c69-56a2-bab0-b57887496718",
-          "name": "TC_G15_06_001A - Chưa đăng nhập tạo công việc bị chặn (401 AUTHENTICATION_REQUIRED)",
+          "name": "TC_US1_03_003A - Chưa đăng nhập tạo công việc bị chặn (401 AUTHENTICATION_REQUIRED)",
           "event": [
             {
               "listen": "test",
@@ -4073,7 +4073,7 @@
         },
         {
           "id": "d0910a42-a8dd-5fb3-a7f1-03f29db48bf2",
-          "name": "TC_G15_06_001B - Sinh viên ngoài dự án không thể tạo công việc (404 RESOURCE_NOT_FOUND)",
+          "name": "TC_US1_03_003B - Sinh viên ngoài dự án không thể tạo công việc (404 RESOURCE_NOT_FOUND)",
           "event": [
             {
               "listen": "test",
@@ -4140,7 +4140,7 @@
         },
         {
           "id": "133f2ffe-0bfd-5fa0-8791-b73713d7bcf7",
-          "name": "TC_G15_06_001C - Giảng viên không thể tạo công việc thay sinh viên (403 TEACHER_MUTATION_RESTRICTED)",
+          "name": "TC_US1_03_003C - Giảng viên không thể tạo công việc thay sinh viên (403 TEACHER_MUTATION_RESTRICTED)",
           "event": [
             {
               "listen": "test",
@@ -4207,7 +4207,7 @@
         },
         {
           "id": "a846f3c8-61ec-5ebd-9a2c-fe854e49543c",
-          "name": "TC_G15_06_001D - Thành viên thường (MEMBER) tạo task bị chặn theo kiến trúc UTask (403 LEADER_PERMISSION_REQUIRED)",
+          "name": "TC_US1_03_003D - Thành viên thường (MEMBER) tạo task bị chặn theo kiến trúc UTask (403 LEADER_PERMISSION_REQUIRED)",
           "event": [
             {
               "listen": "test",
@@ -4259,7 +4259,7 @@
                 ""
               ]
             },
-            "description": "Lưu ý đối chiếu G15-6 AC1: trong UTask, sinh viên trưởng nhóm (LEADER) được tạo công việc chung, còn thành viên thường (MEMBER) bị chặn 403 LEADER_PERMISSION_REQUIRED.",
+            "description": "Lưu ý đối chiếu US1-03 AC1: trong UTask, sinh viên trưởng nhóm (LEADER) được tạo công việc chung, còn thành viên thường (MEMBER) bị chặn 403 LEADER_PERMISSION_REQUIRED.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"Task của member1\",\n  \"due_date\": \"2027-06-30\"\n}",
@@ -4274,7 +4274,7 @@
         },
         {
           "id": "371d704a-fa1b-5516-b231-54f8a62d836f",
-          "name": "TC_G15_06_005A - Thiếu tiêu đề công việc bị từ chối (400 VALIDATION_ERROR)",
+          "name": "TC_US1_03_007A - Thiếu tiêu đề công việc bị từ chối (400 VALIDATION_ERROR)",
           "event": [
             {
               "listen": "test",
@@ -4345,7 +4345,7 @@
         },
         {
           "id": "ebdb0a3a-7126-5a91-bf64-2a88374cafe2",
-          "name": "TC_G15_06_005B - Tiêu đề rỗng, định dạng hạn sai, điểm âm bị từ chối (400 VALIDATION_ERROR)",
+          "name": "TC_US1_03_007B - Tiêu đề rỗng, định dạng hạn sai, điểm âm bị từ chối (400 VALIDATION_ERROR)",
           "event": [
             {
               "listen": "test",
@@ -4418,7 +4418,7 @@
         },
         {
           "id": "def37bb7-bff0-5b29-9b82-0fbc81f364b2",
-          "name": "TC_G15_06_005C - Thiếu header Idempotency-Key bị từ chối (400 IDEMPOTENCY_KEY_REQUIRED)",
+          "name": "TC_US1_03_007C - Thiếu header Idempotency-Key bị từ chối (400 IDEMPOTENCY_KEY_REQUIRED)",
           "event": [
             {
               "listen": "test",
@@ -4481,7 +4481,7 @@
         },
         {
           "id": "e98eca28-dd95-5244-aafd-8047176cfbdc",
-          "name": "TC_G15_06_004A - Phân công công việc cho người ngoài dự án bị từ chối (422 MEMBER_NOT_ACTIVE)",
+          "name": "TC_US1_03_005A - Phân công công việc cho người ngoài dự án bị từ chối (422 MEMBER_NOT_ACTIVE)",
           "event": [
             {
               "listen": "test",
@@ -4548,7 +4548,7 @@
         },
         {
           "id": "e4c282cc-3286-5d17-b742-b5eb0ef956d2",
-          "name": "TC_G15_06_004B - Phân công công việc cho thành viên đã rời nhóm bị từ chối (422 MEMBER_NOT_ACTIVE)",
+          "name": "TC_US1_03_005B - Phân công công việc cho thành viên đã rời nhóm bị từ chối (422 MEMBER_NOT_ACTIVE)",
           "event": [
             {
               "listen": "test",
@@ -4615,14 +4615,14 @@
         },
         {
           "id": "4643f877-2d5b-5a41-a7b1-272cd8f161a6",
-          "name": "TC_G15_06_002_STRICT - [Strict AC2] Bỏ trống thời hạn due_date phải bị từ chối (400 VALIDATION_ERROR)",
+          "name": "TC_US2_01_002_STRICT - [Strict AC2] Bỏ trống thời hạn due_date phải bị từ chối (400 VALIDATION_ERROR)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"[G15-6 AC2] Thiếu due_date phải trả 400\", function () {",
+                  "pm.test(\"[US1-03 AC2] Thiếu due_date phải trả 400\", function () {",
                   "  pm.response.to.have.status(400);",
                   "});",
                   "const json = pm.response.json();",
@@ -4667,7 +4667,7 @@
                 ""
               ]
             },
-            "description": "Kiểm tra nghiêm ngặt G15-6 AC2 (due_date bắt buộc).",
+            "description": "Kiểm tra nghiêm ngặt US1-03 AC2 (due_date bắt buộc).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"Task không có thời hạn (kiểm tra AC2)\"\n}",
@@ -4682,14 +4682,14 @@
         },
         {
           "id": "aee6be01-7445-5067-9f8b-e31ef8deb951",
-          "name": "TC_G15_06_006_STRICT - [Strict AC6] Thời hạn trong quá khứ phải bị từ chối (400 VALIDATION_ERROR)",
+          "name": "TC_US2_01_006_STRICT - [Strict AC6] Thời hạn trong quá khứ phải bị từ chối (400 VALIDATION_ERROR)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"[G15-6 AC6] due_date trong quá khứ phải trả 400\", function () {",
+                  "pm.test(\"[US1-03 AC6] due_date trong quá khứ phải trả 400\", function () {",
                   "  pm.response.to.have.status(400);",
                   "});",
                   "const json = pm.response.json();",
@@ -4734,7 +4734,7 @@
                 ""
               ]
             },
-            "description": "Kiểm tra nghiêm ngặt G15-6 AC6 (due_date >= ngày tạo).",
+            "description": "Kiểm tra nghiêm ngặt US1-03 AC6 (due_date >= ngày tạo).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"Task hạn quá khứ (kiểm tra AC6)\",\n  \"due_date\": \"2020-01-01\"\n}",
@@ -4749,7 +4749,7 @@
         },
         {
           "id": "60111c49-653f-5e42-a891-10a20f6a20e2",
-          "name": "TC_G15_06_003 - Trưởng nhóm sinh viên tạo công việc đủ thông tin, mô tả sạch XSS và phân công Member1 (201)",
+          "name": "TC_US1_03_001 - Trưởng nhóm sinh viên tạo công việc đủ thông tin, mô tả sạch XSS và phân công Member1 (201)",
           "event": [
             {
               "listen": "test",
@@ -4767,7 +4767,7 @@
                   "pm.test(\"Lưu đúng tiêu đề, mô tả, thời hạn, phân công và lọc XSS\", function () {",
                   "  pm.expect(json.data.id).to.be.a(\"string\").and.not.be.empty;",
                   "  pm.expect(json.data.code).to.be.a(\"string\").and.include(\"-\");",
-                  "  pm.expect(json.data.title).to.eql(\"Hoàn thiện API quản lý công việc G15-6\");",
+                  "  pm.expect(json.data.title).to.eql(\"Hoàn thiện API quản lý công việc US1-03\");",
                   "  pm.expect(json.data.due_date).to.eql(\"2027-06-30\");",
                   "  pm.expect(json.data.assignee_ids).to.include(pm.environment.get(\"member1_id\"));",
                   "  pm.expect(json.data.description_html).to.not.include(\"<script>\");",
@@ -4811,7 +4811,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Hoàn thiện API quản lý công việc G15-6\",\n  \"description_html\": \"<p>Mô tả công việc hợp lệ</p><script>alert('xss')</script>\",\n  \"type\": \"TASK\",\n  \"priority\": \"HIGH\",\n  \"story_points\": 5,\n  \"due_date\": \"2027-06-30\",\n  \"assignee_ids\": [\n    \"{{member1_id}}\"\n  ]\n}",
+              "raw": "{\n  \"title\": \"Hoàn thiện API quản lý công việc US1-03\",\n  \"description_html\": \"<p>Mô tả công việc hợp lệ</p><script>alert('xss')</script>\",\n  \"type\": \"TASK\",\n  \"priority\": \"HIGH\",\n  \"story_points\": 5,\n  \"due_date\": \"2027-06-30\",\n  \"assignee_ids\": [\n    \"{{member1_id}}\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4823,7 +4823,7 @@
         },
         {
           "id": "6eed6ee1-42ef-5a85-8b98-514fe33cdb47",
-          "name": "TC_G15_06_003B - Replay tạo công việc với cùng Idempotency-Key không tạo trùng (201)",
+          "name": "TC_US1_03_001B - Replay tạo công việc với cùng Idempotency-Key không tạo trùng (201)",
           "event": [
             {
               "listen": "test",
@@ -4879,7 +4879,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Hoàn thiện API quản lý công việc G15-6\",\n  \"description_html\": \"<p>Mô tả công việc hợp lệ</p><script>alert('xss')</script>\",\n  \"type\": \"TASK\",\n  \"priority\": \"HIGH\",\n  \"story_points\": 5,\n  \"due_date\": \"2027-06-30\",\n  \"assignee_ids\": [\n    \"{{member1_id}}\"\n  ]\n}",
+              "raw": "{\n  \"title\": \"Hoàn thiện API quản lý công việc US1-03\",\n  \"description_html\": \"<p>Mô tả công việc hợp lệ</p><script>alert('xss')</script>\",\n  \"type\": \"TASK\",\n  \"priority\": \"HIGH\",\n  \"story_points\": 5,\n  \"due_date\": \"2027-06-30\",\n  \"assignee_ids\": [\n    \"{{member1_id}}\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4891,7 +4891,7 @@
         },
         {
           "id": "1f37faa5-53be-5d88-8d20-03443ccf248b",
-          "name": "TC_G15_06_007 - Công việc vừa tạo xuất hiện trong danh sách công việc của dự án (200)",
+          "name": "TC_US1_03_014 - Công việc vừa tạo xuất hiện trong danh sách công việc của dự án (200)",
           "event": [
             {
               "listen": "test",
@@ -4943,12 +4943,12 @@
       ]
     },
     {
-      "name": "05 - G15-10 Update Task Status & Project Progress",
-      "description": "Kiểm thử toàn bộ 7 AC của G15-10 trên project_workflow_id cô lập: xem công việc được giao (/me/tasks/), hỗ trợ các trạng thái UNSTARTED/STARTED/COMPLETED, đổi trạng thái, tải lại trang, phân quyền người chỉnh sửa, lịch sử thay đổi có timestamp và cập nhật tiến độ tổng thể dashboard.",
+      "name": "05 - US2-04 Update Task Status & Project Progress",
+      "description": "Kiểm thử toàn bộ 7 AC của US2-04 trên project_workflow_id cô lập: xem công việc được giao (/me/tasks/), hỗ trợ các trạng thái UNSTARTED/STARTED/COMPLETED, đổi trạng thái, tải lại trang, phân quyền người chỉnh sửa, lịch sử thay đổi có timestamp và cập nhật tiến độ tổng thể dashboard.",
       "item": [
         {
           "id": "0844fe29-6751-5bd8-8dcb-dbf822ef3e04",
-          "name": "TC_G15_10_000 - Tiến độ ban đầu của dự án là 0% (0/2 công việc hoàn thành) (200)",
+          "name": "TC_US2_04_000 - Tiến độ ban đầu của dự án là 0% (0/2 công việc hoàn thành) (200)",
           "event": [
             {
               "listen": "test",
@@ -5001,7 +5001,7 @@
         },
         {
           "id": "0df1564c-8a05-56ba-b2d0-754411a4a87c",
-          "name": "TC_G15_10_001A - Member1 xem danh sách công việc được giao qua /api/work/me/tasks/ (200)",
+          "name": "TC_US2_04_001A - Member1 xem danh sách công việc được giao qua /api/work/me/tasks/ (200)",
           "event": [
             {
               "listen": "test",
@@ -5058,7 +5058,7 @@
         },
         {
           "id": "af667e38-e4ce-557e-9820-336014696659",
-          "name": "TC_G15_10_001B - Member2 không thấy công việc của Member1 trong /api/work/me/tasks/ (200)",
+          "name": "TC_US2_04_001B - Member2 không thấy công việc của Member1 trong /api/work/me/tasks/ (200)",
           "event": [
             {
               "listen": "test",
@@ -5114,7 +5114,7 @@
         },
         {
           "id": "68146609-9098-5b03-9ff6-2f35b7841ecb",
-          "name": "TC_G15_10_003 - Hệ thống hỗ trợ tối thiểu UNSTARTED, STARTED, COMPLETED (200)",
+          "name": "TC_US2_04_003 - Hệ thống hỗ trợ tối thiểu UNSTARTED, STARTED, COMPLETED (200)",
           "event": [
             {
               "listen": "test",
@@ -5167,7 +5167,7 @@
         },
         {
           "id": "5c468d33-12ec-5fa6-8d9a-665d61300af1",
-          "name": "TC_G15_10_005A - Chưa đăng nhập đổi trạng thái công việc bị chặn (401 AUTHENTICATION_REQUIRED)",
+          "name": "TC_US2_04_005A - Chưa đăng nhập đổi trạng thái công việc bị chặn (401 AUTHENTICATION_REQUIRED)",
           "event": [
             {
               "listen": "test",
@@ -5226,7 +5226,7 @@
         },
         {
           "id": "749e3c0c-1233-5021-b846-e371ea8e7070",
-          "name": "TC_G15_10_005B - Member2 không được giao việc không thể đổi trạng thái (403 PERMISSION_DENIED)",
+          "name": "TC_US2_04_005B - Member2 không được giao việc không thể đổi trạng thái (403 PERMISSION_DENIED)",
           "event": [
             {
               "listen": "test",
@@ -5289,7 +5289,7 @@
         },
         {
           "id": "ccd7ea28-a145-5679-8e9c-1f7e260b07d6",
-          "name": "TC_G15_10_005C - Sinh viên ngoài dự án không thể đổi trạng thái (404 RESOURCE_NOT_FOUND)",
+          "name": "TC_US2_04_005C - Sinh viên ngoài dự án không thể đổi trạng thái (404 RESOURCE_NOT_FOUND)",
           "event": [
             {
               "listen": "test",
@@ -5352,7 +5352,7 @@
         },
         {
           "id": "539281c3-040e-5c1b-9db0-5795786fce9c",
-          "name": "TC_G15_10_005D - Giảng viên không thể đổi trạng thái công việc của nhóm (403 TEACHER_MUTATION_RESTRICTED)",
+          "name": "TC_US2_04_005D - Giảng viên không thể đổi trạng thái công việc của nhóm (403 TEACHER_MUTATION_RESTRICTED)",
           "event": [
             {
               "listen": "test",
@@ -5415,7 +5415,7 @@
         },
         {
           "id": "719254a8-a794-529a-90ce-cd6e6e1afb72",
-          "name": "TC_G15_10_002A - Gửi expected_version cũ bị từ chối (409 VERSION_CONFLICT)",
+          "name": "TC_US2_04_002A - Gửi expected_version cũ bị từ chối (409 VERSION_CONFLICT)",
           "event": [
             {
               "listen": "test",
@@ -5478,7 +5478,7 @@
         },
         {
           "id": "48b50626-553b-5918-ab9d-abb3c2da5260",
-          "name": "TC_G15_10_002B - Chuyển sang state thuộc dự án khác bị từ chối (422 VALIDATION_ERROR)",
+          "name": "TC_US2_04_002B - Chuyển sang state thuộc dự án khác bị từ chối (422 VALIDATION_ERROR)",
           "event": [
             {
               "listen": "test",
@@ -5541,7 +5541,7 @@
         },
         {
           "id": "608b08b9-a071-5a77-a829-0c81b21332a6",
-          "name": "TC_G15_10_002C - Member1 chuyển trạng thái To Do -> In Progress (STARTED) (200)",
+          "name": "TC_US2_04_002C - Member1 chuyển trạng thái To Do -> In Progress (STARTED) (200)",
           "event": [
             {
               "listen": "test",
@@ -5607,7 +5607,7 @@
         },
         {
           "id": "20b4365b-b519-5376-8565-686a298dd4f3",
-          "name": "TC_G15_10_004A - Tải lại chi tiết công việc và Kanban giữ nguyên trạng thái In Progress (200)",
+          "name": "TC_US2_04_004A - Tải lại chi tiết công việc và Kanban giữ nguyên trạng thái In Progress (200)",
           "event": [
             {
               "listen": "test",
@@ -5660,7 +5660,7 @@
         },
         {
           "id": "f245072f-e99e-56d3-b0d5-0e0dfb6d7acd",
-          "name": "TC_G15_10_002E - Chuyển về cột đang có công việc mà thiếu vị trí liền kề bị từ chối (409 VERSION_CONFLICT)",
+          "name": "TC_US2_04_002E - Leader chuyển về cột đang có công việc mà thiếu vị trí liền kề bị từ chối (409 VERSION_CONFLICT)",
           "event": [
             {
               "listen": "test",
@@ -5687,7 +5687,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{member1_token}}"
+                "value": "Bearer {{leader_token}}"
               },
               {
                 "key": "Content-Type",
@@ -5723,7 +5723,7 @@
         },
         {
           "id": "4f14fd72-e3f6-5e86-a436-8ec90643184b",
-          "name": "TC_G15_10_002D - Member1 chuyển trạng thái In Progress -> Done (COMPLETED) (200)",
+          "name": "TC_US2_04_002D - Member1 chuyển trạng thái In Progress -> Done (COMPLETED) (200)",
           "event": [
             {
               "listen": "test",
@@ -5789,7 +5789,7 @@
         },
         {
           "id": "85e93e4b-d165-5095-b256-a37b23c68e38",
-          "name": "TC_G15_10_004B - Tải lại chi tiết công việc sau khi hoàn thành hiển thị Done (200)",
+          "name": "TC_US2_04_004B - Tải lại chi tiết công việc sau khi hoàn thành hiển thị Done (200)",
           "event": [
             {
               "listen": "test",
@@ -5846,7 +5846,7 @@
         },
         {
           "id": "02184d1e-4ade-5626-b619-8a2837e42529",
-          "name": "TC_G15_10_006 - Lịch sử công việc ghi nhận đầy đủ các lần đổi trạng thái cùng thời điểm (200)",
+          "name": "TC_US2_04_006 - Lịch sử công việc ghi nhận đầy đủ các lần đổi trạng thái cùng thời điểm (200)",
           "event": [
             {
               "listen": "test",
@@ -5908,7 +5908,7 @@
         },
         {
           "id": "37297ebf-2ab2-5015-a1e5-5cd0062c0b83",
-          "name": "TC_G15_10_007A - Tiến độ tổng thể dự án cập nhật lên 50% (1/2 công việc, 5/10 điểm) (200)",
+          "name": "TC_US2_04_007A - Tiến độ tổng thể dự án cập nhật lên 50% (1/2 công việc, 5/10 điểm) (200)",
           "event": [
             {
               "listen": "test",
@@ -5961,7 +5961,7 @@
         },
         {
           "id": "2f22a235-5772-50bf-bae9-49d72d13a4d3",
-          "name": "TC_G15_10_007B - Chuyển lại từ Done -> In Progress cập nhật tiến độ về chưa hoàn thành (200)",
+          "name": "TC_US2_04_007B - Chuyển lại từ Done -> In Progress cập nhật tiến độ về chưa hoàn thành (200)",
           "event": [
             {
               "listen": "test",
@@ -6027,7 +6027,7 @@
         },
         {
           "id": "b7cd0de3-5518-55fd-b46b-5844bee57592",
-          "name": "TC_G15_10_007C - Kiểm tra tiến độ dự án cập nhật giảm về 0% (0/2 công việc) (200)",
+          "name": "TC_US2_04_007C - Kiểm tra tiến độ dự án cập nhật giảm về 0% (0/2 công việc) (200)",
           "event": [
             {
               "listen": "test",

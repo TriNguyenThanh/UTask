@@ -1,4 +1,4 @@
-"""Unit tests for US-05 joining a study group by invite code."""
+"""Unit tests for US1-04 joining a study group by invite code."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from common.errors import CoreAPIError
 pytestmark = pytest.mark.unit
 
 
-@pytest.mark.case_id("TC_US05_005")
+@pytest.mark.case_id("TC_US1_04_005")
 def test_join_code_serializer_validates_bounds_and_extra_fields():
     assert JoinCodeSerializer(data={"code": "A"}).is_valid()
     assert JoinCodeSerializer(data={"code": "X" * 100}).is_valid()
@@ -26,7 +26,7 @@ def test_join_code_serializer_validates_bounds_and_extra_fields():
         assert not JoinCodeSerializer(data=bad).is_valid(), f"Expected invalid for {bad}"
 
 
-@pytest.mark.case_id("TC_US05_009", "TC_US05_010")
+@pytest.mark.case_id("TC_US1_04_009", "TC_US1_04_010")
 def test_require_capacity_covers_archived_and_max_size_boundaries():
     section = SimpleNamespace(group_max_size=5)
     archived_group = SimpleNamespace(status="ARCHIVED")
@@ -49,14 +49,14 @@ def test_require_capacity_covers_archived_and_max_size_boundaries():
 
 
 @pytest.mark.case_id(
-    "TC_US05_002",
-    "TC_US05_003",
-    "TC_US05_004",
-    "TC_US05_006",
-    "TC_US05_008",
-    "TC_US05_009",
-    "TC_US05_011",
-    "TC_US05_012",
+    "TC_US1_04_002",
+    "TC_US1_04_003",
+    "TC_US1_04_004",
+    "TC_US1_04_006",
+    "TC_US1_04_008",
+    "TC_US1_04_009",
+    "TC_US1_04_011",
+    "TC_US1_04_012",
 )
 def test_join_group_service_covers_guards_expiry_capacity_replay_and_happy_path():
     user = SimpleNamespace(id=uuid4())
@@ -64,7 +64,7 @@ def test_join_group_service_covers_guards_expiry_capacity_replay_and_happy_path(
     payload = {"code": "JOIN2026"}
     now = datetime.now(UTC)
 
-    # Non-STUDENT blocked (TC_US05_002)
+    # Non-STUDENT blocked (TC_US1_04_002)
     with (
         patch(
             "apps.groups.services.members.require_role",
@@ -75,7 +75,7 @@ def test_join_group_service_covers_guards_expiry_capacity_replay_and_happy_path(
         member_service.join_group(request, payload)
     assert role_exc.value.status_code == 403
 
-    # Missing/non-UUID Idempotency-Key blocked (TC_US05_012)
+    # Missing/non-UUID Idempotency-Key blocked (TC_US1_04_012)
     with (
         patch("apps.groups.services.members.require_role"),
         patch(
@@ -87,7 +87,7 @@ def test_join_group_service_covers_guards_expiry_capacity_replay_and_happy_path(
         member_service.join_group(request, payload)
     assert key_exc.value.status_code == 400
 
-    # Non-existent invite code raises Http404 (TC_US05_004)
+    # Non-existent invite code raises Http404 (TC_US1_04_004)
     with (
         patch("apps.groups.services.members.require_role"),
         patch("apps.groups.services.members.require_key", return_value=str(uuid4())),
@@ -103,7 +103,7 @@ def test_join_group_service_covers_guards_expiry_capacity_replay_and_happy_path(
     enrollment = SimpleNamespace(pk=uuid4(), user_id=user.id)
     valid_hash = "hashed-join2026"
 
-    # Expired invite code -> 409 ACCESS_CODE_EXPIRED (TC_US05_006)
+    # Expired invite code -> 409 ACCESS_CODE_EXPIRED (TC_US1_04_006)
     expired_group = SimpleNamespace(
         pk=uuid4(),
         status="ACTIVE",
@@ -132,7 +132,7 @@ def test_join_group_service_covers_guards_expiry_capacity_replay_and_happy_path(
     assert exp_exc.value.status_code == 409
     assert exp_exc.value.code == "ACCESS_CODE_EXPIRED"
 
-    # Already in an active group in same class -> 409 ALREADY_IN_GROUP (TC_US05_008 / TC_US05_011)
+    # Already in an active group in same class -> 409 ALREADY_IN_GROUP (TC_US1_04_008/011)
     active_group = SimpleNamespace(
         pk=uuid4(),
         status="ACTIVE",
@@ -163,7 +163,7 @@ def test_join_group_service_covers_guards_expiry_capacity_replay_and_happy_path(
     assert dup_exc.value.status_code == 409
     assert dup_exc.value.code == "ALREADY_IN_GROUP"
 
-    # Idempotency replay skips duplicate creation (TC_US05_011)
+    # Idempotency replay skips duplicate creation (TC_US1_04_011)
     completed_saved = SimpleNamespace(
         status="COMPLETED", response_body={"data": {"id": str(active_group.pk)}}
     )
@@ -186,7 +186,7 @@ def test_join_group_service_covers_guards_expiry_capacity_replay_and_happy_path(
     mock_rep.assert_called_once_with(completed_saved)
     mock_gm.create.assert_not_called()
 
-    # Happy path creates GroupMember, cancels join requests, publishes membership (TC_US05_003)
+    # Happy path creates GroupMember, cancels join requests, publishes membership (TC_US1_04_003)
     in_prog_receipt = SimpleNamespace(status="IN_PROGRESS")
     with (
         patch("apps.groups.services.members.require_role"),

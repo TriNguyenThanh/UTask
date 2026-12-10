@@ -1,4 +1,4 @@
-"""Integration tests for US-05 joining groups by invite code and member management."""
+"""Integration tests for US1-04 joining groups by invite code and member management."""
 
 from __future__ import annotations
 
@@ -85,16 +85,16 @@ def _setup_course_and_class(
 
 
 @pytest.mark.case_id(
-    "TC_US05_001",
-    "TC_US05_002",
-    "TC_US05_003",
-    "TC_US05_004",
-    "TC_US05_006",
-    "TC_US05_007",
-    "TC_US05_008",
-    "TC_US05_009",
-    "TC_US05_011",
-    "TC_US05_012",
+    "TC_US1_04_001",
+    "TC_US1_04_002",
+    "TC_US1_04_003",
+    "TC_US1_04_004",
+    "TC_US1_04_006",
+    "TC_US1_04_007",
+    "TC_US1_04_008",
+    "TC_US1_04_009",
+    "TC_US1_04_011",
+    "TC_US1_04_012",
 )
 @pytest.mark.django_db
 def test_us05_join_group_by_invite_code_full_rules_and_project_access(make_user):
@@ -204,7 +204,7 @@ def test_us05_join_group_by_invite_code_full_rules_and_project_access(make_user)
     assert proj_resp.status_code == 201, proj_resp.content
     project_a_id = proj_resp.json()["data"]["id"]
 
-    # TC_US05_001: Unauthenticated -> 401
+    # TC_US1_04_001: Unauthenticated -> 401
     anon_client = APIClient()
     assert (
         anon_client.post(
@@ -213,7 +213,7 @@ def test_us05_join_group_by_invite_code_full_rules_and_project_access(make_user)
         == 401
     )
 
-    # TC_US05_002: Teacher role -> 403
+    # TC_US1_04_002: Teacher role -> 403
     assert (
         t_client.post(
             "/api/classroom/groups/join/", {"code": code_a}, format="json", **_idem()
@@ -221,7 +221,7 @@ def test_us05_join_group_by_invite_code_full_rules_and_project_access(make_user)
         == 403
     )
 
-    # TC_US05_012: Missing or invalid Idempotency-Key -> 400
+    # TC_US1_04_012: Missing or invalid Idempotency-Key -> 400
     assert (
         s2_client.post("/api/classroom/groups/join/", {"code": code_a}, format="json").status_code
         == 400
@@ -236,7 +236,7 @@ def test_us05_join_group_by_invite_code_full_rules_and_project_access(make_user)
         == 400
     )
 
-    # TC_US05_004: Non-existent code -> 404
+    # TC_US1_04_004: Non-existent code -> 404
     assert (
         s2_client.post(
             "/api/classroom/groups/join/",
@@ -247,13 +247,13 @@ def test_us05_join_group_by_invite_code_full_rules_and_project_access(make_user)
         == 404
     )
 
-    # TC_US05_007: Unenrolled student cannot join -> 403/404
+    # TC_US1_04_007: Unenrolled student cannot join -> 403/404
     unenrolled_resp = un_client.post(
         "/api/classroom/groups/join/", {"code": code_a}, format="json", **_idem()
     )
     assert unenrolled_resp.status_code in (403, 404)
 
-    # TC_US05_003 & TC_US05_011: student2 joins Group A + idempotency replay + new key duplicate
+    # TC_US1_04_003 & TC_US1_04_011: student2 joins Group A + idempotency replay + new key duplicate
     join_key = _idem()
     joined = s2_client.post(
         "/api/classroom/groups/join/", {"code": code_a}, format="json", **join_key
@@ -285,25 +285,25 @@ def test_us05_join_group_by_invite_code_full_rules_and_project_access(make_user)
     assert dup_new_key.status_code == 409
     assert dup_new_key.json()["error"]["code"] == "ALREADY_IN_GROUP"
 
-    # TC_US05_003: student2 can read the linked Work project
+    # TC_US1_04_003: student2 can read the linked Work project
     proj_read = s2_client.get(f"/api/work/projects/{project_a_id}/")
     assert proj_read.status_code == 200
 
-    # TC_US05_008: student2 already in Group A cannot join Group B in same class -> 409
+    # TC_US1_04_008: student2 already in Group A cannot join Group B in same class -> 409
     other_grp = s2_client.post(
         "/api/classroom/groups/join/", {"code": code_b}, format="json", **_idem()
     )
     assert other_grp.status_code == 409
     assert other_grp.json()["error"]["code"] == "ALREADY_IN_GROUP"
 
-    # TC_US05_009: Group A is now at 2/2 max size -> student3 gets 409 GROUP_FULL
+    # TC_US1_04_009: Group A is now at 2/2 max size -> student3 gets 409 GROUP_FULL
     full_grp = s3_client.post(
         "/api/classroom/groups/join/", {"code": code_a}, format="json", **_idem()
     )
     assert full_grp.status_code == 409
     assert full_grp.json()["error"]["code"] == "GROUP_FULL"
 
-    # TC_US05_006: Expired invite code on Group B -> student3 gets 409 ACCESS_CODE_EXPIRED
+    # TC_US1_04_006: Expired invite code on Group B -> student3 gets 409 ACCESS_CODE_EXPIRED
     StudyGroup.objects.filter(pk=grp_b_data["id"]).update(
         invite_expires_at=datetime.now(UTC) - timedelta(minutes=1)
     )

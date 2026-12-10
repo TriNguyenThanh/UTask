@@ -585,12 +585,14 @@ def test_topic_goes_draft_submit_revision_resubmit_approve_across_roles(
     page.get_by_role("button", name="Lưu bản nháp").click()
     expect(page.get_by_text("BẢN NHÁP", exact=True)).to_be_visible()
     draft = _api(life, "s1").get(topic_path)
-    assert draft.status == 200 and draft.data is not None, draft.label
+    assert draft.status == 200, draft.label
+    assert draft.data is not None, draft.label
     assert draft.data["status"] == "DRAFT"
     page.get_by_role("button", name="Nộp đề tài đã lưu").click()
     expect(page.get_by_text("Đã gửi đề tài cho Giảng viên xét duyệt.")).to_be_visible()
     pending = _api(life, "s1").get(topic_path)
-    assert pending.status == 200 and pending.data is not None, pending.label
+    assert pending.status == 200, pending.label
+    assert pending.data is not None, pending.label
     assert pending.data["status"] == "PENDING"
 
     # Member sees the topic read-only; a pending topic cannot be edited by anyone.

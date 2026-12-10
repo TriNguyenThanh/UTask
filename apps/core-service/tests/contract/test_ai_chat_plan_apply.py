@@ -184,7 +184,7 @@ def _receipt_url(project_id, plan_id):
     return f"/api/work/projects/{project_id}/chat-plans/{plan_id}/receipt/"
 
 
-@pytest.mark.case_id("TC_US02_005", "TC_US02_006", "TC_US02_009")
+@pytest.mark.case_id("TC_US1_02_005", "TC_US1_02_006", "TC_US1_02_009")
 def test_apply_chat_plan_executes_all_actions_atomically_and_returns_receipt(plan_scope):
     project = plan_scope["project"]
     leader = plan_scope["leader"]
@@ -411,7 +411,7 @@ def test_apply_chat_plan_executes_all_actions_atomically_and_returns_receipt(pla
     assert fetched_receipt.json()["data"] == body["data"]
 
 
-@pytest.mark.case_id("TC_US02_007")
+@pytest.mark.case_id("TC_US1_02_007")
 def test_apply_chat_plan_sequential_sprint_reassignment_and_removal(plan_scope):
     project = plan_scope["project"]
     leader = plan_scope["leader"]
@@ -475,7 +475,7 @@ def test_apply_chat_plan_sequential_sprint_reassignment_and_removal(plan_scope):
     assert SprintTask.objects.filter(sprint=draft_sprint, task=task, ended_at__isnull=True).exists()
 
 
-@pytest.mark.case_id("TC_US02_010")
+@pytest.mark.case_id("TC_US1_02_010")
 def test_apply_chat_plan_idempotency_replay_and_duplicate_conflict(plan_scope):
     project = plan_scope["project"]
     leader = plan_scope["leader"]
@@ -539,7 +539,7 @@ def test_apply_chat_plan_idempotency_replay_and_duplicate_conflict(plan_scope):
     assert Task.objects.filter(project=project, ai_proposal_id=str(plan_id)).count() == 1
 
 
-@pytest.mark.case_id("TC_US02_011")
+@pytest.mark.case_id("TC_US1_02_011")
 def test_apply_chat_plan_rolls_back_atomically_on_mid_plan_failure(plan_scope):
     project = plan_scope["project"]
     leader = plan_scope["leader"]
@@ -582,7 +582,7 @@ def test_apply_chat_plan_rolls_back_atomically_on_mid_plan_failure(plan_scope):
     assert not IdempotencyRecord.objects.filter(ai_proposal_id=str(plan_id)).exists()
 
 
-@pytest.mark.case_id("TC_US02_012")
+@pytest.mark.case_id("TC_US1_02_012")
 def test_apply_chat_plan_rejects_version_conflict_without_mutating(plan_scope):
     project = plan_scope["project"]
     leader = plan_scope["leader"]
@@ -621,7 +621,7 @@ def test_apply_chat_plan_rejects_version_conflict_without_mutating(plan_scope):
     assert assigned_task.title == "Xay dung man hinh chat"
 
 
-@pytest.mark.case_id("TC_US02_008")
+@pytest.mark.case_id("TC_US1_02_008")
 def test_apply_chat_plan_enforces_member_teacher_and_outsider_permissions(plan_scope):
     project = plan_scope["project"]
     member = plan_scope["member"]
@@ -754,9 +754,9 @@ def test_apply_chat_plan_enforces_member_teacher_and_outsider_permissions(plan_s
     assert teacher_reply.json()["error"]["code"] == "TEACHER_MUTATION_RESTRICTED"
 
 
-@pytest.mark.case_id("TC_US02_013")
+@pytest.mark.case_id("TC_US1_02_013")
 def test_apply_chat_plan_validation_guards_update_fields_and_missing_receipt(plan_scope):
-    """US-02: Cover create/update guards, assignee updates, expired plans, and 404 receipt."""
+    """US1-02: Cover create/update guards, assignee updates, expired plans, and 404 receipt."""
     project = plan_scope["project"]
     leader = plan_scope["leader"]
     member = plan_scope["member"]

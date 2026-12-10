@@ -181,6 +181,8 @@ function RealProjectLayoutInner({
         projectId={projectId}
         projectName={project.name}
         initialEntityLabels={initialEntityLabels}
+        canApplyPlans={!isArchived && !isReadOnly}
+        canApplyLeaderActions={!isArchived && shell.myRole === "LEADER"}
       >
       <RealProjectChatLabels shell={shell} />
       <div className={onBoard ? "flex min-h-full flex-col lg:h-full" : "flex min-h-full flex-col"}>
